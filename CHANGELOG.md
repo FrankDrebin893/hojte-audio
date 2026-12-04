@@ -5,6 +5,8 @@ GitHub release.
 
 ## Unreleased
 
+## 0.7.0
+
 ### Resources
 
 - Chord Progressions, a third tool on the Resources shelf: pick a key and a mode (Major, Minor, Dorian or Mixolydian), tap

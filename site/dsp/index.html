@@ -42,7 +42,7 @@
     </div>
     <div class="rig">
       <a class="amp oxblood" href="#guitar-amp"><img src="../img/guitar-amp.png" width="3411" height="584" alt="The Guitar Amp: a slim strip above one line of pedals and amps, in oxblood red"></a>
-      <p class="amp-tag">Guitar Amp <small>GA-3 / effect / twelve amps, thirteen pedals</small></p>
+      <p class="amp-tag">Guitar Amp <small>GA-3 / effect / sixteen amps, thirteen pedals</small></p>
       <nav aria-label="Plugins">
         <ul class="pedalboard">
           <li class="teal"><a href="#drum-synth"><img src="../img/drum-synth.png" width="660" height="600" alt=""><span>Drum Synth</span><small>DS-2 / instrument</small></a></li>
@@ -76,7 +76,7 @@
     <div class="cols">
       <div>
         <h3>What it is</h3>
-        <p>A guitar amp and a pedal board in one plugin. Twelve amps, each with its own cabinet,
+        <p>A guitar amp and a pedal board in one plugin. Sixteen amps, each with its own cabinet,
           and thirteen pedals you can put in any order. Plug your guitar into your audio
           interface and play.</p>
         <ul class="points">
@@ -85,7 +85,7 @@
             a smooth singing lead and <b>Rumble</b> big, loose and dark. <b>Crack</b> is a thick, warm
             mid-gain rock amp and <b>Spark</b> its bright, chimey cousin; <b>Sharp</b> is a crisp,
             tight modern high gain and <b>Edge</b> a dense, hot-rodded one. <b>Wood</b> makes an
-            electric guitar sound acoustic and <b>Snap</b> is a clean amp with a snap. Each remembers its own six
+            electric guitar sound acoustic and <b>Snap</b> is a clean amp with a snap. <b>Flat</b> is the neutral one, to put pedals in front of; <b>Velvet</b> a dark, warm, round clean; <b>Pocket</b> a small amp turned up, loose and fuzzy; and <b>Solid</b> a bright, edgy transistor-style amp. Each remembers its own six
             dials. Run two amps at once if one feels lonely: switch on a second amp, with its own cabinet, and Blend between the two</li>
           <li>Gate, wah, fuzz, pitch, compressor, overdrive, phaser, chorus, flanger, tremolo, EQ,
             delay and reverb. Drag a pedal by its name to move it in the chain. The delay can
@@ -103,10 +103,10 @@
             hosts that send MIDI to an effect</li>
           <li>A wah with a tall rocker: slide it from heel to toe by hand, or map an expression
             pedal to it in your DAW. In Auto the playing sweeps it, a harder pick opening it further</li>
-          <li>Fourteen built-in cabinets to play any amp through. Hear the cabinet through one of five
+          <li>Seventeen built-in cabinets to play any amp through. Hear the cabinet through one of five
             microphones, or play through your own cabinet impulse responses: drop WAV files in
             <code>Documents/Hojt Audio/Cabinets</code></li>
-          <li>Forty-one factory presets in banks, and your own: Save names a preset and keeps
+          <li>Forty-nine factory presets in banks, and your own: Save names a preset and keeps
             it in <code>Documents/Hojt Audio/Presets</code></li>
           <li>A tuner, a metronome for practice, and meters for the level going in and coming out</li>
           <li>As a program of its own, an Audio button picks the interface, the buffer and the
@@ -122,7 +122,7 @@
     </div>
 
     <details>
-      <summary>The twelve amps</summary>
+      <summary>The sixteen amps</summary>
       <div class="scroll">
       <table>
         <tr><th>Amp</th><th>Its character</th></tr>
@@ -138,6 +138,10 @@
         <tr><td>Edge</td><td>Dense, mid-heavy, hot-rodded high gain with a looser low end. The pick attack stays in the sound</td></tr>
         <tr><td>Wood</td><td>Makes an electric guitar sound like an acoustic one. In place of a speaker cabinet it has the body of a guitar, and nothing in it distorts, so two notes held together stay two notes. Keep Gain under 7.5 for strummed chords</td></tr>
         <tr><td>Snap</td><td>A clean amp with a snap: bright, tight and quick, for single coils and chords where every string should be heard. It stays clean all the way up the Gain dial and keeps the low end short, so nothing booms under a chord</td></tr>
+        <tr><td>Flat</td><td>The neutral amp, to put pedals in front of. Within 1.5 dB of flat from 80 Hz to 8 kHz with the dials at 5, no bright boost and no sag, and it stays clean at the level a guitar is recorded at, up to Gain 7.5. Pairs with the FULL RANGE cabinet</td></tr>
+        <tr><td>Velvet</td><td>A dark, warm, round clean for jazz and soul. A warm bump near 200 Hz, a top rolled off from about 4.5 kHz and a Bass dial that reaches further than any other amp's. It breaks up only at the top of the Gain dial, and then softly</td></tr>
+        <tr><td>Pocket</td><td>A small amp turned up. It breaks up from about Gain 3, and hard playing squashes a chord and lets it bloom. Loose lows, a hump around 900 Hz and no top above 5 kHz: fuzzy rather than high-gain at Gain 10</td></tr>
+        <tr><td>Solid</td><td>A transistor-style amp. Nothing sags and it clips hard: clean until the signal reaches it, then sudden. Bright and edgy, with a tight low end and the top held to about 5 kHz</td></tr>
       </table>
       </div>
     </details>
@@ -150,7 +154,7 @@
         <tr><td>Metronome: Metro, Tempo, Meter, Sound, Volume</td><td class="v">on / off, 40 to 300 bpm, 2/4 to 6/8, -60 to 0 dB</td><td>A click on top of the finished sound. Sync follows the DAW. Click out can send it to its own output</td></tr>
         <tr><td>Tuner</td><td class="v">on / off</td><td>Silent tuning, 48 Hz to 1420 Hz against A = 440 Hz</td></tr>
         <tr><td>Input</td><td class="v">-24 to +24 dB</td><td>Brings the guitar to the level the amps expect</td></tr>
-        <tr><td>Amp</td><td class="v">Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap</td><td>The amp and its cabinet</td></tr>
+        <tr><td>Amp</td><td class="v">Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap / Flat / Velvet / Pocket / Solid</td><td>The amp and its cabinet</td></tr>
         <tr><td>Amp 2, Amp 2 Model, its six dials</td><td class="v">on / off, 0.0 to 10.0</td><td>A second amp through its own cabinet. Off, the sound is the first amp alone, and the window shows only that amp. The Amps icon at the top switches it</td></tr>
         <tr><td>Amp Blend</td><td class="v">0.0 to 10.0</td><td>0 is the first amp alone, 10 the second alone</td></tr>
         <tr><td>Gain, Bass, Mid, Treble, Presence, Master</td><td class="v">0.0 to 10.0</td><td>The amp's six dials</td></tr>
