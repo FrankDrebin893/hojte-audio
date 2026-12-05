@@ -36,7 +36,7 @@ detail lives. Each detail is next to what it governs.
 - `xtask/` - The bundler (nih-plug's, run from this workspace's own root) and `check-art`;
   `bundler.toml` - bundle name per plugin package
 - `site/` - The public page (plain HTML and CSS, no build step), published by GitHub Pages: a landing page,
-  `dsp/`, `piano/` and `resources/`, one look in `site/hojt.css`. Where each lives and its addresses: `site-design/DESIGN.md`,
+  `dsp/`, `piano/` and `resources/`, one look in `site/hojt.css`. Where each lives and its addresses: `DESIGN.md`,
   "Where the pages live" (the look and voice are there too, not published). `site-sources/` - what a sound example plays; not published
 - `installer/` - The Windows installer (`hojt-dsp.iss`, Inno Setup, tested in the Windows job of `release.yml` before anything is
   published; `scripts/README.md`, Installer) and `installer/macos/`, the unsigned, untested macOS `HojtDSP-macos.pkg` (`scripts/test-macos-pkg.sh` tests its scripts on Linux)
@@ -90,7 +90,7 @@ rest of the style guide are in `crates/suite_common/src/ui/STYLE.md`; new shared
 it before bundling.
 
 Each surface has one source of truth for its look: the editors `STYLE.md`, the piano viz
-`piano/DESIGN.md`, the site `site-design/DESIGN.md`. A change to the look goes through `/design`
+`piano/DESIGN.md`, the site `DESIGN.md`. A change to the look goes through `/design`
 (`.claude/skills/design/SKILL.md`: explore three directions for a structural change, and Rasmus picks, never the agent;
 build against the pick, stopping at zero differences or four rounds; a fresh reviewer scores the renders against
 `.claude/skills/design/REVIEW.md`; polish last, as a narrow named command, never a loop).
