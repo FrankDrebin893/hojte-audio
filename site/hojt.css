@@ -19,16 +19,17 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --bench: #fff;
-  --panel: #f2f2f0;
-  --tape: #111;
-  --tape-text: #fff;
-  --silk: #111;
-  --silk-dim: #6b6b68;
-  --ink: #fff;
-  --line: #e2e2de;
+  --bench: #0c0b0a;
+  --panel: #161412;
+  --raised: #1e1b18;
+  --tape: #1c1917;
+  --tape-text: #f4eee4;
+  --silk: #f4eee4;
+  --silk-dim: #b8b0a2;
+  --ink: #0c0b0a;
+  --line: rgba(244, 238, 228, 0.12);
   --brand-orange: #e2581e;
   --paint-orange: #de561e;
   --paint-teal: #1d8282;
@@ -43,7 +44,7 @@
   --display: "Bebas Neue", "Arial Narrow", Impact, sans-serif;
   --model: "Bowlby One SC", "Arial Black", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --body: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -115,7 +116,7 @@ a {
   text-underline-offset: 3px;
 }
 a:hover {
-  color: #000;
+  color: #ffffff;
   text-decoration-color: currentColor;
 }
 :focus-visible {
@@ -139,8 +140,11 @@ h3 {
 /* The bar on top of every page: the logo goes home, then the two products */
 
 .site-bar {
+  position: relative;
+  z-index: 30;
   border-bottom: 1px solid var(--line);
-  background: var(--bench);
+  background: rgba(12, 11, 10, 0.92);
+  backdrop-filter: blur(8px);
 }
 .site-bar .wrap {
   display: flex;
@@ -150,16 +154,13 @@ h3 {
   flex-wrap: wrap;
 }
 .site-bar .home {
-  display: block;
+  display: inline-flex;
+  align-items: center;
   flex: none;
-  border-radius: 6px;
 }
 .site-bar .home img {
-  width: 76px;
+  width: 66px;
   height: auto;
-  padding: 3px;
-  border-radius: 4px;
-  background: #111;
 }
 .site-bar nav {
   display: flex;
@@ -234,6 +235,7 @@ h3 {
   font-weight: 400;
   font-size: var(--step-6);
   line-height: 1.15;
+  border-radius: 4px;
   transform: none;
 }
 
@@ -250,13 +252,13 @@ h3 {
   color: var(--silk);
 }
 
-/* Buttons: cream keys that sit on a ridge of their product's paint */
+/* Buttons: studio keys */
 
 .button {
   display: inline-block;
-  padding: 12px 22px 8px;
-  border-radius: var(--radius-m);
-  background: var(--silk);
+  padding: 12px 22px 9px;
+  border-radius: 6px;
+  background: var(--brand-orange);
   color: var(--ink);
   text-decoration: none;
   font-family: var(--display);
@@ -264,14 +266,15 @@ h3 {
   line-height: 1;
   letter-spacing: 0.06em;
   box-shadow: var(--shadow-key);
-  transition: background-color 0.15s;
+  transition: background-color 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 }
 .button:hover {
-  background: #333;
-  color: #fff;
+  background: #f06c35;
+  color: var(--ink);
+  transform: translateY(-2px);
 }
 .button:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .button small {
   display: block;
@@ -282,16 +285,17 @@ h3 {
 }
 /* The second choice beside a button: printed on the bench, not a key */
 .button.plain {
-  background: transparent;
+  background: var(--panel);
   color: var(--silk);
-  box-shadow: inset 0 0 0 1.5px var(--silk);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .button.plain:hover {
-  box-shadow: inset 0 0 0 1.5px var(--silk);
-  background: var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(244, 238, 228, 0.28);
+  background: var(--raised);
+  color: var(--silk);
 }
 .button.plain:active {
-  transform: none;
+  transform: scale(0.97);
 }
 
 /* The head of a product's page: its label, a headline and what it is, as large as the page
@@ -299,6 +303,11 @@ h3 {
 
 .top {
   padding-block: var(--space-2xl) var(--space-xl);
+  background: radial-gradient(
+    680px circle at 24% 18%,
+    color-mix(in srgb, var(--paint, var(--brand-orange)) 14%, transparent),
+    transparent 72%
+  );
 }
 .top h1.band {
   margin-bottom: var(--space-l);
@@ -324,7 +333,8 @@ h3 {
   position: relative;
   padding: 26px 0 30px;
   background: var(--panel);
-  border-top: 6px solid var(--paint);
+  border-top: 3px solid var(--paint);
+  border-bottom: 1px solid var(--line);
 }
 .shot {
   margin: 26px 0 0;
@@ -469,27 +479,27 @@ code {
    ridge, the one place the page asks for anything */
 
 .site-bar nav a.donate {
-  padding: 9px 16px 5px;
+  padding: 8px 14px 5px;
   border: 0;
   border-radius: 5px;
-  background: var(--silk);
+  background: var(--brand-orange);
   color: var(--ink);
-  box-shadow: 0 3px 0 var(--brand-orange);
+  box-shadow: none;
 }
 .site-bar nav a.donate:hover {
-  background: #333;
-  color: #fff;
+  background: #f06c35;
+  color: var(--ink);
 }
 .site-bar nav a.donate:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--brand-orange);
+  transform: scale(0.97);
 }
 .support {
   margin-top: var(--space-3xl);
-  padding-block: var(--space-xl);
-  background: #111;
-  --silk: #fff;
-  --silk-dim: #aaa;
+  padding: var(--space-xl) 20px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  --silk: #f4eee4;
+  --silk-dim: #b8b0a2;
   color: var(--silk);
 }
 .support .wrap {
@@ -513,12 +523,12 @@ code {
   color: var(--silk-dim);
 }
 .support .button {
-  background: #fff;
-  color: #111;
+  background: var(--brand-orange);
+  color: var(--ink);
 }
 .support .button:hover {
-  background: #ddd;
-  color: #111;
+  background: #f06c35;
+  color: var(--ink);
 }
 .support + .bottom {
   margin-top: 0;
@@ -528,10 +538,14 @@ code {
 
 .bottom {
   margin-top: var(--space-3xl);
-  padding-block: var(--space-xl) var(--space-3xl);
+  padding: var(--space-xl) 20px var(--space-3xl);
+  background: #070606;
   border-top: 1px solid var(--line);
   color: var(--silk-dim);
   font-size: var(--step--1);
+}
+.bottom a {
+  color: var(--silk);
 }
 .bottom p {
   max-width: 46em;
