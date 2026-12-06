@@ -577,6 +577,9 @@ impl Pedals<'_> {
         let top = face.center_top();
         signal_lamp(ui.painter(), top + GATE_LAMP, self.gate_open);
         silk_label(ui.painter(), top + GATE_LAMP + LAMP_CAPTION, "Open", LAMP_CAPTION_SIZE);
+        // The More side: Hum, Listen and Floor
+        let block = Block { slot: more::GATE_SLOT, kind: EffectKind::Gate };
+        self.more_layer(ui, Src::Own, block, face);
         face
     }
 

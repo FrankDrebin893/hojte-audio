@@ -32,6 +32,11 @@ pub struct AmpSettings {
     pub gate_thresh_db: f32,
     /// Time the gate takes to close, in milliseconds
     pub gate_release_ms: f32,
+    /// The gate's More side, 0.0 to 1.0, Off (Full) at 0.0: the hum notches, the detector's
+    /// high-pass and how far down the gate closes (`gate::hum_hz`, `listen_hz`, `floor_db`)
+    pub gate_hum: f32,
+    pub gate_listen: f32,
+    pub gate_floor: f32,
 
     /// The fuzz and the compressor pedals. They smooth their own settings
     pub fuzz: FuzzSettings,
@@ -108,6 +113,9 @@ impl Default for AmpSettings {
             gate_on: true,
             gate_thresh_db: -60.0,
             gate_release_ms: 100.0,
+            gate_hum: 0.0,
+            gate_listen: 0.0,
+            gate_floor: 0.0,
             fuzz: FuzzSettings::default(),
             comp: CompSettings::default(),
             pitch: PitchSettings::default(),

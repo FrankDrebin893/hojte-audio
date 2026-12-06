@@ -50,6 +50,9 @@ param fuzz_on
 param fuzz_tone
 param fuzz_voicing
 param gain
+param gate_floor
+param gate_hum
+param gate_listen
 param gate_on
 param gate_release
 param gate_thresh

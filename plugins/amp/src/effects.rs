@@ -318,11 +318,16 @@ macro_rules! effects {
 
 effects! {
     Gate {
-        id: "gate", knobs: 2, more: 0,
-        slot: |p, on, [k1, k2, ..], _, _| GateSettings {
+        id: "gate", knobs: 2, more: 3,
+        slot: |p, on, [k1, k2, ..], [m1, m2, m3], _| GateSettings {
             on,
             threshold_db: p.gate_thresh.preview_plain(k1),
             release_ms: p.gate_release.preview_plain(k2),
+            // The Gate's More side: Hum, Listen and Floor, Off (Full) at 0.0, so a slot from
+            // before plays the gate it was
+            hum: p.gate_hum.preview_plain(m1),
+            listen: p.gate_listen.preview_plain(m2),
+            floor: p.gate_floor.preview_plain(m3),
         },
         pedal: None, effect: Gate, settings: GateSettings,
         home: |_, _| GateSettings::default()
@@ -547,6 +552,8 @@ mod tests {
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,
+                // The Gate's Hum, Listen and Floor
+                EffectKind::Gate => 3,
                 _ => 0,
             };
             assert_eq!(more_of(kind), more, "{kind:?}");

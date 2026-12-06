@@ -559,6 +559,11 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             on,
             threshold_db: -80.0 + 60.0 * dial,
             release_ms: 20.0 + 480.0 * dial,
+            // The More side moves with the dial too: the notches, the detector's filter and
+            // the floor are all retuned while it plays
+            hum: dial,
+            listen: 1.0 - dial,
+            floor: dial,
         }),
         EffectKind::Drive => BlockSettings::Drive(DriveSettings {
             on,

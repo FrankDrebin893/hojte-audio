@@ -317,7 +317,7 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 72] {
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 75] {
     use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
@@ -389,6 +389,10 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 72] {
         ("eq_freq", Knob(&params.eq_freq)),
         ("eq_high", Knob(&params.eq_high)),
         // The EQ's cuts (#482): a file from before names neither, and loads with both Off
+        // The gate's More side: a file from before names none, and loads with all three Off
+        ("gate_hum", Knob(&params.gate_hum)),
+        ("gate_listen", Knob(&params.gate_listen)),
+        ("gate_floor", Knob(&params.gate_floor)),
         ("eq_low_cut", Knob(&params.eq_low_cut)),
         ("eq_high_cut", Knob(&params.eq_high_cut)),
         ("fuzz_voicing", FuzzVoicing(&params.fuzz_voicing)),
@@ -1039,6 +1043,34 @@ pub(crate) mod tests {
             assert_ne!(moved, now, "{line}");
             assert!(!moved.matches(&params), "{line}");
         }
+    }
+
+    /// A preset from before the gate's More side plays all three Off, and a new one keeps them
+    #[test]
+    fn test_a_preset_from_before_the_gate_more_side_plays_it_off_and_a_new_one_keeps_it() {
+        let params = GuitarAmpParams::default();
+        let old = UserPreset::parse(&params, SAVED);
+        for id in ["gate_hum", "gate_listen", "gate_floor"] {
+            assert_eq!(old.value(&params, id), 0.0, "{id}");
+        }
+        let text = "gate_hum = 0.286\ngate_listen = 0.4\ngate_floor = 0.5\n";
+        let set = UserPreset::parse(&params, &format!("{SAVED}{text}"));
+        assert_eq!(set.value(&params, "gate_hum"), 0.286);
+        assert_eq!(set.value(&params, "gate_floor"), 0.5);
+        let written = set.to_text(&params);
+        assert!(written.lines().any(|line| line == "gate_listen = 0.4"), "{written}");
+        assert_eq!(UserPreset::parse(&params, &written), set);
+    }
+
+    /// A Gate on a slot of its own keeps its three More values in a saved preset's line
+    #[test]
+    fn test_a_slot_gates_more_values_survive_a_saved_preset_line() {
+        use crate::slots::{EffectKind, SlotValues};
+        let gate = Block { slot: 12, kind: EffectKind::Gate };
+        let values = SlotValues { on: true, more: [0.3, 0.6, 0.9], ..SlotValues::DEFAULT };
+        let kept = tidy(gate, values);
+        assert_eq!(kept.more, [0.3, 0.6, 0.9]);
+        assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
     /// A preset from before the EQ's cuts (#482) plays both Off, and a new one keeps them

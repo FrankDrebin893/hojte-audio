@@ -7,6 +7,14 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
   rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
   the oversampler's fraction of a millisecond while it is on
+- The gate's More side (`gate.rs`: `GateSettings::hum`, `listen`, `floor`; the plate is drawn for the always-first gate under
+  `more::GATE_SLOT`, the 17th place among the views, and `own_knob` gives its three knobs): all Off at 0.0 and then the
+  gate is the gate it was, to the bit (`test_with_the_more_dials_at_zero_the_gate_is_as_it_was`). Hum is four f64 notches
+  (Q 20) at f, 2f, 3f, 4f on the signal, f from 45 to 65 Hz and snapped to 50 or 60 within 1.5 Hz (`hum_hz`); they come in
+  and go out by a 20 ms crossfade, glide when f moves, and are out of the signal while the gate is switched off. They do
+  not touch the detector: Listen (a Q 0.707 high-pass in front of the detector, `listen_hz`) is what lets hum under the
+  threshold not hold the gate open. Floor (`floor_db`) rests the gain at -60 to -6 dB instead of 0; `Gate::gain` reports it
+  from that floor to open so the lamp reads as before. The 100 Hz notch dips the open G (98 Hz) by about 4 dB
 - The pitch shifter (`pitch.rs`, the algorithm of the Pitch Shifter plugin in
   `suite_common::dsp::pitch`) stands on either side of the amp (behind the cabinet since #268, one
   instance a channel at the host's rate); in front it is on one channel at the amp's

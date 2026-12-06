@@ -7060,9 +7060,14 @@ fn line_of(kind: EffectKind, zone: Zone, home: bool) -> Layout {
 /// What each kind is told to make it clearly heard
 fn block_on(kind: EffectKind) -> BlockSettings {
     match kind {
-        EffectKind::Gate => {
-            BlockSettings::Gate(GateSettings { on: true, threshold_db: -20.0, release_ms: 50.0 })
-        }
+        EffectKind::Gate => BlockSettings::Gate(GateSettings {
+            on: true,
+            threshold_db: -20.0,
+            release_ms: 50.0,
+            hum: 0.0,
+            listen: 0.0,
+            floor: 0.0,
+        }),
         EffectKind::Drive => BlockSettings::Drive(DriveSettings {
             on: true,
             drive: 0.7,

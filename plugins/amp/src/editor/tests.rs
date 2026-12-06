@@ -4816,6 +4816,52 @@ fn test_the_eqs_more_view_looks_as_it_did_with_the_cuts_off() {
     harness.snapshot("more_eq_off");
 }
 
+// The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,
+// Listen, Floor) that turn the gate's own parameters, and the plate comes down again with the icon.
+// The window opens on the face, and a gate on a slot of its own keeps its own view
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_gate_that_is_always_first_has_a_more_side_with_hum_listen_and_floor() {
+    let params = GuitarAmpParams::default();
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    let gate = more::GATE_SLOT;
+    let top = pedal_top(&harness, gate).expect("the gate has the icon");
+    assert_eq!(view.borrow().views.of(gate), more::PedalView::Face);
+
+    click(&mut harness, top + more::MORE_ICON);
+    assert_eq!(view.borrow().views.of(gate), more::PedalView::More);
+    harness.run_ok();
+
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let places = more::knob_places(3);
+    assert_eq!(places.len(), 3);
+    for (place, param) in
+        places.iter().zip([&params.gate_hum, &params.gate_listen, &params.gate_floor])
+    {
+        drag(&mut harness, top + *place, top + *place + vec2(0.0, -30.0));
+        assert!(touched(param.as_ptr()), "{} did not turn", param.name());
+    }
+
+    click(&mut harness, top + more::MORE_ICON);
+    assert_eq!(view.borrow().views.of(gate), more::PedalView::Face);
+}
+
+// The gate's More view with the three dials as they start: Off, Off and Full
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_gates_more_view_looks_as_it_did_with_the_dials_off() {
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(more::GATE_SLOT);
+    harness.run_ok();
+    harness.snapshot("more_gate_off");
+}
+
 // The Fuzz's voicing end to end (#483), with the lists the plugin ships: a plate of three positions
 // that set the pedal's `fuzz_voicing` or the slot's More 1 to the same normalized values, and the
 // More view with Smooth lit

@@ -558,6 +558,18 @@ pub struct GuitarAmpParams {
     // sound: presets hold it
     #[id = "fuzz_voicing"]
     pub fuzz_voicing: EnumParam<FuzzVoicing>,
+
+    // The gate's More side: the hum notches, the detector's high-pass and how far down the gate
+    // closes. Off (Full) at 0.0. After every other parameter, so none moves. Part of a sound:
+    // presets hold them
+    #[id = "gate_hum"]
+    pub gate_hum: FloatParam,
+
+    #[id = "gate_listen"]
+    pub gate_listen: FloatParam,
+
+    #[id = "gate_floor"]
+    pub gate_floor: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -859,6 +871,13 @@ impl Default for GuitarAmpParams {
             eq_low_cut: cut_param("EQ Low Cut", defaults.eq.low_cut),
             eq_high_cut: cut_param("EQ High Cut", defaults.eq.high_cut),
             fuzz_voicing: EnumParam::new("Fuzz Voicing", defaults.fuzz.voicing),
+            gate_hum: hum_param("Gate Hum", defaults.gate_hum),
+            gate_listen: more_dial_param("Gate Listen", defaults.gate_listen, "Off", |dial| {
+                gate::listen_hz(dial).map(|hz| format!("{} Hz", hz.round()))
+            }),
+            gate_floor: more_dial_param("Gate Floor", defaults.gate_floor, "Full", |dial| {
+                gate::floor_db(dial).map(|db| format!("-{} dB", db.round()))
+            }),
         }
     }
 }
@@ -916,6 +935,9 @@ impl GuitarAmpParams {
             gate_on: self.gate_on.value(),
             gate_thresh_db: self.gate_thresh.value(),
             gate_release_ms: self.gate_release.value(),
+            gate_hum: self.gate_hum.value(),
+            gate_listen: self.gate_listen.value(),
+            gate_floor: self.gate_floor.value(),
             fuzz: FuzzSettings {
                 on: self.fuzz_on.value(),
                 fuzz: self.fuzz_fuzz.value(),
@@ -1058,6 +1080,44 @@ fn cut_param(name: &str, default: f32) -> FloatParam {
                 Some(0.0)
             } else {
                 text.parse::<f32>().ok().map(|dial| dial / 10.0)
+            }
+        }))
+}
+
+/// The gate's Hum: Off at 0.0, then the notch's fundamental in Hz, shown and typed as that
+/// (`gate::hum_hz`: it snaps to 50 and 60)
+fn hum_param(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+        .with_value_to_string(Arc::new(|dial| match gate::hum_hz(dial) {
+            Some(hz) => format!("{} Hz", hz.round()),
+            None => "Off".to_owned(),
+        }))
+        .with_string_to_value(Arc::new(|text| {
+            let text = text.trim();
+            if text.eq_ignore_ascii_case("off") {
+                return Some(0.0);
+            }
+            let number = text.trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace());
+            number.parse::<f32>().ok().map(gate::hum_dial)
+        }))
+}
+
+/// A 0.0 to 1.0 dial of a More side that reads as `off` at 0.0 and as `shown` after that;
+/// typed, it takes the number shown or `off`. Only the dial (0.0 to 10.0) is typed back
+fn more_dial_param(
+    name: &str,
+    default: f32,
+    off: &'static str,
+    shown: fn(f32) -> Option<String>,
+) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+        .with_value_to_string(Arc::new(move |dial| shown(dial).unwrap_or_else(|| off.to_owned())))
+        .with_string_to_value(Arc::new(move |text| {
+            let text = text.trim();
+            if text.eq_ignore_ascii_case(off) || text.eq_ignore_ascii_case("off") {
+                Some(0.0)
+            } else {
+                text.parse::<f32>().ok().map(|dial| (dial / 10.0).clamp(0.0, 1.0))
             }
         }))
 }
@@ -2372,7 +2432,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The fuzz's voicing (#483) is the very last of all, after the EQ's cuts (#482)
+        // The gate's More side is the very last of all, after the fuzz's voicing (#483)
+        assert_eq!(ids[ids.len() - 3..], ["gate_hum", "gate_listen", "gate_floor"]);
+        ids.truncate(ids.len() - 3);
+        // The fuzz's voicing (#483) comes after the EQ's cuts (#482)
         assert_eq!(ids[ids.len() - 1], "fuzz_voicing");
         ids.truncate(ids.len() - 1);
         // The EQ's cuts (#482) come after the drive's voicing (#481)
@@ -2581,6 +2644,38 @@ mod tests {
         ] {
             assert_eq!(range(dial), (0.0, 1.0));
         }
+    }
+
+    /// The gate's More dials: 0.0 to 1.0, default 0.0, read Off / Off / Full, and Hum is typed and
+    /// shown in Hz
+    #[test]
+    fn test_the_gate_more_dials_start_off_and_hum_reads_in_hz() {
+        let params = GuitarAmpParams::default();
+        for dial in [&params.gate_hum, &params.gate_listen, &params.gate_floor] {
+            assert_eq!((dial.preview_plain(0.0), dial.preview_plain(1.0)), (0.0, 1.0));
+            assert_eq!((dial.default_plain_value(), dial.value()), (0.0, 0.0));
+        }
+        assert_eq!(params.gate_hum.normalized_value_to_string(0.0, false), "Off");
+        assert_eq!(params.gate_listen.normalized_value_to_string(0.0, false), "Off");
+        assert_eq!(params.gate_floor.normalized_value_to_string(0.0, false), "Full");
+        assert_eq!(params.gate_listen.normalized_value_to_string(1.0, false), "1000 Hz");
+        assert_eq!(params.gate_floor.normalized_value_to_string(1.0, false), "-6 dB");
+        for mains in [50.0, 60.0] {
+            let dial = gate::hum_dial(mains);
+            assert_eq!(
+                params.gate_hum.normalized_value_to_string(dial, false),
+                format!("{mains} Hz")
+            );
+            let typed = params.gate_hum.string_to_normalized_value(&format!("{mains} Hz")).unwrap();
+            assert_eq!(gate::hum_hz(typed), Some(mains));
+            let bare = params.gate_hum.string_to_normalized_value(&format!("{mains}")).unwrap();
+            assert_eq!(gate::hum_hz(bare), Some(mains));
+        }
+        assert_eq!(params.gate_hum.string_to_normalized_value("off"), Some(0.0));
+        assert_eq!(params.gate_floor.string_to_normalized_value("Full"), Some(0.0));
+        // They reach the gate as the dials say
+        let settings = params.settings(None);
+        assert_eq!((settings.gate_hum, settings.gate_listen, settings.gate_floor), (0.0, 0.0, 0.0));
     }
 
     /// The EQ's cuts (#482): 0.0 to 1.0, default 0.0 (Off), shown Off and then 0.1 to 10.0

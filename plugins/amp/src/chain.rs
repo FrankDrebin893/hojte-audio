@@ -792,6 +792,7 @@ impl AmpChain {
 
         // The switches and the gate's settings are read here as well, not once per block,
         // so that they too take effect on the same sample whatever the block size
+        self.gate.set_more(settings.gate_hum, settings.gate_listen, settings.gate_floor);
         self.gate.set(
             settings.gate_on,
             settings.gate_thresh_db.clamp(GATE_THRESHOLD_DB[0], GATE_THRESHOLD_DB[1]),

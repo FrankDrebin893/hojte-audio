@@ -1,5 +1,5 @@
 use super::*;
-use crate::slots::MORE_KNOBS;
+use crate::slots::{MAX_SLOTS, MORE_KNOBS};
 use nih_plug_egui::egui::{CornerRadius, Painter, Stroke, StrokeKind};
 
 // The More side of a pedal (#480, the plate picked on the issue): a pedal whose kind has a More
@@ -62,6 +62,10 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         // The EQ's cuts (#482)
         (EffectKind::Eq, 0) => "Low cut",
         (EffectKind::Eq, 1) => "High cut",
+        // The Gate's (always first, or on a slot of its own)
+        (EffectKind::Gate, 0) => "Hum",
+        (EffectKind::Gate, 1) => "Listen",
+        (EffectKind::Gate, 2) => "Floor",
         _ => "More",
     }
 }
@@ -73,6 +77,9 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
     match (kind, index) {
         (EffectKind::Eq, 0) => Some(&params.eq_low_cut),
         (EffectKind::Eq, 1) => Some(&params.eq_high_cut),
+        (EffectKind::Gate, 0) => Some(&params.gate_hum),
+        (EffectKind::Gate, 1) => Some(&params.gate_listen),
+        (EffectKind::Gate, 2) => Some(&params.gate_floor),
         _ => None,
     }
 }
@@ -125,10 +132,14 @@ pub(crate) fn step_value(step: usize, count: usize) -> f32 {
     step as f32 / (count - 1) as f32
 }
 
+/// The place the gate that is always first has among the views, after the chain's slots: it is on
+/// no slot, but has a More side like a pedal's own
+pub(crate) const GATE_SLOT: u8 = MAX_SLOTS as u8;
+
 /// The views the window shows of its pedals, by slot: a bit for each slot that shows its More side.
 /// Held by the window for the session and never stored (`View::views`)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Views(u16);
+pub(crate) struct Views(u32);
 
 impl Views {
     pub(crate) fn of(self, slot: u8) -> PedalView {
@@ -146,7 +157,9 @@ impl Views {
     /// Only the slots in the chain keep a view: a pedal taken out, or another put on its slot,
     /// opens on its face
     pub(crate) fn kept_for(self, chain: &Chain) -> Views {
-        let held = chain.blocks().iter().fold(0_u16, |bits, block| bits | 1 << block.slot);
+        // The gate that is always first is never taken out: its view stays
+        let held =
+            chain.blocks().iter().fold(1_u32 << GATE_SLOT, |bits, block| bits | 1 << block.slot);
         Views(self.0 & held)
     }
 }
@@ -238,6 +251,12 @@ impl Pedals<'_> {
                 .knobs()
                 .map(|knob| knob.as_ptr())
                 .to_vec(),
+            // The gate that is always first stands on no slot: its More are its own parameters
+            Src::Own if block.slot == GATE_SLOT => vec![
+                self.params.gate_hum.as_ptr(),
+                self.params.gate_listen.as_ptr(),
+                self.params.gate_floor.as_ptr(),
+            ],
             Src::Own => self.params.more_params_of(block),
         };
         let count = (self.more.count)(block.kind).min(MORE_KNOBS).min(controls.len());
@@ -255,7 +274,8 @@ impl Pedals<'_> {
             // it, painted before it, answer nothing while it covers them
             ui.interact(plate, Id::new(("more-plate", slot)), Sense::click_and_drag());
             paint_plate(ui.painter(), plate, paint);
-            let knobs = self.params.more_of_slot(slot as usize).knobs();
+            // Only a slot has More values of its own to turn (the gate's are `own_knob`s)
+            let knobs = self.params.more_of_slot((slot as usize).min(MAX_SLOTS - 1)).knobs();
             for (index, offset) in knob_places(count).into_iter().enumerate() {
                 let caption = (self.more.caption)(block.kind, index);
                 let steps = (self.more.steps)(block.kind, index);
