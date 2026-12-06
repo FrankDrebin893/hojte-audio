@@ -4,7 +4,15 @@ nul
 .claude/settings.local.json
 .claude/worktrees/
 /dist
-/.impeccable/
+# Impeccable transient/local state (keep config.json, surfaces/, and live/config.json tracked)
+/.impeccable/config.local.json
+/.impeccable/live/sessions/
+/.impeccable/live/inject-journal.json
+/.impeccable/live/roots.json
+/.impeccable/review/
+/.impeccable/build/
+/.impeccable/mocks/
+/.impeccable/dedup*
 # What an editor's snapshot test leaves beside its reference when the picture changed
 *.new.png
 *.diff.png

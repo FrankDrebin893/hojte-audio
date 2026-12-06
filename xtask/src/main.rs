@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 // The pictures each plugin is drawn with, as in `suite_common::ui::artwork` and the editors.
 // `check-art` looks for these in the bundles: a plugin built from other sources than these
-// (another checkout, an old build left in the target folder) does not carry them
+// (another checkout, an old build left in the target folder) does not carry them; a picture
+// that no code names is held by the test `test_every_picture_is_used` in `suite_common`, not here
 const ART: [(&str, &[&str]); 6] = [
     ("pitch_shifter", &["pitch_shifter.png"]),
     ("drums", &["drums.png"]),

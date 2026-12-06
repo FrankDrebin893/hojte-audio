@@ -1,6 +1,7 @@
 ^site/
 ^site-sources/
 ^site-design/
+^\.impeccable/
 ^\.claude/
 ^\.github/ISSUE_TEMPLATE/
 ^LICENSE$

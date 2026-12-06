@@ -36,7 +36,7 @@ detail lives. Each detail is next to what it governs.
 - `xtask/` - The bundler (nih-plug's, run from this workspace's own root) and `check-art`;
   `bundler.toml` - bundle name per plugin package
 - `site/` - The public page (plain HTML and CSS, no build step), published by GitHub Pages: a landing page,
-  `dsp/`, `piano/` and `resources/`, one look in `site/hojt.css`. Where each lives and its addresses: `site-design/DESIGN.md`,
+  `dsp/`, `piano/` and `resources/`, one look in `site/hojt.css`. Where each lives and its addresses: `DESIGN.md`,
   "Where the pages live" (the look and voice are there too, not published). `site-sources/` - what a sound example plays; not published
 - `installer/` - The Windows installer (`hojt-dsp.iss`, Inno Setup, tested in the Windows job of `release.yml` before anything is
   published; `scripts/README.md`, Installer) and `installer/macos/`, the unsigned, untested macOS `HojtDSP-macos.pkg` (`scripts/test-macos-pkg.sh` tests its scripts on Linux)
@@ -90,7 +90,7 @@ rest of the style guide are in `crates/suite_common/src/ui/STYLE.md`; new shared
 it before bundling.
 
 Each surface has one source of truth for its look: the editors `STYLE.md`, the piano viz
-`piano/DESIGN.md`, the site `site-design/DESIGN.md`. A change to the look goes through `/design`
+`piano/DESIGN.md`, the site `DESIGN.md`. A change to the look goes through `/design`
 (`.claude/skills/design/SKILL.md`: explore three directions for a structural change, and Rasmus picks, never the agent;
 build against the pick, stopping at zero differences or four rounds; a fresh reviewer scores the renders against
 `.claude/skills/design/REVIEW.md`; polish last, as a narrow named command, never a loop).
@@ -147,7 +147,10 @@ would have to guess gets questions and `needs:reporter`, and no spec until the r
 - Give nobody triage, write or maintain access to the repository without rethinking this
 - No feature work without an approved issue; a one-line fix is exempt
 - Pull requests, and the specs and comments the agent posts on GitHub, never name a person: say
-  "somebody" or "needs to be manually reviewed". Names are for chat
+  "somebody" or "needs to be manually reviewed". Names are for chat. The one exception is the
+  attribution header the project requires at the top of a pull request's description (the
+  `claude-projects-attribution` comment and the "Requested by" line): keep it, and name nobody
+  anywhere else in the pull request, nor in issues, comments or labels
 - The agent turns on auto-merge (and Auto-fix if supported by the agent platform) on every pull request
   it opens. A merge still needs CI to pass
 - `/next` on its own works through the whole list: the session that runs it only picks, reviews
@@ -156,9 +159,10 @@ would have to guess gets questions and `needs:reporter`, and no spec until the r
   Specwriter likewise writes each spec in a sub-session of its own
 - After the builder opens a pull request, `/next` starts two more fresh sessions, neither the
   builder's: an independent reviewer, given only the spec and the diff, who scores it (fits the
-  spec, ids untouched, tests that prove the change, stays in scope), and a `/retrospective` on the
-  builder's session. The reviewer's findings are fixed by the builder and a new reviewer looks
-  again; auto-merge goes on only after `Verdict: accept`. No review service or bot is used. The
+  spec, ids untouched, tests that prove the change, stays in scope). The reviewer's findings are fixed
+  by the builder and a new reviewer looks again; auto-merge goes on only after `Verdict: accept`. After
+  that verdict a `/retrospective` runs on the builder's session, which can then read the review;
+  a change only to the page, markdown or `.claude/` gets none. No review service or bot is used. The
   rubric and the brief are in `.claude/skills/next/SKILL.md`, "The reviewer"
 - `main` is protected: a pull request merges only when `Test` on all three systems and
   `Format and clippy` pass, for admins too, and nothing is pushed to it directly. A check

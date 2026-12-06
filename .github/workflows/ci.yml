@@ -141,6 +141,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-notes.sh
 
+      # The browser check's skip path (no Node package: skipped; CI set: fails)
+      - name: Test the site browser check
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-check-site-tools.sh
+
       # The quiet mode of scripts/check.sh under an agent (one line a step, the tail of a failure), with stub steps
       - name: Test the quiet check
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
@@ -218,6 +223,13 @@ jobs:
 
       - name: Chord progressions theory
         run: node scripts/check-progressions.js
+
+      # The page's tools in the runner's Google Chrome (no browser download); runs for every change, code or not.
+      # 1.63.0 is the version whose API the script was written and tested with
+      - name: Site tools in a browser
+        run: |
+          npm i -g playwright-core@1.63.0
+          NODE_PATH="$(npm root -g)" node scripts/check-site-tools.js
 
       - name: Format
         if: needs.changes.outputs.code == 'true'

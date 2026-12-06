@@ -127,9 +127,14 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      again with his answer
    - **It opened a pull request**: go to step 5
 5. **Review and retrospective, each in a session of its own.** When the builder reports a pull
-   request, start two more fresh sub-sessions (the way step 3 starts one), neither of them the
-   builder's session. They may run side by side; the builder stays available for fixes. Do "Space first" (step 3)
-   before each of them that will build or run tests, and count it against the cold-build cap.
+   request, start the reviewer as a fresh sub-session (the way step 3 starts one), not the
+   builder's session; the builder stays available for fixes. Do "Space first" (step 3)
+   before each session that will build or run tests, and count it against the cold-build cap.
+   The retrospective starts only after the reviewer's last verdict is `accept`, so it can read the
+   review (its findings and the revisions they caused), which a retro started beside the reviewer
+   never could. Skip it, with the line `Retrospective: skipped, light change`, when the diff touches only
+   the light paths of `scripts/check.sh` (`site/`, `site-sources/`, `site-design/`, markdown, `.claude/`,
+   licences, issue forms) and the reviewer's first verdict was `accept`.
    - **The reviewer** is the independent code review (a session, never a GitHub review request on the
      pull request: its author cannot be one): see "The reviewer" below. It gets only the
      issue and the pull request, and writes its scores and findings as a comment on the pull
@@ -143,7 +148,7 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    (`gh issue view <n> --json title,body,comments`), the change (`gh pr diff <pr>`) and the pull
    request's state (`gh pr view <pr>`; CI from the app's report, never a polling loop), and that:
    the pull request says `Closes #<n>` (or `Part of #<n>` for a milestone, see "The builder", 5),
-   names no person, every line of the spec's Proof and Done when is met in the description or listed under its
+   names no person (its first two lines, the attribution header the project requires, are the one place a name may stand), every line of the spec's Proof and Done when is met in the description or listed under its
    "Departures" (an unmet line with no entry there is a finding), the reviewer's last verdict is `accept`, the retrospective line is there, and
    the issue is `state:review` (a milestone leaves the state as it is). Put the reviewer's last
    verdict with its four scores, and the retrospective line, in the pull request's description.
