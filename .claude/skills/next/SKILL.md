@@ -304,6 +304,10 @@ What every sub-session is asked to do, for issue `<n>`:
   being the pin of `ci.yml`, read with `grep -o 'rust-toolchain@[0-9][0-9.]*' .github/workflows/ci.yml | head -1 | cut -d@ -f2`;
   never write the number into a skill
 - `cargo test` takes one filter before `--`; several go after it (`cargo test -p amp --lib -- a b c`)
+- A change that adds an amp or changes an amp's or a cabinet's constants (`amp/model.rs`): read `plugins/amp/notes/files.md`, "Adding an
+  amp", before the first edit. After the constants are written and before any `*_report` is run, run the guard command
+  that checklist ends with (in the background through `scripts/run-report.sh`, waited with `scripts/wait-check.sh`, never `sleep`),
+  and fix a constant a guard refuses before measuring: a report measured on a constant a guard later forces to change is thrown away
 - A part of the change left for a later pull request is pushed as a branch (or a draft pull request) and named
   in the Progress comment, never parked as a patch file outside the repository: a session that ends takes
   such a file with it

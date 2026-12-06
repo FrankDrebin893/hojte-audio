@@ -103,5 +103,6 @@ finding where something lives.
 | `editor.rs` and `editor/` (the plates), `board.rs`, `bank.rs`, `looks.rs`, `ui/art.rs` of `suite_common`, anything drawn | `notes/look.md`, and `DESIGN.md` for why |
 | A `*_report` or `render_*` test, a DSP change that is measured before and after | `notes/reports.md` |
 | Where a file lives, what a module is for | `notes/files.md` |
+| Adding an amp (a new `Amp` variant) or changing an amp's or cabinet's constants: the guard tests and the command to run before any report | `notes/files.md`, "Adding an amp" |
 
 `DESIGN.md` next to this file holds the reasons behind the amp's design.
