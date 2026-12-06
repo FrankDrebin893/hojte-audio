@@ -69,6 +69,49 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   from the same pedal as a slot's block is in its `Effect` impl, kept as it was and never tidied (`set_up_home`,
   `put_away`, `rest`, `rest_with_amp`, `tell_home`). `chain.rs`, `layout.rs` and `extras.rs` name no pedal type
   and nothing there is a `dyn` or a `Box` (`tests/rules.rs`)
+- **Adding an amp** (issue 572; the retro of the Flat and Velvet pull request: its first full `cargo test -p amp --lib` failed
+  13 tests that nothing listed; a scratch amp added to `main` and the full run made the list complete). A new amp is a variant at the
+  end of `Amp` and one `AmpModel` of constants, and the compiler asks for no more: everything else below is found by a test, so
+  do it in this order, and run the guard command at the end of the list before any `*_report`, because a guard may force a constant
+  to change and a report measured on the old one is thrown away:
+  1. `amp/model.rs`: the variant (`#[id]` and `#[name]`, at the end), `Amp::ALL` (its length), `Amp::model`, the `AmpModel` static, its
+     `CabModel` (and `SPEAKERS` if it plays a built-in cabinet of its own: `notes/cabinets.md`), and the list in `test_amp_ids_are_frozen`
+     (the `ids` test of `Amp`; `ids.txt` is for parameters and takes `UPDATE_IDS=1 cargo test -p amp ids`)
+  2. Guards that refuse a value of the constants. The scratch amp passed these, the retro's amp did not, so they are named from the
+     retro and checked to exist, not from the scratch run: `test_sag_lowers_sustained_peaks_and_recovers` (`amp/poweramp.rs`: an amp with
+     `sag` 0 is named in its `matches!`, every other amp must sag), `test_gain_dial_adds_distortion` and `test_level_is_consistent_across_the_gain_dial` (`chain/tests.rs`:
+     `level_db` and `makeup_db` keep the level the same across the dial, and the scratch amp's level was out at the defaults),
+     `test_snap_keeps_the_attack_better_than_every_other_amp` (`chain/tests.rs`: every amp but those named in its `matches!` has a lower crest than Snap),
+     `test_ir_has_the_shape_of_a_guitar_speaker` (`cab.rs`: the `CabModel`), and the click tests of switching into the amp:
+     `test_switching_amps_does_not_click`, `test_switching_amps_with_the_pedals_on_does_not_click` and
+     `test_switching_back_and_forth_quickly_does_not_click` (`chain/tests.rs`). Each amp family also has a test file of its own
+     (`chain/tests/flat_and_velvet.rs`, `chain/tests/pocket_and_solid.rs`, `acoustic.rs`): the new amp's own claims go in one
+  3. `looks.rs`: its `Look` in `LOOKS` and its cabinet in `OWN_CABS` (both arrays have a length written in them; `Amp::ALL`'s length is
+     compared to them by `test_every_amp_has_its_own_look` and `test_every_amp_has_a_cabinet_of_its_own`), with `test_the_cab_looks_as_what_plays`
+     and `test_the_print_on_every_panel_reads`; `notes/look.md` says what a look needs. Until it has one, any editor test that draws a
+     head panics on the index, so `test_a_miniature_head_has_the_look_of_its_amp`, `test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row`,
+     `test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel` and
+     `test_the_nameplate_and_its_button_sit_on_the_grille_clear_of_the_handle` (`editor/tests.rs`) fail, and each reads the new head
+  4. The amp drawer (`editor/drawer.rs`, `show_amps`): a card place for the amp, the click test
+     `test_a_click_on_each_card_picks_that_amp_for_that_lane_and_leaves_the_other_alone` and three snapshots,
+     `test_the_amp_drawer_looks_as_it_did`, `test_the_amp_drawer_for_the_second_lane_looks_as_it_did` and
+     `test_the_amp_drawer_at_the_default_window_looks_as_it_did` (`editor/tests.rs`; `amp_drawer.png`, `amp_drawer_second.png`,
+     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `UPDATE_SNAPSHOTS=1 cargo test -p amp --lib`
+     once, then look at the changed images and run `python3 -I scripts/snapshot-diff.py amp`. The editor's `match` on an amp's
+     id (`editor.rs`, where the drawer's card sets the amp) takes the id too
+  5. Two factory presets in `presets.rs`: `test_every_amp_has_presets` wants at least two, and
+     `test_presets_are_about_as_loud_as_each_other` settles their `Master` values (the retro's amp took about eight runs here: measure
+     with `preset_report` and set the Master once, not by trial)
+  6. The bench cases, `bench/cases/<amp>_head.json` and `<amp>_cab.json` (two gains each, copied from an amp of the same kind,
+     `cab_off` on the head's), and the report that holds the amp (`notes/reports.md`: one `*_report` per family, listing its amps)
+  7. The pages and the count: `plugins/amp/CLAUDE.md` (the sentence that counts the amps), `plugins/README.md`, `README.md`,
+     `CHANGELOG.md`
+  8. The guard command, run before any report, in the background and waited with `scripts/wait-check.sh`
+     (`scripts/run-report.sh <log> <this command>`): `cargo +<pin> test -p amp --lib -- amp:: cab:: presets:: looks::
+     test_gain_dial_adds_distortion test_level_is_consistent test_snap_keeps test_switching_ amp_drawer a_click_on_each_card
+     a_miniature_head head_panel_holds line_under_the_dials nameplate_and_its_button` (`<pin>` is read from `ci.yml` as `/next`
+     says, never written down). It does not run the whole suite (947 tests, about 330 s); it runs 154 of them in about 85 s, and passes on `main`. Every snapshot test in it
+     fails until the images are regenerated (step 4), and that is not a guard. The full `scripts/check.sh` still runs once at the end
 - `src/settings.rs` - `AmpSettings`, what the plugin tells the chain once per block (it was in `chain.rs`)
 - `src/extras.rs` - The effects that play from a slot's parameters (#268): `Unit` (one effect of the table,
   made for either side as the pedals are, with where it stands) and `Pool` (`MAX_PER_KIND` units of each of the 13 kinds, made with the chain by

@@ -127,9 +127,14 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      again with his answer
    - **It opened a pull request**: go to step 5
 5. **Review and retrospective, each in a session of its own.** When the builder reports a pull
-   request, start two more fresh sub-sessions (the way step 3 starts one), neither of them the
-   builder's session. They may run side by side; the builder stays available for fixes. Do "Space first" (step 3)
-   before each of them that will build or run tests, and count it against the cold-build cap.
+   request, start the reviewer as a fresh sub-session (the way step 3 starts one), not the
+   builder's session; the builder stays available for fixes. Do "Space first" (step 3)
+   before each session that will build or run tests, and count it against the cold-build cap.
+   The retrospective starts only after the reviewer's last verdict is `accept`, so it can read the
+   review (its findings and the revisions they caused), which a retro started beside the reviewer
+   never could. Skip it, with the line `Retrospective: skipped, light change`, when the diff touches only
+   the light paths of `scripts/check.sh` (`site/`, `site-sources/`, `site-design/`, markdown, `.claude/`,
+   licences, issue forms) and the reviewer's first verdict was `accept`.
    - **The reviewer** is the independent code review (a session, never a GitHub review request on the
      pull request: its author cannot be one): see "The reviewer" below. It gets only the
      issue and the pull request, and writes its scores and findings as a comment on the pull
@@ -143,7 +148,7 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    (`gh issue view <n> --json title,body,comments`), the change (`gh pr diff <pr>`) and the pull
    request's state (`gh pr view <pr>`; CI from the app's report, never a polling loop), and that:
    the pull request says `Closes #<n>` (or `Part of #<n>` for a milestone, see "The builder", 5),
-   names no person, every line of the spec's Proof and Done when is met in the description or listed under its
+   names no person (its first two lines, the attribution header the project requires, are the one place a name may stand), every line of the spec's Proof and Done when is met in the description or listed under its
    "Departures" (an unmet line with no entry there is a finding), the reviewer's last verdict is `accept`, the retrospective line is there, and
    the issue is `state:review` (a milestone leaves the state as it is). Put the reviewer's last
    verdict with its four scores, and the retrospective line, in the pull request's description.
@@ -299,6 +304,10 @@ What every sub-session is asked to do, for issue `<n>`:
   being the pin of `ci.yml`, read with `grep -o 'rust-toolchain@[0-9][0-9.]*' .github/workflows/ci.yml | head -1 | cut -d@ -f2`;
   never write the number into a skill
 - `cargo test` takes one filter before `--`; several go after it (`cargo test -p amp --lib -- a b c`)
+- A change that adds an amp or changes an amp's or a cabinet's constants (`amp/model.rs`): read `plugins/amp/notes/files.md`, "Adding an
+  amp", before the first edit. After the constants are written and before any `*_report` is run, run the guard command
+  that checklist ends with (in the background through `scripts/run-report.sh`, waited with `scripts/wait-check.sh`, never `sleep`),
+  and fix a constant a guard refuses before measuring: a report measured on a constant a guard later forces to change is thrown away
 - A part of the change left for a later pull request is pushed as a branch (or a draft pull request) and named
   in the Progress comment, never parked as a patch file outside the repository: a session that ends takes
   such a file with it

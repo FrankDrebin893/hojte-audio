@@ -280,9 +280,90 @@ pub fn paint_sprite_region_shifted(
     blit(&clipped, &texture, dest);
 }
 
+/// Normalized visible opaque bounds `[min_x, min_y, max_x, max_y]` (`alpha > 80`) of a sprite.
+/// Cached once per embedded PNG slice so sprites with transparent padding sit flush on shelves.
+pub fn sprite_opaque_bounds(png_bytes: &'static [u8]) -> [f32; 4] {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    type OpaqueBoundsCache = Mutex<HashMap<(usize, usize), [f32; 4]>>;
+    static CACHE: OnceLock<OpaqueBoundsCache> = OnceLock::new();
+    let map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (png_bytes.as_ptr() as usize, png_bytes.len());
+    if let Some(&cached_bounds) = map.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return cached_bounds;
+    }
+
+    let bounds = decode(png_bytes)
+        .and_then(|pic| {
+            let (w, h) = (pic.width, pic.height);
+            let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
+            for y in 0..h {
+                for x in 0..w {
+                    if pic.rgba[(y * w + x) * 4 + 3] > 80 {
+                        min_x = min_x.min(x);
+                        min_y = min_y.min(y);
+                        max_x = max_x.max(x);
+                        max_y = max_y.max(y);
+                    }
+                }
+            }
+            (min_x <= max_x && min_y <= max_y).then(|| {
+                [
+                    (min_x as f32 / w as f32).clamp(0.0, 1.0),
+                    (min_y as f32 / h as f32).clamp(0.0, 1.0),
+                    ((max_x + 1) as f32 / w as f32).clamp(0.0, 1.0),
+                    ((max_y + 1) as f32 / h as f32).clamp(0.0, 1.0),
+                ]
+            })
+        })
+        .unwrap_or([0.0, 0.0, 1.0, 1.0]);
+
+    map.lock().unwrap_or_else(|e| e.into_inner()).insert(key, bounds);
+    bounds
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every `.png` under `dir`, as a path relative to `assets/art/` with `/` separators.
+    fn pictures_in(dir: &std::path::Path, prefix: &str, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).expect("assets/art is readable") {
+            let entry = entry.expect("a directory entry");
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() {
+                pictures_in(&entry.path(), &format!("{prefix}{name}/"), found);
+            } else if name.ends_with(".png") {
+                found.push(format!("{prefix}{name}"));
+            }
+        }
+    }
+
+    #[test]
+    fn test_every_picture_is_used() {
+        // The code above this module only: the test's own strings do not count as a use
+        let source = include_str!("artwork.rs");
+        let source = source.split("#[cfg(test)]").next().expect("the source");
+        let art = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/art");
+        let mut files = Vec::new();
+        pictures_in(&art, "", &mut files);
+        let unused: Vec<&String> =
+            files.iter().filter(|file| !source.contains(&format!("assets/art/{file}\""))).collect();
+        assert!(
+            unused.is_empty(),
+            "pictures in assets/art that artwork.rs does not name: {unused:?}"
+        );
+        let named = source.split("assets/art/").skip(1).filter_map(|rest| {
+            let end = rest.find(".png")? + ".png".len();
+            Some(&rest[..end]).filter(|name| !name.contains(['"', ' ', '\n']))
+        });
+        let missing: Vec<&str> = named.filter(|name| !files.iter().any(|f| f == name)).collect();
+        assert!(
+            missing.is_empty(),
+            "pictures artwork.rs names that are not in assets/art: {missing:?}"
+        );
+    }
 
     #[test]
     fn test_art_decodes_and_is_mostly_clear_in_the_middle() {
@@ -308,6 +389,14 @@ mod tests {
     fn test_a_picture_that_does_not_decode_leaves_the_face_bare() {
         let image = fit_image(b"not a png", 20, 10, 4.0);
         assert!(image.pixels.iter().all(|pixel| *pixel == Color32::TRANSPARENT));
+    }
+
+    #[test]
+    fn test_sprite_opaque_bounds_detects_transparent_padding() {
+        let glow = sprite_opaque_bounds(CAB_GLOW);
+        let thunder = sprite_opaque_bounds(CAB_THUNDER);
+        assert!(glow[3] < 0.92, "expected CAB_GLOW bottom padding, got {glow:?}");
+        assert!(thunder[3] > 0.98, "expected CAB_THUNDER flush bottom, got {thunder:?}");
     }
 
     /// Writes the lit box with its art as raw RGB (width, height, pixels) to `ART_PREVIEW`

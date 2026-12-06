@@ -257,6 +257,36 @@ pub fn bare_param_knob<P: Param>(
     response.on_hover_text(format!("{}: {value}", param.name()))
 }
 
+/// Compact console variant of [`bare_param_knob`] with shorter, finer scale ticks (`radius + 9`
+/// major, `radius + 7` minor) so captions above and value pills below keep crisp breathing room.
+pub fn bare_param_knob_compact<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    center: Pos2,
+    radius: f32,
+    print: Color32,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    let painter = ui.painter();
+    for tick in 0..=10 {
+        let angle = KNOB_START_ANGLE + KNOB_SWEEP * tick as f32 / 10.0;
+        let major = tick % 5 == 0;
+        let (reach, width, color) = if major {
+            (radius + 9.0, 1.8_f32, print)
+        } else {
+            (radius + 7.0, 1.1_f32, print.gamma_multiply(0.7))
+        };
+        painter.line_segment(
+            [polar(center, radius + 4.0, angle), polar(center, reach, angle)],
+            Stroke::new(width, color),
+        );
+    }
+    knob_cap_and_pointer(painter, center, radius, normalized, KnobCap::Fluted);
+    let value = param.normalized_value_to_string(normalized, true);
+    response.on_hover_text(format!("{}: {value}", param.name()))
+}
+
 /// What a knob of `radius` on `center` does to `param` when it is dragged or double-clicked.
 /// Returns its response and where the parameter stands now
 fn turn_param<P: Param>(

@@ -151,6 +151,8 @@ check_toolchain() {
         note "skipped: could not read the pinned or the latest Rust version"
         return 0
     fi
+    # A pin of a minor release ("1.100") follows its patches, so it is compared with the stable minor
+    [[ "$pinned" == *.*.* ]] || latest="${latest%.*}"
     # 1.93.0 is behind 1.100.0; compare as versions, not text
     if [[ "$pinned" != "$latest" && "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -1)" == "$latest" ]]; then
         file "Weekly: ci.yml pins Rust $pinned, stable is $latest" \

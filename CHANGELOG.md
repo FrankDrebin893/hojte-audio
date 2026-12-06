@@ -5,6 +5,8 @@ GitHub release.
 
 ## Unreleased
 
+## 0.7.0
+
 ### Resources
 
 - Chord Progressions, a third tool on the Resources shelf: pick a key and a mode (Major, Minor, Dorian or Mixolydian), tap
@@ -30,6 +32,10 @@ GitHub release.
   Floor stops the gate closing all the way: Full by default, then -60 dB up to -6 dB. They work on a second Gate block too, and
   are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). The 100 Hz notch dips an
   open G string (98 Hz) by about 4 dB; the other open strings are untouched.
+- A new look for the amp's window: the amp, its pedals and the mixer sit on a slate-grey rack, the mixer is split into two pods
+  and the strip along the top is trimmed to match. Every control is where it was
+- The glow inside each amp head is smooth and sits where it should: the pilot lamp's halo is on the lamp on the control panel
+  and not inside the grille, and the tube glow follows the sound without hard rings
 - Four more amps, sixteen in all, at the end of the amps' drawer (each head and its own cabinet have a picture like the
   other twelve: Flat a light grey steel case with a slotted silver grille and a green lamp, Velvet deep teal with a dark
   chocolate cloth, a brass nameplate and a rosewood panel, Pocket sage green with ivory corners and an oatmeal cloth,

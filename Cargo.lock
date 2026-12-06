@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "amp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cpal",
  "embed-resource",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "bass"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "hound",
@@ -368,7 +368,7 @@ dependencies = [
 
 [[package]]
 name = "bells"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "hound",
@@ -1031,7 +1031,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "drums"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "hound",
@@ -2782,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "pad"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "hound",
@@ -2875,7 +2875,7 @@ checksum = "8b870d8c151b6f2fb93e84a13146138f05d02ed11c7e7c54f8826aaaf7c9f184"
 
 [[package]]
 name = "pitch_shifter"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "embed-resource",
  "nih_plug",
@@ -3552,7 +3552,7 @@ dependencies = [
 
 [[package]]
 name = "suite_common"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "egui-baseview",
  "egui_kittest",

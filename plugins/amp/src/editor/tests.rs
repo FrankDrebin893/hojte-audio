@@ -2129,7 +2129,7 @@ fn test_the_cabinets_are_210_wide_and_the_stack_is_790() {
         assert!(LANE_HEIGHT > PEDAL_HEIGHT);
     }
     assert_eq!(LANE_CAB_WIDTH, 294.0);
-    assert_eq!(MIX_BAR_WIDTH, 1180.0);
+    assert_eq!(MIX_BAR_WIDTH, 1340.0);
     assert_eq!(WINDOW_WIDTH, 2760);
 }
 
@@ -2159,25 +2159,28 @@ fn test_each_cabinet_nameplate_lies_on_its_cabinet_clear_of_the_head_the_plate_a
 #[test]
 fn test_the_plate_holds_the_fader_and_what_the_cabinets_share_in_order() {
     const {
-        assert!(MIX_BAR_WIDTH >= 1180.0);
+        assert!(MIX_BAR_WIDTH >= 1340.0);
     }
     const {
-        assert!(MIX_BAR_HEIGHT >= 120.0);
+        assert!(MIX_BAR_HEIGHT >= 142.0);
     }
-    // Horizontal Mix Bar sections in Dual mode:
-    // Amps (28..148) | Blend (200..522) | Mic+Res (556..762) | MicType (790..936) | Cabs+Out (994..1132)
+    // Split-Island Modular Pod Console in Dual mode (1340 x 142):
+    // Pods: [154, 344, 240, 226, 272] with 20pt outer margin & 16pt gaps
     in_a_row(&[
-        ("amps", 28.0, 148.0),
-        ("blend", 200.0, 522.0),
-        ("mic+res", 556.0, 762.0),
-        ("mic_type", 790.0, 936.0),
-        ("cabs+out", 994.0, MIX_BAR_WIDTH - 20.0),
+        ("amps", 20.0, 174.0),
+        ("blend", 190.0, 534.0),
+        ("mic+res", 550.0, 790.0),
+        ("mic_type", 806.0, 1032.0),
+        ("cabs+out", 1048.0, MIX_BAR_WIDTH - 20.0),
     ]);
-    // Vertical clearance for Mic/Res knobs at cy - 12.0 inside MIX_BAR_HEIGHT = 124.0
+    // Vertical clearance for compact Mic/Res knobs (reach = 24pt) inside 126pt pod
     let cy = MIX_BAR_HEIGHT / 2.0;
-    let knob_y = cy - 12.0;
-    assert!(knob_y - 15.0 - TICKS >= 8.0);
-    assert!(knob_y + 15.0 + 36.0 <= MIX_BAR_HEIGHT - 8.0);
+    let header_bot = cy - 32.5;
+    let knob_top = cy - 24.0;
+    let knob_bot = cy + 17.0;
+    let pill_top = cy + 26.5;
+    assert!(header_bot + 6.0 <= knob_top);
+    assert!(knob_bot + 6.0 <= pill_top);
 }
 
 #[test]
@@ -3068,8 +3071,15 @@ fn head_places(params: &GuitarAmpParams) -> [Rect; 2] {
     let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
     let start_x = center_x - total_w / 2.0;
     [0, 1].map(|lane| {
+        let amp = if lane == 1 { params.amp2.value() } else { params.amp.value() };
+        let hb = looks::look(amp)
+            .head
+            .artwork
+            .map(ui::artwork::sprite_opaque_bounds)
+            .unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let head_drop = (1.0 - hb[3]) * LANE_HEIGHT + 1.0;
         Rect::from_min_size(
-            Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP),
+            Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), STACK_TOP + head_drop),
             vec2(LANE_HEAD_WIDTH, LANE_HEIGHT),
         )
     })
@@ -3153,10 +3163,12 @@ fn test_one_amp_stands_in_the_middle_of_the_stack_and_two_fill_it() {
 
 /// The middle of the Amps icon, in window points
 #[cfg(target_os = "linux")]
-fn amps_icon_at(_params: &GuitarAmpParams) -> Pos2 {
+fn amps_icon_at(params: &GuitarAmpParams) -> Pos2 {
     let bar_left = WINDOW_WIDTH as f32 / 2.0 - MIX_BAR_WIDTH / 2.0;
-    let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
-    Pos2::new(bar_left + 84.0, bar_top + MIX_BAR_HEIGHT / 2.0)
+    let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
+    let mix_bar =
+        Rect::from_min_size(Pos2::new(bar_left, bar_top), vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT));
+    mix::amps_icon_rect(mix_bar, params.amp2_on.value()).center()
 }
 
 // The icon is the second amp's switch: a click flips `amp2_on`, both ways, and sets nothing else
@@ -3197,7 +3209,7 @@ fn pixel_at(image: &nih_plug_egui::egui::ColorImage, at: Pos2) -> Color32 {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
-    use suite_common::ui::theme::{CABLE, CHROME};
+    use suite_common::ui::theme::{CHROME, CHROME_DARK};
     for two in [false, true] {
         let params =
             GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", two), ..GuitarAmpParams::default() };
@@ -3221,36 +3233,49 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
                 faces.panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
             }
         };
+        let near = |a: Color32, b: Color32, tol: i32| {
+            (a.r() as i32 - b.r() as i32).abs() <= tol
+                && (a.g() as i32 - b.g() as i32).abs() <= tol
+                && (a.b() as i32 - b.b() as i32).abs() <= tol
+        };
+        let steel_plug = Color32::from_rgb(176, 188, 200);
+        let cable_core = Color32::from_rgb(142, 160, 178);
         let input = |lane: usize| input_for(&params, heads[lane], lane);
-        let nut = |at: Pos2| pixel_at(&image, at) == CHROME;
-        assert!(nut(input(0)), "two {two}: the first head's input jack");
+        let plugged = |at: Pos2| near(pixel_at(&image, at), steel_plug, 4);
+        assert!(plugged(input(0)), "two {two}: the first head's input jack");
         // The cable that comes in from the pedals ends at the last jack in view
         let last = input(usize::from(two));
-        let cabled = (-20..0).any(|dx| pixel_at(&image, last + vec2(dx as f32, 8.0)) == CABLE)
-            || (-20..0).any(|dx| pixel_at(&image, last + vec2(dx as f32, 0.0)) == CABLE);
+        let cabled = (-26..-12).any(|dx| {
+            (-1..=1)
+                .any(|dy| near(pixel_at(&image, last + vec2(dx as f32, dy as f32)), cable_core, 35))
+        });
         assert!(cabled, "two {two}: a cable runs into the jack at {last:?}");
         // The second head's jack is there with two amps only
         if two {
-            assert!(nut(input(1)), "the second head's input jack");
+            assert!(plugged(input(1)), "the second head's input jack");
         } else {
-            // Where the second head's jack stands with two amps is empty: no nut, no cable
+            // Where the second head's jack stands with two amps is empty: no plug, no cable
             let two_params = GuitarAmpParams {
                 amp2_on: BoolParam::new("Amp 2", true),
                 ..GuitarAmpParams::default()
             };
             let empty = input_for(&two_params, head_places(&two_params)[1], 1);
-            assert!(!nut(empty), "no second jack with one amp at {empty:?}");
-            assert_ne!(pixel_at(&image, empty), CABLE);
+            assert!(!plugged(empty), "no second jack with one amp at {empty:?}");
+            assert!(!near(pixel_at(&image, empty), cable_core, 12));
         }
         // The plate's output jack, in both
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let out = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
-        assert!(nut(out), "two {two}: the output jack");
+        let out = mix::output_jack_pos(mix_bar, two);
+        assert_eq!(pixel_at(&image, out), CHROME_DARK, "two {two}: the output jack");
+        assert!(
+            near(pixel_at(&image, out + vec2(5.0, 0.0)), CHROME, 6),
+            "two {two}: the output jack ring"
+        );
     }
 }
 
@@ -3266,12 +3291,12 @@ fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
         let setter = ParamSetter::new(&host);
         let (mut harness, _) = bank_harness(&params, &setter);
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT;
+        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let slot = Pos2::new(mix_bar.left() + 318.0, mix_bar.center().y);
+        let slot = Pos2::new(mix_bar.left() + 340.0, mix_bar.center().y + 6.0);
         drag(&mut harness, slot, slot + vec2(20.0, 0.0));
         let sets = host.sets.lock().unwrap().clone();
         let blend = sets.iter().any(|(param, _)| *param == params.amp_blend.as_ptr());

@@ -73,6 +73,23 @@ impl AmpActivity {
     pub const IDLE: Self = Self { level: 0.0, punch: 0.0, thermal: 0.0, phase: 0.0 };
 }
 
+/// Configuration for warm internal vacuum-tube glow behind an amp head's grille
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TubeGlow {
+    /// Warm amber/orange base colour of the tubes
+    pub color: Color32,
+    /// Normalized horizontal positions (`0.0..1.0` of head width) for visible tubes.
+    /// An empty slice renders a soft, diffused warmth behind woven cloth grilles.
+    pub tubes_x: &'static [f32],
+    /// Normalized vertical centre (`0.0..1.0` of head height) of the tube bank
+    pub tube_y: f32,
+    /// Overall intensity (`0.0..1.0`): higher for open steel mesh / sheer black felt,
+    /// lower for slotted grilles and woven cloth
+    pub intensity: f32,
+    /// Optional nameplate mask `[cx, cy, w, h]` in 420×236 coords to re-blit crisp in front of glow
+    pub plaque_mask: Option<[f32; 4]>,
+}
+
 /// How an amp head looks
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeadStyle {
@@ -98,7 +115,7 @@ pub struct HeadStyle {
     /// Metal corner guards on the head's box, if any
     pub corners: Option<Corners>,
     /// Warm internal vacuum-tube glow behind the grille while lit, if any
-    pub tube_glow: Option<Color32>,
+    pub tube_glow: Option<TubeGlow>,
     /// Optional pre-rendered photorealistic blank chassis PNG sprite
     pub artwork: Option<&'static [u8]>,
     /// Coordinates for baked faceplate controls when `artwork` includes labels, jack, jewel, and plaque
@@ -287,28 +304,38 @@ pub fn amp_head_live(
     if let Some(art) = style.artwork {
         if let Some(layout) = style.baked_layout {
             paint_sprite(painter, rect, art);
-            if lit && (activity.level > 0.01 || activity.thermal > 0.01) {
-                let grille_area = Rect::from_min_max(
-                    pos2(rect.left() + rect.width() * 0.045, rect.top() + rect.height() * 0.21),
-                    pos2(rect.right() - rect.width() * 0.045, rect.top() + rect.height() * 0.62),
-                );
-                if let Some(glow) = style.tube_glow {
-                    paint_tube_glow(painter, grille_area, style.grille, glow, activity);
+            if lit {
+                let warmth = tube_warmth(activity);
+                if warmth > 0.0 {
+                    if let Some(glow) = style.tube_glow {
+                        let grille_area = baked_grille_rect(rect, &layout);
+                        paint_tube_glow(painter, rect, grille_area, glow, warmth, activity.phase);
+                        if let Some([cx, cy, pw, ph]) = glow.plaque_mask {
+                            let (sx, sy) = (rect.width() / 420.0, rect.height() / 236.0);
+                            let plaque_rect = Rect::from_center_size(
+                                pos2(rect.left() + cx * sx, rect.top() + cy * sy),
+                                vec2((pw - 2.0).max(1.0) * sx, (ph - 2.0).max(1.0) * sy),
+                            );
+                            paint_sprite_region_shifted(
+                                painter,
+                                rect,
+                                plaque_rect,
+                                art,
+                                Vec2::ZERO,
+                                1.0,
+                            );
+                        }
+                    }
                 }
-                if activity.level > 0.01 {
-                    let jewel_at =
-                        pos2(rect.left() + layout.jewel[0], rect.top() + layout.jewel[1]);
-                    let alpha = (activity.level * 56.0).clamp(0.0, 56.0) as u8;
-                    let halo = Color32::from_rgba_unmultiplied(
-                        style.jewel.r(),
-                        style.jewel.g(),
-                        style.jewel.b(),
-                        alpha,
-                    );
-                    painter.circle_filled(
+                if activity.level > 0.005 {
+                    let sx = rect.width() / 420.0;
+                    let jewel_at = scaled_jewel_pos(rect, &layout);
+                    paint_jewel_glow(
+                        painter,
                         jewel_at,
-                        JEWEL_RADIUS * (1.7 + activity.level * 0.6),
-                        halo,
+                        JEWEL_RADIUS * sx,
+                        style.jewel,
+                        activity.level,
                     );
                 }
             }
@@ -319,7 +346,7 @@ pub fn amp_head_live(
             painter.rect_filled(faces.grille, 0.0, Color32::from_rgb(10, 9, 9));
             if lit {
                 if let Some(glow) = style.tube_glow {
-                    paint_tube_glow_behind(painter, faces.grille, glow, activity);
+                    paint_tube_glow_behind(painter, faces.grille, glow.color, activity);
                 }
             }
         }
@@ -328,8 +355,11 @@ pub fn amp_head_live(
             paint_sprite_region_shifted(painter, rect, faces.grille, art, grille_offset, 1.0);
         }
         if !behind_mesh && lit {
-            if let Some(glow) = style.tube_glow {
-                paint_tube_glow(painter, faces.grille, style.grille, glow, activity);
+            let warmth = tube_warmth(activity);
+            if warmth > 0.0 {
+                if let Some(glow) = style.tube_glow {
+                    paint_tube_glow(painter, rect, faces.grille, glow, warmth, activity.phase);
+                }
             }
         }
     } else {
@@ -356,8 +386,11 @@ pub fn amp_head_live(
             paint_grille(painter, cloth_stripe(faces.grille), 0.0, Grille::Silver, stripe, &[]);
         }
         if lit {
-            if let Some(glow) = style.tube_glow {
-                paint_tube_glow(painter, faces.grille, style.grille, glow, activity);
+            let warmth = tube_warmth(activity);
+            if warmth > 0.0 {
+                if let Some(glow) = style.tube_glow {
+                    paint_tube_glow(painter, rect, faces.grille, glow, warmth, activity.phase);
+                }
             }
         }
         paint_recess(painter, faces.grille, GRILLE_RADIUS);
@@ -378,15 +411,8 @@ pub fn amp_head_live(
     }
     let jewel_center = pos2(faces.panel.right() - JEWEL_INSET, faces.panel.center().y);
     paint_jewel(painter, jewel_center, style.jewel, lit);
-    if lit && activity.level > 0.01 {
-        let alpha = (activity.level * 52.0).clamp(0.0, 52.0) as u8;
-        let halo = Color32::from_rgba_unmultiplied(
-            style.jewel.r(),
-            style.jewel.g(),
-            style.jewel.b(),
-            alpha,
-        );
-        painter.circle_filled(jewel_center, JEWEL_RADIUS * (1.7 + activity.level * 0.6), halo);
+    if lit && activity.level > 0.005 {
+        paint_jewel_glow(painter, jewel_center, JEWEL_RADIUS, style.jewel, activity.level);
     }
     faces
 }
@@ -523,43 +549,150 @@ fn paint_tube_glow_behind(
     }
 }
 
-/// Soft warm vacuum-tube glow behind the grille, stronger on perforated mesh than on cloth
+/// Scaled pilot jewel position in `rect` from `layout.jewel` (which is in `420×236` coords)
+fn scaled_jewel_pos(rect: Rect, layout: &BakedLayout) -> Pos2 {
+    let (sx, sy) = (rect.width() / 420.0, rect.height() / 236.0);
+    pos2(rect.left() + layout.jewel[0] * sx, rect.top() + layout.jewel[1] * sy)
+}
+
+/// Grille clip rectangle for a baked-layout amp head, clamped above the control panel knobs
+fn baked_grille_rect(rect: Rect, layout: &BakedLayout) -> Rect {
+    let sy = rect.height() / 236.0;
+    let bottom_420 = (layout.knob_y - 34.0).clamp(112.0, 146.0);
+    Rect::from_min_max(
+        pos2(rect.left() + rect.width() * 0.045, rect.top() + rect.height() * 0.20),
+        pos2(rect.right() - rect.width() * 0.045, rect.top() + bottom_420 * sy),
+    )
+}
+
+/// Smooth, continuous thermal warmth ramp (`0.0` at `AmpActivity::IDLE`, `1.0` at peak)
+fn tube_warmth(activity: AmpActivity) -> f32 {
+    let raw = (activity.thermal * 0.72 + activity.level * 0.28).clamp(0.0, 1.0);
+    if raw <= 0.005 {
+        0.0
+    } else {
+        raw.powf(0.82)
+    }
+}
+
+/// Soft 2-layer radial glow over the pilot jewel lens
+fn paint_jewel_glow(painter: &Painter, center: Pos2, radius: f32, color: Color32, level: f32) {
+    let level = level.clamp(0.0, 1.0);
+    if level <= 0.005 {
+        return;
+    }
+    let outer_r = radius * (1.8 + level * 0.45);
+    paint_elliptical_glow_mesh(
+        painter,
+        center,
+        outer_r,
+        outer_r,
+        Color32::from_rgba_unmultiplied(
+            color.r(),
+            color.g(),
+            color.b(),
+            (level * 48.0).clamp(0.0, 48.0) as u8,
+        ),
+    );
+    let inner_r = radius * 0.72;
+    paint_elliptical_glow_mesh(
+        painter,
+        center,
+        inner_r,
+        inner_r,
+        Color32::from_rgba_unmultiplied(
+            color.r().saturating_add(45),
+            color.g().saturating_add(55),
+            color.b().saturating_add(40),
+            (level * 58.0).clamp(0.0, 58.0) as u8,
+        ),
+    );
+}
+
+/// Soft, realistic vacuum-tube glow behind the grille using smooth radial gradient meshes
 fn paint_tube_glow(
     painter: &Painter,
+    head_rect: Rect,
     grille_rect: Rect,
-    grille: Grille,
-    glow: Color32,
-    activity: AmpActivity,
+    glow: TubeGlow,
+    warmth: f32,
+    phase: f32,
 ) {
-    let mesh_factor = if grille == Grille::Mesh { 1.0 } else { 0.34 };
-    let warmth =
-        (0.18 + activity.thermal * 0.58 + activity.level * 0.24).clamp(0.0, 1.0) * mesh_factor;
-    if warmth <= 0.01 {
+    let strength = (warmth * glow.intensity).clamp(0.0, 1.0);
+    if strength <= 0.005 {
         return;
     }
     let clipped = painter.with_clip_rect(grille_rect);
-    let shimmer = 0.93 + 0.07 * (activity.phase * 0.37).sin();
-    let y = grille_rect.center().y + grille_rect.height() * 0.12;
-    let base_r = grille_rect.height() * (0.34 + warmth * 0.10);
-    for t in 0..4 {
-        let frac = (t as f32 + 0.5) / 4.0;
-        let x = grille_rect.left() + grille_rect.width() * (0.14 + frac * 0.72);
-        let center = pos2(x, y);
-        const RINGS: usize = 8;
-        for ring in 0..RINGS {
-            let u = ring as f32 / (RINGS - 1) as f32;
-            let r = base_r * (1.85 - u * 1.60);
-            let falloff = (u + 1.0 / RINGS as f32).powi(2);
-            let alpha =
-                ((10.0 * warmth * shimmer) * (0.25 + 0.75 * falloff)).clamp(1.0, 12.0) as u8;
-            clipped.circle_filled(
+    let grille_h = grille_rect.height();
+    let grille_w = grille_rect.width();
+    let tube_y = head_rect.top() + head_rect.height() * glow.tube_y;
+
+    if !glow.tubes_x.is_empty() {
+        let min_x = glow.tubes_x.iter().copied().fold(f32::INFINITY, f32::min);
+        let max_x = glow.tubes_x.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let bank_center_x = head_rect.left() + head_rect.width() * ((min_x + max_x) * 0.5);
+        let span = ((max_x - min_x) * head_rect.width()).max(grille_w * 0.32);
+
+        // Layer 1: Soft chassis cavity ambient warmth
+        paint_elliptical_glow_mesh(
+            &clipped,
+            pos2(bank_center_x, tube_y),
+            span * 0.62,
+            grille_h * 0.42,
+            Color32::from_rgba_unmultiplied(
+                glow.color.r(),
+                (glow.color.g() as f32 * 0.65) as u8,
+                (glow.color.b() as f32 * 0.35) as u8,
+                (22.0 * strength).clamp(0.0, 26.0) as u8,
+            ),
+        );
+
+        // Layer 2 & 3: Individual vertical glass-tube envelopes and filament cores
+        for (i, &nx) in glow.tubes_x.iter().enumerate() {
+            let x = head_rect.left() + head_rect.width() * nx;
+            let center = pos2(x, tube_y);
+            let shimmer = 0.94 + 0.06 * (phase * 0.37 + i as f32 * 1.17).sin();
+
+            paint_elliptical_glow_mesh(
+                &clipped,
                 center,
-                r,
+                grille_h * 0.145,
+                grille_h * 0.34,
                 Color32::from_rgba_unmultiplied(
-                    glow.r(),
-                    glow.g().saturating_add((28.0 * u) as u8),
-                    glow.b().saturating_add((14.0 * u) as u8),
-                    alpha,
+                    glow.color.r(),
+                    glow.color.g().saturating_add(16),
+                    glow.color.b().saturating_add(8),
+                    (44.0 * strength * shimmer).clamp(0.0, 50.0) as u8,
+                ),
+            );
+
+            paint_elliptical_glow_mesh(
+                &clipped,
+                center,
+                grille_h * 0.065,
+                grille_h * 0.16,
+                Color32::from_rgba_unmultiplied(
+                    255,
+                    208,
+                    120,
+                    (62.0 * strength * shimmer).clamp(0.0, 72.0) as u8,
+                ),
+            );
+        }
+    } else {
+        // Cloth-grille diffused internal warmth
+        for (i, &nx) in [0.34_f32, 0.50, 0.66].iter().enumerate() {
+            let shimmer = 0.95 + 0.05 * (phase * 0.31 + i as f32 * 1.1).sin();
+            paint_elliptical_glow_mesh(
+                &clipped,
+                pos2(head_rect.left() + head_rect.width() * nx, tube_y),
+                grille_w * 0.22,
+                grille_h * 0.38,
+                Color32::from_rgba_unmultiplied(
+                    glow.color.r(),
+                    (glow.color.g() as f32 * 0.78) as u8,
+                    (glow.color.b() as f32 * 0.45) as u8,
+                    (28.0 * strength * shimmer).clamp(0.0, 32.0) as u8,
                 ),
             );
         }
@@ -1181,6 +1314,59 @@ mod tests {
             for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
                 assert!(image.pixels[y * w + x].a() < 8, "{:?}", image.pixels[y * w + x]);
             }
+        }
+    }
+
+    #[test]
+    fn test_scaled_jewel_pos_scales_with_head_rect() {
+        let layout = BakedLayout {
+            knob_x: [106.0, 148.0, 190.0, 231.0, 272.0, 315.0],
+            knob_y: 179.0,
+            knob_radius: 11.5,
+            jack: [65.5, 179.0],
+            jewel: [353.5, 179.0],
+            plaque_center: [210.0, 92.0],
+        };
+        let rect = Rect::from_min_size(pos2(100.0, 50.0), vec2(588.0, 330.0));
+        let pos = scaled_jewel_pos(rect, &layout);
+        let sx = 588.0 / 420.0;
+        let sy = 330.0 / 236.0;
+        assert!((pos.x - (100.0 + 353.5 * sx)).abs() < 0.01, "pos.x={}", pos.x);
+        assert!((pos.y - (50.0 + 179.0 * sy)).abs() < 0.01, "pos.y={}", pos.y);
+        // Must sit on the lower control panel, well below the grille
+        assert!(pos.y > rect.top() + rect.height() * 0.70, "pos.y={}", pos.y);
+    }
+
+    #[test]
+    fn test_tube_warmth_is_zero_at_idle_and_smooth() {
+        assert_eq!(tube_warmth(AmpActivity::IDLE), 0.0);
+        let low = tube_warmth(AmpActivity { level: 0.02, punch: 0.0, thermal: 0.02, phase: 0.0 });
+        assert!(low > 0.0 && low < 0.08, "low={low} should ramp smoothly without popping");
+        let mid = tube_warmth(AmpActivity { level: 0.4, punch: 0.0, thermal: 0.5, phase: 0.0 });
+        let high = tube_warmth(AmpActivity { level: 1.0, punch: 0.0, thermal: 1.0, phase: 0.0 });
+        assert!(mid > low && high > mid && (high - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_baked_grille_rect_stays_above_knobs() {
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(588.0, 330.0));
+        let sy = rect.height() / 236.0;
+        for knob_y in [154.5_f32, 169.0, 179.0, 192.0] {
+            let layout = BakedLayout {
+                knob_x: [100.0, 140.0, 180.0, 220.0, 260.0, 300.0],
+                knob_y,
+                knob_radius: 11.5,
+                jack: [60.0, knob_y],
+                jewel: [355.0, knob_y],
+                plaque_center: [210.0, 92.0],
+            };
+            let grille = baked_grille_rect(rect, &layout);
+            assert!(
+                grille.bottom() < knob_y * sy - 10.0,
+                "knob_y={knob_y}, bottom={}",
+                grille.bottom()
+            );
+            assert!(grille.height() > 50.0);
         }
     }
 }

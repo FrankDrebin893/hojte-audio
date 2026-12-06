@@ -29,6 +29,14 @@ in CLAUDE.md.
    `CLEAR`, `Clear`, `clear`). List every collision under **What changes** with the name chosen for it ("`CLEAR_CAB` is
    taken by the speaker constant, so the amp's is `CLEAR_AMP_CAB`"), so the builder chooses nothing. With none, say
    "no collisions found, searched: <words>".
+   When the spec states a name that is shown on a plate or in a list, or a numeric target for a sound (a level, a
+   frequency, a ratio), find the family's guard tests first (`grep -rn` for the family's constants and for `#[test]`
+   over every item of the family) and run them against the value, on a scratch copy of the constant, before writing
+   it: they hold limits the spec cannot guess. Write each limit into **What changes** or **Proof** ("a speaker name is
+   at most 10 letters: `CAB_NAME_CHARS`, the test over `SPEAKERS` in `model.rs`"; "an IR keeps its resonance within
+   8 dB of its mids: `test_ir_has_the_shape_of_a_guitar_speaker`"). A target a guard test refuses is changed in the
+   spec, or the test change is named in the spec as part of the work and asked under **Questions**.
+   Never left for the builder to find by running tests.
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
    - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any
      parameter the plate shows), say both sides: the pedal's own slot (its parameters, read through `pedal_more` in

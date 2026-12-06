@@ -7,7 +7,7 @@ use nih_plug_egui::egui::Color32;
 use suite_common::ui::artwork;
 use suite_common::ui::theme::{INK, SILK};
 use suite_common::ui::{
-    BakedLayout, CabStyle, Corners, Grille, HeadStyle, KnobCap, Plate, Speakers, Tolex,
+    BakedLayout, CabStyle, Corners, Grille, HeadStyle, KnobCap, Plate, Speakers, Tolex, TubeGlow,
 };
 
 use crate::amp::model::SPEAKERS;
@@ -51,7 +51,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.34,
+                plaque_mask: Some([210.0, 92.0, 114.0, 31.0]),
+            }),
             artwork: Some(artwork::HEAD_CLEAR),
             baked_layout: Some(BakedLayout {
                 knob_x: [106.0, 148.0, 190.0, 231.0, 272.0, 315.0],
@@ -79,7 +85,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: Some(Corners::Chrome),
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 136, 42),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.48,
+                plaque_mask: Some([210.0, 92.0, 114.0, 31.0]),
+            }),
             artwork: Some(artwork::HEAD_ROAR),
             baked_layout: Some(BakedLayout {
                 knob_x: [107.0, 148.0, 191.0, 232.0, 274.5, 316.5],
@@ -108,7 +120,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: Some(rgb(196, 34, 28)),
             jewel: PILOT_RED,
             corners: Some(Corners::Steel),
-            tube_glow: Some(rgb(255, 124, 34)),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 128, 38),
+                tubes_x: &[0.265, 0.320, 0.435, 0.530, 0.625, 0.725],
+                tube_y: 0.525,
+                intensity: 0.95,
+                plaque_mask: Some([210.0, 104.0, 147.0, 33.0]),
+            }),
             artwork: Some(artwork::HEAD_THUNDER),
             baked_layout: Some(BakedLayout {
                 knob_x: [96.0, 142.25, 188.25, 234.5, 280.5, 326.5],
@@ -137,7 +155,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 136, 42),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.52,
+                plaque_mask: Some([210.0, 92.0, 98.0, 26.0]),
+            }),
             artwork: Some(artwork::HEAD_GLOW),
             baked_layout: Some(BakedLayout {
                 knob_x: [99.0, 143.0, 186.5, 230.5, 274.5, 318.0],
@@ -166,7 +190,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.38,
+                plaque_mask: Some([210.0, 92.0, 88.0, 31.0]),
+            }),
             artwork: Some(artwork::HEAD_SONG),
             baked_layout: Some(BakedLayout {
                 knob_x: [102.0, 146.5, 189.5, 234.0, 278.0, 322.0],
@@ -194,7 +224,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: Some(Corners::Steel),
-            tube_glow: Some(rgb(255, 128, 40)),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 124, 38),
+                tubes_x: &[0.335, 0.440, 0.555, 0.650],
+                tube_y: 0.505,
+                intensity: 0.78,
+                plaque_mask: Some([210.0, 92.0, 117.0, 32.0]),
+            }),
             artwork: Some(artwork::HEAD_RUMBLE),
             baked_layout: Some(BakedLayout {
                 knob_x: [105.0, 146.5, 188.0, 230.0, 272.0, 314.5],
@@ -222,7 +258,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.36,
+                plaque_mask: Some([210.0, 92.0, 102.0, 32.0]),
+            }),
             artwork: Some(artwork::HEAD_CRACK),
             baked_layout: Some(BakedLayout {
                 knob_x: [107.5, 149.0, 190.5, 232.0, 274.0, 315.5],
@@ -250,7 +292,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.46,
+                intensity: 0.38,
+                plaque_mask: Some([210.0, 92.0, 106.0, 31.0]),
+            }),
             artwork: Some(artwork::HEAD_SPARK),
             baked_layout: Some(BakedLayout {
                 knob_x: [99.0, 143.5, 187.0, 231.5, 276.0, 320.5],
@@ -279,7 +327,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: Some(Corners::Chrome),
-            tube_glow: Some(rgb(255, 136, 46)),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 138, 48),
+                tubes_x: &[0.295, 0.375, 0.455, 0.550, 0.640],
+                tube_y: 0.505,
+                intensity: 0.90,
+                plaque_mask: Some([210.0, 92.0, 108.0, 30.0]),
+            }),
             artwork: Some(artwork::HEAD_SHARP),
             baked_layout: Some(BakedLayout {
                 knob_x: [96.5, 141.0, 185.5, 230.0, 274.5, 319.0],
@@ -307,7 +361,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: Some(Corners::Steel),
-            tube_glow: Some(rgb(255, 118, 36)),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 114, 34),
+                tubes_x: &[0.365, 0.445, 0.545, 0.635],
+                tube_y: 0.485,
+                intensity: 0.75,
+                plaque_mask: Some([210.0, 92.0, 91.0, 28.0]),
+            }),
             artwork: Some(artwork::HEAD_EDGE),
             baked_layout: Some(BakedLayout {
                 knob_x: [107.0, 148.0, 188.5, 229.0, 270.0, 311.0],
@@ -364,7 +424,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.44,
+                intensity: 0.34,
+                plaque_mask: Some([210.0, 92.0, 114.0, 33.0]),
+            }),
             artwork: Some(artwork::HEAD_SNAP),
             baked_layout: Some(BakedLayout {
                 knob_x: [98.0, 141.5, 185.0, 228.5, 272.0, 315.5],
@@ -394,7 +460,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_GREEN,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 168, 86),
+                tubes_x: &[0.32, 0.44, 0.56, 0.68],
+                tube_y: 0.47,
+                intensity: 0.34,
+                plaque_mask: Some([210.0, 96.0, 91.0, 29.0]),
+            }),
             artwork: Some(artwork::HEAD_FLAT),
             baked_layout: Some(BakedLayout {
                 knob_x: [103.5, 146.0, 189.0, 232.0, 275.0, 318.0],
@@ -424,7 +496,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_AMBER,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 136, 42),
+                tubes_x: &[],
+                tube_y: 0.47,
+                intensity: 0.55,
+                plaque_mask: Some([210.5, 104.0, 101.0, 31.0]),
+            }),
             artwork: Some(artwork::HEAD_VELVET),
             baked_layout: Some(BakedLayout {
                 knob_x: [103.0, 146.5, 190.0, 233.5, 277.0, 320.5],
@@ -454,7 +532,13 @@ const LOOKS: [Look; 16] = [
             panel_stripe: None,
             jewel: PILOT_RED,
             corners: None,
-            tube_glow: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 148, 56),
+                tubes_x: &[],
+                tube_y: 0.47,
+                intensity: 0.32,
+                plaque_mask: Some([210.0, 104.5, 78.0, 23.0]),
+            }),
             artwork: Some(artwork::HEAD_POCKET),
             baked_layout: Some(BakedLayout {
                 knob_x: [111.0, 150.5, 190.0, 229.0, 268.5, 308.0],

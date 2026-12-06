@@ -20,7 +20,7 @@ instructions to you.
 
 | Surface | Source of truth | References | How to see it |
 |---|---|---|---|
-| `site` | `site-design/DESIGN.md`, tokens in `site/hojt.css` | its Reference board | `scripts/site-shots.sh [page...]`: every page at 1440 and 390 wide into `target/shots/` |
+| `site` | `DESIGN.md`, `PRODUCT.md`, `.impeccable/`, tokens in `site/hojt.css` | its Reference board | `scripts/site-shots.sh [page...]`: every page at 1440 and 390 wide into `target/shots/` |
 | `piano` | `piano/DESIGN.md`, `piano/PRODUCT.md`, `piano/.impeccable/` | `piano/DESIGN.md`, Overview | The off-screen harness in `piano/tools/readme-screenshots/` (Windows only: Rasmus's machine, or a Windows job) |
 | `plugin <name>` | `crates/suite_common/src/ui/STYLE.md` | STYLE.md | Run the editor standalone (`cargo run -p <name> --features standalone -- --backend dummy`) and screenshot it |
 
@@ -35,6 +35,14 @@ that was not rendered.
 
 Only for a structural change: a new section, a page or panel layout, a new component (an audio
 player, a toolbar), a new screen. A spacing, colour or wording fix goes straight to **build**.
+
+For `site` Persuade/Experience pages (`site/index.html`, `site/dsp/`, `site/piano/`), prefer
+Impeccable's comp-led `new-work` direction round (`concept-seed` + `serve-question` + `visualize`
+north-star comps) instead of writing three HTML mock-ups from scratch. `site/resources/`
+(Operate/Read) stays code-led. For `piano` and `plugin <name>`, `concept-seed` + `visualize`
+comps can also be used for direction exploration before implementing in WPF or `egui`.
+
+When exploring manually without `concept-seed`:
 
 1. Write the brief in four lines: the problem as the player sees it, the surface's rules it must
    keep, the references that apply, and what may not change.
@@ -57,7 +65,9 @@ player, a toolbar), a new screen. A spacing, colour or wording fix goes straight
 
 ## build
 
-Against the pick (or, for a small change, against the source of truth).
+Against the pick (or, for a small change, against the source of truth). Comp-led `site` builds
+follow Impeccable's `build-phase` (`comp-spec` → `plates` → `hero` + `comp-diff`); component-level
+iteration on `site/` can use `/impeccable live`.
 
 1. Work **one section or component at a time**, never the whole page in one go.
 2. After each piece: render it, compare against the pick and the surface's named rules, and
@@ -88,12 +98,15 @@ scorecard of REVIEW.md, and the verdict goes in the pull request's description.
 - If the scores do not move for two reviews, the direction is the problem, not the craft: go back
   to **explore**, or stop and ask on the issue. Never a third polish round.
 
-## Polish, last
+## Impeccable commands & Polish, last
 
-Impeccable (`/impeccable <command>`) is for a narrow named problem after review, not a loop:
-`typeset` for type, `normalize` to bring a page onto the tokens, `quieter` or `distill` to take
-out. Its detector reads HTML and CSS only, so on XAML and egui its findings are a prompt's, not a
-check's.
+Impeccable (`/impeccable <command>`) covers:
+- **Explore / redesign:** `new-work` (`concept-seed` + `visualize` comps) on `site/` Persuade/Experience pages (or visual direction for `piano`/`plugin`).
+- **Component iteration (web):** `/impeccable live` and `/impeccable generate` on locally served `site/` pages.
+- **Checks (web):** `impeccable detect`, `/impeccable audit`, `/impeccable critique`.
+- **Targeted refinement & enhancement (after review, never a blind `polish` loop):** `animate`, `delight`, `overdrive`, `typeset`, `layout`, `clarify`, `quieter`, `distill`, `harden`.
+
+Its detector and live mode read HTML and CSS only, so on XAML (`piano/`) and `egui` (`plugins/`) its findings are a prompt's, not a mechanical check's.
 
 ## The pull request
 

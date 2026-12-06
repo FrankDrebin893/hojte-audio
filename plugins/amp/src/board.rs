@@ -636,64 +636,191 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     ui::plus_button(ui, plus, SLOT_PLUS_RADIUS, &format!("slot-{zone:?}"), !full).clicked()
 }
 
-/// Paints the handcrafted dark-anodized & walnut floorboard enclosure below the pedals.
+/// Paints the smoked-ash & fjord-navy floorboard enclosure below the pedals.
 fn paint_floorboard_deck(painter: &Painter, board_window: Pos2, shown: &Line, lefts: &[f32; KEYS]) {
     let first = shown.pieces.first().copied().unwrap_or(Piece::Gate);
     let last = shown.pieces.last().copied().unwrap_or(Piece::Stack);
     let left = board_window.x + lefts[first.key()] - 22.0;
     let right = board_window.x + lefts[last.key()] + last.width() + 22.0;
-    let top = board_window.y + PEDAL_TOP - 28.0;
-    let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 16.0;
+    let top = board_window.y + PEDAL_TOP - 20.0;
+    let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 20.0;
     let deck = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom));
 
-    // Drop shadow onto the wooden studio floor
-    painter.rect_filled(deck.translate(vec2(0.0, 12.0)), 10.0, Color32::from_black_alpha(185));
-    // Dark anodized aluminum deck
-    painter.rect_filled(deck, 10.0, Color32::from_rgb(20, 22, 25));
+    // Drop shadow onto the midnight-slate matte bench floor
+    painter.rect_filled(deck.translate(vec2(0.0, 12.0)), 10.0, Color32::from_black_alpha(190));
+    // Fjord-navy anodized aluminum deck
+    painter.rect_filled(deck, 10.0, Color32::from_rgb(20, 31, 45));
     painter.rect_stroke(
         deck,
         10.0,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 232, 200, 32)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(166, 186, 208, 56)),
         StrokeKind::Inside,
     );
-    // Oiled-walnut side cheeks
-    let cheek_w = 7.0;
-    let walnut = Color32::from_rgb(73, 45, 27);
+    // Smoked-ash side cheeks
+    let cheek_w = 8.0;
+    let smoked_ash = Color32::from_rgb(66, 60, 54);
     painter.rect_filled(
         Rect::from_min_max(deck.min, Pos2::new(deck.left() + cheek_w, deck.bottom())),
         4.0,
-        walnut,
+        smoked_ash,
     );
     painter.rect_filled(
         Rect::from_min_max(Pos2::new(deck.right() - cheek_w, deck.top()), deck.max),
         4.0,
-        walnut,
+        smoked_ash,
     );
 
-    // Subtle brass divider between Pre-Amp and Post-Cab sections
+    // Brushed-silver pre/post divider bar centered between Pre-Amp and Post-Cab sections
     let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
-    painter.line_segment(
-        [Pos2::new(div_x, top + 20.0), Pos2::new(div_x, bottom - 16.0)],
-        Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(208, 173, 114, 95)),
+    let bar = Rect::from_min_max(
+        Pos2::new(div_x - 2.5, top + 18.0),
+        Pos2::new(div_x + 2.5, bottom - 18.0),
     );
+    painter.rect_filled(bar, 2.0, Color32::from_rgb(162, 174, 186));
+    painter.line_segment(
+        [bar.left_top() + vec2(1.0, 2.0), bar.left_bottom() + vec2(1.0, -2.0)],
+        Stroke::new(1.0_f32, Color32::from_rgb(218, 228, 238)),
+    );
+    for ry in [bar.top() + 5.0, bar.bottom() - 5.0] {
+        painter.circle_filled(Pos2::new(div_x, ry), 2.0, Color32::from_rgb(36, 44, 54));
+    }
 }
 
-fn draw_ortho_cable(painter: &Painter, points: &[Pos2]) {
-    let shadow: Vec<Pos2> = points.iter().map(|&p| p + vec2(0.0, 3.0)).collect();
+fn swept_polyline(points: &[Pos2], radius: f32) -> Vec<Pos2> {
+    if points.len() < 3 {
+        return points.to_vec();
+    }
+    let mut out = Vec::with_capacity(points.len() * 9);
+    out.push(points[0]);
+    for i in 1..points.len() - 1 {
+        let prev = points[i - 1];
+        let curr = points[i];
+        let next = points[i + 1];
+        let v1 = prev - curr;
+        let v2 = next - curr;
+        let l1 = v1.length();
+        let l2 = v2.length();
+        if l1 < 1.0 || l2 < 1.0 {
+            out.push(curr);
+            continue;
+        }
+        let r = radius.min(l1 * 0.45).min(l2 * 0.45);
+        let p_in = curr + v1 / l1 * r;
+        let p_out = curr + v2 / l2 * r;
+        for step in 0..=8 {
+            let t = step as f32 / 8.0;
+            let u = 1.0 - t;
+            let pt = Pos2::new(
+                p_in.x * (u * u) + curr.x * (2.0 * u * t) + p_out.x * (t * t),
+                p_in.y * (u * u) + curr.y * (2.0 * u * t) + p_out.y * (t * t),
+            );
+            out.push(pt);
+        }
+    }
+    out.push(*points.last().unwrap());
+    out
+}
+
+fn draw_swept_braided_cable(painter: &Painter, points: &[Pos2]) {
+    let pts = swept_polyline(points, 10.0);
+    let shadow: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, 2.5)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
         shadow,
-        Stroke::new(7.0_f32, Color32::from_black_alpha(150)),
+        Stroke::new(7.0_f32, Color32::from_black_alpha(140)),
     ));
-    painter
-        .add(nih_plug_egui::egui::Shape::line(points.to_vec(), Stroke::new(4.2_f32, theme::CABLE)));
-    let sheen: Vec<Pos2> = points.iter().map(|&p| p + vec2(0.0, -1.0)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        pts.clone(),
+        Stroke::new(4.4_f32, Color32::from_rgb(78, 94, 112)),
+    ));
+    painter.add(nih_plug_egui::egui::Shape::line(
+        pts.clone(),
+        Stroke::new(2.1_f32, Color32::from_rgb(142, 160, 178)),
+    ));
+    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.9)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
         sheen,
-        Stroke::new(1.1_f32, Color32::from_rgba_unmultiplied(225, 200, 160, 58)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(218, 232, 246, 130)),
     ));
 }
 
-/// Inter-tier orthogonal cables routed cleanly in two lanes behind the Mix Console Bar.
+fn draw_mic_return_cable(painter: &Painter, points: &[Pos2]) {
+    let pts = swept_polyline(points, 10.0);
+    let shadow: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, 2.0)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        shadow,
+        Stroke::new(5.8_f32, Color32::from_black_alpha(130)),
+    ));
+    painter.add(nih_plug_egui::egui::Shape::line(
+        pts.clone(),
+        Stroke::new(3.6_f32, Color32::from_rgb(68, 86, 106)),
+    ));
+    painter.add(nih_plug_egui::egui::Shape::line(
+        pts.clone(),
+        Stroke::new(1.6_f32, Color32::from_rgb(124, 146, 168)),
+    ));
+    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.8)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        sheen,
+        Stroke::new(0.9_f32, Color32::from_rgba_unmultiplied(210, 226, 244, 120)),
+    ));
+}
+
+fn draw_steel_plug(painter: &Painter, at: Pos2, dx: f32, dy: f32) {
+    let boot_c = at + vec2(dx * 6.5, dy * 6.5);
+    let boot_sz = if dx.abs() > dy.abs() { vec2(9.0, 6.5) } else { vec2(6.5, 9.0) };
+    painter.rect_filled(
+        Rect::from_center_size(boot_c, boot_sz),
+        2.0,
+        Color32::from_rgb(24, 28, 34),
+    );
+    painter.circle_filled(at, 4.8, Color32::from_rgb(176, 188, 200));
+    painter.circle_stroke(at, 4.8, Stroke::new(1.2_f32, Color32::from_rgb(28, 34, 42)));
+}
+
+fn draw_speaker_bridge(painter: &Painter, from: Pos2, to: Pos2) {
+    let shadow = [from + vec2(0.0, 2.5), to + vec2(0.0, 2.5)];
+    painter.line_segment(shadow, Stroke::new(9.0_f32, Color32::from_black_alpha(145)));
+    painter.line_segment([from, to], Stroke::new(6.6_f32, Color32::from_rgb(20, 25, 32)));
+    painter.line_segment([from, to], Stroke::new(2.0_f32, Color32::from_rgb(168, 182, 196)));
+    // Machined horizontal steel plugs seated flush against head & cabinet
+    for (x, dir) in [(from.x, 1.0), (to.x, -1.0)] {
+        let barrel = Rect::from_center_size(Pos2::new(x + dir * 4.5, from.y), vec2(9.0, 8.0));
+        painter.rect_filled(barrel, 2.0, Color32::from_rgb(156, 168, 182));
+        painter.rect_stroke(
+            barrel,
+            2.0,
+            Stroke::new(1.0_f32, Color32::from_rgb(24, 30, 38)),
+            StrokeKind::Inside,
+        );
+    }
+}
+
+fn draw_shelf_grommet(painter: &Painter, x: f32, shelf_top: f32, shelf_bottom: f32) {
+    for y in [shelf_top + 1.0, shelf_bottom - 1.0] {
+        let flange = Rect::from_center_size(Pos2::new(x, y), vec2(12.0, 3.5));
+        painter.rect_filled(flange, 1.5, Color32::from_rgb(148, 160, 174));
+        painter.rect_stroke(
+            flange,
+            1.5,
+            Stroke::new(0.8_f32, Color32::from_rgb(24, 30, 38)),
+            StrokeKind::Inside,
+        );
+    }
+}
+
+fn draw_cable_clip(painter: &Painter, at: Pos2) {
+    let clip = Rect::from_center_size(at, vec2(8.0, 9.0));
+    painter.rect_filled(clip, 2.0, Color32::from_rgb(30, 38, 48));
+    painter.rect_stroke(
+        clip,
+        2.0,
+        Stroke::new(1.0_f32, Color32::from_rgb(140, 156, 174)),
+        StrokeKind::Inside,
+    );
+    painter.circle_filled(at, 1.4, Color32::from_rgb(186, 198, 210));
+}
+
+/// Zero-crossing 4-stage architectural routing behind shelf & modular pod rail.
 fn rear_cables(
     painter: &Painter,
     board_window: Pos2,
@@ -702,17 +829,22 @@ fn rear_cables(
     jacks: Jacks,
 ) {
     let plug_y = board_window.y + PEDAL_TOP + PLUG_Y;
-    let board_top = board_window.y + PEDAL_TOP - 28.0;
-    let ch_y = ((jacks.mix_bar.bottom() + board_top) * 0.5).round();
-    let in_ch_y = ch_y - 7.0;
-    let out_ch_y = ch_y + 9.0;
+    let deck_top = board_window.y + PEDAL_TOP - 20.0;
+    let pod_bot = crate::editor::mix::pod_bottom(jacks.mix_bar);
+    let bus_y = ((pod_bot + deck_top) * 0.5 + 10.0).round();
+    let mic_ch_y = ((jacks.shelf_bottom + (jacks.mix_bar.top() + 8.0)) * 0.5).round();
 
     let before = shown.pieces[shown.stack - 1];
     let pre_x = board_window.x + lefts[before.key()] + before.width();
-    let rise_x = pre_x + 14.0;
-    let turn1_x = jacks.inputs[0].x - 116.0;
+    let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH * 0.5;
+    let rise_x = (pre_x + div_x) * 0.5;
 
-    draw_ortho_cable(
+    let turn1_x = (jacks.vis_heads[0].left() - 28.0).min(jacks.mix_bar.left() - 24.0);
+    let in_ch_y = if turn1_x > rise_x { bus_y - 8.0 } else { bus_y };
+    let out_ch_y = if turn1_x > rise_x { bus_y + 8.0 } else { bus_y };
+
+    // 1. Pre-amp Send -> Amp 1 IN (and clean Y-split -> Amp 2 IN in dual mode)
+    draw_swept_braided_cable(
         painter,
         &[
             Pos2::new(pre_x, plug_y),
@@ -720,44 +852,82 @@ fn rear_cables(
             Pos2::new(rise_x, in_ch_y),
             Pos2::new(turn1_x, in_ch_y),
             Pos2::new(turn1_x, jacks.inputs[0].y),
-            Pos2::new(jacks.inputs[0].x - 86.0, jacks.inputs[0].y),
+            jacks.inputs[0],
         ],
     );
-
-    if jacks.lanes > 1 {
-        let turn2_x = jacks.inputs[1].x - 116.0;
-        let split = Pos2::new(rise_x, in_ch_y);
-        draw_ortho_cable(
-            painter,
-            &[
-                split,
-                Pos2::new(turn2_x, in_ch_y),
-                Pos2::new(turn2_x, jacks.inputs[1].y),
-                Pos2::new(jacks.inputs[1].x - 86.0, jacks.inputs[1].y),
-            ],
-        );
-        // Metallic splitter junction showing the parallel Y-split into Amp 1 and Amp 2
-        painter.circle_filled(split, 5.5, theme::CHROME_DARK);
-        painter.circle_filled(split, 3.5, theme::CHROME);
+    if (rise_x - turn1_x).abs() > 260.0 {
+        draw_cable_clip(painter, Pos2::new((rise_x + turn1_x) * 0.5, in_ch_y));
     }
 
+    if jacks.lanes > 1 {
+        let turn2_x = (jacks.vis_cabs[0].right() + jacks.vis_heads[1].left()) * 0.5;
+        let (low_x, high_x) = if turn1_x <= rise_x { (turn1_x, rise_x) } else { (rise_x, turn1_x) };
+        let junction = if turn2_x > low_x + 8.0 && turn2_x < high_x - 8.0 {
+            let j = Pos2::new(turn2_x, in_ch_y);
+            draw_swept_braided_cable(
+                painter,
+                &[j, Pos2::new(turn2_x, jacks.inputs[1].y), jacks.inputs[1]],
+            );
+            j
+        } else {
+            let split = Pos2::new(rise_x, in_ch_y);
+            draw_swept_braided_cable(
+                painter,
+                &[
+                    split,
+                    Pos2::new(turn2_x, in_ch_y),
+                    Pos2::new(turn2_x, jacks.inputs[1].y),
+                    jacks.inputs[1],
+                ],
+            );
+            split
+        };
+        // Machined steel T-junction / Y-splitter collar
+        painter.circle_filled(junction, 6.0, Color32::from_rgb(28, 36, 46));
+        painter.circle_filled(junction, 3.8, Color32::from_rgb(176, 188, 200));
+        painter.circle_filled(junction, 1.5, Color32::from_rgb(20, 26, 34));
+    }
+
+    // 3. Cab(s) -> Shelf Grommet -> Open Mic Corridor -> Top-Edge XLR Ports
+    let ports = crate::editor::mix::mic_return_ports(jacks.mix_bar, jacks.lanes > 1);
+    for lane in 0..jacks.lanes {
+        let vis_cab = jacks.vis_cabs[lane];
+        if vis_cab != Rect::NOTHING {
+            let cx = vis_cab.center().x;
+            let port = ports[lane];
+            draw_mic_return_cable(
+                painter,
+                &[
+                    Pos2::new(cx, jacks.shelf_bottom),
+                    Pos2::new(cx, mic_ch_y),
+                    Pos2::new(port.x, mic_ch_y),
+                    port,
+                ],
+            );
+        }
+    }
+
+    // 4. Mixer Bottom OUT Collar -> Post-Cab First Pedal
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
         let post_x = board_window.x + lefts[after.key()];
-        let drop_x = post_x - 14.0;
-        draw_ortho_cable(
+        let drop_x = (div_x + post_x) * 0.5;
+        draw_swept_braided_cable(
             painter,
             &[
-                jacks.output,
+                Pos2::new(jacks.output.x, pod_bot),
                 Pos2::new(jacks.output.x, out_ch_y),
                 Pos2::new(drop_x, out_ch_y),
                 Pos2::new(drop_x, plug_y),
                 Pos2::new(post_x, plug_y),
             ],
         );
+        if (jacks.output.x - drop_x).abs() > 260.0 {
+            draw_cable_clip(painter, Pos2::new((jacks.output.x + drop_x) * 0.5, out_ch_y));
+        }
     }
 }
 
-/// Foreground couplers between adjacent floorboard pedals and crisp 1/4" jack plugs.
+/// Foreground couplers, amp input plugs, speaker bridges, and shelf pass-through grommets.
 fn signal(
     painter: &Painter,
     board_window: Pos2,
@@ -787,20 +957,36 @@ fn signal(
         }
     }
 
-    let plug = |at: Pos2| {
-        painter.circle_filled(at, 5.0, theme::CHROME);
-        painter.circle_stroke(at, 5.0, Stroke::new(1.5_f32, Color32::from_rgb(24, 26, 30)));
-    };
     let before = shown.pieces[shown.stack - 1];
-    plug(Pos2::new(right_of(before), plug_y));
-    for &inp in &jacks.inputs[..jacks.lanes] {
-        // Foreground entry from the amp's left edge into the IN jack socket
-        draw_ortho_cable(painter, &[Pos2::new(inp.x - 116.0, inp.y), inp]);
-        plug(inp);
+    draw_steel_plug(painter, Pos2::new(right_of(before), plug_y), 1.0, 0.0);
+    for lane in 0..jacks.lanes {
+        let inp = jacks.inputs[lane];
+        let vis_head = jacks.vis_heads[lane];
+        let vis_cab = jacks.vis_cabs[lane];
+        let entry_x = (vis_head.left() - 16.0).min(inp.x - 16.0);
+        draw_swept_braided_cable(painter, &[Pos2::new(entry_x, inp.y), inp]);
+        draw_steel_plug(painter, inp, -1.0, 0.0);
+
+        if vis_head != Rect::NOTHING && vis_cab != Rect::NOTHING {
+            // 2. Speaker Bridge Head -> Cab aligned to panel jack midline & flush to visible boxes
+            let spk_y = inp.y.clamp(vis_cab.top() + 30.0, vis_cab.bottom() - 28.0);
+            draw_speaker_bridge(
+                painter,
+                Pos2::new(vis_head.right() - 1.0, spk_y),
+                Pos2::new(vis_cab.left() + 1.0, spk_y),
+            );
+            // Machined pewter shelf pass-through grommet directly under each cab
+            draw_shelf_grommet(painter, vis_cab.center().x, jacks.shelf_top, jacks.shelf_bottom);
+        }
+    }
+    let turn1_x = (jacks.vis_heads[0].left() - 28.0).min(jacks.mix_bar.left() - 24.0);
+    draw_shelf_grommet(painter, turn1_x, jacks.shelf_top, jacks.shelf_bottom);
+    if jacks.lanes > 1 {
+        let turn2_x = (jacks.vis_cabs[0].right() + jacks.vis_heads[1].left()) * 0.5;
+        draw_shelf_grommet(painter, turn2_x, jacks.shelf_top, jacks.shelf_bottom);
     }
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
-        plug(jacks.output);
-        plug(Pos2::new(left_of(after), plug_y));
+        draw_steel_plug(painter, Pos2::new(left_of(after), plug_y), -1.0, 0.0);
     }
 }
 

@@ -46,7 +46,7 @@ pub mod widgets;
 
 pub use amp::{
     amp_head, amp_head_live, cab_faces, cabinet, cabinet_live, head_faces, AmpActivity,
-    BakedLayout, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle, Speakers,
+    BakedLayout, CabFaces, CabStyle, Corners, HeadFaces, HeadStyle, Speakers, TubeGlow,
 };
 pub use art::Motif;
 pub use audio_lamp::{
@@ -74,13 +74,13 @@ pub use sheet::{
 pub use theme::install;
 pub use update_line::{update_line, UPDATE_LINE_HEIGHT};
 pub use widgets::{
-    bare_param_knob, beat_lamp, beat_lamp_sized, cents_meter, chrome_button, crossfader,
-    crossfader_horizontal, drop_panel, drop_panel_with, footswitch, knob_caption_reach, led,
-    led_stepper, level_meter, level_meter_wide, lit_level_lamps, menu_stepper, nameplate_opener,
-    nameplate_opener_reach, nameplate_opener_sized, nameplate_stepper, nameplate_stepper_sized,
-    paint_small_footswitch, panel_caption, panel_knob, panel_knob_bare, panel_knob_rect,
-    panel_knob_studio, param_knob, param_knob_as, param_knob_with, param_switch, print_label,
-    rig_led, rocker, scroll_bar, signal_lamp, silk_frame, silk_label, small_footswitch, stepper,
-    type_into, type_on_tape, value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step,
-    Typed, LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
+    bare_param_knob, bare_param_knob_compact, beat_lamp, beat_lamp_sized, cents_meter,
+    chrome_button, crossfader, crossfader_horizontal, drop_panel, drop_panel_with, footswitch,
+    knob_caption_reach, led, led_stepper, level_meter, level_meter_wide, lit_level_lamps,
+    menu_stepper, nameplate_opener, nameplate_opener_reach, nameplate_opener_sized,
+    nameplate_stepper, nameplate_stepper_sized, paint_small_footswitch, panel_caption, panel_knob,
+    panel_knob_bare, panel_knob_rect, panel_knob_studio, param_knob, param_knob_as,
+    param_knob_with, param_switch, print_label, rig_led, rocker, scroll_bar, signal_lamp,
+    silk_frame, silk_label, small_footswitch, stepper, type_into, type_on_tape, value_knob,
+    value_switch, Beat, Column, Pick, Picked, Row, Step, Typed, LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
 };

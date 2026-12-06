@@ -1,7 +1,7 @@
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{
     emath::TSTransform, vec2, Color32, Context, CursorIcon, Id, LayerId, Order, Pos2, Rect, Sense,
-    Ui, UiBuilder, Vec2, ViewportCommand,
+    Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
 };
 use nih_plug_egui::resizable_window::ResizableWindow;
 use nih_plug_egui::{create_egui_editor, EguiState};
@@ -12,9 +12,8 @@ use suite_common::ui::{
     self, chrome_button, drop_panel_with, led_display, led_stepper, led_width,
     nameplate_opener_sized, panel_knob, param_knob, param_switch, print_label, rig_led,
     signal_lamp, silk_label, stepper, theme, tuner_display, type_into, type_on_tape, Beat, Column,
-    MiniStyle, Motif, Ornament, PedalStyle, Pick, Plate, Row, Step, Typed, BENCH_MARGIN,
-    LED_HEIGHT, SLIM_JACK_X, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH,
-    SLIM_STRIP_HEIGHT, SLIM_SWITCH,
+    MiniStyle, Motif, Ornament, PedalStyle, Pick, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
+    SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::Line;
@@ -68,12 +67,14 @@ pub(crate) const LANE_HEAD_WIDTH: f32 = 588.0;
 pub(crate) const LANE_HEIGHT: f32 = 330.0;
 pub(crate) const LANE_CAB_WIDTH: f32 = 294.0;
 pub(crate) const LANE_CAB_HEIGHT: f32 = 294.0;
-pub(crate) const LANE_CAB_GAP: f32 = 16.0;
-pub(crate) const AMP_PAIR_GAP: f32 = 48.0;
-pub(crate) const SHELF_HEIGHT: f32 = 12.0;
-pub(crate) const MIX_BAR_WIDTH: f32 = 1180.0;
-pub(crate) const MIX_BAR_HEIGHT: f32 = 124.0;
-pub(crate) const PEDAL_TOP: f32 = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT + 92.0;
+pub(crate) const LANE_CAB_GAP: f32 = 32.0;
+pub(crate) const AMP_PAIR_GAP: f32 = 56.0;
+pub(crate) const SHELF_HEIGHT: f32 = 16.0;
+pub(crate) const SHELF_GAP: f32 = 26.0;
+pub(crate) const MIX_BAR_WIDTH: f32 = 1340.0;
+pub(crate) const MIX_BAR_HEIGHT: f32 = 142.0;
+pub(crate) const PEDAL_TOP: f32 =
+    STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP + MIX_BAR_HEIGHT + 72.0;
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
@@ -94,32 +95,35 @@ pub(crate) const STYLE: PedalStyle = PedalStyle {
 // two with a lamp and a switch. From the right: the logo with the model number, the Clip lamp,
 // and the output (its meter with the Output knob before it). What is printed by the strip itself
 // (`ui::slim_strip`: the jacks with their captions, the model number, the logo) is at its ends
-const STRIP_Y: f32 = BENCH_MARGIN + 38.0;
+const STRIP_Y: f32 = BENCH_MARGIN + SLIM_STRIP_HEIGHT * 0.5;
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32 - BENCH_MARGIN;
 
 // A level meter lies down on the strip: its caption over it, the knob of its gain beside it
 const METER_WIDTH: f32 = 260.0;
-const METER_Y: f32 = STRIP_Y + 3.0;
-const METER_CAPTION_Y: f32 = STRIP_Y - 21.0;
+const METER_Y: f32 = STRIP_Y + 10.0;
+const METER_CAPTION_Y: f32 = STRIP_Y - 13.0;
 const METER_CAPTION_SIZE: f32 = 13.0;
-// The knobs of the strip are small and have no caption of their own: the meter's caption names
-// both. Their scale reaches `KNOB_TICKS` past the rim
-const STRIP_KNOB_RADIUS: f32 = 14.0;
-const KNOB_TICKS: f32 = 13.0;
+// The knobs of the strip use compact console ticks (`radius + 9`)
+const STRIP_KNOB_RADIUS: f32 = 13.5;
+const KNOB_TICKS: f32 = 9.0;
 const KNOB_REACH: f32 = STRIP_KNOB_RADIUS + KNOB_TICKS;
 const METER_REACH: f32 = METER_WIDTH / 2.0;
 const STRIP_GAP: f32 = 16.0;
 
-// The input: the meter right of the jack and the Input gain right of the meter
-const INPUT_METER: Vec2 = vec2(BENCH_MARGIN + SLIM_JACK_X + 3.0 * STRIP_GAP + METER_REACH, METER_Y);
+// The input: the meter right of the left bolts and the Input gain right of the meter
+const INPUT_CAPSULE_LEFT: f32 = BENCH_MARGIN + 58.0;
+const INPUT_METER: Vec2 = vec2(INPUT_CAPSULE_LEFT + 20.0 + METER_REACH, METER_Y);
 const INPUT_KNOB: Vec2 = vec2(INPUT_METER.x + METER_REACH + STRIP_GAP + KNOB_REACH, STRIP_Y);
+const INPUT_CAPSULE_RIGHT: f32 = INPUT_KNOB.x + KNOB_REACH + 14.0;
 
 // The preset display: the bank and the name of the preset in one window, with a marker at its
-// right end that says it opens. Wide enough for the longest bank and name. A click on it opens
-// the plate of banks and presets. While the tuner is on, its display is where this one is
+// right end that says it opens. Wide enough for the longest bank and name.
 const PRESET_CHARS: usize = 26;
 const PRESET_WIDTH: f32 = led_width(PRESET_CHARS);
-const PRESET_X: f32 = INPUT_KNOB.x + KNOB_REACH + 2.0 * STRIP_GAP + PRESET_WIDTH / 2.0;
+const PRESET_CAPSULE_LEFT: f32 = INPUT_CAPSULE_RIGHT + 14.0;
+const PRESET_X: f32 = PRESET_CAPSULE_LEFT + 14.0 + PRESET_WIDTH / 2.0;
+const PRESET_END: f32 = PRESET_X + PRESET_WIDTH / 2.0;
+const PRESET_CAPSULE_RIGHT: f32 = PRESET_END + 14.0;
 // The longest name of a player's preset the display shows, with room for the edited mark
 const USER_NAME_CHARS: usize = 15;
 // The bank's name in front of it, cut to this many letters
@@ -128,63 +132,54 @@ const BANK_SHOWN_CHARS: usize = 9;
 const SAVE_NOTE_S: f64 = 1.5;
 
 // The icons stand in the middle of the strip, a pitch apart: the metronome, the looper, the tuner
-// and the settings. The three with a switch have the lamp and the switch to the right of the icon.
-// Four icons take the room three did (524 points from the first icon's left to the last one's
-// right), so every other part of the strip stays where it was
+// and the settings. Settings has no lamp/switch, so center by true span [metronome - 22, settings + 22].
 const ICON_PITCH: f32 = 160.0;
-const PRESET_END: f32 = PRESET_X + PRESET_WIDTH / 2.0;
 const ICONS_SPAN: f32 = 3.0 * ICON_PITCH + 2.0 * ui::icons::ICON_REACH;
-// The icons stand in the room between the preset display and the output knob, an equal room each side
 const METRONOME_X: f32 =
     (PRESET_END + OUTPUT_KNOB.x - KNOB_REACH) / 2.0 - ICONS_SPAN / 2.0 + ui::icons::ICON_REACH;
 const LOOPER_X: f32 = METRONOME_X + ICON_PITCH;
 const TUNER_X: f32 = LOOPER_X + ICON_PITCH;
 const SETTINGS_X: f32 = TUNER_X + ICON_PITCH;
+const TOOLS_CAPSULE_LEFT: f32 = METRONOME_X - ui::icons::ICON_REACH - 16.0;
+const TOOLS_CAPSULE_RIGHT: f32 = SETTINGS_X + ui::icons::ICON_REACH + 16.0;
 
-// The update line (`ui::update_line`) stands on the strip in the room between the settings icon
-// and the output knob, which is the widest empty room on it, and moves with both ends of it
-const UPDATE_ROOM_LEFT: f32 = SETTINGS_X + ui::icons::ICON_REACH;
-const UPDATE_ROOM_RIGHT: f32 = OUTPUT_KNOB.x - KNOB_REACH;
+// The update line (`ui::update_line`) stands on the strip in the open gap between tools & output
+const UPDATE_ROOM_LEFT: f32 = TOOLS_CAPSULE_RIGHT;
+const UPDATE_ROOM_RIGHT: f32 = OUTPUT_CAPSULE_LEFT;
 
-// The no-audio lamp (`ui::audio_lamp`) stands right of the settings icon, at the left end of the
-// room the update line has, with its caption under it; the update line gives it the room
-// (`AUDIO_ROOM`) while the lamp is drawn. The lamp is a little above the strip's line, so that its
-// caption stands under it on the strip
-const AUDIO_LAMP: Vec2 = vec2(UPDATE_ROOM_LEFT + 46.0, STRIP_Y - 6.0);
-const AUDIO_ROOM: f32 = 82.0;
+// The no-audio lamp (`ui::audio_lamp`) stands cleanly right of the tools capsule
+const AUDIO_LAMP: Vec2 = vec2(TOOLS_CAPSULE_RIGHT + 46.0, STRIP_Y - 10.0);
+const AUDIO_ROOM: f32 = 88.0;
 /// The least zoom at which the lamp has its caption: 15 points at 0.7 are 10 pixels
 const CAPTION_MIN_ZOOM: f32 = 0.7;
 
 /// Does the update line, at the width the longest message takes, have its room on a strip whose
-/// right end and middle have moved by `shift`, beside the no-audio lamp when that is drawn? On the
-/// narrowest strips it has not both: the lamp, which says the program is silent, keeps the room
-/// and the update line waits until there is audio
+/// right end and middle have moved by `shift`, beside the no-audio lamp when that is drawn?
 fn update_line_fits(shift: f32, lamp: bool) -> bool {
     let needed = ui::update_line::parts(Pos2::ZERO, [96.0, 51.0, 19.0]).0.width();
     let taken = if lamp { AUDIO_ROOM } else { 0.0 };
     (UPDATE_ROOM_RIGHT + shift) - (UPDATE_ROOM_LEFT + taken + shift / 2.0) - STRIP_GAP >= needed
 }
 
-/// Where the update line is centred on the strip, from the window's top left corner, for a
-/// strip whose right end and middle have moved by `shift` and half of it, and with the room the
-/// no-audio lamp takes at its left end when that is drawn
+/// Where the update line is centred on the strip, from the window's top left corner
 fn update_line_at(shift: f32, lamp: bool) -> Vec2 {
     let taken = if lamp { AUDIO_ROOM } else { 0.0 };
     let (left, right) = (UPDATE_ROOM_LEFT + taken + shift / 2.0, UPDATE_ROOM_RIGHT + shift);
     vec2((left + right) / 2.0, STRIP_Y)
 }
 
-// The output: the knob, the meter and the Clip lamp, lit while the output is rounded off by the
-// safety clip, with its caption under it. The model number and the logo are right of them
+// The output: the knob, the meter and the Clip lamp, with its caption above it.
 const MODEL_LEFT: f32 = STRIP_FACE_RIGHT - SLIM_PRINT_REACH;
 const CLIP_LAMP_REACH: f32 = 20.0;
-const CLIP_LAMP: Vec2 = vec2(MODEL_LEFT - 4.0 * STRIP_GAP - CLIP_LAMP_REACH, METER_Y);
+const CLIP_LAMP: Vec2 = vec2(MODEL_LEFT - 2.5 * STRIP_GAP - CLIP_LAMP_REACH, METER_Y);
 const CLIP_CAPTION: Vec2 = vec2(0.0, METER_CAPTION_Y - METER_Y);
 const LAMP_CAPTION: Vec2 = vec2(0.0, 18.0);
 const LAMP_CAPTION_SIZE: f32 = 13.0;
 const OUTPUT_METER: Vec2 =
-    vec2(CLIP_LAMP.x - CLIP_LAMP_REACH - 3.0 * STRIP_GAP - METER_REACH, METER_Y);
+    vec2(CLIP_LAMP.x - CLIP_LAMP_REACH - 2.5 * STRIP_GAP - METER_REACH, METER_Y);
 const OUTPUT_KNOB: Vec2 = vec2(OUTPUT_METER.x - METER_REACH - STRIP_GAP - KNOB_REACH, STRIP_Y);
+const OUTPUT_CAPSULE_LEFT: f32 = OUTPUT_KNOB.x - KNOB_REACH - 14.0;
+const OUTPUT_CAPSULE_RIGHT: f32 = CLIP_LAMP.x + CLIP_LAMP_REACH + 16.0;
 
 // The plates open under the strip: the presets' under the display, the metronome's and the
 // looper's under their icons, the settings' under theirs
@@ -208,7 +203,7 @@ const DIALS: [&str; 6] = ["Gain", "Bass", "Mid", "Treble", "Presence", "Master"]
 // that plays through it (`looks::cab_look`), with the lane's choice on a nameplate at its foot. The lanes end at a black plate where the signal meets, with the Blend fader
 // between the two, and what both share: Mic, Res, the microphone, the cabinets' switch and the
 // one output jack. Positions are from the stack's top left corner
-pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT;
+pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP + MIX_BAR_HEIGHT;
 // On a lane's head, from the panel's top left corner: the dials in a row, the lane's name,
 // under the jack
 const LANE_JACK_X: f32 = 28.0;
@@ -283,6 +278,10 @@ pub(crate) fn lane_top(_two: bool, _lane: usize) -> f32 {
 #[derive(Clone, Copy)]
 pub(crate) struct Jacks {
     pub(crate) inputs: [Pos2; 2],
+    pub(crate) vis_heads: [Rect; 2],
+    pub(crate) vis_cabs: [Rect; 2],
+    pub(crate) shelf_top: f32,
+    pub(crate) shelf_bottom: f32,
     pub(crate) lanes: usize,
     pub(crate) output: Pos2,
     pub(crate) mix_bar: Rect,
@@ -716,8 +715,50 @@ impl Pedals<'_> {
         face
     }
 
+    /// Computes the flush-seated `head`, `vis_head`, `cab`, and `vis_cab` rectangles for a lane
+    /// whose nominal top-left is `origin`, eliminating transparent sprite bottom padding so every
+    /// enclosure rests solidly on `origin.y + LANE_HEIGHT`.
+    fn lane_rects(
+        &self,
+        origin: Pos2,
+        second: bool,
+    ) -> (looks::Look, ui::CabStyle, Rect, Rect, Rect, Rect) {
+        let amp = if second { self.params.amp2.value() } else { self.params.amp.value() };
+        let look = looks::look(amp);
+        let hb = look
+            .head
+            .artwork
+            .map(ui::artwork::sprite_opaque_bounds)
+            .unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let head_drop = (1.0 - hb[3]) * LANE_HEIGHT + 1.0;
+        let head =
+            Rect::from_min_size(origin + vec2(0.0, head_drop), vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let vis_head = Rect::from_min_max(
+            head.min + vec2(hb[0] * LANE_HEAD_WIDTH, hb[1] * LANE_HEIGHT),
+            head.min + vec2(hb[2] * LANE_HEAD_WIDTH, hb[3] * LANE_HEIGHT),
+        );
+
+        let chosen = if second { self.params.cabinet_second.choice() } else { self.chosen() };
+        let status = if second { CabStatus::Fine } else { self.cab_loader.status() };
+        let mut style = *looks::cab_look(amp, &chosen, status);
+        style.plate_height = 0.0;
+        let cab_height = if style.artwork.is_some() { LANE_CAB_HEIGHT } else { LANE_HEIGHT };
+        let cb =
+            style.artwork.map(ui::artwork::sprite_opaque_bounds).unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let cab_drop = (1.0 - cb[3]) * cab_height + 1.0;
+        let cab = Rect::from_min_size(
+            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height + cab_drop),
+            vec2(LANE_CAB_WIDTH, cab_height),
+        );
+        let vis_cab = Rect::from_min_max(
+            cab.min + vec2(cb[0] * LANE_CAB_WIDTH, cb[1] * cab_height),
+            cab.min + vec2(cb[2] * LANE_CAB_WIDTH, cb[3] * cab_height),
+        );
+        (*look, style, head, vis_head, cab, vis_cab)
+    }
+
     /// Pre-computes the amp stack jack positions and mix bar rect so rear cables can be routed
-    /// behind the walnut shelf and mix bar before the stack is drawn.
+    /// behind the shelf and mix bar before the stack is drawn.
     pub(crate) fn stack_geometry(&self, center_x: f32, top_y: f32) -> Jacks {
         let two = self.params.amp2_on.value();
         let lanes = if two { 2 } else { 1 };
@@ -726,30 +767,39 @@ impl Pedals<'_> {
         let start_x = center_x - total_w / 2.0;
 
         let mut inputs = [Pos2::ZERO; 2];
+        let mut heads = [Rect::NOTHING; 2];
+        let mut cabs = [Rect::NOTHING; 2];
+        let mut vis_heads = [Rect::NOTHING; 2];
+        let mut vis_cabs = [Rect::NOTHING; 2];
         for lane in 0..lanes {
             let origin = Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), top_y);
-            let amp = if lane == 1 { self.params.amp2.value() } else { self.params.amp.value() };
-            let look = looks::look(amp);
+            let (look, _, head, vis_head, cab, vis_cab) = self.lane_rects(origin, lane == 1);
+            heads[lane] = head;
+            cabs[lane] = cab;
+            vis_heads[lane] = vis_head;
+            vis_cabs[lane] = vis_cab;
             inputs[lane] = if let Some(layout) = look.head.baked_layout {
                 let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
-                origin + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
+                head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
             } else {
-                origin + vec2(LANE_JACK_X + 18.0, LANE_HEIGHT * 0.80)
+                head.min + vec2(LANE_JACK_X + 18.0, LANE_HEIGHT * 0.80)
             };
         }
 
-        let bar_y = top_y + LANE_HEIGHT + SHELF_HEIGHT;
+        let shelf_top = top_y + LANE_HEIGHT;
+        let shelf_bottom = shelf_top + SHELF_HEIGHT;
+        let bar_y = shelf_bottom + SHELF_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_y),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
-        let output = Pos2::new(mix_bar.right() - 48.0, mix_bar.center().y + 10.0);
-        Jacks { inputs, lanes, output, mix_bar }
+        let output = mix::output_jack_pos(mix_bar, two);
+        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
     }
 
-    /// Draws the Cozy Home Studio credenza centered at `center_x`:
-    /// horizontal amp(s) + cabinet(s) sitting flush on a beveled walnut shelf,
-    /// with the horizontal Mix & Cabinet Console Bar mounted beneath the shelf.
+    /// Draws the Fjord Slate studio credenza centered at `center_x`:
+    /// horizontal amp(s) + cabinet(s) sitting flush on a brushed-pewter & smoked-ash shelf,
+    /// with the Split-Island Modular Pod Console mounted beneath the shelf.
     pub(crate) fn stack(&self, ui: &mut Ui, center_x: f32, top_y: f32) -> Jacks {
         let two = self.params.amp2_on.value();
         let lanes = if two { 2 } else { 1 };
@@ -757,26 +807,66 @@ impl Pedals<'_> {
         let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
         let start_x = center_x - total_w / 2.0;
 
+        // Brushed-pewter & smoked-ash shelf drawn behind/under the flush-seated enclosures
+        let shelf_top = top_y + LANE_HEIGHT;
+        let shelf_bottom = shelf_top + SHELF_HEIGHT;
+        let shelf_w = (total_w + 104.0).max(MIX_BAR_WIDTH + 96.0);
+        let shelf = Rect::from_min_size(
+            Pos2::new(center_x - shelf_w / 2.0, shelf_top),
+            vec2(shelf_w, SHELF_HEIGHT),
+        );
+        {
+            let p = ui.painter();
+            p.rect_filled(shelf.translate(vec2(0.0, 6.0)), 3.0, Color32::from_black_alpha(135));
+            p.rect_filled(
+                Rect::from_min_max(shelf.min, Pos2::new(shelf.right(), shelf.top() + 2.5)),
+                2.0,
+                Color32::from_rgb(154, 166, 178),
+            );
+            p.line_segment(
+                [shelf.left_top() + vec2(2.0, 0.5), shelf.right_top() + vec2(-2.0, 0.5)],
+                nih_plug_egui::egui::Stroke::new(1.0_f32, Color32::from_rgb(206, 216, 226)),
+            );
+            p.rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(shelf.left(), shelf.top() + 2.5),
+                    Pos2::new(shelf.right(), shelf.bottom() - 3.5),
+                ),
+                1.0,
+                Color32::from_rgb(62, 56, 51),
+            );
+            p.rect_filled(
+                Rect::from_min_max(Pos2::new(shelf.left(), shelf.bottom() - 3.5), shelf.max),
+                2.0,
+                Color32::from_rgb(98, 108, 120),
+            );
+        }
+
         let mut inputs = [Pos2::ZERO; 2];
+        let mut vis_heads = [Rect::NOTHING; 2];
+        let mut vis_cabs = [Rect::NOTHING; 2];
         for lane in 0..lanes {
             let origin = Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), top_y);
-            (inputs[lane], _) = self.lane(ui, origin, lane == 1);
+            let (inp, vh, vc) = self.lane(ui, origin, lane == 1);
+            inputs[lane] = inp;
+            vis_heads[lane] = vh;
+            vis_cabs[lane] = vc;
         }
         if !two {
             self.heads.set([self.heads.get()[0], Rect::NOTHING]);
             self.cabs.set([self.cabs.get()[0], Rect::NOTHING]);
         }
 
-        // Horizontal Mix & Cabinet Console Bar mounted below the amp(s) & cabinet(s)
+        // Split-Island Modular Pod Console mounted below the shelf + upper mic corridor
         let mix_bar = Rect::from_min_size(
-            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, top_y + LANE_HEIGHT + SHELF_HEIGHT),
+            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, shelf_bottom + SHELF_GAP),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
         );
         let output = self.mix_plate(ui, mix_bar);
         for jack in &inputs[..lanes] {
             jack_socket(ui, *jack);
         }
-        Jacks { inputs, lanes, output, mix_bar }
+        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
     }
 
     /// The first amp's cabinet choice: the amp's own, a built-in one or a file
@@ -786,17 +876,26 @@ impl Pedals<'_> {
 
     /// One lane at `origin`: the head of its amp with its nameplate and six dials, the cabinet
     /// it plays through beside it with its choice on a nameplate at its foot, and the line under
-    /// the dials with its name. Returns the middle of the head's input jack
-    /// and where its cabinet ends on the right
-    fn lane(&self, ui: &mut Ui, origin: Pos2, second: bool) -> (Pos2, Pos2) {
+    /// the dials with its name. Returns `(input_jack, vis_head, vis_cab)`.
+    fn lane(&self, ui: &mut Ui, origin: Pos2, second: bool) -> (Pos2, Rect, Rect) {
         let (params, setter) = (self.params, self.setter);
         let amp = if second { params.amp2.value() } else { params.amp.value() };
-        let look = looks::look(amp);
+        let (look, style, head, vis_head, cab, vis_cab) = self.lane_rects(origin, second);
         let (panel, print) = (look.head.panel, look.head.print);
         let on = !params.bypass.value();
 
-        // The head
-        let head = Rect::from_min_size(origin, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        // Soft 4-step feathered contact shadow hugging the shelf directly under the visible head
+        let shelf_y = origin.y + LANE_HEIGHT;
+        for (h, pad, alpha) in [(16.0, 2.0, 14), (11.0, 4.0, 26), (7.0, 6.0, 48), (4.0, 8.0, 82)] {
+            ui.painter().rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(vis_head.left() + pad, shelf_y - h),
+                    Pos2::new(vis_head.right() - pad, shelf_y + 1.0),
+                ),
+                4.0,
+                Color32::from_black_alpha(alpha),
+            );
+        }
         let head_activity = if on { self.activity } else { ui::AmpActivity::IDLE };
         let faces = ui::amp_head_live(ui, head, &look.head, on, head_activity);
         let corner = faces.panel.left_top();
@@ -826,13 +925,13 @@ impl Pedals<'_> {
                     ui,
                     setter,
                     param,
-                    origin + vec2(kx * sx, layout.knob_y * sy),
+                    head.min + vec2(kx * sx, layout.knob_y * sy),
                     layout.knob_radius * sx,
                     look.knobs,
                 );
             }
             let plaque = Rect::from_center_size(
-                origin + vec2(layout.plaque_center[0] * sx, layout.plaque_center[1] * sy),
+                head.min + vec2(layout.plaque_center[0] * sx, layout.plaque_center[1] * sy),
                 vec2(140.0 * sx, 36.0 * sy),
             );
             let button =
@@ -849,7 +948,7 @@ impl Pedals<'_> {
                     self.drawer_ask.set(Some((lane, drawer::What::Amp)));
                 }
             }
-            origin + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
+            head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
         } else {
             let dials = std::array::from_fn::<Pos2, 6, _>(|index| {
                 corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y)
@@ -900,16 +999,18 @@ impl Pedals<'_> {
             jack
         };
 
-        // The cabinet it plays through
+        // The cabinet it plays through (flush-seated on shelf with feathered contact shadow)
         let chosen = if second { params.cabinet_second.choice() } else { self.chosen() };
-        let status = if second { CabStatus::Fine } else { self.cab_loader.status() };
-        let mut style = *looks::cab_look(amp, &chosen, status);
-        style.plate_height = 0.0;
-        let cab_height = if style.artwork.is_some() { LANE_CAB_HEIGHT } else { LANE_HEIGHT };
-        let cab = Rect::from_min_size(
-            origin + vec2(LANE_HEAD_WIDTH + LANE_CAB_GAP, LANE_HEIGHT - cab_height),
-            vec2(LANE_CAB_WIDTH, cab_height),
-        );
+        for (h, pad, alpha) in [(16.0, 2.0, 14), (11.0, 4.0, 26), (7.0, 6.0, 48), (4.0, 8.0, 82)] {
+            ui.painter().rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(vis_cab.left() + pad, shelf_y - h),
+                    Pos2::new(vis_cab.right() - pad, shelf_y + 1.0),
+                ),
+                4.0,
+                Color32::from_black_alpha(alpha),
+            );
+        }
         let cab_activity =
             if on && params.cab_on.value() { self.activity } else { ui::AmpActivity::IDLE };
         ui::cabinet_live(ui, cab, &style, cab_activity);
@@ -974,7 +1075,7 @@ impl Pedals<'_> {
         ) {
             self.drawer_ask.set(Some((lane, drawer::What::Cabinet)));
         }
-        (jack, cab.right_center())
+        (jack, vis_head, vis_cab)
     }
 }
 
@@ -1577,6 +1678,27 @@ fn draw(
             vec2(fit.strip_width() - 2.0 * BENCH_MARGIN, STRIP_HEIGHT),
         );
         ui::slim_strip(ui, strip, &STYLE);
+        // Four crisp data-driven recessed glass capsules aligned symmetrically to `STRIP_Y`
+        let capsule_top = window.y + STRIP_Y - 30.0;
+        let capsule_bot = window.y + STRIP_Y + 30.0;
+        let capsule_fill = Color32::from_rgba_unmultiplied(10, 16, 24, 155);
+        let capsule_stroke =
+            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(154, 174, 196, 78));
+        for (cl, cr) in [
+            (window.x + INPUT_CAPSULE_LEFT, window.x + INPUT_CAPSULE_RIGHT),
+            (window.x + PRESET_CAPSULE_LEFT, window.x + PRESET_CAPSULE_RIGHT),
+            (window.x + TOOLS_CAPSULE_LEFT + middle.x, window.x + TOOLS_CAPSULE_RIGHT + middle.x),
+            (window.x + OUTPUT_CAPSULE_LEFT + right.x, window.x + OUTPUT_CAPSULE_RIGHT + right.x),
+        ] {
+            let cap = Rect::from_min_max(Pos2::new(cl, capsule_top), Pos2::new(cr, capsule_bot));
+            let p = ui.painter();
+            p.rect_filled(cap, 6.0, capsule_fill);
+            p.rect_stroke(cap, 6.0, capsule_stroke, StrokeKind::Inside);
+            p.line_segment(
+                [cap.left_top() + vec2(6.0, 1.5), cap.right_top() + vec2(-6.0, 1.5)],
+                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(214, 228, 244, 24)),
+            );
+        }
         if update_line_fits(fit.shift(), shared.audio.is_some()) {
             ui::update_line(
                 ui,
@@ -1629,31 +1751,42 @@ fn draw(
 
         // The input: its meter under its caption, and the gain beside it
         // The output: the knob, the meter under its caption, and the clip lamp
+        let cool_white = Color32::from_rgb(228, 236, 244);
         for (place, level, caption) in
             [(INPUT_METER, input_db, "Input"), (OUTPUT_METER + right, output_db, "Output")]
         {
             ui::level_meter_wide(ui.painter(), origin + place, METER_WIDTH, level);
-            silk_label(
+            print_label(
                 ui.painter(),
                 origin + vec2(place.x, METER_CAPTION_Y),
                 caption,
                 METER_CAPTION_SIZE,
+                cool_white,
             );
         }
-        ui::bare_param_knob(ui, setter, &params.in_gain, origin + INPUT_KNOB, STRIP_KNOB_RADIUS);
-        ui::bare_param_knob(
+        ui::bare_param_knob_compact(
+            ui,
+            setter,
+            &params.in_gain,
+            origin + INPUT_KNOB,
+            STRIP_KNOB_RADIUS,
+            cool_white,
+        );
+        ui::bare_param_knob_compact(
             ui,
             setter,
             &params.out_level,
             origin + OUTPUT_KNOB + right,
             STRIP_KNOB_RADIUS,
+            cool_white,
         );
         signal_lamp(ui.painter(), origin + CLIP_LAMP + right, clipping);
-        silk_label(
+        print_label(
             ui.painter(),
             origin + CLIP_LAMP + CLIP_CAPTION + right,
             "Clip",
             METER_CAPTION_SIZE,
+            cool_white,
         );
 
         // The icons, in the middle. The metronome's opens its plate and its switch starts it; the
@@ -1860,7 +1993,7 @@ mod drawer;
 mod learn;
 mod looper;
 mod metronome;
-mod mix;
+pub(crate) mod mix;
 mod more;
 mod preset_display;
 mod settings;

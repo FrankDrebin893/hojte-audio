@@ -116,6 +116,15 @@ fn test_next_keeps_the_scope_and_windows_render_rules() {
     assert!(spec.contains("Left to others"), "`/spec` lost its `Left to others` line");
 }
 
+/// `/spec` runs a family's guard tests against a name or a numeric target before it states one
+#[test]
+fn test_spec_runs_the_guard_tests_before_it_states_a_target() {
+    let spec = read(".claude/skills/spec/SKILL.md");
+    for rule in ["guard tests", "Never left for the builder"] {
+        assert!(spec.contains(rule), "`/spec` lost its guard-tests rule `{rule}`");
+    }
+}
+
 /// Auto-merge follows a verdict: the Accept step of `/next` names `Verdict: accept` before it names
 /// the call that turns auto-merge on
 #[test]

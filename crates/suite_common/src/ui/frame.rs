@@ -241,17 +241,29 @@ pub fn slim_print(face: Rect, style: &PedalStyle) -> SlimPrint {
 /// and the logo stand by the right one; the middle is the rig's own. Returns the top face.
 pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     let painter = ui.painter();
-    // One picture whatever the width (`raster::paint_box_wide`): a window that is dragged
-    // wider or narrower never has a new one made
-    raster::paint_box_wide(painter, rect, SLIM_RADIUS, EDGE_HEIGHT, style.paint);
+    let is_amp = style.art == Some(super::artwork::AMP);
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
-    if style.art == Some(super::artwork::AMP) {
+    if is_amp {
         super::artwork::paint_sprite(painter, rect, super::artwork::RACK_STRIP);
-    } else if let Some(art) = style.art {
-        super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
+        // Four crisp circular machined socket bolts (never stretched ovals)
+        for sx in [rect.left() + 22.0, rect.right() - 22.0] {
+            for sy in [rect.center().y - 20.0, rect.center().y + 20.0] {
+                let at = Pos2::new(sx, sy);
+                painter.circle_filled(at, 4.2, Color32::from_rgb(24, 30, 38));
+                painter.circle_filled(at, 3.3, Color32::from_rgb(138, 150, 164));
+                painter.circle_filled(at, 1.5, Color32::from_rgb(18, 24, 32));
+            }
+        }
+    } else {
+        // One picture whatever the width (`raster::paint_box_wide`): a window that is dragged
+        // wider or narrower never has a new one made
+        raster::paint_box_wide(painter, rect, SLIM_RADIUS, EDGE_HEIGHT, style.paint);
+        if let Some(art) = style.art {
+            super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
+        }
     }
-    let print = slim_print(top, style);
-    if style.art != Some(super::artwork::AMP) {
+    let print = slim_print(if is_amp { rect } else { top }, style);
+    if !is_amp {
         for (at, text) in print.jacks.into_iter().zip(style.jacks) {
             jack_socket(painter, at);
             spaced_text(
@@ -265,6 +277,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
             );
         }
     }
+    let model_ink = if is_amp { Color32::from_rgb(228, 236, 244) } else { SILK };
     badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
     spaced_text(
         painter,
@@ -272,7 +285,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
         Align2::RIGHT_CENTER,
         "MODEL",
         display(13.0),
-        SILK,
+        model_ink,
         0.16,
     );
     spaced_text(
@@ -281,7 +294,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
         Align2::RIGHT_CENTER,
         style.model,
         display(17.0),
-        SILK,
+        model_ink,
         0.16,
     );
     top

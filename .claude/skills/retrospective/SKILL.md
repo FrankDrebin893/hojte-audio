@@ -1,6 +1,6 @@
 ---
 name: retrospective
-description: Look back at one Builder run and its pull request, and at earlier retros and review feedback, to find recurring problems and friction, and record them so the next build is better. Runs in a session of its own, started by /next, after a pull request is opened.
+description: Look back at one Builder run and its pull request, and at earlier retros and review feedback, to find recurring problems and friction, and record them so the next build is better. Runs in a session of its own, started by /next once the reviewer's verdict on the pull request is accept (so the review and its revisions can be read).
 argument-hint: <pull request number> [issue number]
 ---
 

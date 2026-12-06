@@ -1,15 +1,16 @@
 ---
 name: Højte site
-description: The public page of Højte (hojte.net/hojte-audio/), a white page in black type where the products are laid out as renders, each marked with its own paint.
+description: The public page of Højte (hojte.net/hojte-audio/), a dark studio stage (#0C0B0A / #161412) in warm ivory type (#F4EEE4) where the products sit as hardware renders, each marked with its own paint.
 colors:
-  bench: "#FFFFFF"
-  panel: "#F2F2F0"
-  tape: "#111111"
-  tape-text: "#FFFFFF"
-  silk: "#111111"
-  silk-dim: "#6B6B68"
-  ink: "#FFFFFF"
-  line: "#E2E2DE"
+  bench: "#0C0B0A"
+  panel: "#161412"
+  raised: "#1E1B18"
+  tape: "#1C1917"
+  tape-text: "#F4EEE4"
+  silk: "#F4EEE4"
+  silk-dim: "#B8B0A2"
+  ink: "#0C0B0A"
+  line: "rgba(244, 238, 228, 0.12)"
   brand-orange: "#E2581E"
   paint-orange: "#DE561E"
   paint-teal: "#1D8282"
@@ -19,6 +20,11 @@ colors:
   paint-pine: "#1C683C"
   paint-scarlet: "#A8131C"
   led-on: "#FF3B24"
+  stage-bg: "#0C0B0A"
+  stage-surface: "#161412"
+  stage-raised: "#1E1B18"
+  stage-ink: "#F4EEE4"
+  stage-muted: "#B8B0A2"
 typography:
   display:
     fontFamily: "Bebas Neue"
@@ -57,6 +63,9 @@ renders of the pedals and screenshots of the app, and a thin rule of each produc
 name. The name is printed on a black label. Type is condensed and printed (Bebas Neue, Bowlby One
 SC), figures and captions are in a typewriter mono. The renders are the best thing the site has and
 should be the biggest thing on a page, on a pale panel with a soft shadow.
+
+**Unified Dark Studio Stage, rolled out 2026-12-06:**
+Every page in `site/` (`index.html`, `dsp/`, `piano/`, `resources/`) shares the dark studio canvas (`--bench: #0C0B0A`, `--panel: #161412`, `--raised: #1E1B18`) with warm ivory ink (`--silk: #F4EEE4`), muted stone secondary text (`--silk-dim: #B8B0A2`), signal-orange primary actions (`#E2581E`), and each product's own paint rule. On `site/index.html`, the landing page adds a cursor-tracked studio spotlight, a 60fps dual-trace Canvas oscilloscope, and a gliding `DSP` / `Piano` channel switch in the top bar.
 
 **Direction E, picked 2026-11-29** from three black-and-white explorations (D paper, E open, F black).
 The earlier look, a warm near-black bench with blocks of paint, was dropped as too heavy to take in.
