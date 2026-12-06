@@ -36,13 +36,16 @@ const MORE_OFF: f32 = 0.01;
 const HUM_HZ: [f32; 2] = [45.0, 65.0];
 const HUM_SNAP_HZ: f32 = 1.5;
 const MAINS_HZ: [f32; 2] = [50.0, 60.0];
-// A notch for the mains and each of its next harmonics: single-coil hum is the mains and the
-// 2nd, 3rd and 4th multiples of it
-const HUM_NOTCHES: usize = 4;
-// Narrow enough to leave the guitar's notes alone (a notch at 100 Hz is 5 Hz wide; the open
-// low E at 82 Hz and the A at 110 Hz are untouched, the G at 98 Hz dips about 4 dB), wide
-// enough that the grid drifting a little still lands in it (0.2 Hz off at 100 Hz is 20 dB down)
-const HUM_Q: f32 = 20.0;
+// A notch for the mains and each of its next 11 multiples, up to about 600 Hz: the buzz of a
+// single coil is the mains and a long row of harmonics, not only the first few
+const HUM_NOTCHES: usize = 12;
+// Every notch is this wide in Hz (-3 dB), so the higher ones do not eat into the notes: 4 Hz is
+// narrow enough to leave the open low E (82 Hz), the A (110 Hz) and everything between the
+// multiples alone, the open G (98 Hz) dips about 3 dB, and wide enough that the grid
+// drifting a little still lands in it (0.2 Hz off at 100 Hz is 20 dB down)
+const HUM_BANDWIDTH_HZ: f32 = 4.0;
+// ...and never wider than this Q allows, so the first notches are not wider than the others
+const HUM_Q_MIN: f32 = 12.0;
 // The notches go in and out by a crossfade this long, so switching them does not click
 const HUM_FADE_MS: f32 = 20.0;
 // ...and a notch that is moved glides this long
@@ -222,7 +225,11 @@ impl Gate {
                     let at = hz * (index + 1) as f32;
                     // A harmonic too near the top of the band is left out
                     let coeffs = if at < self.sample_rate * 0.4 {
-                        BiquadCoeffs::notch(at, HUM_Q, self.sample_rate)
+                        BiquadCoeffs::notch(
+                            at,
+                            (at / HUM_BANDWIDTH_HZ).max(HUM_Q_MIN),
+                            self.sample_rate,
+                        )
                     } else {
                         BiquadCoeffs::IDENTITY
                     };
@@ -672,14 +679,15 @@ pub mod tests {
         assert!((floor_db(1.0).unwrap() - 6.0).abs() < 1e-4);
     }
 
-    /// Hum takes the mains and three harmonics out of the signal and leaves the notes
+    /// Hum takes the mains and eleven harmonics out of the signal, a whole buzz, and leaves the notes
     #[test]
     fn test_hum_takes_the_mains_and_its_harmonics_out_and_leaves_the_notes() {
         for mains in MAINS_HZ {
             let mut gate = new_gate(-80.0, 100.0);
             gate.set_more(hum_dial(mains), 0.0, 0.0);
             let note = (329.63, 0.1);
-            let hum: Vec<(f32, f32)> = (1..=4).map(|n| (mains * n as f32, 0.05)).collect();
+            let hum: Vec<(f32, f32)> =
+                (1..=HUM_NOTCHES).map(|n| (mains * n as f32, 0.02)).collect();
             let mut parts = hum.clone();
             parts.push(note);
             let out = run(&mut gate, &mix(&parts, 48_000));
@@ -706,7 +714,7 @@ pub mod tests {
             assert!(kept > 0.1 * 0.95, "{freq} Hz fell to {kept}");
         }
         let g = level_at(&out[24_000..], SAMPLE_RATE, 98.0);
-        assert!(g > 0.1 * 0.5, "the G fell to {g}");
+        assert!(g > 0.1 * 0.6, "the G fell to {g}");
     }
 
     #[test]
