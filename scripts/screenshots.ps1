@@ -19,7 +19,7 @@ $env:CARGO_TARGET_DIR = Join-Path $root 'target'
 # The file in site/img and the window's size, from WINDOW_WIDTH and WINDOW_HEIGHT in each editor
 $shots = @{
     pitch_shifter = @('pitch-shifter.png', 400, 600); drums = @('drum-synth.png', 660, 600)
-    amp = @('guitar-amp.png', 2760, 1036); bass = @('bass-synth.png', 660, 600)
+    amp = @('guitar-amp.png', 2760, 1064); bass = @('bass-synth.png', 660, 600)
     pad = @('shimmer-pad.png', 660, 600); bells = @('glass-bells.png', 660, 600)
 }
 
@@ -35,6 +35,8 @@ public static class Shot {
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 }
 '@
 [Shot]::SetProcessDPIAware() | Out-Null
@@ -72,9 +74,20 @@ foreach ($plugin in $Plugins) {
         $corner = New-Object Shot+POINT
         [Shot]::ClientToScreen($window, [ref]$corner) | Out-Null
 
+        # PrintWindow asks the window to paint itself, so a console or another window on top of it, or
+        # a window wider than the display, does not matter; the client area is cropped out of it
+        $outer = New-Object Shot+RECT
+        [Shot]::GetWindowRect($window, [ref]$outer) | Out-Null
+        $full = New-Object System.Drawing.Bitmap ($outer.Right - $outer.Left), ($outer.Bottom - $outer.Top)
+        $fg = [System.Drawing.Graphics]::FromImage($full)
+        $hdc = $fg.GetHdc()
+        [Shot]::PrintWindow($window, $hdc, 2) | Out-Null
+        $fg.ReleaseHdc($hdc)
+        $fg.Dispose()
         $bitmap = New-Object System.Drawing.Bitmap $width, $height
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-        $graphics.CopyFromScreen($corner.X, $corner.Y, 0, 0, $bitmap.Size)
+        $graphics.DrawImage($full, (New-Object System.Drawing.Rectangle 0, 0, $width, $height), ($corner.X - $outer.Left), ($corner.Y - $outer.Top), $width, $height, [System.Drawing.GraphicsUnit]::Pixel)
+        $full.Dispose()
         $out = Join-Path $root "site\img\$file"
         $bitmap.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
         $graphics.Dispose()
