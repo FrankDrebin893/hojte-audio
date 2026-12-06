@@ -19,6 +19,11 @@ colors:
   paint-pine: "#1C683C"
   paint-scarlet: "#A8131C"
   led-on: "#FF3B24"
+  stage-bg: "#0C0B0A"
+  stage-surface: "#161412"
+  stage-raised: "#1E1B18"
+  stage-ink: "#F4EEE4"
+  stage-muted: "#B8B0A2"
 typography:
   display:
     fontFamily: "Bebas Neue"
@@ -57,6 +62,9 @@ renders of the pedals and screenshots of the app, and a thin rule of each produc
 name. The name is printed on a black label. Type is condensed and printed (Bebas Neue, Bowlby One
 SC), figures and captions are in a typewriter mono. The renders are the best thing the site has and
 should be the biggest thing on a page, on a pale panel with a soft shadow.
+
+**Homepage (`site/index.html`) — Live A/B Studio Stage, picked 2026-12-05 (Overdrive):**
+The landing page is a dark studio stage (`--stage-bg: #0C0B0A`, `--stage-surface: #161412`) with cursor-tracked studio lighting, a 60fps dual-trace Canvas oscilloscope, and a gliding `DSP` / `Piano` channel switch in the top bar. Channel A (`Højte DSP`) showcases the real Guitar Amp render with 3D pointer tilt and specular light sweep plus the 5 companion stompbox pedals; Channel B (`Højte Piano`) showcases the scarlet Højte Piano window with a playable mini-keyboard and live OLED chord readout. Subpages (`site/dsp/`, `site/piano/`, `site/resources/`) still use the shared `hojt.css` white/panel tokens below until migrated.
 
 **Direction E, picked 2026-11-29** from three black-and-white explorations (D paper, E open, F black).
 The earlier look, a warm near-black bench with blocks of paint, was dropped as too heavy to take in.

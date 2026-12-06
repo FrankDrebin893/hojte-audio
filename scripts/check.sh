@@ -238,6 +238,23 @@ site_data() {
     step node scripts/check-progressions.js
 }
 
+# The page's tools in a real browser (issue 558): scripts/check-site-tools.js. Skipped, with a line saying so, where Node,
+# playwright-core or a Chromium is missing (its --probe says exit 3); never skipped in CI (CI is set), where a missing
+# piece must fail.
+site_browser() {
+    local why=0
+    if command -v node > /dev/null; then
+        node scripts/check-site-tools.js --probe > /dev/null 2>&1 || why=$?
+    else
+        why=3
+    fi
+    if ((why == 3)) && [[ -z "${CI:-}" ]]; then
+        echo "== Node, playwright-core or Chromium is not installed: skipping scripts/check-site-tools.js"
+        return 0
+    fi
+    step node scripts/check-site-tools.js
+}
+
 # Formats the workspace with the toolchain CI checks it with (issue 518). Unlike `quick`, which only checks, this
 # rewrites files.
 fmt() {
@@ -254,6 +271,7 @@ quick() {
     script_modes
     amp_notes
     site_data
+    site_browser
     tc="$(lint_toolchain)"
     # $tc is `+1.100` or empty, so it stays unquoted
     # shellcheck disable=SC2086
@@ -443,6 +461,7 @@ full() {
     step bash scripts/test-seed-target.sh
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
+    step bash scripts/test-check-site-tools.sh
     step bash scripts/test-check-quiet.sh
     step bash scripts/test-check-fmt.sh
     step bash scripts/test-check-toolchain.sh
@@ -551,6 +570,7 @@ hook) hook ;;
 fmt) fmt ;;
 edit-hook) edit_hook ;;
 test-toolchain) test_toolchain ;; # what the test steps are prefixed with, what scripts/test-check-toolchain.sh runs
+site-browser) site_browser ;; # the page's browser check on its own, what scripts/test-check-site-tools.sh runs
 macos-pkg-step) macos_pkg_step ;; # the macOS package step on its own, likewise
 step) # one step on its own, what scripts/test-check-quiet.sh runs
     shift

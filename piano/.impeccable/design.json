@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-27T21:47:00Z",
+  "generatedAt": "2026-12-05T10:06:00Z",
   "title": "Design System: Højte Piano",
   "provenance": {
     "source": "src/PianoMidiVisualizationApp/Themes/Dark.xaml, Views/HojtBadge.xaml, and docs/styles.css",

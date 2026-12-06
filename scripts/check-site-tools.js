@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+// Opens the page's tools in a real browser, from file:// (how a saved copy and a share link are used), and fails when
+// the page breaks: a console error, a page error, a failed request for a file of the page, a step that does not do what
+// it says, or a var(--name) no stylesheet declares (issue 558). Pure logic is in check-progressions.js; this is the page.
+//
+//   node scripts/check-site-tools.js [--probe]
+//
+// --probe only finds playwright and starts the browser: exit 0 when the check can run, 3 when it cannot.
+//
+// Needs `playwright-core` (or `playwright`) from NODE_PATH or the global modules, and a Chromium: Playwright's own, else
+// the machine's Google Chrome (channel 'chrome'). It cannot find either: exit code 3 and one line saying what is missing,
+// so scripts/check.sh can tell "cannot run" from "found a bug" (exit 1).
+//
+// SITE_DIR (default site/resources) is the resources folder to open; the tests of the check point it at a copy in which
+// one thing is broken. Its parent must hold hojt.css and the fonts, as site/ does.
+//
+// A later part of the tool adds its steps to a section here; a new page adds a `section(name, fn)`.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const { pathToFileURL } = require('url');
+
+const siteDir = path.resolve(process.env.SITE_DIR || path.join(__dirname, '..', 'site', 'resources'));
+
+function cannot(why) {
+  console.error('check-site-tools: cannot run: ' + why);
+  process.exit(3);
+}
+
+// ---------- finding playwright and a browser ----------
+function loadPlaywright() {
+  const roots = [];
+  if (process.env.NODE_PATH) roots.push(...process.env.NODE_PATH.split(path.delimiter).filter(Boolean));
+  try { roots.push(execSync('npm root -g', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()); } catch (e) { /* no npm */ }
+  for (const name of ['playwright-core', 'playwright']) {
+    try { return require(name); } catch (e) { /* not on the default path */ }
+    for (const r of roots) {
+      try { return require(path.join(r, name)); } catch (e) { /* next */ }
+    }
+  }
+  return null;
+}
+
+async function launch(pw) {
+  const args = ['--autoplay-policy=no-user-gesture-required'];
+  const tries = [{ args }, { args, channel: 'chrome' }];
+  let last = null;
+  for (const t of tries) {
+    try { return await pw.chromium.launch(t); } catch (e) { last = e; }
+  }
+  cannot('no Chromium or Google Chrome could be started (' + String(last && last.message).split('\n')[0] + ')');
+}
+
+// ---------- reading the page's own files ----------
+function pageFiles(htmlPath) {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const dir = path.dirname(htmlPath);
+  const local = (u) => u && !/^([a-z]+:)?\/\//i.test(u) && !u.startsWith('data:');
+  const css = [], js = [];
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/rel=["']stylesheet["']/i.test(m[0])) continue;
+    const h = /href=["']([^"']+)["']/i.exec(m[0]);
+    if (h && local(h[1])) css.push(path.resolve(dir, h[1]));
+  }
+  for (const m of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) if (local(m[1])) js.push(path.resolve(dir, m[1]));
+  return { html, css, js };
+}
+
+// Every var(--name) with no fallback must name a property something declares: in a stylesheet the page links, in an
+// inline style, or in a setProperty of its scripts. Reads the files: document.styleSheets is blocked on file://.
+function undefinedVars(htmlPath) {
+  const { html, css, js } = pageFiles(htmlPath);
+  const sources = [html];
+  for (const f of css.concat(js)) {
+    if (!fs.existsSync(f)) throw new Error(path.relative(siteDir, f) + ' is linked by the page and is not there');
+    sources.push(fs.readFileSync(f, 'utf8'));
+  }
+  const declared = new Set();
+  for (const s of sources) {
+    for (const m of s.matchAll(/(--[A-Za-z0-9_-]+)\s*:/g)) declared.add(m[1]);
+    for (const m of s.matchAll(/['"](--[A-Za-z0-9_-]+)['"]/g)) declared.add(m[1]);
+  }
+  const bad = new Set();
+  for (const s of sources) {
+    for (const m of s.matchAll(/var\(\s*(--[A-Za-z0-9_-]+)\s*([,)])/g)) if (m[2] === ')' && !declared.has(m[1])) bad.add(m[1]);
+  }
+  return [...bad].sort();
+}
+
+// ---------- the little framework ----------
+const results = [];
+let browser = null;
+let current = null; // what the step in progress has collected
+
+async function newPage(url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  page.on('console', (m) => { if (m.type() === 'error') current.problems.push('console.error: ' + m.text()); });
+  page.on('pageerror', (e) => current.problems.push('pageerror: ' + e.message));
+  page.on('requestfailed', (r) => {
+    if (r.url().startsWith('file:')) current.problems.push('failed request: ' + r.url() + ' (' + (r.failure() || {}).errorText + ')');
+  });
+  current.pages.push(page);
+  if (url) await page.goto(url);
+  return page;
+}
+
+function check(cond, msg) { if (!cond) throw new Error(msg); }
+function eq(got, want, what) {
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(what + ': expected ' + JSON.stringify(want) + ', got ' + JSON.stringify(got));
+}
+
+async function step(pageName, name, fn) {
+  current = { pages: [], problems: [] };
+  let err = null;
+  try { await fn(); } catch (e) { err = e; }
+  for (const p of current.pages) await p.close().catch(() => {});
+  if (!err && current.problems.length) err = new Error(current.problems.join('; '));
+  results.push({ pageName, name, err });
+  console.log((err ? 'FAIL ' : 'ok   ') + pageName + ': ' + name + (err ? ': ' + err.message.split('\n')[0] : ''));
+}
+
+// ---------- the Chord Progressions page ----------
+const progDir = path.join(siteDir, 'chord-progressions');
+const progUrl = pathToFileURL(path.join(progDir, 'index.html')).href;
+const TXT = (page, sel) => page.locator(sel).evaluateAll((els) => els.map((e) => e.textContent));
+const names = (page) => TXT(page, '#row .step .nm');
+const count = async (page) => (await page.locator('#row .step:not(.empty)').count());
+
+async function chordsProgressions() {
+  const P = 'chord progressions';
+  const fresh = (hash) => newPage(progUrl + (hash || ''));
+
+  await step(P, 'load: key, mode and mood tabs, seven chord keys, an empty row', async () => {
+    const page = await fresh();
+    eq(await page.locator('#keys button').count(), 12, 'key tabs');
+    check((await page.locator('#modes button').count()) >= 2, 'mode tabs are missing');
+    check((await page.locator('#moods button').count()) >= 2, 'mood tabs are missing');
+    eq(await page.locator('#palette .pk').count(), 7, 'chord keys');
+    eq(await count(page), 0, 'chords in the row at load');
+    check(/Nothing in the row/.test(await page.locator('#row .empty').textContent()), 'the empty row says nothing');
+    eq(await page.locator('#count').textContent(), '0 of 16 bars', 'the bar count');
+  });
+
+  await step(P, 'mood: each mood fills the row with chords of the key, within 16 bars', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const moods = await TXT(page, '#moods button');
+    for (let i = 0; i < moods.length; i++) {
+      await page.locator('#moods button').nth(i).click();
+      check((await page.locator('#moods button').nth(i).getAttribute('aria-pressed')) === 'true', 'mood ' + moods[i] + ' is not pressed');
+      const n = await count(page), pal = await TXT(page, '#palette .pk .n');
+      check(n >= 1 && n <= 16, 'mood ' + moods[i] + ' puts ' + n + ' chords on the row');
+      for (const c of await names(page)) check(pal.includes(c), 'mood ' + moods[i] + ' put ' + c + ', which is not a chord of the key');
+    }
+    eq(await page.locator('#palette .pk .n').first().textContent(), 'C', 'first chord of C major');
+  });
+
+  await step(P, 'add: from the palette and from the list; full at 16 bars refuses', async () => {
+    const page = await fresh('#k=C&m=maj');
+    await page.locator('#palette .pk').nth(0).click();
+    eq(await names(page), ['C'], 'row after the first chord');
+    await page.locator('#next button').first().click();
+    eq(await count(page), 2, 'chords after one from the list');
+    while ((await count(page)) < 16) await page.locator('#palette .pk').nth(3).click();
+    eq(await page.locator('#count').textContent(), '16 of 16 bars', 'the bar count');
+    check(await page.locator('#full').isVisible(), '#full is not shown at 16 bars');
+    // Playwright treats aria-disabled as disabled and would wait for ever, so the click is forced
+    await page.locator('#palette .pk').nth(4).click({ force: true });
+    eq(await count(page), 16,'chords after a click on a full row');
+    eq(await page.locator('#palette .pk').first().getAttribute('aria-disabled'), 'true', 'palette key on a full row');
+    const off = await page.locator('#next button').evaluateAll((bs) => bs.every((b) => b.disabled));
+    check(off, 'the list still offers chords on a full row');
+  });
+
+  await step(P, 'repeat and bars per chord: the LCD follows, a full row turns the long tabs off', async () => {
+    const page = await fresh('#k=C&m=maj');
+    for (const i of [0, 3, 4]) await page.locator('#palette .pk').nth(i).click();
+    await page.locator('#row .step').first().locator('[data-act="dup"]').click();
+    eq(await names(page), ['C', 'C', 'F', 'G'], 'row after Repeat');
+    await page.locator('#per button').nth(1).click();
+    eq(await page.locator('#perOut').textContent(), '2 bars per chord', 'the LCD at 2');
+    eq(await page.locator('#count').textContent(), '8 of 16 bars', 'the bar count at 2 per chord');
+    check(/Bars 1 to 2/.test(await page.locator('#row .step .no').first().textContent()), 'the first bar label at 2 per chord');
+    await page.locator('#per button').nth(0).click();
+    eq(await page.locator('#perOut').textContent(), '1 bar per chord', 'the LCD at 1');
+    for (let i = 0; i < 6; i++) await page.locator('#palette .pk').nth(0).click();
+    eq(await count(page), 10, 'chords before the long tabs are checked');
+    check(await page.locator('#per button').nth(1).isDisabled(), '2 bars per chord is allowed with 10 chords');
+    check(await page.locator('#per button').nth(3).isDisabled(), '4 bars per chord is allowed with 10 chords');
+  });
+
+  await step(P, 'key and mode: the chord names follow', async () => {
+    const page = await fresh('#k=C&m=maj');
+    for (const i of [0, 3, 4]) await page.locator('#palette .pk').nth(i).click();
+    eq(await names(page), ['C', 'F', 'G'], 'C major');
+    await page.locator('#keys button').nth(2).click();
+    eq(await names(page), ['D', 'G', 'A'], 'D major');
+    const modes = await TXT(page, '#modes button');
+    const minor = modes.indexOf('Minor');
+    check(minor >= 0, 'no Minor mode tab');
+    await page.locator('#modes button').nth(minor).click();
+    const n = await names(page);
+    check(n.length === 3 && n[0] === 'Dm' && n[1] === 'Gm' && n[2] === 'Am', 'D minor chords are ' + n.join(' '));
+    eq(await page.locator('#keys button').nth(2).getAttribute('aria-pressed'), 'true', 'the pressed key');
+  });
+
+  await step(P, 'share link: the row, key, mode, tempo and bars round trip', async () => {
+    const a = await fresh('#k=C&m=maj');
+    await a.locator('#keys button').nth(7).click();
+    await a.locator('#modes button').nth(1).click();
+    for (const i of [0, 3, 4, 0]) await a.locator('#palette .pk').nth(i).click();
+    await a.locator('#per button').nth(1).click();
+    await a.locator('#tempo').focus();
+    for (let i = 0; i < 7; i++) await a.keyboard.press('ArrowRight');
+    const hash = await a.evaluate(() => location.hash);
+    check(/^#k=.+&m=.+&t=\d+&b=2&p=.+/.test(hash), 'the address is ' + hash);
+    await a.locator('#copy').click();
+    await a.waitForFunction(() => document.getElementById('copyNote').textContent.length > 0);
+    const state = async (page) => ({
+      names: await names(page),
+      key: await TXT(page, '#keys button[aria-pressed="true"]'),
+      mode: await TXT(page, '#modes button[aria-pressed="true"]'),
+      tempo: await page.locator('#tempoOut').textContent(),
+      per: await page.locator('#perOut').textContent(),
+      count: await page.locator('#count').textContent()
+    });
+    const want = await state(a);
+    check(want.names.length === 4 && want.per === '2 bars per chord', 'the row to share is not what the steps built');
+    const b = await fresh(hash);
+    eq(await state(b), want, 'the page opened from the link');
+    eq(await b.evaluate(() => location.hash), hash, 'the address after opening the link');
+  });
+
+  await step(P, 'corrupt link: an empty row and the defaults, no error', async () => {
+    for (const bad of ['#k=zzz&r=!!', '#k=C&m=maj&t=120&b=2&p=I,IV,V', '#k=G&m=maj&t=1', '#k=%E0%A4%A&p=%', '#p=I,IV,V,I,IV,V,I,IV,V,I,IV,V,I,IV,V,I,IV,V,I,IV']) {
+      const page = await fresh(bad);
+      const n = await names(page), pressed = await TXT(page, '#keys button[aria-pressed="true"]');
+      check(pressed.length === 1, bad + ': ' + pressed.length + ' keys are pressed');
+      check(n.length <= 16, bad + ': ' + n.length + ' chords on the row');
+    }
+    for (const bad of ['#k=zzz&r=!!', '#k=C&m=maj&t=120&b=2&p=I,IV,V,XX', '#k=%E0%A4%A&p=%']) {
+      const page = await fresh(bad);
+      eq(await names(page), [], bad + ': the row');
+      eq(await TXT(page, '#keys button[aria-pressed="true"]'), ['C'], bad + ': the key');
+      eq(await TXT(page, '#modes button[aria-pressed="true"]'), ['Major'], bad + ': the mode');
+    }
+  });
+
+  await step(P, 'play and stop: the pedal and the footswitch light follow', async () => {
+    const page = await fresh('#k=C&m=maj&t=120&b=1&p=I,IV,V,I');
+    const play = page.locator('#play');
+    eq(await play.getAttribute('aria-pressed'), 'false', 'the pedal before Play');
+    await play.click();
+    eq(await play.getAttribute('aria-pressed'), 'true', 'the pedal after Play');
+    await page.waitForFunction(() => /^Bar \d+ of 4, beat \d/.test(document.getElementById('where').textContent));
+    await page.waitForSelector('#row .step.now');
+    check(!/No sound\?/.test(await page.locator('#playNote').textContent()), 'the page says "No sound?"');
+    await play.click();
+    eq(await play.getAttribute('aria-pressed'), 'false', 'the pedal after Stop');
+    await page.waitForFunction(() => document.getElementById('where').textContent.trim() === '');
+    eq(await page.locator('#row .step.now').count(), 0, 'chords still marked after Stop');
+  });
+
+  await step(P, 'downloads: WAV and MIDI have the right name and header', async () => {
+    const page = await fresh('#k=A&m=min&t=96&b=1&p=i,iv,v,i');
+    const get = async (sel) => {
+      const [d] = await Promise.all([page.waitForEvent('download'), page.locator(sel).click()]);
+      const bytes = fs.readFileSync(await d.path());
+      return { name: d.suggestedFilename(), bytes };
+    };
+    const mid = await get('#mid');
+    eq(mid.name, 'chord-progression-A-min-96bpm.mid', 'the MIDI file name');
+    check(mid.bytes.length > 14 && mid.bytes.slice(0, 4).toString('latin1') === 'MThd', 'the MIDI file does not start with MThd');
+    const wav = await get('#wav');
+    eq(wav.name, 'chord-progression-A-min-96bpm.wav', 'the WAV file name');
+    check(wav.bytes.length > 44 && wav.bytes.slice(0, 4).toString('latin1') === 'RIFF' && wav.bytes.slice(8, 12).toString('latin1') === 'WAVE',
+      'the WAV file is not RIFF....WAVE');
+    check(/saved/.test(await page.locator('#fileNote').textContent()), '#fileNote says nothing about the files');
+  });
+
+  await step(P, 'empty row: Play and the files are off and say "Add a chord", nothing downloads', async () => {
+    const page = await fresh('#k=C&m=maj');
+    let downloaded = false;
+    page.on('download', () => { downloaded = true; });
+    check(/Add a chord/.test(await page.locator('#playNote').textContent()), 'the note does not say "Add a chord"');
+    for (const sel of ['#play', '#wav', '#mid']) check(await page.locator(sel).isDisabled(), sel + ' is enabled on an empty row');
+    await page.evaluate(() => { for (const id of ['play', 'wav', 'mid']) document.getElementById(id).click(); });
+    // A negative result needs a moment: the WAV is rendered asynchronously, so a download would arrive within it.
+    await page.waitForTimeout(400);
+    check(!downloaded, 'a file was downloaded from an empty row');
+    eq(await page.locator('#play').getAttribute('aria-pressed'), 'false', 'the pedal on an empty row');
+  });
+}
+
+// ---------- the pages that run script and are only loaded ----------
+async function loadedOnly(label, dir) {
+  const file = path.join(siteDir, dir, 'index.html');
+  await step(label, 'loads with no console error', async () => {
+    const page = await newPage(pathToFileURL(file).href);
+    check((await page.locator('body *').count()) > 20, 'the page is nearly empty');
+  });
+}
+
+const sections = [
+  ['chord progressions', chordsProgressions, 'chord-progressions'],
+  ['guitar chord atlas', () => loadedOnly('guitar chord atlas', 'guitar-chords'), 'guitar-chords'],
+  ['piano chord atlas', () => loadedOnly('piano chord atlas', 'piano-chords'), 'piano-chords']
+];
+
+(async () => {
+  const pw = loadPlaywright();
+  if (!pw) cannot('playwright-core is not installed (npm i -g playwright-core, or set NODE_PATH)');
+  browser = await launch(pw);
+  if (process.argv.includes('--probe')) { // scripts/check.sh asks whether the check can run at all
+    await browser.close();
+    process.exit(0);
+  }
+  try {
+    for (const [label, fn, dir] of sections) {
+      const html = path.join(siteDir, dir, 'index.html');
+      await step(label, 'no var(--name) without a declaration', async () => {
+        const bad = undefinedVars(html);
+        check(bad.length === 0, 'undefined custom properties: ' + bad.join(', '));
+      });
+      await fn();
+    }
+  } finally {
+    await browser.close();
+  }
+  const failed = results.filter((r) => r.err);
+  console.log(failed.length ? failed.length + ' of ' + results.length + ' steps failed' : 'all ' + results.length + ' steps pass');
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

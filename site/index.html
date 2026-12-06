@@ -9,7 +9,7 @@
 <meta property="og:description" content="Six free audio plugins, Højte DSP, and Højte Piano, a Windows app for practising piano with a MIDI keyboard. Free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
-<meta name="theme-color" content="#121110">
+<meta name="theme-color" content="#0c0b0a">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -23,108 +23,169 @@
     if (old.indexOf(id) >= 0) location.replace("dsp/#" + id);
   })();
 </script>
+<script src="home.js" defer></script>
 </head>
-<body>
+<body class="studio-stage" data-channel="dsp">
 
-<header class="site-bar">
-  <div class="wrap">
-    <a class="home" href="./" aria-current="page"><img src="hojt.svg" width="66" height="34" alt="Højte, home"></a>
-    <nav aria-label="Products">
-      <a class="dsp" href="dsp/">Højte DSP</a>
-      <a class="piano" href="piano/">Højte Piano</a>
-      <a class="resources" href="resources/">Resources</a>
-      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
-      <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
+<header class="studio-bar">
+  <div class="stage-wrap bar-inner">
+    <a class="bar-home" href="./" aria-current="page" aria-label="Højte Audio, home">
+      <img src="hojt.svg" width="66" height="34" alt="Højte">
+    </a>
+
+    <div class="ab-switcher" role="tablist" aria-label="Switch instrument channel">
+      <div class="ab-slider" aria-hidden="true"></div>
+      <button type="button" class="ab-btn is-active" id="tab-dsp" role="tab" aria-selected="true" aria-controls="panel-dsp" data-switch="dsp">
+        <span class="ab-led" aria-hidden="true"></span>
+        <span class="ab-name">DSP</span>
+      </button>
+      <button type="button" class="ab-btn" id="tab-piano" role="tab" aria-selected="false" aria-controls="panel-piano" data-switch="piano">
+        <span class="ab-led" aria-hidden="true"></span>
+        <span class="ab-name">Piano</span>
+      </button>
+    </div>
+
+    <nav class="bar-nav" aria-label="Resources and project">
+      <a href="resources/">Resources</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+      <a href="https://ko-fi.com/hojte">Donate</a>
     </nav>
   </div>
 </header>
 
 <main>
 
-<section class="hero">
-  <div class="wrap">
-    <h1>Free plugins for your DAW, and a piano practice app</h1>
-    <p>Six plugins for guitar, drums, bass and keys, and an app for practising piano with a MIDI
-      keyboard. All open source, with no sign-up and no ads.</p>
-  </div>
-</section>
+<section class="hero-stage" id="hero-stage" aria-label="Choose an instrument">
+  <div class="stage-glow" aria-hidden="true"></div>
+  <canvas id="stage-scope" class="stage-scope" aria-hidden="true"></canvas>
 
-<section class="units" aria-label="Products">
-  <div class="wrap">
+  <div class="stage-wrap stage-inner">
+    <h1 class="sr-only">Højte Audio: free plugins for your DAW, and a piano practice app</h1>
 
-    <article class="unit dsp">
-      <a class="face" href="dsp/" aria-label="Højte DSP: see and hear the plugins">
-        <h2 class="band">Højte DSP</h2>
-        <img src="img/guitar-amp.png" width="3411" height="584" alt="The Guitar Amp window: a slim strip above one line of small pedals and the amps">
-      </a>
-      <ol class="board" aria-label="The six plugins">
-        <li class="oxblood"><a href="dsp/#guitar-amp">Guitar Amp<small>GA-3</small></a></li>
-        <li class="teal"><a href="dsp/#drum-synth">Drum Synth<small>DS-2</small></a></li>
-        <li class="orange"><a href="dsp/#pitch-shifter">Pitch Shifter<small>PS-10</small></a></li>
-        <li class="cobalt"><a href="dsp/#bass-synth">Bass Synth<small>BA-1</small></a></li>
-        <li class="plum"><a href="dsp/#shimmer-pad">Shimmer Pad<small>SP-1</small></a></li>
-        <li class="pine"><a href="dsp/#glass-bells">Glass Bells<small>GB-1</small></a></li>
-      </ol>
-      <div class="body">
-        <p class="caption"><b>Six plugins</b> / VST3 + CLAP / Windows, macOS, Linux</p>
-        <p>A guitar amp with a board of thirteen pedals, a drum kit made without samples, a
-          pitch shifter you can play through live, a plucked bass, an ambient pad and glass
-          bells. Each is drawn as a stompbox.</p>
-        <div class="actions">
-          <a class="button" href="dsp/">Hear the plugins</a>
-          <a class="button plain" href="dsp/#install">Download and install</a>
+    <!-- CHANNEL A: HØJTE DSP -->
+    <section class="channel-panel is-active" id="panel-dsp" role="tabpanel" aria-labelledby="tab-dsp">
+      <div class="channel-head">
+        <div class="channel-copy">
+          <h2>Højte DSP</h2>
+          <p>Free open-source plugins for guitar, drums, bass and keys. Windows, macOS and Linux, with no sign-up and no ads.</p>
+        </div>
+        <div class="channel-cta">
+          <a class="stage-btn primary" href="dsp/">Hear the plugins</a>
+          <a class="stage-btn ghost" href="dsp/#install">Download and install</a>
         </div>
       </div>
-    </article>
 
-    <article class="unit piano">
-      <a class="face" href="piano/" aria-label="Højte Piano: see the app">
-        <h2 class="band">Højte Piano</h2>
-        <img src="piano/screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano holding G7/B in C major: the chord name, its Roman numeral, the grand staff and a circle of fifths above a 61-key keyboard">
-      </a>
-      <ul class="board" aria-label="What it shows while you play">
-        <li><span>Chord name<small>G7/B</small></span></li>
-        <li><span>Numeral<small>V65</small></span></li>
-        <li><span>Grand staff</span></li>
-        <li><span>Circle of fifths</span></li>
-        <li><span>Falling notes</span></li>
-        <li><span>Recorder<small>10 takes</small></span></li>
-      </ul>
-      <div class="body">
-        <p class="caption"><b>Piano MIDI Visualization</b> / Windows 10 and 11</p>
-        <p>Plug in a MIDI keyboard and it plays through any SoundFont or SFZ piano while it
-          names the chord you are holding, with its Roman numeral and the notes on a staff. It
-          also plays songs as falling notes and keeps your last ten takes. Keys outside the key
-          you pick are dimmed.</p>
-        <div class="actions">
-          <a class="button" href="piano/">See Højte Piano</a>
-          <a class="button plain" href="piano/#releases">Download for Windows</a>
+      <div class="rig-showcase">
+        <a class="hero-unit tilt-surface" href="dsp/#guitar-amp" aria-label="Open Guitar Amp GA-3">
+          <img src="img/guitar-amp.png" width="3411" height="584" alt="The Guitar Amp window: a slim strip above one line of small pedals and the amps">
+        </a>
+      </div>
+
+      <div class="pedal-fan" aria-label="Five companion stompbox plugins">
+        <a class="pedal-card" href="dsp/#drum-synth" style="--pedal-paint: #1d8282;">
+          <img src="img/drum-synth.png" width="760" height="760" alt="Drum Synth DS-2">
+          <span class="pedal-label"><small>DS-2</small> Drum Synth</span>
+        </a>
+        <a class="pedal-card" href="dsp/#pitch-shifter" style="--pedal-paint: #de561e;">
+          <img src="img/pitch-shifter.png" width="760" height="760" alt="Pitch Shifter PS-10">
+          <span class="pedal-label"><small>PS-10</small> Pitch Shifter</span>
+        </a>
+        <a class="pedal-card" href="dsp/#bass-synth" style="--pedal-paint: #1e409c;">
+          <img src="img/bass-synth.png" width="760" height="760" alt="Bass Synth BA-1">
+          <span class="pedal-label"><small>BA-1</small> Bass Synth</span>
+        </a>
+        <a class="pedal-card" href="dsp/#shimmer-pad" style="--pedal-paint: #602c78;">
+          <img src="img/shimmer-pad.png" width="760" height="760" alt="Shimmer Pad SP-1">
+          <span class="pedal-label"><small>SP-1</small> Shimmer Pad</span>
+        </a>
+        <a class="pedal-card" href="dsp/#glass-bells" style="--pedal-paint: #1c683c;">
+          <img src="img/glass-bells.png" width="760" height="760" alt="Glass Bells GB-1">
+          <span class="pedal-label"><small>GB-1</small> Glass Bells</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- CHANNEL B: HØJTE PIANO -->
+    <section class="channel-panel" id="panel-piano" role="tabpanel" aria-labelledby="tab-piano" hidden>
+      <div class="channel-head">
+        <div class="channel-copy">
+          <h2>Højte Piano</h2>
+          <p>Plug in a MIDI keyboard on Windows 10 or 11. It plays through any SoundFont or SFZ piano while it names the chord you hold, its Roman numeral and the notes on a staff.</p>
+        </div>
+        <div class="channel-cta">
+          <a class="stage-btn primary" href="piano/">See Højte Piano</a>
+          <a class="stage-btn ghost" href="piano/#releases">Download for Windows</a>
         </div>
       </div>
-    </article>
 
+      <div class="piano-showcase">
+        <a class="hero-unit tilt-surface piano-unit" href="piano/" aria-label="Explore Højte Piano">
+          <img src="piano/screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano holding G7/B in C major: the chord name, its Roman numeral, the grand staff and a circle of fifths above a 61-key keyboard">
+        </a>
+
+        <div class="mini-synth" aria-label="Try chord voicings">
+          <div class="mini-oled">
+            <div>
+              <span class="oled-kicker">CHORD READOUT</span>
+              <strong class="oled-chord" id="piano-oled-chord">G7/B</strong>
+            </div>
+            <div class="oled-meta">
+              <span class="oled-numeral" id="piano-oled-numeral">V65 · C major</span>
+              <span class="oled-notes" id="piano-oled-notes">B3 · D4 · F4 · G4</span>
+            </div>
+          </div>
+
+          <div class="chord-presets" role="group" aria-label="Play a chord">
+            <button type="button" class="preset-btn is-active" data-chord="G7/B">Play G7/B</button>
+            <button type="button" class="preset-btn" data-chord="Cmaj7">Play Cmaj7</button>
+            <button type="button" class="preset-btn" data-chord="Dm9">Play Dm9</button>
+          </div>
+
+          <div class="mini-keys" id="mini-keys" role="group" aria-label="Playable mini piano keyboard"></div>
+        </div>
+      </div>
+    </section>
   </div>
 </section>
 
-<section class="more">
-  <div class="wrap">
-    <h2>Resources</h2>
-    <p>Two chord atlases that run in your browser: up to 42 chord types in every key, with
-      their shapes on the neck and on the keys.</p>
-    <ul class="links">
-      <li><a class="button plain" href="resources/guitar-chords/">Guitar Chord Atlas</a></li>
-      <li><a class="button plain" href="resources/piano-chords/">Piano Chord Atlas</a></li>
-      <li><a class="button plain" href="resources/">All resources</a></li>
-    </ul>
+<section class="stage-resources" id="resources">
+  <div class="stage-wrap">
+    <div class="section-head">
+      <h2>Browser tools</h2>
+      <p>Free chord and progression tools that run straight in your browser with no download.</p>
+    </div>
+
+    <div class="rack-grid">
+      <a class="rack-card" href="resources/guitar-chords/">
+        <span class="rack-tag">GUITAR</span>
+        <h3>Guitar Chord Atlas</h3>
+        <p>Up to 42 chord types across every key with neck diagrams.</p>
+      </a>
+      <a class="rack-card" href="resources/piano-chords/">
+        <span class="rack-tag">PIANO</span>
+        <h3>Piano Chord Atlas</h3>
+        <p>Every chord type mapped onto the keyboard with inversions.</p>
+      </a>
+      <a class="rack-card" href="resources/chord-progressions/">
+        <span class="rack-tag">HARMONY</span>
+        <h3>Chord Progressions</h3>
+        <p>Loop progressions in your browser and export WAV or MIDI.</p>
+      </a>
+      <a class="rack-card" href="resources/">
+        <span class="rack-tag">INDEX</span>
+        <h3>All resources</h3>
+        <p>Browse every free browser tool in the Højte collection.</p>
+      </a>
+    </div>
   </div>
 </section>
 
-<section class="open">
-  <div class="wrap">
-    <h2>Open source</h2>
-    <p>Both live in one repository on GitHub: the plugins under the GPL, Højte Piano under
-      the MIT licence. If something is broken, or you miss a sound or have an idea, open an
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">issue</a>. Every one is read.</p>
+<section class="stage-open">
+  <div class="stage-wrap open-inner">
+    <div>
+      <h2>Open source</h2>
+      <p>Both live in one repository on GitHub: the plugins under the GPL, Højte Piano under the MIT licence. If something is broken, or you miss a sound or have an idea, open an <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">issue</a>. Every one is read.</p>
+    </div>
   </div>
 </section>
 
@@ -134,8 +195,7 @@
   <div class="wrap">
     <div>
       <h2 id="support-h">Free to use</h2>
-      <p>Every plugin and Højte Piano are free and open source. If you want to chip in, a coffee on
-        Ko-fi pays for the testing and the time.</p>
+      <p>Every plugin and Højte Piano are free and open source. If you want to chip in, a coffee on Ko-fi pays for the testing and the time.</p>
     </div>
     <a class="button" href="https://ko-fi.com/hojte">Donate<small>a coffee, via Ko-fi</small></a>
   </div>

@@ -6,7 +6,7 @@
 #   - the Linux packages ci.yml installs (read from ci.yml, so they are listed in one place)
 #   - shellcheck, which scripts/test-linux-install.sh and scripts/test-macos-pkg.sh run when it is there,
 #     and cpio, which test-macos-pkg.sh needs
-#   - the Rust toolchain ci.yml pins for format and clippy
+#   - the Rust toolchain ci.yml pins for format and clippy, and `RUSTUP_TOOLCHAIN` exported to it for the whole session
 #   - last, a detached seed build of the workspace (scripts/seed-target.sh start, in the main checkout's target/), so a
 #     builder's worktree can start from a copy of it instead of a cold build; the hook does not wait for it
 #
@@ -37,6 +37,12 @@ if [ -n "$version" ] && command -v rustup > /dev/null &&
     ! rustup run "$version" cargo clippy --version > /dev/null 2>&1; then
     echo "session-start: installing Rust $version (rustfmt, clippy)" >&2
     rustup toolchain install "$version" --profile minimal --component rustfmt --component clippy --no-self-update
+fi
+
+# Every cargo command of the session then uses the pinned toolchain without a `+<version>` typed by hand
+# (the default stable crashes the amp's tests). The harness sources CLAUDE_ENV_FILE for each command
+if [ -n "$version" ] && [ -n "${CLAUDE_ENV_FILE:-}" ] && ! grep -qs "^export RUSTUP_TOOLCHAIN=" "$CLAUDE_ENV_FILE"; then
+    echo "export RUSTUP_TOOLCHAIN=$version" >> "$CLAUDE_ENV_FILE"
 fi
 
 # The seed build runs detached behind the hook (its log is target/seed.log); a failure to start it never fails the hook

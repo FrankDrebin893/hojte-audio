@@ -47,7 +47,7 @@
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Shape and depth: the roles every component draws from (site-design/DESIGN.md, Tokens) */
+  /* Shape and depth: the roles every component draws from (DESIGN.md, Tokens) */
   --radius-s: 3px; /* tape, chips */
   --radius-m: 6px; /* keys, buttons, screenshots */
   --radius-l: 14px; /* an enclosure */
@@ -56,7 +56,7 @@
   --shadow-lift: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
 
   /* The fluid scale: every size of type and space a page uses, each growing from a phone
-     (390px wide) to a desktop (1440px) and no further. site-design/DESIGN.md, Typography */
+     (390px wide) to a desktop (1440px) and no further. DESIGN.md, Typography */
   --step--3: 0.75rem; /* 12px */
   --step--2: clamp(0.8125rem, 0.7893rem + 0.0952vw, 0.875rem); /* 13 to 14px */
   --step--1: clamp(0.875rem, 0.8518rem + 0.0952vw, 0.9375rem); /* 14 to 15px */

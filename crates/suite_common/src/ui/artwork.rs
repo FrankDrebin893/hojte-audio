@@ -327,6 +327,44 @@ pub fn sprite_opaque_bounds(png_bytes: &'static [u8]) -> [f32; 4] {
 mod tests {
     use super::*;
 
+    /// Every `.png` under `dir`, as a path relative to `assets/art/` with `/` separators.
+    fn pictures_in(dir: &std::path::Path, prefix: &str, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).expect("assets/art is readable") {
+            let entry = entry.expect("a directory entry");
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() {
+                pictures_in(&entry.path(), &format!("{prefix}{name}/"), found);
+            } else if name.ends_with(".png") {
+                found.push(format!("{prefix}{name}"));
+            }
+        }
+    }
+
+    #[test]
+    fn test_every_picture_is_used() {
+        // The code above this module only: the test's own strings do not count as a use
+        let source = include_str!("artwork.rs");
+        let source = source.split("#[cfg(test)]").next().expect("the source");
+        let art = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/art");
+        let mut files = Vec::new();
+        pictures_in(&art, "", &mut files);
+        let unused: Vec<&String> =
+            files.iter().filter(|file| !source.contains(&format!("assets/art/{file}\""))).collect();
+        assert!(
+            unused.is_empty(),
+            "pictures in assets/art that artwork.rs does not name: {unused:?}"
+        );
+        let named = source.split("assets/art/").skip(1).filter_map(|rest| {
+            let end = rest.find(".png")? + ".png".len();
+            Some(&rest[..end]).filter(|name| !name.contains(['"', ' ', '\n']))
+        });
+        let missing: Vec<&str> = named.filter(|name| !files.iter().any(|f| f == name)).collect();
+        assert!(
+            missing.is_empty(),
+            "pictures artwork.rs names that are not in assets/art: {missing:?}"
+        );
+    }
+
     #[test]
     fn test_art_decodes_and_is_mostly_clear_in_the_middle() {
         for art in [PITCH_SHIFTER, AMP, DRUMS, BASS, PAD, BELLS, MINI] {

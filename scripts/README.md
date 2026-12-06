@@ -128,6 +128,15 @@ unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guita
 `site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
 shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
 and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid).
+`check.sh quick` then runs `scripts/check-site-tools.js`, the page's tools in a real browser (a step of CI's lint job, which
+installs the pinned `playwright-core` and uses the runner's Google Chrome): it opens the Chord Progressions page from `file://` and
+drives mood, add, repeat, key and mode change, the share link round trip, corrupt links, Play and Stop, the WAV and MIDI downloads and
+the empty row, and loads the two chord atlases; it fails on a `console.error`, a page error, a failed request for a file of the page, or
+a `var(--name)` that no linked stylesheet declares (it reads the files, not `document.styleSheets`). It prints one line per step.
+`SITE_DIR` points it at a copy of `site/resources` (how its breakages are tried). It needs Node, `playwright-core` or `playwright`
+(from `NODE_PATH` or the global modules) and Chromium or Chrome; without them it exits 3 and `check.sh` skips it with a line, except
+where `CI` is set, where that fails. `scripts/test-check-site-tools.sh` tests the skip path. A page change that adds behaviour adds
+its steps to the same file.
 Every tracked `scripts/*.sh` must be mode 100755 in git's index (`check.sh modes`, part of `quick` and a step of
 CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<name>.sh`. `check.sh` prints
 `== <command>` as each step starts, so a session waiting on it reads the output file with one `tail` and does not
