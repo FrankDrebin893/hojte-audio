@@ -37,6 +37,7 @@ in CLAUDE.md.
    8 dB of its mids: `test_ir_has_the_shape_of_a_guitar_speaker`"). A target a guard test refuses is changed in the
    spec, or the test change is named in the spec as part of the work and asked under **Questions**.
    Never left for the builder to find by running tests.
+   Name a code location by its symbol or test name (`CAB_NAME_CHARS`, the test over `SPEAKERS` in `model.rs`), never by a line number: the spec is built days later on a `main` that has moved.
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
    - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any
      parameter the plate shows), say both sides: the pedal's own slot (its parameters, read through `pedal_more` in
