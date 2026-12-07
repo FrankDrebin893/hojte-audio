@@ -245,6 +245,7 @@ persist cabinet2
 persist chain
 persist chain-order
 persist editor-state-rig12
+persist looper-preset
 persist preset
 persist preset-bank
 persist update

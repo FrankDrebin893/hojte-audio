@@ -4917,3 +4917,300 @@ fn test_the_fuzzs_more_view_shows_its_three_positions() {
     harness.run_ok();
     harness.snapshot("more_fuzz_voicing");
 }
+
+// #589: the recording preset of the looper. The host here writes down what it is told and sets
+// nothing (as in the MIDI tests), so "the rig comes back" is checked as the edits the restore
+// makes being the very edits of loading the sound that was captured, and the strip's bank and
+// preset, which the plugin keeps itself, being as they were
+use crate::looper_preset::{Markers, RecPreset};
+use crate::user_presets::tests::Host as Told;
+use crate::user_presets::UserPreset;
+
+/// A rig with a sound of its own (a second amp's choice and a knob away from the defaults), a
+/// factory preset showing, a cabinet file and a bank
+fn jam_rig() -> GuitarAmpParams {
+    let params = GuitarAmpParams {
+        amp: EnumParam::new("Amp", Amp::Thunder),
+        delay_mix: FloatParam::new("Delay Mix", 37.0, FloatRange::Linear { min: 0.0, max: 100.0 }),
+        ..GuitarAmpParams::default()
+    };
+    params.preset.store(2, Ordering::Relaxed);
+    "custom.wav".clone_into(&mut params.cabinet.lock().unwrap());
+    "/Mine".clone_into(&mut params.preset_bank.lock().unwrap());
+    params
+}
+
+/// The edits loading `sound` makes, for comparing with what a restore did
+fn edits_of_loading(params: &GuitarAmpParams, sound: &UserPreset) -> Vec<(char, ParamPtr)> {
+    let host = Told::default();
+    sound.load(params, &ParamSetter::new(&host));
+    let told = host.told.lock().unwrap().clone();
+    told
+}
+
+/// Presses Record on a looper in `control` with a `PresetDisplay` on `params` and `host`
+fn press_record(params: &GuitarAmpParams, host: &Told, control: &LooperControl) {
+    with_display(params, host, |display, view| display.press_looper(control, 0, view));
+}
+
+fn follow(params: &GuitarAmpParams, host: &Told, control: &LooperControl) {
+    with_display(params, host, |display, view| {
+        display.follow_looper(control, view, &Context::default());
+    });
+}
+
+fn jam_is_held(params: &GuitarAmpParams) -> bool {
+    params.looper_jam.lock().unwrap().is_some()
+}
+
+// Pressing Record with a recording preset chosen puts it on the rig at once, as one edit, before
+// the loop records (the press is only counted yet), and the rig the player had is held
+#[test]
+fn test_record_puts_the_recording_preset_on_the_rig() {
+    let params = jam_rig();
+    rec_with(&params, RecPreset::Factory(5));
+    let (host, control) = (Told::default(), LooperControl::default());
+    press_record(&params, &host, &control);
+    assert_eq!(params.preset.load(Ordering::Relaxed), 5);
+    assert!(crate::user_presets::tests::as_one_edit(&host.told.lock().unwrap()));
+    assert!(jam_is_held(&params));
+    assert_eq!(control.pending(0).0, 1, "the press still reached the looper");
+}
+
+fn rec_with(params: &GuitarAmpParams, choice: RecPreset) {
+    choice.store(params);
+}
+
+// Same as rig is today's behaviour: nothing is set, nothing is held
+#[test]
+fn test_same_as_rig_leaves_the_rig_and_the_undo_history_alone() {
+    let params = jam_rig();
+    let (host, control) = (Told::default(), LooperControl::default());
+    let before = (UserPreset::capture(&params), Markers::of(&params));
+    press_record(&params, &host, &control);
+    control.show(LoopState::Recording, 100, 0, 1000);
+    follow(&params, &host, &control);
+    control.show(LoopState::Playing, 100, 0, 1000);
+    follow(&params, &host, &control);
+    assert!(host.told.lock().unwrap().is_empty(), "no edit for the host's undo history");
+    assert_eq!(before, (UserPreset::capture(&params), Markers::of(&params)));
+    assert!(!jam_is_held(&params));
+}
+
+// The recording ends in each of the ways it can: the loop plays, or it is cleared or stopped
+// before it was ever a loop. Each puts back the sound that was there, unsaved edit, chain and
+// cabinet in it, and the strip's bank and preset
+#[test]
+fn test_the_rig_comes_back_when_the_recording_ends_or_is_cancelled() {
+    for (name, after) in [("play", LoopState::Playing), ("cleared", LoopState::Empty)] {
+        let params = jam_rig();
+        let jam = UserPreset::capture(&params);
+        let markers = Markers::of(&params);
+        rec_with(&params, RecPreset::Factory(7));
+        let (host, control) = (Told::default(), LooperControl::default());
+        press_record(&params, &host, &control);
+        control.show(LoopState::Recording, 100, 0, 1000);
+        follow(&params, &host, &control);
+        assert_eq!(params.preset.load(Ordering::Relaxed), 7, "{name}: still the recording tone");
+        assert!(jam_is_held(&params), "{name}");
+        host.told.lock().unwrap().clear();
+        control.show(after, 100, 0, 1000);
+        follow(&params, &host, &control);
+        assert_eq!(*host.told.lock().unwrap(), edits_of_loading(&params, &jam), "{name}");
+        assert!(crate::user_presets::tests::as_one_edit(&host.told.lock().unwrap()), "{name}");
+        assert_eq!(Markers::of(&params), markers, "{name}");
+        assert!(!jam_is_held(&params), "{name}");
+    }
+}
+
+// The wait for a downbeat or a count-in is part of the recording: the recording tone is on the rig
+// through it, and a second press that takes it back puts the sound back
+#[test]
+fn test_the_recording_tone_plays_through_the_wait_and_a_cancel_restores() {
+    let params = jam_rig();
+    let markers = Markers::of(&params);
+    rec_with(&params, RecPreset::Factory(4));
+    let (host, control) = (Told::default(), LooperControl::default());
+    press_record(&params, &host, &control);
+    control.show_waiting(true);
+    follow(&params, &host, &control);
+    assert_eq!(params.preset.load(Ordering::Relaxed), 4);
+    assert!(jam_is_held(&params));
+    // The second press takes the wait back: it does not switch again
+    press_record(&params, &host, &control);
+    control.show_waiting(false);
+    follow(&params, &host, &control);
+    assert_eq!(Markers::of(&params), markers);
+    assert!(!jam_is_held(&params));
+}
+
+// A press that never shows in the looper (it has no buffer yet) does not leave the recording tone
+#[test]
+fn test_a_press_that_did_nothing_gives_the_rig_back_after_a_moment() {
+    let params = jam_rig();
+    let markers = Markers::of(&params);
+    rec_with(&params, RecPreset::Factory(4));
+    let (host, control) = (Told::default(), LooperControl::default());
+    press_record(&params, &host, &control);
+    follow(&params, &host, &control);
+    assert!(jam_is_held(&params), "not at once: the press may not have reached the audio yet");
+    let long_ago = std::time::Instant::now() - crate::looper_preset::GRACE * 2;
+    params.looper_jam.lock().unwrap().as_mut().unwrap().since = long_ago;
+    follow(&params, &host, &control);
+    assert_eq!(Markers::of(&params), markers);
+    assert!(!jam_is_held(&params));
+}
+
+// Overdub (a loop plays) and a press on another track keep the player's tone
+#[test]
+fn test_overdub_and_the_other_tracks_do_not_switch() {
+    let params = jam_rig();
+    rec_with(&params, RecPreset::Factory(4));
+    let (host, control) = (Told::default(), LooperControl::default());
+    control.show(LoopState::Playing, 100, 0, 1000);
+    press_record(&params, &host, &control);
+    control.show(LoopState::Empty, 0, 0, 1000);
+    with_display(&params, &host, |display, view| display.press_looper(&control, 1, view));
+    assert!(!jam_is_held(&params));
+    assert!(host.told.lock().unwrap().is_empty());
+}
+
+// A preset picked by hand while recording is the player's choice: finishing does not undo it
+#[test]
+fn test_a_preset_picked_while_recording_is_not_undone() {
+    let params = jam_rig();
+    rec_with(&params, RecPreset::Factory(4));
+    let (host, control) = (Told::default(), LooperControl::default());
+    press_record(&params, &host, &control);
+    control.show(LoopState::Recording, 100, 0, 1000);
+    follow(&params, &host, &control);
+    with_display(&params, &host, |display, _| display.load_factory(9));
+    host.told.lock().unwrap().clear();
+    control.show(LoopState::Playing, 100, 0, 1000);
+    follow(&params, &host, &control);
+    assert_eq!(params.preset.load(Ordering::Relaxed), 9);
+    assert!(!jam_is_held(&params));
+    assert!(host.told.lock().unwrap().is_empty(), "nothing was put back");
+}
+
+// The player's own presets, in the presets folder and in a bank of their own, are loaded and put
+// back; a file that has gone is marked and leaves the rig alone
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_recording_preset_of_the_players_own_and_one_that_is_gone() {
+    with_presets_in("editor-looper-preset", |dir| {
+        let params = jam_rig();
+        user_presets::save(&params, dir, "Rhythm.preset").unwrap();
+        std::fs::create_dir_all(dir.join("Songs")).unwrap();
+        user_presets::save(&params, &dir.join("Songs"), "Verse.preset").unwrap();
+        let jam = UserPreset::capture(&params);
+        let markers = Markers::of(&params);
+        let (host, control) = (Told::default(), LooperControl::default());
+        for (bank, file) in [("/", "Rhythm.preset"), ("/Songs", "Verse.preset")] {
+            let choice = RecPreset::User { bank: bank.into(), file: file.into() };
+            assert!(!choice.is_missing());
+            rec_with(&params, choice);
+            control.show(LoopState::Empty, 0, 0, 1000);
+            press_record(&params, &host, &control);
+            assert_eq!(*params.user_preset.lock().unwrap(), file);
+            assert_eq!(*params.preset_bank.lock().unwrap(), bank);
+            control.show(LoopState::Recording, 100, 0, 1000);
+            follow(&params, &host, &control);
+            control.show(LoopState::Playing, 100, 0, 1000);
+            follow(&params, &host, &control);
+            assert_eq!(Markers::of(&params), markers, "{file}");
+        }
+        // The file is gone: the rig stays as it is, nothing is held, and the plate says so
+        let gone = RecPreset::User { bank: "/".into(), file: "Missing.preset".into() };
+        rec_with(&params, gone.clone());
+        assert!(gone.is_missing());
+        assert!(rec_text(&gone).contains(user_cab::MISSING_MARK));
+        host.told.lock().unwrap().clear();
+        control.show(LoopState::Empty, 0, 0, 1000);
+        press_record(&params, &host, &control);
+        assert!(host.told.lock().unwrap().is_empty());
+        assert!(!jam_is_held(&params));
+        assert_eq!(UserPreset::capture(&params), jam);
+    });
+}
+
+/// The looper's plate with the Rec preset row, the choice `rec`, and the picker open or shut
+#[cfg(target_os = "linux")]
+fn rec_preset_picture(name: &str, rec: RecPreset, picker: bool) {
+    loop_shows(LoopState::Empty, 0, 0, 40 * 48_000);
+    let params = GuitarAmpParams::default();
+    rec.store(&params);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    harness_of(&params, &setter, None, |view| {
+        view.plate = Some(if picker { Open::RecPreset(rec_menu(&params)) } else { Open::Looper });
+    })
+    .snapshot(name);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_the_rec_preset_on_same_as_rig() {
+    rec_preset_picture("looper_rec_preset_same", RecPreset::Same, false);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_a_rec_preset_chosen() {
+    rec_preset_picture("looper_rec_preset_chosen", RecPreset::Factory(3), false);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_the_rec_preset_picker_open() {
+    rec_preset_picture("looper_rec_preset_picker", RecPreset::Factory(3), true);
+}
+
+// Clicking the opener opens the picker and a second click shuts it
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_opener_opens_and_shuts_the_rec_preset_picker() {
+    loop_shows(LoopState::Empty, 0, 0, 40 * 48_000);
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) =
+        harness_shared(&params, &setter, None, None, |view| view.plate = Some(Open::Looper));
+    harness.run_ok();
+    let plate = Pos2::new(LOOPER_X - ui::icons::ICON_REACH, PLATE_TOP);
+    let opener = plate + vec2(LOOPER_REC_X, LOOPER_REC_Y);
+    click(&mut harness, opener);
+    assert!(matches!(view.borrow().plate, Some(Open::RecPreset(_))), "the opener opens the list");
+    click(&mut harness, opener);
+    assert!(matches!(view.borrow().plate, Some(Open::Looper)), "and shuts it, the plate stays");
+}
+
+// A pick in the list: Same as rig, a factory preset, a player's preset, and a bank only lists
+#[test]
+fn test_a_pick_in_the_rec_preset_list_is_kept_with_the_project() {
+    let params = GuitarAmpParams::default();
+    let banks = vec![user_presets::FACTORY.to_owned(), user_presets::MINE.to_owned()];
+    let mut menu = Menu { listed: String::new(), files: Vec::new(), naming: None };
+    assert!(!apply_pick(&params, &mut menu, &banks, Some((BANK_COLUMN, 2))));
+    assert_eq!(menu.listed, "/", "a bank is listed, not chosen");
+    assert!(RecPreset::of(&params) == RecPreset::Same);
+    menu.listed = String::new();
+    assert!(apply_pick(&params, &mut menu, &banks, Some((1, 2))));
+    assert_eq!(RecPreset::of(&params), RecPreset::Factory(2));
+    assert_eq!(
+        params.looper_preset.lock().unwrap().as_str(),
+        format!("factory:{}", PRESETS[2].name)
+    );
+    assert!(apply_pick(&params, &mut menu, &banks, Some((BANK_COLUMN, 0))));
+    assert_eq!(RecPreset::of(&params), RecPreset::Same);
+    assert!(params.looper_preset.lock().unwrap().is_empty());
+    menu.listed = "/".into();
+    menu.files = vec!["A.preset".into()];
+    assert!(apply_pick(&params, &mut menu, &banks, Some((1, 0))));
+    assert_eq!(
+        RecPreset::of(&params),
+        RecPreset::User { bank: "/".into(), file: "A.preset".into() }
+    );
+    // A row that is not there picks nothing
+    assert!(!apply_pick(&params, &mut menu, &banks, Some((1, 5))));
+}

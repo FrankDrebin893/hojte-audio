@@ -5,6 +5,17 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The looper can record with its own tone. A new Rec preset row at the bottom of the looper's plate (Same as rig, or any
+  factory or saved preset, picked from a list of banks and presets) is the tone the rig plays while a loop is recorded. Press
+  Record and the rig switches to it at once, so the count-in or the wait for the downbeat is played with it; when the loop
+  starts to play, or the recording is taken back, the rig goes back to exactly the sound it had, unsaved knob changes
+  included, so a rhythm loop can be recorded in one tone and played over in another. Overdub and the other two tracks keep
+  your own tone. A preset you pick by hand while recording is left as you picked it. Same as rig, the default, changes
+  nothing. A saved preset that has gone from its folder shows a ? before its name and leaves the sound alone. The plate is
+  taller (312 instead of 264 points). The choice is saved with the project
+
 ## 0.7.0
 
 ### Resources
