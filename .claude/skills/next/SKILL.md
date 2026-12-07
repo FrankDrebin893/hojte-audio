@@ -393,6 +393,8 @@ What every sub-session is asked to do, for issue `<n>`:
    A piano change that adds a harness scene says in the description that the scene's reference PNG
    comes from the first `piano.yml` run, which is expected to fail once (`piano/CLAUDE.md`, "Where things go").
 
+   **A change left out on purpose.** When the builder leaves a change of the spec out, the pull request says `Part of #<n>`, not `Closes`, and the builder comments on the issue what is left and why, so the issue stays open with its approval. The exception is a change the owner declined in an answer already on the page: nothing is left to build, `Closes` stays, and the description names the answer and the Done-when and Proof lines it voids.
+
    **A milestone is not the whole issue.** When the spec has milestones and the pull request is
    one of them, it says `Part of #<n>`, never `Closes` (that would close the issue, or leave it
    open and mislabelled), and the issue is *not* moved to `review`: it stays `state:approved`
