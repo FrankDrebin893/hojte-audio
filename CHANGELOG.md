@@ -7,6 +7,9 @@ GitHub release.
 
 ### Guitar Amp
 
+- Fixed dials that looked drawn off position on some amps (Clear, Roar, Glow, Song, Spark, Rumble and Sharp): the head pictures
+  still carried ghosts of their old knobs, a smear, a shadow or a pointer, which poked out beside the real dial like a second
+  one underneath. The ghosts are gone and the dials sit on a clean panel
 - The looper can record with its own tone. A new Rec preset row at the bottom of the looper's plate (Same as rig, or any
   factory or saved preset, picked from a list of banks and presets) is the tone the rig plays while a loop is recorded. Press
   Record and the rig switches to it at once, so the count-in or the wait for the downbeat is played with it; when the loop
