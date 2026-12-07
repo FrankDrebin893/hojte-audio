@@ -56,7 +56,7 @@ const SWAP_MS: f32 = 10.0;
 
 // Mic dial: a shelf above the cabinet's bite, this many dB at either end of the dial. Its
 // corner is the bite frequency times these, at the dark and at the bright end
-const MIC_DB: f32 = 9.0;
+const MIC_DB: f32 = 11.0;
 const MIC_CORNER_RATIO: [f32; 2] = [0.55, 0.85];
 const MIC_Q: f32 = 0.6;
 // And a little the other way below this, as a microphone at the edge of the cone hears it
