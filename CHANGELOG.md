@@ -7,7 +7,7 @@ GitHub release.
 
 ### Guitar Amp
 
-- The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through every amp
+- The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through the amps (Hard is the subtlest on Thunder)
   (before, the three were so close that switching changed almost nothing). Hard is tighter and more forward: more of the
   low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,
   slightly woolly edge. Each is still as loud as Soft at Level 5 on the pedal itself, and Soft is unchanged. A saved sound

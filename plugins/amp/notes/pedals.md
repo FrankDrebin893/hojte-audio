@@ -93,7 +93,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `test_the_voicings_have_characters_of_their_own` and its Tone by the aliasing tests. A voicing change crossfades the
   clippers, hands the new high-pass the state of the old one and glides the Tone coefficient over the fade.
   `DRIVE_VOICINGS` holds each one's shape and trim in dB across Drive, set by `drive_report` so a voicing is
-  as loud as Soft within 0.3 LU at every Drive (Soft's own is the old trim, in the Level; the others differ from it
+  as loud as Soft within 0.3 LU at every Drive, pedal alone (through an amp Hard is up to 0.7 LU louder and Asymmetric up to 2 LU quieter) (Soft's own is the old trim, in the Level; the others differ from it
   by `voicing_gain`, exactly 1.0 for Soft). Each voicing has a clipper of its own with its limits fixed for good,
   and a change of voicing crossfades the two clippers over the pedal's 10 ms fade, the trim gliding with it (a
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
