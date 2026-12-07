@@ -71,3 +71,4 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (empty after a factory preset, and after the bank changed); renaming, moving from one bank to
   another, copying and deleting is done in the folder, which the foot's Folder button opens
   (hovered it says where) — the folder of the bank showing
+- The looper's recording preset (#589) is a choice of one of these presets kept as `looper-preset` and loaded and put back by the editor around a recording: see `notes/looper.md`, Rec preset

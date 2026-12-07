@@ -1,4 +1,5 @@
 use super::*;
+use crate::looper_preset::RecPreset;
 use nih_plug_egui::egui::{Align2, FontId, Response, Stroke};
 
 // The looper's plate (#280, the Ring picked on the issue): the footswitch stands in a ring of
@@ -7,7 +8,7 @@ use nih_plug_egui::egui::{Align2, FontId, Response, Stroke};
 // loop plays, Resume while it is muted) and Clear in a column on the left, the Level knob on the
 // right. Every place is from the plate's top left corner
 pub(super) const LOOPER_WIDTH: f32 = 500.0;
-pub(super) const LOOPER_HEIGHT: f32 = 264.0;
+pub(super) const LOOPER_HEIGHT: f32 = 312.0;
 pub(super) const LOOPER_RING: Vec2 = vec2(250.0, 116.0);
 pub(super) const LOOPER_RING_RADIUS: f32 = 70.0;
 pub(super) const LOOPER_STATE_DY: f32 = -50.0;
@@ -242,6 +243,14 @@ pub(super) fn looper_plate(
         vec2(LOOPER_WIDTH, LOOPER_HEIGHT),
     );
     let control = shared.looper;
+    let presets = PresetDisplay {
+        params,
+        setter,
+        cab_loader: shared.cab_loader,
+        load_cabinet: shared.load_cabinet,
+    };
+    let rec_clicked = std::cell::Cell::new(false);
+    let rec_anchor = std::cell::Cell::new(Rect::NOTHING);
     let track = control.selected();
     let master = control.state();
     let state = control.track_state(track);
@@ -251,6 +260,7 @@ pub(super) fn looper_plate(
         // times a second
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
     }
+    let rec_open = matches!(view.plate, Some(Open::RecPreset(_)));
     let close = ui::plate(ui, rect, "looper", anchor, |ui, rect| {
         ui::plate::plate_title(ui.painter(), rect, "Looper");
         let at = |x: f32, y: f32| rect.min + vec2(x, y);
@@ -262,7 +272,7 @@ pub(super) fn looper_plate(
             track_ring(track, state, waiting, control.length(), control.position(), count, fills);
         ui::lamp_ring(ui.painter(), centre, LOOPER_RING_RADIUS, ring);
         if ui::footswitch(ui, centre, "looper-press").clicked() {
-            control.press_track(track);
+            presets.press_looper(control, track, view);
         }
         let (named, next) = track_words(track, state, waiting, master, count);
         for (index, x) in LOOPER_TABS.into_iter().enumerate() {
@@ -351,8 +361,19 @@ pub(super) fn looper_plate(
                 ui.interact(area, Id::new(id), Sense::hover()).on_hover_text(LOOPER_NEEDS_CLICK);
             }
         }
+
+        // The recording preset (#589): the rig plays it while a loop is recorded
+        silk_label(ui.painter(), at(LOOPER_REC_X, LOOPER_REC_CAPTION_Y), "Rec preset", 13.0);
+        let centre = at(LOOPER_REC_X, LOOPER_REC_Y);
+        rec_anchor.set(Rect::from_center_size(centre, vec2(REC_WIDTH, LED_HEIGHT)));
+        rec_clicked.set(rec_opener(ui, centre, &RecPreset::of(params), rec_open));
     });
-    if close.asked() {
+    if rec_clicked.get() {
+        view.plate = Some(if rec_open { Open::Looper } else { Open::RecPreset(rec_menu(params)) });
+    }
+    rec_picker(ui, params, view, rec_anchor.get());
+    // The picker drops outside the plate: a click on it is not one outside
+    if close.asked() && !rec_open {
         view.close_plate(host);
     }
 }

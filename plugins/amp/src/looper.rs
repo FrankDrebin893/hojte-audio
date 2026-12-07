@@ -217,10 +217,32 @@ pub struct LooperControl {
     /// for the host's downbeat), and how many beats a bar has; both zero otherwise
     count_beat: AtomicU8,
     count_beats: AtomicU8,
+    /// Track 1 waits for a downbeat or a count-in to end before it records (#589)
+    waiting: AtomicBool,
 }
 
 impl LooperControl {
+    /// Track 1 has been pressed to record and waits (for the metronome's downbeat or the end of
+    /// a count-in): still `Empty` as `state` says, and about to record. The editor's recording
+    /// preset reads it to tell a recording that is about to begin from an idle looper
+    pub fn is_waiting(&self) -> bool {
+        self.waiting.load(Ordering::Relaxed)
+    }
+
+    /// Whether track 1 records, or is about to: the span the recording preset (#589) plays for
+    pub fn is_recording_soon(&self) -> bool {
+        self.state() == State::Recording || self.is_waiting()
+    }
+
+    /// Sets that track 1 waits, for the editor's own tests
+    #[cfg(test)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
+    pub(crate) fn show_waiting(&self, waiting: bool) {
+        self.waiting.store(waiting, Ordering::Relaxed);
+    }
+
     /// The big button of track 1: Record, then Play, then Overdub, then Play again
+    #[cfg_attr(not(test), allow(dead_code))] // the plate presses by track (`press_looper`)
     pub fn press(&self) {
         self.press_track(0);
     }
@@ -697,6 +719,7 @@ impl Looper {
             }
             _ => (0, 0),
         };
+        self.control.waiting.store(self.armed.is_some(), Ordering::Relaxed);
         self.control.count_beat.store(beat, Ordering::Relaxed);
         self.control.count_beats.store(beats, Ordering::Relaxed);
         for (index, extra) in self.extras.iter().enumerate() {

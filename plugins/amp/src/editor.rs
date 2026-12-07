@@ -1156,6 +1156,8 @@ pub(crate) enum Open {
     Metronome,
     /// The looper, under its icon
     Looper,
+    /// The looper with the list of banks and presets dropped from its Rec preset row (#589)
+    RecPreset(Menu),
     /// The settings, under their icon: the cabinet files and, in the standalone program, the
     /// machine's audio, which is the choice held here while the plate is open
     Settings(Option<AudioChoice>),
@@ -1175,7 +1177,7 @@ impl Open {
         match self {
             Open::Presets(_) => Plates::Presets,
             Open::Metronome => Plates::Metronome,
-            Open::Looper => Plates::Looper,
+            Open::Looper | Open::RecPreset(_) => Plates::Looper,
             Open::Settings(_) => Plates::Settings,
         }
     }
@@ -1726,6 +1728,8 @@ fn draw(
             // The controllers move the knobs they are bound to, or bind to the one learn picked
             learn::follow_controllers(ctx, setter, params, view, shared, now);
         }
+        // While the rig is switched for a recording, watch for its end (#589)
+        presets.follow_looper(shared.looper, view, ctx);
         learn::begin(ctx, params, view);
         let tuning = params.tuner_on.value();
         if tuning {
@@ -1821,7 +1825,7 @@ fn draw(
             view.toggle_plate(Plates::Looper, host, || Open::Looper);
         }
         if looper.switch.is_some_and(|switch| switch.clicked()) {
-            shared.looper.press();
+            presets.press_looper(shared.looper, 0, view);
         }
         if loop_state == LoopState::Recording {
             // It closes by itself when the buffer is full
@@ -1992,6 +1996,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
 mod drawer;
 mod learn;
 mod looper;
+mod looper_preset;
 mod metronome;
 pub(crate) mod mix;
 mod more;
@@ -1999,6 +2004,7 @@ mod preset_display;
 mod settings;
 
 use self::looper::*;
+use self::looper_preset::*;
 use self::metronome::*;
 use self::preset_display::*;
 use self::settings::*;
