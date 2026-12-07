@@ -227,11 +227,24 @@ amp_notes() {
     echo "== The amp's router and its topic files agree"
 }
 
+# What a run did not do here, for the last line of `full`: site_data and site_browser append to it where they skip.
+skipped_steps=()
+
+# ` (skipped here: a, b; CI runs it)` when something was skipped, nothing otherwise, so a gate line cannot cite a step that
+# did not run.
+skipped_note() {
+    ((${#skipped_steps[@]} > 0)) || return 0
+    local IFS=,
+    local list="${skipped_steps[*]}"
+    printf ' (skipped here: %s; CI runs it)' "${list//,/, }"
+}
+
 # The page's data checks (plain Node, no packages): the guitar chord atlas's fingerings and the chord
 # progressions tool's theory (issue 533). Skipped, with a line saying so, where Node is not installed.
 site_data() {
     if ! command -v node > /dev/null; then
         echo "== Node is not installed: skipping scripts/check-guitar-chords.js and scripts/check-progressions.js"
+        skipped_steps+=(scripts/check-guitar-chords.js scripts/check-progressions.js)
         return 0
     fi
     step node scripts/check-guitar-chords.js
@@ -250,6 +263,7 @@ site_browser() {
     fi
     if ((why == 3)) && [[ -z "${CI:-}" ]]; then
         echo "== Node, playwright-core or Chromium is not installed: skipping scripts/check-site-tools.js"
+        skipped_steps+=(scripts/check-site-tools.js)
         return 0
     fi
     step node scripts/check-site-tools.js
@@ -437,7 +451,7 @@ full() {
         quick
         step bash scripts/page-check.sh links
         [[ "$kind" == skills ]] && step cargo test -p xtask --locked
-        echo "== All of CI's steps for this change pass"
+        echo "== All of CI's steps for this change pass$(skipped_note)"
         return 0
     fi
     check_target_dir
@@ -470,7 +484,7 @@ full() {
     step bash scripts/test-run-report.sh
     step bash scripts/test-snapshot-diff.sh
     step bash scripts/test-edit-hook.sh
-    echo "== All of CI's steps pass"
+    echo "== All of CI's steps pass$(skipped_note)"
 }
 
 # Claude Code passes the tool call (Bash or PowerShell) as JSON on stdin; only a `git commit`
@@ -570,7 +584,11 @@ hook) hook ;;
 fmt) fmt ;;
 edit-hook) edit_hook ;;
 test-toolchain) test_toolchain ;; # what the test steps are prefixed with, what scripts/test-check-toolchain.sh runs
-site-browser) site_browser ;; # the page's browser check on its own, what scripts/test-check-site-tools.sh runs
+site-browser) # the page's browser check on its own and then the note it adds to the last line, what scripts/test-check-site-tools.sh runs
+    site_browser
+    echo "note:[$(skipped_note)]"
+    ;;
+skipped-note) echo "note:[$(skipped_note)]" ;; # the note with nothing skipped: empty
 macos-pkg-step) macos_pkg_step ;; # the macOS package step on its own, likewise
 step) # one step on its own, what scripts/test-check-quiet.sh runs
     shift

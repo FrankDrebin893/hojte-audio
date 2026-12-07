@@ -135,7 +135,7 @@ the empty row, and loads the two chord atlases; it fails on a `console.error`, a
 a `var(--name)` that no linked stylesheet declares (it reads the files, not `document.styleSheets`). It prints one line per step.
 `SITE_DIR` points it at a copy of `site/resources` (how its breakages are tried). It needs Node, `playwright-core` or `playwright`
 (from `NODE_PATH` or the global modules) and Chromium or Chrome; without them it exits 3 and `check.sh` skips it with a line, except
-where `CI` is set, where that fails. `scripts/test-check-site-tools.sh` tests the skip path. A page change that adds behaviour adds
+where `CI` is set, where that fails. `scripts/test-check-site-tools.sh` tests the skip path. A skipped step is named on the last line (`== All of CI's steps pass (skipped here: scripts/check-site-tools.js; CI runs it)`), so a gate line quotes that line, not "check.sh passes". A page change that adds behaviour adds
 its steps to the same file.
 Every tracked `scripts/*.sh` must be mode 100755 in git's index (`check.sh modes`, part of `quick` and a step of
 CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<name>.sh`. `check.sh` prints

@@ -38,6 +38,13 @@ run() { (cd "$root" && env -u CI PATH="$tmp/bin" NODE_PATH="" "$@" bash scripts/
 out="$(run)" || fail "a missing playwright failed outside CI: $out"
 grep -q "skipping scripts/check-site-tools.js" <<< "$out" || fail "the skip line is not printed: $out"
 
+# ... and the last line of `check.sh` would say so
+grep -q "^note:\[ (skipped here: scripts/check-site-tools.js; CI runs it)\]$" <<< "$out" || fail "the skip note does not name the check: $out"
+
+# With nothing skipped there is no note
+out="$(cd "$root" && env -u CI PATH="$tmp/bin" NODE_PATH="" bash scripts/check.sh skipped-note 2>&1)" || fail "skipped-note failed: $out"
+[[ "$out" == "note:[]" ]] || fail "a run that skipped nothing prints a note: $out"
+
 # The same in CI fails
 if out="$(run CI=1)"; then fail "a missing playwright passed in CI: $out"; fi
 grep -q "check-site-tools: cannot run\|Failed: node scripts/check-site-tools.js" <<< "$out" || fail "the failure does not name the check: $out"
