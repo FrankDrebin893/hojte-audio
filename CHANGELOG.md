@@ -5,6 +5,14 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through every amp
+  (before, the three were so close that switching changed almost nothing). Hard is tighter and more forward: more of the
+  low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,
+  slightly woolly edge. Each is still as loud as Soft at Level 5 on the pedal itself, and Soft is unchanged. A saved sound
+  that uses Hard or Asymmetric changes, on purpose; presets and projects load as before
+
 ## 0.7.0
 
 ### Resources

@@ -86,8 +86,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (`fingerprint_report` before and after identical); Hard clips with a knee (`HardClipper` in `dsp/shaper.rs`,
   `knee + width * u / sqrt(1 + u^2)` past the knee: straight with unit slope to the knee, smooth there, closed-form
   integrals, second order antialiased like the soft one; its `process_pair` is the two samples one after the other, so
-  it is the same to the bit but no faster); Asymmetric is the soft clipper with limits well apart (0.35 up, 0.7
-  down). `DRIVE_VOICINGS` holds each one's shape and trim in dB across Drive, set by `drive_report` so a voicing is
+  it is the same to the bit but no faster); Asymmetric is the soft clipper with limits well apart (0.25 up, 0.75
+  down) and a bias before it (#590). Each voicing also has its own high-pass corner in front of the clipping (`body_hz`:
+  Soft 720, Hard 1250, Asymmetric 200), a factor on the Tone corner (`tone_scale`: 1.0, 1.0, 0.5) and a `bias` (0.0,
+  0.0, 0.3) whose response in the clipper is taken off again (no offset); Hard's corner is held under about 1.3 kHz by
+  `test_the_voicings_have_characters_of_their_own` and its Tone by the aliasing tests. A voicing change crossfades the
+  clippers, hands the new high-pass the state of the old one and glides the Tone coefficient over the fade.
+  `DRIVE_VOICINGS` holds each one's shape and trim in dB across Drive, set by `drive_report` so a voicing is
   as loud as Soft within 0.3 LU at every Drive (Soft's own is the old trim, in the Level; the others differ from it
   by `voicing_gain`, exactly 1.0 for Soft). Each voicing has a clipper of its own with its limits fixed for good,
   and a change of voicing crossfades the two clippers over the pedal's 10 ms fade, the trim gliding with it (a

@@ -7715,3 +7715,150 @@ fn clarity_report() {
         }
     }
 }
+
+/// What the Drive's voicings make of one riff through a whole amp, against Soft (#590)
+pub(crate) struct VoicingThroughAmp {
+    /// The voicing's best-gain residual against Soft, in dB under the voicing's own level
+    pub residual_db: f32,
+    /// The largest difference of an octave band (`band_levels_db`) from Soft's, in dB
+    pub band_db: f32,
+    /// Each octave band's level against Soft's, 62.5 Hz to 8 kHz, in dB
+    pub bands_db: Vec<f32>,
+    pub loudness_lufs: f32,
+    /// Second and third harmonic of a 220 Hz note, in dB under it
+    pub harmonics_db: [f32; 2],
+    pub output: Vec<f32>,
+}
+
+fn drive_voicing_through(
+    amp: Amp,
+    gain: f32,
+    drive: f32,
+    voicing: crate::drive::DriveVoicing,
+) -> Vec<f32> {
+    let input = at_rms_db(&power_chords(SAMPLE_RATE, 3.0), PEDAL_DI_DB);
+    let settings = AmpSettings { drive_voicing: voicing, ..with_drive(amp, gain, drive, 0.5, 0.5) };
+    run_stereo(&settings, &input, SAMPLE_RATE).0
+}
+
+/// How far `heard` is from `other` once the best gain is fitted: what is left, in dB under `heard`
+fn residual_db(heard: &[f32], other: &[f32]) -> f32 {
+    let fit = dot(heard, other) / dot(other, other).max(1e-20);
+    let left: Vec<f32> = heard.iter().zip(other).map(|(h, o)| h - fit * o).collect();
+    to_db(rms(&left) / rms(heard).max(1e-10))
+}
+
+fn band_differences_db(a: &[f32], b: &[f32]) -> Vec<f32> {
+    band_levels_db(a, SAMPLE_RATE)
+        .iter()
+        .zip(band_levels_db(b, SAMPLE_RATE))
+        .map(|(a, b)| a - b)
+        .collect()
+}
+
+pub(crate) fn drive_voicing_against_soft(
+    amp: Amp,
+    gain: f32,
+    drive: f32,
+    voicing: crate::drive::DriveVoicing,
+) -> VoicingThroughAmp {
+    let soft = drive_voicing_through(amp, gain, drive, crate::drive::DriveVoicing::Soft);
+    let output = drive_voicing_through(amp, gain, drive, voicing);
+    let note = at_rms_db(&sine(220.0, 0.5, SAMPLE_RATE, 48_000), -24.0);
+    let settings = AmpSettings { drive_voicing: voicing, ..with_drive(amp, gain, drive, 0.5, 0.5) };
+    let played = run_stereo(&settings, &note, SAMPLE_RATE).0;
+    let (levels, _) = fit_partials(&played[24_000..], SAMPLE_RATE, &[220.0, 440.0, 660.0]);
+    let harmonic = |index: usize| 20.0 * (levels[index] / levels[0]).log10() as f32;
+    let bands_db = band_differences_db(&output, &soft);
+    VoicingThroughAmp {
+        residual_db: residual_db(&output, &soft),
+        band_db: bands_db.iter().fold(0.0, |most: f32, band| most.max(band.abs())),
+        bands_db,
+        loudness_lufs: loudness_lufs(&[&output], SAMPLE_RATE),
+        harmonics_db: [harmonic(1), harmonic(2)],
+        output,
+    }
+}
+
+/// The table of `drive_report`: each voicing against Soft through Clear, Roar and Thunder
+pub(crate) fn print_drive_voicings_through_the_amp() {
+    use crate::drive::DriveVoicing;
+    println!();
+    println!(
+        "through the amp, power chords at {PEDAL_DI_DB} dBFS RMS, Tone and Level at 5, against Soft"
+    );
+    println!(
+        "amp      gain drive voicing      resid dB  band dB   LUFS  vs Soft  2nd dB  3rd dB  hard vs asym dB   bands 62-125 .. 4-8k vs Soft, dB"
+    );
+    for amp in [Amp::Clear, Amp::Roar, Amp::Thunder] {
+        for gain in [0.2, 0.6] {
+            for drive in [0.2, 0.5, 0.8] {
+                let soft = drive_voicing_against_soft(amp, gain, drive, DriveVoicing::Soft);
+                let hard = drive_voicing_against_soft(amp, gain, drive, DriveVoicing::Hard);
+                let asym = drive_voicing_against_soft(amp, gain, drive, DriveVoicing::Asymmetric);
+                let between = residual_db(&hard.output, &asym.output);
+                for (voicing, row) in [
+                    (DriveVoicing::Soft, &soft),
+                    (DriveVoicing::Hard, &hard),
+                    (DriveVoicing::Asymmetric, &asym),
+                ] {
+                    let between = if voicing == DriveVoicing::Hard {
+                        format!("{between:.1}")
+                    } else {
+                        String::new()
+                    };
+                    let bands: Vec<String> =
+                        row.bands_db.iter().map(|band| format!("{band:+.1}")).collect();
+                    println!(
+                        "{:<8} {:>4.0} {:>5.0} {:<12} {:>8.1} {:>8.2} {:>6.2} {:>+8.2} {:>7.1} {:>7.1}  {:<6} {}",
+                        format!("{amp:?}"),
+                        gain * 10.0,
+                        drive * 10.0,
+                        format!("{voicing:?}"),
+                        row.residual_db,
+                        row.band_db,
+                        row.loudness_lufs,
+                        row.loudness_lufs - soft.loudness_lufs,
+                        row.harmonics_db[0],
+                        row.harmonics_db[1],
+                        between,
+                        bands.join(" "),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The voicings of the Drive (#481) are told apart through a whole amp (#590): at Drive 5 and
+/// Gain 6 on Clear, Roar and Thunder, Asymmetric leaves a residual against Soft of at least
+/// -10 dB (a third of the signal) and has an octave band 2 dB or more from Soft's. Hard is held
+/// to what the pedal's own guards leave it (a corner of the high-pass above about 1.3 kHz takes
+/// its fifth harmonic under Soft's, and a wider Tone aliases): a residual of -12 dB and one band
+/// 0.75 dB off, since Thunder's tight front end and top roll-off hide most of the rest. Hard and
+/// Asymmetric differ from each other by at least -10 dB. Loudness through an amp is reported by
+/// `drive_report`; the guard on it is the pedal's own, `test_every_voicing_is_as_loud_as_soft`
+#[test]
+fn test_the_voicings_differ_through_an_amp() {
+    use crate::drive::DriveVoicing;
+    for amp in [Amp::Clear, Amp::Roar, Amp::Thunder] {
+        let hard = drive_voicing_against_soft(amp, 0.6, 0.5, DriveVoicing::Hard);
+        let asym = drive_voicing_against_soft(amp, 0.6, 0.5, DriveVoicing::Asymmetric);
+        for (name, voicing, residual_floor, band_floor) in
+            [("Hard", &hard, -12.0, 0.75), ("Asymmetric", &asym, -10.0, 2.0)]
+        {
+            assert!(
+                voicing.residual_db >= residual_floor,
+                "{amp:?} {name}: residual against Soft {:.1} dB",
+                voicing.residual_db
+            );
+            assert!(
+                voicing.band_db >= band_floor,
+                "{amp:?} {name}: largest octave band difference from Soft {:.2} dB",
+                voicing.band_db
+            );
+        }
+        let between = residual_db(&hard.output, &asym.output);
+        assert!(between >= -10.0, "{amp:?}: Hard against Asymmetric {between:.1} dB");
+    }
+}

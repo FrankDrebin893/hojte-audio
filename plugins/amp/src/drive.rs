@@ -1,14 +1,15 @@
 use crate::dsp::filters::{OnePoleHp, ANTI_DENORMAL};
 use crate::dsp::oversample::{factor_for, Oversampler, MAX_FACTOR};
 use crate::dsp::pair::Pair;
-use crate::dsp::shaper::{AsymClipper, HardClipper};
+use crate::dsp::shaper::{asym_clip, hard_clip, AsymClipper, HardClipper};
 use crate::dsp::{curve, db_to_gain, lerp, Ramp};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
 use nih_plug::prelude::Enum;
 
 // Only what is above this corner is amplified and clipped: the low end stays out of the
-// clipping and passes underneath it, clean
+// clipping and passes underneath it, clean. Soft's corner; the others have their own
+// (`VoicingTuning::body_hz`)
 const BODY_HZ: f32 = 720.0;
 
 // Gain of the clipped path in dB with Drive at 0 and at 10
@@ -48,6 +49,16 @@ pub enum Shape {
 pub struct VoicingTuning {
     pub shape: Shape,
     pub trim_db: &'static [f32],
+    /// The corner of the high-pass in front of the clipping (#590): what is below it stays
+    /// out of the clipping. Higher is tighter, lower is bigger-bodied
+    pub body_hz: f32,
+    /// What the corner of the Tone low-pass is multiplied by (#590): above 1.0 lets more of
+    /// the top through
+    pub tone_scale: f32,
+    /// What is added to the driven signal before the clipper (#590), which makes the two
+    /// halves of the wave clip unevenly. What the clipper makes of the bias alone is taken
+    /// off its output again, so no offset is added to the sound
+    pub bias: f32,
 }
 
 impl VoicingTuning {
@@ -65,20 +76,61 @@ impl VoicingTuning {
 /// small difference between its two limits adding a little second harmonic: do not touch it
 /// (`test_soft_is_the_pedal_that_was`). The others are tuned by `drive_report`
 pub const DRIVE_VOICINGS: [VoicingTuning; 3] = [
-    VoicingTuning { shape: Shape::Bend { up: 0.5, down: 0.56 }, trim_db: &[-7.0, -11.5, -12.5] },
     VoicingTuning {
-        shape: Shape::Knee { knee: 0.34, ceiling: 0.46 },
-        trim_db: &[-7.75, -10.17, -11.81, -11.59, -11.66],
+        shape: Shape::Bend { up: 0.5, down: 0.56 },
+        trim_db: &[-7.0, -11.5, -12.5],
+        body_hz: BODY_HZ,
+        tone_scale: 1.0,
+        bias: 0.0,
     },
     VoicingTuning {
-        shape: Shape::Bend { up: 0.35, down: 0.7 },
-        trim_db: &[-6.86, -9.03, -11.3, -11.85, -12.39],
+        shape: Shape::Knee { knee: 0.34, ceiling: 0.46 },
+        trim_db: &[-5.3, -8.8, -11.22, -11.32, -11.49],
+        body_hz: 1250.0,
+        tone_scale: 1.0,
+        bias: 0.0,
+    },
+    VoicingTuning {
+        shape: Shape::Bend { up: 0.25, down: 0.75 },
+        trim_db: &[-3.61, -7.65, -10.35, -10.73, -11.05],
+        body_hz: 200.0,
+        tone_scale: 0.5,
+        bias: 0.3,
     },
 ];
 
 impl DriveVoicing {
     fn tuning(self) -> &'static VoicingTuning {
         &DRIVE_VOICINGS[self as usize]
+    }
+
+    /// What the clipper of this voicing puts out for the bias alone
+    fn bias_response(self) -> f32 {
+        let tuning = self.tuning();
+        match tuning.shape {
+            Shape::Bend { up, down } => asym_clip(tuning.bias, up, down),
+            Shape::Knee { knee, ceiling } => hard_clip(tuning.bias, knee, ceiling),
+        }
+    }
+}
+
+/// `x` with the bias added: untouched, to the bit, where there is none
+#[inline(always)]
+fn biased(x: f32, bias: f32) -> f32 {
+    if bias != 0.0 {
+        x + bias
+    } else {
+        x
+    }
+}
+
+/// `x` with what the bias alone makes of the clipper taken off
+#[inline(always)]
+fn unbiased(x: f32, response: f32) -> f32 {
+    if response != 0.0 {
+        x - response
+    } else {
+        x
     }
 }
 
@@ -100,7 +152,11 @@ const FADE_MS: f32 = 10.0;
 /// with more Drive it is an overdrive of its own. Runs at the oversampled rate
 pub struct Drive {
     sample_rate: f32,
-    body: OnePoleHp,
+    // One high-pass in front of the clipping for each voicing, each with its own corner; the
+    // one of a voicing that takes over starts from the state of the one it follows
+    bodies: [OnePoleHp; 3],
+    // What each voicing's clipper puts out for its bias alone
+    responses: [f32; 3],
     gain: Ramp,
     // Soft and Asymmetric, each with its limits for good (a voicing is a clipper chosen, never
     // one whose limits move: what it remembers of the input would then be from another curve)
@@ -118,6 +174,8 @@ pub struct Drive {
     drive_position: f32,
     // The last input of the clippers, for a clipper that takes over
     last_driven: f32,
+    // The corner of the Tone low-pass for Soft, before a voicing's `tone_scale`
+    tone_hz: f32,
     // Low-pass of two one-pole sections, written out so its coefficient can glide
     tone_coeff: Ramp,
     tone_state: [f32; 2],
@@ -152,7 +210,12 @@ impl Drive {
         hard.reset(0.0);
         Self {
             sample_rate: 176_400.0,
-            body: OnePoleHp::new(),
+            bodies: [OnePoleHp::new(); 3],
+            responses: [
+                DriveVoicing::Soft.bias_response(),
+                DriveVoicing::Hard.bias_response(),
+                DriveVoicing::Asymmetric.bias_response(),
+            ],
             gain: Ramp::new(1.0),
             bends: [bend(DriveVoicing::Soft), bend(DriveVoicing::Asymmetric)],
             hard,
@@ -164,6 +227,7 @@ impl Drive {
             voicing_gain: Ramp::new(1.0),
             drive_position: 0.0,
             last_driven: 0.0,
+            tone_hz: TONE_SECTION_RATIO * TONE_HZ[0],
             tone_coeff: Ramp::new(1.0),
             tone_state: [0.0; 2],
             level: Ramp::new(1.0),
@@ -175,15 +239,19 @@ impl Drive {
     /// `sample_rate` is the rate the pedal runs at (the oversampled one)
     pub fn configure(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
-        self.body.set(BODY_HZ, sample_rate);
+        for (body, tuning) in self.bodies.iter_mut().zip(&DRIVE_VOICINGS) {
+            body.set(tuning.body_hz, sample_rate);
+        }
         self.fade_steps = ((FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
     }
 
     pub fn reset(&mut self) {
-        self.body.reset();
-        self.bends[0].reset(0.0);
-        self.bends[1].reset(0.0);
-        self.hard.reset(0.0);
+        for body in &mut self.bodies {
+            body.reset();
+        }
+        self.start_clipper(DriveVoicing::Soft, 0.0);
+        self.start_clipper(DriveVoicing::Hard, 0.0);
+        self.start_clipper(DriveVoicing::Asymmetric, 0.0);
         self.last_driven = 0.0;
         self.settle_voicing();
         self.tone_state = [0.0; 2];
@@ -208,8 +276,16 @@ impl Drive {
         self.voicing_gain.set_target(gain, steps);
     }
 
-    /// The clipper of `voicing` starts from where the input stands
+    /// The Tone low-pass moves to the corner of the voicing that clips, over `steps`
+    fn retarget_tone(&mut self, steps: u32) {
+        let hz = self.tone_hz * self.to.tuning().tone_scale;
+        self.tone_coeff
+            .set_target(1.0 - (-std::f32::consts::TAU * hz / self.sample_rate).exp(), steps);
+    }
+
+    /// The clipper of `voicing` starts from where the driven signal stands (before the bias)
     fn start_clipper(&mut self, voicing: DriveVoicing, rest: f32) {
+        let rest = biased(rest, voicing.tuning().bias);
         match voicing.tuning().shape {
             Shape::Bend { .. } => self.bends[bend_index(voicing)].reset(rest),
             Shape::Knee { .. } => self.hard.reset(rest),
@@ -222,27 +298,37 @@ impl Drive {
         self.from = self.to;
         self.to = self.wanted;
         self.fading = true;
+        // The high-pass of the voicing that comes in has been idle: it takes up where the
+        // one that goes out stands
+        let leaving = self.bodies[self.from as usize];
+        self.bodies[self.to as usize].follow(&leaving);
         self.start_clipper(self.to, self.last_driven);
+        self.retarget_tone(self.fade_steps);
         self.crossfade = Ramp::new(0.0);
         self.crossfade.set_target(1.0, self.fade_steps);
         self.retarget_voicing_gain(self.fade_steps);
     }
 
     fn clip_one(&mut self, voicing: DriveVoicing, driven: f32) -> f32 {
-        match voicing.tuning().shape {
+        let driven = biased(driven, voicing.tuning().bias);
+        let clipped = match voicing.tuning().shape {
             Shape::Bend { .. } => self.bends[bend_index(voicing)].process(driven),
             Shape::Knee { .. } => self.hard.process(driven),
-        }
+        };
+        unbiased(clipped, self.responses[voicing as usize])
     }
 
     /// One sample through the clipper of the voicing `to`, or through both while the voicing
-    /// changes
-    fn clip_voiced(&mut self, driven: f32) -> f32 {
+    /// changes, each with what its own high-pass makes of `dry`
+    fn clip_voiced(&mut self, dry: f32, gain: f32) -> f32 {
+        let driven = self.bodies[self.to as usize].process(dry) * gain;
+        self.last_driven = driven;
         if !self.fading {
             return self.clip_one(self.to, driven);
         }
+        let leaving = self.bodies[self.from as usize].process(dry) * gain;
         let share = self.crossfade.next();
-        let before = self.clip_one(self.from, driven);
+        let before = self.clip_one(self.from, leaving);
         let after = self.clip_one(self.to, driven);
         if share >= 1.0 {
             self.fading = false;
@@ -271,19 +357,18 @@ impl Drive {
 
     /// Moves to the dial positions (0.0 to 1.0) over the next `steps` samples
     pub fn set(&mut self, drive: f32, tone: f32, level: f32, voicing: DriveVoicing, steps: u32) {
-        let tone_hz = TONE_SECTION_RATIO * TONE_HZ[0] * (TONE_HZ[1] / TONE_HZ[0]).powf(tone);
+        self.tone_hz = TONE_SECTION_RATIO * TONE_HZ[0] * (TONE_HZ[1] / TONE_HZ[0]).powf(tone);
         // Soft's trim is in the Level; the other voicings differ from it by `voicing_gain`
         let level_db =
             lerp(LEVEL_DB[0], LEVEL_DB[1], level) + curve(DRIVE_VOICINGS[0].trim_db, drive);
         self.gain.set_target(db_to_gain(lerp(DRIVE_DB[0], DRIVE_DB[1], drive)), steps);
-        self.tone_coeff
-            .set_target(1.0 - (-std::f32::consts::TAU * tone_hz / self.sample_rate).exp(), steps);
         self.level.set_target(db_to_gain(level_db), steps);
         self.drive_position = drive;
         self.wanted = voicing;
-        // A change of voicing moves the trim over its own fade
+        // A change of voicing moves the trim and the Tone corner over its own fade
         if !self.fading {
             self.retarget_voicing_gain(steps);
+            self.retarget_tone(steps);
         }
         // Not heard, so there is nothing to glide from
         if self.is_idle() {
@@ -292,6 +377,7 @@ impl Drive {
                 self.start_clipper(self.wanted, 0.0);
             }
             self.settle_voicing();
+            self.retarget_tone(0);
         }
     }
 
@@ -331,9 +417,8 @@ impl Drive {
             // A change of voicing under way: both clippers, one sample at a time
             for sample in block {
                 let dry = *sample;
-                let driven = self.body.process(dry) * self.gain.next();
-                self.last_driven = driven;
-                let clipped = self.clip_voiced(driven) * self.voicing_gain.next();
+                let gain = self.gain.next();
+                let clipped = self.clip_voiced(dry, gain) * self.voicing_gain.next();
                 *sample = self.finish(dry, clipped);
             }
             return;
@@ -341,45 +426,61 @@ impl Drive {
         // Two samples at a time, for the clipper: see `AsymClipper::process_pair`. The trim
         // against Soft is exactly 1.0 for Soft, so Soft leaves the signal as it was
         let index = bend_index(self.to);
+        let (body, bias, response) = self.own();
         let (pairs, rest) = block.as_chunks_mut::<2>();
         for pair in pairs {
             let (first_dry, second_dry) = (pair[0], pair[1]);
-            let first = self.body.process(first_dry) * self.gain.next();
-            let second = self.body.process(second_dry) * self.gain.next();
+            let first = self.bodies[body].process(first_dry) * self.gain.next();
+            let second = self.bodies[body].process(second_dry) * self.gain.next();
             self.last_driven = second;
-            let clipped = self.clip_pair(index, Pair::new(first as f64, second as f64));
+            let clipped = self.clip_pair(
+                index,
+                Pair::new(biased(first, bias) as f64, biased(second, bias) as f64),
+            );
             let (trim_first, trim_second) = (self.voicing_gain.next(), self.voicing_gain.next());
-            pair[0] = self.finish(first_dry, clipped.first() as f32 * trim_first);
-            pair[1] = self.finish(second_dry, clipped.second() as f32 * trim_second);
+            let (first_out, second_out) = (
+                unbiased(clipped.first() as f32, response),
+                unbiased(clipped.second() as f32, response),
+            );
+            pair[0] = self.finish(first_dry, first_out * trim_first);
+            pair[1] = self.finish(second_dry, second_out * trim_second);
         }
         for sample in rest {
             let dry = *sample;
-            let driven = self.body.process(dry) * self.gain.next();
+            let driven = self.bodies[body].process(dry) * self.gain.next();
             self.last_driven = driven;
-            let clipped = self.bends[index].process(driven) * self.voicing_gain.next();
-            *sample = self.finish(dry, clipped);
+            let clipped = unbiased(self.bends[index].process(biased(driven, bias)), response);
+            let trim = self.voicing_gain.next();
+            *sample = self.finish(dry, clipped * trim);
         }
+    }
+
+    /// Where the voicing that clips keeps its high-pass, and its bias and what the bias alone makes of its clipper
+    fn own(&self) -> (usize, f32, f32) {
+        (self.to as usize, self.to.tuning().bias, self.responses[self.to as usize])
     }
 
     /// The Hard voicing, two samples at a time (`HardClipper::process_pair`)
     fn process_hard(&mut self, block: &mut [f32]) {
+        let (body, bias, response) = self.own();
         let (pairs, rest) = block.as_chunks_mut::<2>();
         for pair in pairs {
             let (first_dry, second_dry) = (pair[0], pair[1]);
-            let first = self.body.process(first_dry) * self.gain.next();
-            let second = self.body.process(second_dry) * self.gain.next();
+            let first = self.bodies[body].process(first_dry) * self.gain.next();
+            let second = self.bodies[body].process(second_dry) * self.gain.next();
             self.last_driven = second;
-            let clipped = self.hard.process_pair([first, second]);
+            let clipped = self.hard.process_pair([biased(first, bias), biased(second, bias)]);
             let (trim_first, trim_second) = (self.voicing_gain.next(), self.voicing_gain.next());
-            pair[0] = self.finish(first_dry, clipped[0] * trim_first);
-            pair[1] = self.finish(second_dry, clipped[1] * trim_second);
+            pair[0] = self.finish(first_dry, unbiased(clipped[0], response) * trim_first);
+            pair[1] = self.finish(second_dry, unbiased(clipped[1], response) * trim_second);
         }
         for sample in rest {
             let dry = *sample;
-            let driven = self.body.process(dry) * self.gain.next();
+            let driven = self.bodies[body].process(dry) * self.gain.next();
             self.last_driven = driven;
-            let clipped = self.hard.process(driven) * self.voicing_gain.next();
-            *sample = self.finish(dry, clipped);
+            let clipped = unbiased(self.hard.process(biased(driven, bias)), response);
+            let trim = self.voicing_gain.next();
+            *sample = self.finish(dry, clipped * trim);
         }
     }
 
@@ -980,6 +1081,20 @@ pub mod tests {
         }
     }
 
+    /// What a voicing's bias makes of its clipper in silence is taken off again: nothing is
+    /// added to the sound (#590)
+    #[test]
+    fn test_a_bias_adds_no_offset_in_silence() {
+        for voicing in VOICINGS {
+            for drive in [0.0, 0.5, 1.0] {
+                let mut output = vec![0.0; 9_600];
+                new_voiced_drive(SAMPLE_RATE, drive, 0.5, 0.5, voicing).process(&mut output);
+                let most = output[2_400..].iter().fold(0.0f32, |most, s| most.max(s.abs()));
+                assert!(most < 1e-4, "{voicing:?} Drive {}: {most} in silence", drive * 10.0);
+            }
+        }
+    }
+
     #[test]
     fn test_every_voicing_is_bounded_and_finite() {
         for voicing in VOICINGS {
@@ -1093,6 +1208,7 @@ pub mod tests {
                 );
             }
         }
+        crate::chain::tests::print_drive_voicings_through_the_amp();
     }
 
     #[test]

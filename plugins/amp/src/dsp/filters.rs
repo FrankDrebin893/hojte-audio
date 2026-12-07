@@ -280,6 +280,11 @@ impl OnePoleHp {
         self.lowpass.reset();
     }
 
+    /// Takes up what `other` holds back of its input, to go on from where it stands
+    pub fn follow(&mut self, other: &Self) {
+        self.lowpass.state = other.lowpass.state;
+    }
+
     pub fn process(&mut self, input: f32) -> f32 {
         input - self.lowpass.process(input)
     }
