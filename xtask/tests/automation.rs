@@ -126,7 +126,8 @@ fn test_spec_reads_cited_comments_and_next_leaves_unbuilt_changes_part_of() {
     );
     let next = read(".claude/skills/next/SKILL.md");
     assert!(
-        next.contains("A change left out on purpose"),
+        next.contains("A change left out on purpose")
+            && next.contains("the pull request says `Part of #<n>`, not `Closes`"),
         "`/next` lost its `Part of` rule for an unbuilt change"
     );
 }

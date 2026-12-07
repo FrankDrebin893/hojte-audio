@@ -77,7 +77,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   1. `amp/model.rs`: the variant (`#[id]` and `#[name]`, at the end), `Amp::ALL` (its length), `Amp::model`, the `AmpModel` static, its
      `CabModel` (and `SPEAKERS` if it plays a built-in cabinet of its own: `notes/cabinets.md`), and the list in `test_amp_ids_are_frozen`
      (the `ids` test of `Amp`; `ids.txt` is for parameters and takes `UPDATE_IDS=1 cargo test -p amp ids`)
-  2. Guards that refuse a value of the constants. 
+  2. Guards that refuse a value of the constants.
      `test_sag_lowers_sustained_peaks_and_recovers` (named; `amp/poweramp.rs`: an amp with
      `sag` 0 is named in its `matches!`, every other amp must sag), `test_gain_dial_adds_distortion` (named) and `test_level_is_consistent_across_the_gain_dial` (seen; `chain/tests.rs`:
      `level_db` and `makeup_db` keep the level the same across the dial),
@@ -87,8 +87,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `test_switching_back_and_forth_quickly_does_not_click` (`chain/tests.rs`). Each amp family also has a test file of its own
      (`chain/tests/flat_and_velvet.rs`, `chain/tests/pocket_and_solid.rs`, `acoustic.rs`): the new amp's own claims go in one
   3. `looks.rs`: its `Look` in `LOOKS` and its cabinet in `OWN_CABS` (both arrays have a length written in them; `Amp::ALL`'s length is
-     compared to them by `test_every_amp_has_its_own_look` and `test_every_amp_has_a_cabinet_of_its_own`, both seen), with `test_the_cab_looks_as_what_plays`
-     and `test_the_print_on_every_panel_reads`; `notes/look.md` says what a look needs. Until it has one, any editor test that draws a
+     compared to them by `test_every_amp_has_its_own_look` and `test_every_amp_has_a_cabinet_of_its_own`, both seen), with `test_the_cab_looks_as_what_plays` (named)
+     and `test_the_print_on_every_panel_reads` (named); `notes/look.md` says what a look needs. Until it has one, any editor test that draws a
      head panics on the index, so `test_a_miniature_head_has_the_look_of_its_amp`, `test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row`,
      `test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel` and
      `test_the_nameplate_and_its_button_sit_on_the_grille_clear_of_the_handle` (`editor/tests.rs`) fail (seen), and each reads the new head
