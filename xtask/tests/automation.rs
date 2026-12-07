@@ -116,6 +116,21 @@ fn test_next_keeps_the_scope_and_windows_render_rules() {
     assert!(spec.contains("Left to others"), "`/spec` lost its `Left to others` line");
 }
 
+/// `/spec` reads the comments of the issues it cites, and `/next` makes a deliberately unbuilt change `Part of`
+#[test]
+fn test_spec_reads_cited_comments_and_next_leaves_unbuilt_changes_part_of() {
+    let spec = read(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("gh issue view <n> --comments"),
+        "`/spec` lost its read of the cited issues' comments"
+    );
+    let next = read(".claude/skills/next/SKILL.md");
+    assert!(
+        next.contains("A change left out on purpose"),
+        "`/next` lost its `Part of` rule for an unbuilt change"
+    );
+}
+
 /// `/spec` runs a family's guard tests against a name or a numeric target before it states one
 #[test]
 fn test_spec_runs_the_guard_tests_before_it_states_a_target() {
