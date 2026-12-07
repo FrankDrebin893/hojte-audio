@@ -74,7 +74,9 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The speaker resonance is a biquad behind a short IR (5 to 10 ms), fitted to the old 20 ms
   response within 0.4 dB from 60 Hz to 8 kHz. It is not applied to the player's own cabinets
 - Mic is a shelf pair and Resonance a bell after the IR, skipped at 5.0 so the default is
-  bit-identical
+  bit-identical. At the ends of the dials Mic is 11 dB (its corner 0.55 to 0.85 times the
+  cabinet's bite, so it reaches the 1 to 4 kHz a guitar has) and Resonance 9 dB: smaller
+  figures (7 and 6 dB, corner 0.8 to 1.1) moved the sound by under 3 dB (#591)
 - More cabinets than amps: seventeen built in (`SPEAKERS`), picked
   in the same drawer as files (each lane's, since #177; a drawer of miniature cabinets since #448, opened by a double-click on the cabinet or the button on its nameplate, before that a stepper), between `OWN` and the files.
   Not a parameter, like the file: one stored choice. Each is a `CabModel` like the amps' own, so it

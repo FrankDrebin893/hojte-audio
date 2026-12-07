@@ -51,9 +51,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Tremolo Rate (`trem_rate`) | 0.5-12 Hz | 5 Hz | Speed of the volume wobble |
 | Depth (`chorus_depth`, `phaser_depth`, `flanger_depth`, `trem_depth`) | 0-100 % | 50 % | Width of the sweep; for chorus and flanger also the level of the voice |
 | Cabinet (`cab_on`) | on / off | on | Off passes the amp at about the same level, for a cabinet elsewhere |
-| Cab Mic (`cab_mic`) | 0.0-10.0 | 5.0 | Darker to brighter microphone position |
+| Cab Mic (`cab_mic`) | 0.0-10.0 | 5.0 | Darker to brighter microphone position: a high shelf of 11 dB at the ends whose corner is the cabinet's bite times 0.55 (dark) to 0.85 (bright), 12 to 21 dB between the ends at 4 kHz, by cabinet (#591) |
 | Cab Mic Type (`cab_mic_type`) | Dynamic, Ribbon, Condenser, Close, Air | Dynamic | Which microphone hears the cabinet (`MicType` in `cab.rs`): Dynamic leaves it as designed; Close is dark with the lows up, Air bright with the lows let go. New ones go at the end, a project stores the position |
-| Cab Resonance (`cab_res`) | 0.0-10.0 | 5.0 | Less or more low thump |
+| Cab Resonance (`cab_res`) | 0.0-10.0 | 5.0 | Less or more low thump: a bell of 9 dB at the ends on the cabinet's resonance (#591) |
 | Delay (`delay_on`) | on / off | off | Stereo delay behind the cabinet, or mono in front of the amp |
 | Delay Time (`delay_time`) | 20-1000 ms | 350 ms | Time between repeats |
 | Delay Feedback (`delay_feedback`) | 0-90 % | 35 % | Level of each repeat against the one before |

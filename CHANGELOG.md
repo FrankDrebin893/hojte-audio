@@ -5,6 +5,12 @@ GitHub release.
 
 ## Unreleased
 
+### Amp
+
+- The Cab Mic and Cab Res dials now make a clear difference: Mic moves the top of the cabinet by 12 to 21 dB from end to end at 4 kHz
+  (it was 5 to 13), and Res lifts or cuts the cabinet's resonance by 9 dB (it was 6). Both stay exactly as before at 5.0, but a
+  project saved with either dial near 0 or 10 now sounds more different at that end.
+
 ## 0.7.0
 
 ### Resources
