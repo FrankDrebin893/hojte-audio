@@ -7,6 +7,11 @@ GitHub release.
 
 ### Guitar Amp
 
+- The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through the amps (Hard is the subtlest on Thunder)
+  (before, the three were so close that switching changed almost nothing). Hard is tighter and more forward: more of the
+  low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,
+  slightly woolly edge. Each is still as loud as Soft at Level 5 on the pedal itself, and Soft is unchanged. A saved sound
+  that uses Hard or Asymmetric changes, on purpose; presets and projects load as before
 - Fixed dials that looked drawn off position on some amps (Clear, Roar, Glow, Song, Spark, Rumble and Sharp): the head pictures
   still carried ghosts of their old knobs, a smear, a shadow or a pointer, which poked out beside the real dial like a second
   one underneath. The ghosts are gone and the dials sit on a clean panel

@@ -60,7 +60,9 @@ cargo test -p amp --release preset_report -- --ignored --nocapture
 cargo test -p amp --release preset_gate_report -- --ignored --nocapture
 
 # The drive pedal's three voicings (#481) by themselves: loudness against Soft (within 0.3 LU at every Drive,
-# which is how the trims of `DRIVE_VOICINGS` were set), second, third and fifth harmonic, and aliasing.
+# which is how the trims of `DRIVE_VOICINGS` were set), second, third and fifth harmonic, and aliasing; and (#590) each
+# voicing against Soft through Clear, Roar and Thunder at Gain 2 and 6 and Drive 2, 5 and 8: best-gain residual, octave
+# band differences, loudness and the 220 Hz harmonics.
 cargo test -p amp --release drive_report -- --ignored --nocapture
 
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.

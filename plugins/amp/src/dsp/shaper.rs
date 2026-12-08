@@ -458,7 +458,6 @@ impl FineClipper {
 /// to a firm `ceiling` it never reaches: `knee + width * u / sqrt(1 + u * u)` with `u` the
 /// distance past the knee in widths, `width = ceiling - knee`. A sharper knee and a firmer
 /// ceiling than `asym_curve`, which bends from the first sample
-#[cfg(test)]
 pub fn hard_clip(x: f32, knee: f32, ceiling: f32) -> f32 {
     HardLimits::new(knee as f64, ceiling as f64).curve(x as f64) as f32
 }
