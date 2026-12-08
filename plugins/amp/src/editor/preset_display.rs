@@ -30,23 +30,23 @@ pub(super) struct PresetDisplay<'a> {
 }
 
 impl PresetDisplay<'_> {
-    fn user_preset(&self) -> String {
+    pub(super) fn user_preset(&self) -> String {
         self.params.user_preset.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    fn set_user_preset(&self, file: &str) {
+    pub(super) fn set_user_preset(&self, file: &str) {
         file.clone_into(
             &mut self.params.user_preset.lock().unwrap_or_else(PoisonError::into_inner),
         );
     }
 
     /// The bank showing, which the preset display picks from
-    fn bank(&self) -> String {
+    pub(super) fn bank(&self) -> String {
         user_presets::bank_of(self.params)
     }
 
     /// Writes down which bank is showing
-    fn set_bank(&self, bank: &str) {
+    pub(super) fn set_bank(&self, bank: &str) {
         bank.clone_into(
             &mut self.params.preset_bank.lock().unwrap_or_else(PoisonError::into_inner),
         );
@@ -391,7 +391,7 @@ impl PresetDisplay<'_> {
     }
 
     /// Loads the preset at `at` of the bank the window has read, and the cabinet with it
-    fn load_user(&self, at: usize, view: &View) {
+    pub(super) fn load_user(&self, at: usize, view: &View) {
         let Some((file, preset)) = view.bank.get(at) else {
             return;
         };

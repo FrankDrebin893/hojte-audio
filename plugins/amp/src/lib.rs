@@ -25,6 +25,7 @@ mod lamps;
 mod layout;
 mod looks;
 mod looper;
+mod looper_preset;
 mod metronome;
 mod midi;
 mod midi_map;
@@ -168,6 +169,16 @@ pub struct GuitarAmpParams {
     /// automated. The editor changes it, and the audio thread reads it with the dials
     #[persist = "chain"]
     pub chain: StoredChain,
+
+    /// The preset the rig plays while a loop is recorded (#589): empty for Same as rig,
+    /// `factory:<name>` or `user:<bank>:<file>` (`looper_preset::RecPreset`). Not a parameter:
+    /// a preset choice never is
+    #[persist = "looper-preset"]
+    pub looper_preset: std::sync::Mutex<String>,
+
+    /// The rig as it was before Record switched to the recording preset, until the recording ends
+    /// (`looper_preset::SavedJam`). Held here so it survives the window closing; never saved
+    pub looper_jam: std::sync::Mutex<Option<looper_preset::SavedJam>>,
 
     /// The order of the twelve pedals as a project saved it before the chain: read when a
     /// state has no `chain`, written as the chain's twelve-pedal view
@@ -614,6 +625,8 @@ impl Default for GuitarAmpParams {
             preset_bank: std::sync::Mutex::new(String::new()),
             cabinet: std::sync::Mutex::new(String::new()),
             chain,
+            looper_preset: std::sync::Mutex::new(String::new()),
+            looper_jam: std::sync::Mutex::new(None),
             legacy_order,
             dial_memory: DialMemory::new([
                 defaults.gain,

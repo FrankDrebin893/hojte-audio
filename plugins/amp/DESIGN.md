@@ -241,7 +241,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   ready) and no sync to the host's transport: the loop keeps its own count of samples, as in the
   standalone program, so it is the same everywhere. The plate does not show the wait: it was not
   part of the picked look, and the metronome's beat lamp already shows the beat to press on
-- Gave up: the plate is the tallest (264 since #450, which added the click row), and the playhead is a small lamp rather than a position
+- Gave up: the plate is the tallest (264 since #450, which added the click row, 312 since #589, which added the Rec preset row), and the playhead is a small lamp rather than a position
   on a display, so a player reads where in the loop they are by its colour and place, not by a number
 - #451, the count-in: Count-in is a stepper (Off, 1 bar, 2 bars) under Clear, and Bars moved under the
   Level knob, so the two stand either side of the ring at one height and the plate stays 264 high (the
@@ -255,6 +255,9 @@ The reasons behind choices that the code alone does not explain. What it does is
   selected track. A track 2 or 3 press waits for the loop to come round (a red head goes round) and then fills the ring red
   as the loop goes round. Alternatives not taken: three concentric rings (every state at once, harder to read), three
   footswitches side by side (800 wide), tracks of 2x or 4x the first (a ring each)
+- #589, a recording preset: a row under the click row picks the preset the amp plays with while a loop records (Same as rig, or any preset),
+  so the plate grew from 264 to 312 (`LOOPER_HEIGHT`). The 264 in the entries above (#451, #452) is what the plate was then. The preset
+  switches at the Record press and the rig comes back when the loop closes; a missing file shows `?`
 
 ## Wah
 

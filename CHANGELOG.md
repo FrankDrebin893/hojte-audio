@@ -12,6 +12,17 @@ GitHub release.
   low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,
   slightly woolly edge. Each is still as loud as Soft at Level 5 on the pedal itself, and Soft is unchanged. A saved sound
   that uses Hard or Asymmetric changes, on purpose; presets and projects load as before
+- Fixed dials that looked drawn off position on some amps (Clear, Roar, Glow, Song, Spark, Rumble and Sharp): the head pictures
+  still carried ghosts of their old knobs, a smear, a shadow or a pointer, which poked out beside the real dial like a second
+  one underneath. The ghosts are gone and the dials sit on a clean panel
+- The looper can record with its own tone. A new Rec preset row at the bottom of the looper's plate (Same as rig, or any
+  factory or saved preset, picked from a list of banks and presets) is the tone the rig plays while a loop is recorded. Press
+  Record and the rig switches to it at once, so the count-in or the wait for the downbeat is played with it; when the loop
+  starts to play, or the recording is taken back, the rig goes back to exactly the sound it had, unsaved knob changes
+  included, so a rhythm loop can be recorded in one tone and played over in another. Overdub and the other two tracks keep
+  your own tone. A preset you pick by hand while recording is left as you picked it. Same as rig, the default, changes
+  nothing. A saved preset that has gone from its folder shows a ? before its name and leaves the sound alone. The plate is
+  taller (312 instead of 264 points). The choice is saved with the project
 
 ## 0.7.0
 
