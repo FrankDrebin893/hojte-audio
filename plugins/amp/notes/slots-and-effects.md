@@ -44,8 +44,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   parameters of `GuitarAmpParams`, named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
   the sound it had before). `SlotValues::more` carries them through `Memory`, `StoredChain` and a preset's slot line
   (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, so a line without More is the line of before; a
-  line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`), 0 for
-  every kind but the Drive (1: its voicing): a kind with 0 has none handed out by `params_of`, its `tidy` keeps
+  line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`, the one list of
+  which kinds have a More side and how long it is): a kind with 0 has none handed out by `params_of`, its `tidy` keeps
   none, and its `slot:` closure ignores them. A pedal's own More parameters (a block on its own slot) are named
   in `pedal_more` (`slots.rs`), in the order of its list: the Drive's is `drive_voicing`, whose normalized values
   0, 0.5 and 1.0 are the positions a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0, so `params_of` hands the

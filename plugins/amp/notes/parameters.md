@@ -58,12 +58,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Delay Time (`delay_time`) | 20-1000 ms | 350 ms | Time between repeats |
 | Delay Feedback (`delay_feedback`) | 0-90 % | 35 % | Level of each repeat against the one before |
 | Delay Mix (`delay_mix`) | 0-100 % | 25 % | Level of the repeats |
-| Delay Low Cut, High Cut, Ducker (`delay_low_cut`, `delay_high_cut`, `delay_duck`, #602) | Off, 0.1-10.0 | Off (0.0) | The Delay's More side, the last three ids (a second Delay block: `slot<n>_m1` to `_m3`). Low cut: the repeats' high-pass corner sweeps 170 to 800 Hz; High cut: their low-pass sweeps 4 kHz down to 1 kHz; Ducker: the repeats heard are turned down while you play, about -3 to -24 dB, and come back in about 350 ms |
+| Delay Low Cut, High Cut, Ducker (`delay_low_cut`, `delay_high_cut`, `delay_duck`, #602) | Off, 0.1-10.0 | Off (0.0) | The Delay's More side, the three ids before the Reverb's (a second Delay block: `slot<n>_m1` to `_m3`). Low cut: the repeats' high-pass corner sweeps 170 to 800 Hz; High cut: their low-pass sweeps 4 kHz down to 1 kHz; Ducker: the repeats heard are turned down while you play, about -3 to -24 dB, and come back in about 350 ms |
 | Delay Sync (`delay_sync`) | on / off | off | The repeats follow the song's tempo: the Time knob picks Delay Note, and the time is `60000 / bpm` times the note's beats, kept to 20-1000 ms. With no tempo from the host, the Time knob's ms. Factory presets set it off |
 | Delay Note (`delay_note`) | 1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16 | 1/8 dotted | The note value while Sync is on (`suite_common::dsp::NoteValue`). Variant ids `quarter`, `dotted_eighth`, `eighth`, `eighth_triplet`, `sixteenth`; a new one goes at the end |
 | Reverb (`reverb_on`) | on / off | off | Stereo reverb behind the delay, or mono in front of the amp |
 | Reverb Decay (`reverb_decay`) | 0.3-6.0 s | 1.5 s | Time for the tail to fall by 60 dB |
 | Reverb Mix (`reverb_mix`) | 0-100 % | 20 % | Level of the tail |
+| Reverb Pre-delay, Low Cut, High Cut (`reverb_pre_delay`, `reverb_low_cut`, `reverb_high_cut`, #603) | Off, 1-100 ms; Off, 0.1-10.0; Off, 0.1-10.0 | Off (0.0) | The Reverb's More side, the very last three ids (a second Reverb block: `slot<n>_m1` to `_m3`). Pre-delay: the tail starts that much later than the network's own 15 ms, the dry never; Low cut: a high-pass on the tail, 120 to 800 Hz; High cut: a low-pass on the tail, 10 kHz down to 1.5 kHz |
 | Output (`out_level`) | -30 to +6 dB | 0 dB | Output level, in front of the safety clip |
 | Tuner (`tuner`) | on / off | off | Silent tuning. Not automatable, not in presets, not changed when a project is loaded |
 | Looper Level (`looper_level`) | -60 to +6 dB | 0 dB | The loop against the live sound; -60 is silence. Not in presets. The looper's buttons are commands, not parameters |

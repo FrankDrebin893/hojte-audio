@@ -72,6 +72,10 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Delay, 0) => "Lo cut",
         (EffectKind::Delay, 1) => "Hi cut",
         (EffectKind::Delay, 2) => "Ducker",
+        // The Reverb's tail (#603): short for the same reason as the Delay's
+        (EffectKind::Reverb, 0) => "Pre-dly",
+        (EffectKind::Reverb, 1) => "Lo cut",
+        (EffectKind::Reverb, 2) => "Hi cut",
         _ => "More",
     }
 }
@@ -89,6 +93,9 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
         (EffectKind::Delay, 0) => Some(&params.delay_low_cut),
         (EffectKind::Delay, 1) => Some(&params.delay_high_cut),
         (EffectKind::Delay, 2) => Some(&params.delay_duck),
+        (EffectKind::Reverb, 0) => Some(&params.reverb_pre_delay),
+        (EffectKind::Reverb, 1) => Some(&params.reverb_low_cut),
+        (EffectKind::Reverb, 2) => Some(&params.reverb_high_cut),
         _ => None,
     }
 }

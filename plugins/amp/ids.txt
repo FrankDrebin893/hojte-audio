@@ -85,8 +85,11 @@ param pitch_on
 param pitch_semitones
 param presence
 param reverb_decay
+param reverb_high_cut
+param reverb_low_cut
 param reverb_mix
 param reverb_on
+param reverb_pre_delay
 param slot10_k1
 param slot10_k2
 param slot10_k3

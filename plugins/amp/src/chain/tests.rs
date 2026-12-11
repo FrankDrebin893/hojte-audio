@@ -162,7 +162,7 @@ fn delay_on(time_ms: f32, feedback: f32, mix: f32) -> DelaySettings {
 }
 
 fn reverb_on(decay_s: f32, mix: f32) -> ReverbSettings {
-    ReverbSettings { on: true, decay_s, mix }
+    ReverbSettings { on: true, decay_s, mix, ..ReverbSettings::default() }
 }
 
 /// Delay and reverb on, both short: heard within a fraction of a second and soon over
@@ -7287,6 +7287,37 @@ fn test_a_slot_delays_more_dials_play_as_the_pedals_own_to_the_bit_on_each_side(
             let slot = on_the_spare_slot(line_of(EffectKind::Delay, zone, false), block);
             let own = on_its_own(
                 AmpSettings { layout: line_of(EffectKind::Delay, zone, true), ..slot_base() },
+                block,
+            );
+            let (from_slot, from_own) =
+                (run_stereo(&slot, &input, SAMPLE_RATE), run_stereo(&own, &input, SAMPLE_RATE));
+            assert!(from_slot == from_own, "{zone:?}: not the pedal's sound");
+            heard.push(from_own);
+        }
+        assert!(heard[0] != heard[1], "{zone:?}: the dials change nothing");
+    }
+}
+
+/// The Reverb's three More dials (#603) read from a slot's More 1 to 3 play as the pedal's own
+/// `reverb_*` dials do, to the bit, on each side of the amp; and with the dials turned the sound
+/// is not the one with them Off, so the test is not comparing the same thing twice
+#[test]
+fn test_a_slot_reverbs_more_dials_play_as_the_pedals_own_to_the_bit_on_each_side() {
+    let params = crate::GuitarAmpParams::default();
+    let input = power_chords(SAMPLE_RATE, 1.0);
+    let knobs = [0.4, 0.8, 0.0, 0.0, 0.0];
+    let block_of = |more| params.block_settings_from(EffectKind::Reverb, true, knobs, more, None);
+    let plain = block_of([0.0; 3]);
+    let turned = block_of([0.6, 0.6, 0.8]);
+    assert!(
+        matches!(turned, BlockSettings::Reverb(ReverbSettings { tail_high_cut, .. }) if tail_high_cut == 0.8)
+    );
+    for zone in zones_of(EffectKind::Reverb) {
+        let mut heard = Vec::new();
+        for block in [plain, turned] {
+            let slot = on_the_spare_slot(line_of(EffectKind::Reverb, zone, false), block);
+            let own = on_its_own(
+                AmpSettings { layout: line_of(EffectKind::Reverb, zone, true), ..slot_base() },
                 block,
             );
             let (from_slot, from_own) =

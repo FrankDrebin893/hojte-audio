@@ -592,6 +592,17 @@ pub struct GuitarAmpParams {
 
     #[id = "delay_duck"]
     pub delay_duck: FloatParam,
+
+    // The Reverb's More side (#603): a wait before the tail, and a high-pass and a low-pass on
+    // it, Off at 0.0. After every other parameter, so none moves. Part of a sound: presets hold them
+    #[id = "reverb_pre_delay"]
+    pub reverb_pre_delay: FloatParam,
+
+    #[id = "reverb_low_cut"]
+    pub reverb_low_cut: FloatParam,
+
+    #[id = "reverb_high_cut"]
+    pub reverb_high_cut: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -905,6 +916,9 @@ impl Default for GuitarAmpParams {
             delay_low_cut: cut_param("Delay Low Cut", defaults.delay.low_cut),
             delay_high_cut: cut_param("Delay High Cut", defaults.delay.high_cut),
             delay_duck: cut_param("Delay Ducker", defaults.delay.duck),
+            reverb_pre_delay: pre_delay_param("Reverb Pre-delay", defaults.reverb.pre_delay),
+            reverb_low_cut: cut_param("Reverb Low Cut", defaults.reverb.tail_low_cut),
+            reverb_high_cut: cut_param("Reverb High Cut", defaults.reverb.tail_high_cut),
         }
     }
 }
@@ -1064,6 +1078,9 @@ impl GuitarAmpParams {
                 on: self.reverb_on.value(),
                 decay_s: self.reverb_decay.value(),
                 mix: self.reverb_mix.value(),
+                pre_delay: self.reverb_pre_delay.value(),
+                tail_low_cut: self.reverb_low_cut.value(),
+                tail_high_cut: self.reverb_high_cut.value(),
             },
             out_level: self.out_level.value(),
             tuner_on: self.tuner_on.value(),
@@ -1129,6 +1146,24 @@ fn hum_param(name: &str, default: f32) -> FloatParam {
             }
             let number = text.trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace());
             number.parse::<f32>().ok().map(gate::hum_dial)
+        }))
+}
+
+/// The Reverb's Pre-delay: Off at 0.0, then the wait in ms, shown and typed as that
+/// (`reverb::pre_delay_ms`)
+fn pre_delay_param(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+        .with_value_to_string(Arc::new(|dial| match reverb::pre_delay_ms(dial) {
+            Some(ms) => format!("{} ms", ms.round()),
+            None => "Off".to_owned(),
+        }))
+        .with_string_to_value(Arc::new(|text| {
+            let text = text.trim();
+            if text.eq_ignore_ascii_case("off") {
+                return Some(0.0);
+            }
+            let number = text.trim_end_matches(|c: char| c.is_alphabetic() || c.is_whitespace());
+            number.parse::<f32>().ok().map(|ms| (ms / reverb::PRE_DELAY_MAX_MS).clamp(0.0, 1.0))
         }))
 }
 
@@ -2462,7 +2497,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The Delay's More side (#602) is the very last of all, after the gate's
+        // The Reverb's More side (#603) is the very last of all, after the Delay's
+        assert_eq!(ids[ids.len() - 3..], ["reverb_pre_delay", "reverb_low_cut", "reverb_high_cut"]);
+        ids.truncate(ids.len() - 3);
+        // The Delay's More side (#602) comes after the gate's
         assert_eq!(ids[ids.len() - 3..], ["delay_low_cut", "delay_high_cut", "delay_duck"]);
         ids.truncate(ids.len() - 3);
         // The gate's More side comes after the fuzz's voicing (#483)
@@ -2728,6 +2766,35 @@ mod tests {
         // They reach the pedal as the dials say
         let eq = params.settings(None).eq;
         assert_eq!((eq.low_cut, eq.high_cut), (0.0, 0.0));
+    }
+
+    /// The Reverb's More side (#603): three dials from 0.0 to 1.0 that default to 0.0 and read
+    /// Off there. The cuts show 0.1 to 10.0, the pre-delay shows and takes milliseconds
+    #[test]
+    fn test_the_reverbs_more_dials_start_off_and_the_pre_delay_reads_in_milliseconds() {
+        let params = GuitarAmpParams::default();
+        for dial in [&params.reverb_pre_delay, &params.reverb_low_cut, &params.reverb_high_cut] {
+            assert_eq!((dial.preview_plain(0.0), dial.preview_plain(1.0)), (0.0, 1.0));
+            assert_eq!(dial.default_plain_value(), 0.0);
+            assert_eq!(dial.value(), 0.0);
+            assert_eq!(dial.normalized_value_to_string(0.0, false), "Off");
+            assert_eq!(dial.string_to_normalized_value("Off"), Some(0.0));
+        }
+        for cut in [&params.reverb_low_cut, &params.reverb_high_cut] {
+            assert_eq!(cut.normalized_value_to_string(0.5, false), "5.0");
+            assert_eq!(cut.normalized_value_to_string(1.0, false), "10.0");
+            assert_eq!(cut.string_to_normalized_value("2.5"), Some(0.25));
+        }
+        let pre_delay = &params.reverb_pre_delay;
+        assert_eq!(pre_delay.normalized_value_to_string(0.01, false), "1 ms");
+        assert_eq!(pre_delay.normalized_value_to_string(0.6, false), "60 ms");
+        assert_eq!(pre_delay.normalized_value_to_string(1.0, false), "100 ms");
+        assert_eq!(pre_delay.string_to_normalized_value("60 ms"), Some(0.6));
+        assert_eq!(pre_delay.string_to_normalized_value("100"), Some(1.0));
+        assert_eq!(pre_delay.string_to_normalized_value("250 ms"), Some(1.0));
+        // They reach the reverb as the dials say
+        let reverb = params.settings(None).reverb;
+        assert_eq!((reverb.pre_delay, reverb.tail_low_cut, reverb.tail_high_cut), (0.0, 0.0, 0.0));
     }
 }
 

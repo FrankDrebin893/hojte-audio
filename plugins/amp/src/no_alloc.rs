@@ -416,7 +416,13 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
                         high_cut: 1.0 - dial,
                         duck: dial,
                     },
-                    reverb: ReverbSettings { on: block % 5 != 0, ..ReverbSettings::default() },
+                    reverb: ReverbSettings {
+                        on: block % 5 != 0,
+                        pre_delay: dial,
+                        tail_low_cut: 1.0 - dial,
+                        tail_high_cut: dial,
+                        ..ReverbSettings::default()
+                    },
                     layout: order.into(),
                     ..AmpSettings::default()
                 };
@@ -629,9 +635,14 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high_cut: 1.0 - dial,
             duck: dial,
         }),
-        EffectKind::Reverb => {
-            BlockSettings::Reverb(ReverbSettings { on, decay_s: 0.3 + 5.0 * dial, mix: dial })
-        }
+        EffectKind::Reverb => BlockSettings::Reverb(ReverbSettings {
+            on,
+            decay_s: 0.3 + 5.0 * dial,
+            mix: dial,
+            pre_delay: dial,
+            tail_low_cut: 1.0 - dial,
+            tail_high_cut: dial,
+        }),
     }
 }
 
