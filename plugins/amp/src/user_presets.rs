@@ -317,7 +317,7 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 75] {
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 78] {
     use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
@@ -395,6 +395,10 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 75] {
         ("gate_floor", Knob(&params.gate_floor)),
         ("eq_low_cut", Knob(&params.eq_low_cut)),
         ("eq_high_cut", Knob(&params.eq_high_cut)),
+        // The Delay's More side (#602): a file from before names none, and loads with all Off
+        ("delay_low_cut", Knob(&params.delay_low_cut)),
+        ("delay_high_cut", Knob(&params.delay_high_cut)),
+        ("delay_duck", Knob(&params.delay_duck)),
         ("fuzz_voicing", FuzzVoicing(&params.fuzz_voicing)),
         // The wah: likewise
         ("wah_on", Switch(&params.wah_on)),
@@ -1481,7 +1485,20 @@ pub(crate) mod tests {
         let kept = tidy(drive, values);
         assert_eq!(kept.more, [0.5, 0.0, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
+        let reverb = Block { slot: 12, kind: EffectKind::Reverb };
+        assert_eq!(tidy(reverb, values).more, [0.0; 3]);
+    }
+
+    /// A Delay on a slot of its own keeps all three More dials in a saved preset's line (#602)
+    #[test]
+    fn test_a_slot_delays_more_dials_survive_a_saved_preset_line() {
+        use crate::slots::{EffectKind, SlotValues};
         let delay = Block { slot: 12, kind: EffectKind::Delay };
-        assert_eq!(tidy(delay, values).more, [0.0; 3]);
+        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0], ..SlotValues::DEFAULT };
+        let kept = tidy(delay, values);
+        assert_eq!(kept.more, [0.4, 0.9, 1.0]);
+        assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
+        // A line from before reads all three Off
+        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 3]);
     }
 }

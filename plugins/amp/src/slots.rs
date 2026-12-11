@@ -790,6 +790,12 @@ fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
         EffectKind::Fuzz => vec![params.fuzz_voicing.as_ptr()],
         // The EQ's cuts (#482): the same 0.0 to 1.0 dials as a slot's More 1 and 2 hold
         EffectKind::Eq => vec![params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()],
+        // The Delay's repeats (#602): Low cut, High cut, Ducker
+        EffectKind::Delay => vec![
+            params.delay_low_cut.as_ptr(),
+            params.delay_high_cut.as_ptr(),
+            params.delay_duck.as_ptr(),
+        ],
         _ => Vec::new(),
     }
 }
@@ -1521,7 +1527,8 @@ mod tests {
         chain.put_in(&live, EffectKind::Delay, Zone::Back, 0).unwrap();
         let told = host.told.lock().unwrap();
         assert!(as_one_edit(&told));
-        assert_eq!(told.len(), 3 * 6);
+        // The switch, five knobs and the three More dials of the Delay (#602), each told in three calls
+        assert_eq!(told.len(), 3 * (6 + 3));
         assert!(told.iter().any(|&(_, ptr)| ptr == params.delay_sync.as_ptr()));
         assert!(told.iter().all(|&(_, ptr)| ptr != params.reverb_on.as_ptr()));
     }

@@ -66,6 +66,10 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Gate, 0) => "Hum",
         (EffectKind::Gate, 1) => "Listen",
         (EffectKind::Gate, 2) => "Floor",
+        // The Delay's (#602)
+        (EffectKind::Delay, 0) => "Low cut",
+        (EffectKind::Delay, 1) => "High cut",
+        (EffectKind::Delay, 2) => "Ducker",
         _ => "More",
     }
 }
@@ -80,6 +84,9 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
         (EffectKind::Gate, 0) => Some(&params.gate_hum),
         (EffectKind::Gate, 1) => Some(&params.gate_listen),
         (EffectKind::Gate, 2) => Some(&params.gate_floor),
+        (EffectKind::Delay, 0) => Some(&params.delay_low_cut),
+        (EffectKind::Delay, 1) => Some(&params.delay_high_cut),
+        (EffectKind::Delay, 2) => Some(&params.delay_duck),
         _ => None,
     }
 }

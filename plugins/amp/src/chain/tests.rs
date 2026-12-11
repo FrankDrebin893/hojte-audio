@@ -158,7 +158,7 @@ fn with_drive(amp: Amp, gain: f32, drive: f32, tone: f32, level: f32) -> AmpSett
 }
 
 fn delay_on(time_ms: f32, feedback: f32, mix: f32) -> DelaySettings {
-    DelaySettings { on: true, time_ms, feedback, mix }
+    DelaySettings { on: true, time_ms, feedback, mix, ..DelaySettings::default() }
 }
 
 fn reverb_on(decay_s: f32, mix: f32) -> ReverbSettings {

@@ -15,6 +15,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   not touch the detector: Listen (a Q 0.707 high-pass in front of the detector, `listen_hz`) is what lets hum under the
   threshold not hold the gate open. Floor (`floor_db`) rests the gain at -60 to -6 dB instead of 0; `Gate::gain` reports it
   from that floor to open so the lamp reads as before. The 100 Hz notch dips the open G (98 Hz) by about 3 dB
+- The Delay's More side (#602, `DelaySettings::low_cut`, `high_cut`, `duck`; `delay_low_cut`, `delay_high_cut`, `delay_duck`, a slot's
+  More 1 to 3, all Off at 0.0 and then the delay is the delay it was, to the bit): Low cut and High cut move the corners of the two
+  one-pole filters every repeat already has (`low_cut_hz` 170 to 800 Hz, `high_cut_hz` 4 kHz down to 1 kHz, log scale; the dials are
+  smoothed like Feedback and Mix and the coefficients redone every 32 samples counted across blocks), so they only thin and darken. At
+  full, a one-pole high-pass at 800 Hz is already 2 dB down at 1 kHz: the dials are tested at 100 Hz and 4 kHz. The Ducker (`duck_db`,
+  -3 to -24 dB) is a peak follower on the delay's input (30 ms fall) behind a soft knee from -36 to -12 dBFS (`KNEE_DB`, set from
+  `duck_report`), driving a gain on the repeats that are heard only (attack 5 ms, release 350 ms, a one-pole on the gain, so it is back
+  within 0.5 dB three release times after any depth): what is fed back is untouched (`test_the_ducker_acts_on_what_is_heard_and_not_on_what_is_fed_back`
+  compares the lines), and the idle rules are unchanged. `duck_report` prints the held dB of a phrase at three positions, front and back
 - The pitch shifter (`pitch.rs`, the algorithm of the Pitch Shifter plugin in
   `suite_common::dsp::pitch`) stands on either side of the amp (behind the cabinet since #268, one
   instance a channel at the host's rate); in front it is on one channel at the amp's

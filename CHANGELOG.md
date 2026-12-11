@@ -11,6 +11,12 @@ GitHub release.
   lower into the guitar's range (measured on seven cabinets, the ends are 0 to 1.1 dB further apart at 4 kHz), and the
   Resonance bell gets wider (the 60 to 400 Hz band moves 0.3 to 0.5 dB more at the ends). The effect is small. The middle
   of both dials, and 5.0, sound as before; a saved sound with a dial at an end changes a little, on purpose
+- The Delay has a More side (the three dots beside its footswitch) with Low cut, High cut and a Ducker, all Off (0.0) so every saved
+  sound plays as before. Low cut thins the repeats (the corner of their high-pass sweeps from 170 Hz up to 800 Hz) and High cut
+  darkens them (the corner of their low-pass sweeps from 4 kHz down to 1 kHz); neither touches the dry sound. The Ducker turns the
+  repeats down while you play, from about -3 dB to -24 dB, and lets them swell back after you stop (5 ms in, 350 ms out); the repeats
+  keep running underneath, so a long tail comes back after a phrase. A quiet noodle ducks less than a hard strum. A duplicated Delay has
+  the same three controls. The open plate covers the Delay's Sync button and Mix knob until the dots are clicked again
 - The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through the amps (Hard is the subtlest on Thunder)
   (before, the three were so close that switching changed almost nothing). Hard is tighter and more forward: more of the
   low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,

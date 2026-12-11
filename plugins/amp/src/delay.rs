@@ -21,6 +21,54 @@ const SPREAD_MAX_MS: f64 = 5.0;
 const HIGHPASS_HZ: f32 = 170.0;
 const LOWPASS_HZ: f32 = 4000.0;
 
+// The More dials of the repeats (#602): Low cut moves the high-pass up from its tape corner and
+// High cut the low-pass down from its, on a log scale, and both are Off (the corners as they
+// were) under `MORE_OFF` of a turn. The ducker's depth is dB of turn-down across the dial
+pub const LOW_CUT_HZ: [f32; 2] = [HIGHPASS_HZ, 800.0];
+pub const HIGH_CUT_HZ: [f32; 2] = [LOWPASS_HZ, 1000.0];
+pub const DUCK_DB: [f32; 2] = [3.0, 24.0];
+const MORE_OFF: f32 = 0.01;
+
+// The ducker: a peak follower on the delay's input (it falls in `DETECT_RELEASE_MS`), a soft
+// knee from `KNEE_DB[0]` (no ducking) to `KNEE_DB[1]` (the whole depth) dBFS, and a gain that
+// goes down in `DUCK_ATTACK_MS` and comes back in `DUCK_RELEASE_MS`
+const DETECT_RELEASE_MS: f32 = 30.0;
+const KNEE_DB: [f32; 2] = [-36.0, -12.0];
+const DUCK_ATTACK_MS: f32 = 5.0;
+const DUCK_RELEASE_MS: f32 = 350.0;
+const GAIN_SETTLED: f32 = 1e-5;
+
+// Samples between the reads of the More dials, counted across blocks
+const CONTROL_EVERY: u32 = 32;
+
+/// Where Low cut (0.0 to 1.0) puts the repeats' high-pass, in Hz: None while it is Off
+pub fn low_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, LOW_CUT_HZ)
+}
+
+/// Where High cut (0.0 to 1.0) puts the repeats' low-pass, in Hz: None while it is Off
+pub fn high_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, HIGH_CUT_HZ)
+}
+
+fn cut_hz(dial: f32, [first, last]: [f32; 2]) -> Option<f32> {
+    let dial = dial.clamp(0.0, 1.0);
+    (dial >= MORE_OFF).then(|| first * (last / first).powf(dial))
+}
+
+/// How far the Ducker (0.0 to 1.0) turns the repeats down at most, in dB: None while it is Off
+pub fn duck_db(dial: f32) -> Option<f32> {
+    let dial = dial.clamp(0.0, 1.0);
+    (dial >= MORE_OFF).then(|| DUCK_DB[0] + (DUCK_DB[1] - DUCK_DB[0]) * dial)
+}
+
+/// How much of the depth a peak level (linear) asks for: 0.0 under the knee, 1.0 over it
+fn duck_amount(level: f32) -> f32 {
+    let db = 20.0 * level.max(1e-9).log10();
+    let x = ((db - KNEE_DB[0]) / (KNEE_DB[1] - KNEE_DB[0])).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 // What is fed back is rounded off towards this level, so repeats of a loud passage at full
 // feedback pile up to a limit and not beyond
 const SATURATION_LEVEL: f32 = 1.0;
@@ -73,11 +121,24 @@ pub struct DelaySettings {
     pub feedback: f32,
     /// Level of the repeats, 0.0 to 1.0. The dry signal stays as it is
     pub mix: f32,
+    /// The More side: Low cut and High cut of the repeats and the Ducker, each 0.0 to 1.0 and
+    /// Off at 0.0 (`low_cut_hz`, `high_cut_hz`, `duck_db`)
+    pub low_cut: f32,
+    pub high_cut: f32,
+    pub duck: f32,
 }
 
 impl Default for DelaySettings {
     fn default() -> Self {
-        Self { on: false, time_ms: 350.0, feedback: 0.35, mix: 0.25 }
+        Self {
+            on: false,
+            time_ms: 350.0,
+            feedback: 0.35,
+            mix: 0.25,
+            low_cut: 0.0,
+            high_cut: 0.0,
+            duck: 0.0,
+        }
     }
 }
 
@@ -137,8 +198,24 @@ pub struct Delay {
     time: f64,
     feedback: f32,
     mix: f32,
+    // The More dials on their way, and the dials the filters stand at (0.0 until moved: the
+    // corners `set_sample_rate` made)
+    low_cut: f32,
+    high_cut: f32,
+    duck: f32,
+    corner_dials: [f32; 2],
     // Share of the input that reaches the lines: 1.0 on, 0.0 off
     feed: f32,
+
+    // The ducker: the peak of the input, the gain on the repeats heard and where it is headed
+    detector: f32,
+    duck_gain: f32,
+    duck_target: f32,
+    detect_release: f32,
+    duck_attack: f32,
+    duck_release: f32,
+    // Samples since the More dials were read
+    control: u32,
 
     time_coeff: f64,
     dial_coeff: f32,
@@ -166,7 +243,18 @@ impl Delay {
             time: 0.0,
             feedback: 0.0,
             mix: 0.0,
+            low_cut: 0.0,
+            high_cut: 0.0,
+            duck: 0.0,
+            corner_dials: [0.0; 2],
             feed: 0.0,
+            detector: 0.0,
+            duck_gain: 1.0,
+            duck_target: 1.0,
+            detect_release: 0.0,
+            duck_attack: 1.0,
+            duck_release: 1.0,
+            control: 0,
             time_coeff: 1.0,
             dial_coeff: 1.0,
             feed_step: 1.0,
@@ -199,6 +287,10 @@ impl Delay {
         self.time_coeff = smoothing_coeff(TIME_SMOOTH_MS, sample_rate) as f64;
         self.dial_coeff = smoothing_coeff(DIAL_SMOOTH_MS, sample_rate);
         self.feed_step = 1.0 / (FADE_MS * 0.001 * sample_rate);
+        self.detect_release = 1.0 - smoothing_coeff(DETECT_RELEASE_MS, sample_rate);
+        self.duck_attack = smoothing_coeff(DUCK_ATTACK_MS, sample_rate);
+        self.duck_release = smoothing_coeff(DUCK_RELEASE_MS, sample_rate);
+        self.corner_dials = [0.0; 2];
         self.reset();
     }
 
@@ -218,8 +310,41 @@ impl Delay {
             highpass.reset();
             lowpass.reset();
         }
+        self.detector = 0.0;
+        self.duck_gain = 1.0;
+        self.duck_target = 1.0;
         self.quiet_run = 0;
         self.idle = true;
+    }
+
+    /// Puts the repeats' filters at the corners the More dials say, when they have moved
+    fn set_corners(&mut self) {
+        let dials = [self.low_cut, self.high_cut];
+        if dials == self.corner_dials {
+            return;
+        }
+        self.corner_dials = dials;
+        let low = low_cut_hz(dials[0]).unwrap_or(HIGHPASS_HZ);
+        let high = high_cut_hz(dials[1]).unwrap_or(LOWPASS_HZ);
+        for (highpass, lowpass) in self.highpass.iter_mut().zip(self.lowpass.iter_mut()) {
+            highpass.set(low, self.sample_rate);
+            lowpass.set(high, self.sample_rate);
+        }
+    }
+
+    /// Every `CONTROL_EVERY` samples: the corners and where the ducker's gain is headed
+    fn read_controls(&mut self) {
+        self.set_corners();
+        self.duck_target = match duck_db(self.duck) {
+            Some(db) => {
+                let down = db * duck_amount(self.detector);
+                10.0f32.powf(-down * 0.05)
+            }
+            None => {
+                self.detector = 0.0;
+                1.0
+            }
+        };
     }
 
     /// True when there is nothing left to hear of earlier input: the next block comes out as
@@ -256,6 +381,7 @@ impl Delay {
             (settings.time_ms.clamp(TIME_MIN_MS, TIME_MAX_MS) * 0.001 * self.sample_rate) as f64;
         let feedback = settings.feedback.clamp(0.0, FEEDBACK_MAX);
         let mix = settings.mix.clamp(0.0, 1.0);
+        let more = [settings.low_cut, settings.high_cut, settings.duck].map(|d| d.clamp(0.0, 1.0));
 
         let mut start = 0;
         while start < len {
@@ -273,6 +399,8 @@ impl Delay {
                 self.time = time;
                 self.feedback = feedback;
                 self.mix = mix;
+                [self.low_cut, self.high_cut, self.duck] = more;
+                self.set_corners();
                 self.feed = 1.0;
                 self.idle = false;
                 start = first;
@@ -282,6 +410,7 @@ impl Delay {
                 time,
                 feedback,
                 mix,
+                more,
                 &mut left[..len],
                 &mut right[..len],
                 start,
@@ -298,6 +427,7 @@ impl Delay {
         time: f64,
         feedback: f32,
         mix: f32,
+        more: [f32; 3],
         left: &mut [f32],
         right: &mut [f32],
         start: usize,
@@ -316,6 +446,19 @@ impl Delay {
             if self.mix != mix {
                 self.mix = follow(self.mix, mix, self.dial_coeff);
             }
+            if self.low_cut != more[0] {
+                self.low_cut = follow(self.low_cut, more[0], self.dial_coeff);
+            }
+            if self.high_cut != more[1] {
+                self.high_cut = follow(self.high_cut, more[1], self.dial_coeff);
+            }
+            if self.duck != more[2] {
+                self.duck = follow(self.duck, more[2], self.dial_coeff);
+            }
+            if self.control == 0 {
+                self.read_controls();
+            }
+            self.control = if self.control + 1 == CONTROL_EVERY { 0 } else { self.control + 1 };
             if self.time != time {
                 let distance = time - self.time;
                 self.time = if distance.abs() < TIME_SETTLED {
@@ -344,7 +487,24 @@ impl Delay {
                     self.lowpass[channel].process(self.highpass[channel].process(read));
             }
 
-            let input = 0.5 * (left[index] + right[index]) * self.feed;
+            let heard = 0.5 * (left[index] + right[index]);
+            if self.duck != 0.0 {
+                self.detector = heard.abs().max(self.detector * self.detect_release);
+            }
+            if self.duck_gain != self.duck_target {
+                let coeff = if self.duck_target < self.duck_gain {
+                    self.duck_attack
+                } else {
+                    self.duck_release
+                };
+                let next = self.duck_gain + coeff * (self.duck_target - self.duck_gain);
+                self.duck_gain = if (self.duck_target - next).abs() < GAIN_SETTLED {
+                    self.duck_target
+                } else {
+                    next
+                };
+            }
+            let input = heard * self.feed;
             let mut quiet = true;
             for channel in 0..2 {
                 // Each line is fed the other one's repeats
@@ -363,8 +523,10 @@ impl Delay {
             self.write = if self.write + 1 == line_len { 0 } else { self.write + 1 };
             self.valid = (self.valid + 1).min(line_len);
 
-            left[index] += self.mix * soft_limit(repeats[0]);
-            right[index] += self.mix * soft_limit(repeats[1]);
+            // The ducker turns down what is heard, not what is fed back. A gain of exactly 1.0
+            // (Off) leaves the sum as it was, to the bit
+            left[index] += self.mix * soft_limit(repeats[0]) * self.duck_gain;
+            right[index] += self.mix * soft_limit(repeats[1]) * self.duck_gain;
 
             if !quiet {
                 self.quiet_run = 0;
@@ -493,7 +655,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn settings(time_ms: f32, feedback: f32, mix: f32) -> DelaySettings {
-        DelaySettings { on: true, time_ms, feedback, mix }
+        DelaySettings { on: true, time_ms, feedback, mix, ..DelaySettings::default() }
     }
 
     fn off() -> DelaySettings {
@@ -1017,5 +1179,214 @@ pub(crate) mod tests {
             run_blocks(&mut delay, &long, &silence, BLOCK)
                 == run_blocks(&mut fresh, &long, &silence, BLOCK)
         );
+    }
+
+    // The More side (#602)
+
+    fn more(low_cut: f32, high_cut: f32, duck: f32) -> DelaySettings {
+        DelaySettings { low_cut, high_cut, duck, ..settings(50.0, 0.0, 1.0) }
+    }
+
+    /// The repeats alone: what comes out less what went in
+    fn wet(output: &[f32], input: &[f32]) -> Vec<f32> {
+        output.iter().zip(input).map(|(heard, dry)| heard - dry).collect()
+    }
+
+    #[test]
+    fn test_the_more_dials_map_to_hertz_and_decibels_and_are_off_under_a_hundredth() {
+        for dial in [0.0, 0.0099] {
+            assert_eq!((low_cut_hz(dial), high_cut_hz(dial), duck_db(dial)), (None, None, None));
+        }
+        assert!((low_cut_hz(1.0).unwrap() - 800.0).abs() < 1e-2);
+        assert!((high_cut_hz(1.0).unwrap() - 1000.0).abs() < 1e-2);
+        assert!((duck_db(1.0).unwrap() - 24.0).abs() < 1e-4);
+        // Just over Off the corners are where they were, and the cuts only move inwards
+        assert!((low_cut_hz(0.01).unwrap() - HIGHPASS_HZ).abs() < 5.0);
+        assert!((high_cut_hz(0.01).unwrap() - LOWPASS_HZ).abs() < 100.0);
+        assert!((duck_db(0.01).unwrap() - 3.2).abs() < 0.1);
+        let (mut low, mut high, mut duck) = (0.0, f32::MAX, 0.0);
+        for step in 1..=100 {
+            let dial = step as f32 / 100.0;
+            assert!(low_cut_hz(dial).unwrap() > low && high_cut_hz(dial).unwrap() < high);
+            assert!(duck_db(dial).unwrap() > duck);
+            (low, high, duck) =
+                (low_cut_hz(dial).unwrap(), high_cut_hz(dial).unwrap(), duck_db(dial).unwrap());
+        }
+        let defaults = DelaySettings::default();
+        assert_eq!((defaults.low_cut, defaults.high_cut, defaults.duck), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn test_with_the_more_dials_at_zero_the_delay_is_as_it_was_after_they_have_moved_and_come_back()
+    {
+        let input = noise(0.4, ms(3000.0));
+        let plain = settings(120.0, 0.6, 0.8);
+        let expected = run(&plain, &input, SAMPLE_RATE);
+
+        // Dials turned up and back down before the signal: the corners are the old ones
+        // to the bit, and the ducker's gain is exactly 1.0
+        let mut delay = new_delay(SAMPLE_RATE);
+        let up = DelaySettings { low_cut: 1.0, high_cut: 1.0, duck: 1.0, ..plain };
+        run_blocks(&mut delay, &up, &input[..ms(500.0)], BLOCK);
+        run_blocks(&mut delay, &plain, &input[..ms(500.0)], BLOCK);
+        ring_out(&mut delay, &plain, ms(60_000.0));
+        assert!(run_blocks(&mut delay, &plain, &input, BLOCK) == expected);
+        assert_eq!(delay.duck_gain, 1.0);
+    }
+
+    #[test]
+    fn test_low_cut_thins_the_repeats_and_high_cut_darkens_them_and_the_dry_is_left_alone() {
+        for rate in [44_100.0, 192_000.0] {
+            let len = (rate * 1.5) as usize;
+            let level = |setting: &DelaySettings, freq: f32| {
+                let input = sine(freq, 0.3, rate, len);
+                let (left, _) = run(setting, &input, rate);
+                let repeats = wet(&left, &input);
+                level_at(&repeats[len / 2..], rate, freq)
+            };
+            let db = |setting: &DelaySettings, freq| {
+                to_db(level(setting, freq) / level(&more(0.0, 0.0, 0.0), freq))
+            };
+            let (cut, dark) = (more(1.0, 0.0, 0.0), more(0.0, 1.0, 0.0));
+            assert!(db(&cut, 100.0) < -9.0, "{rate}: low cut at 100 Hz {}", db(&cut, 100.0));
+            assert!(db(&cut, 4000.0).abs() < 1.0, "{rate}: low cut at 4 kHz {}", db(&cut, 4000.0));
+            assert!(db(&dark, 6000.0) < -9.0, "{rate}: high cut at 6 kHz {}", db(&dark, 6000.0));
+            assert!(db(&dark, 100.0).abs() < 0.5, "{rate}: high cut at 100 Hz");
+            // Neither touches the dry sound: until the first repeat the output is the input
+            let input = noise(0.4, ms(40.0));
+            for setting in [more(1.0, 1.0, 1.0), more(0.5, 0.5, 0.5)] {
+                let (left, right) = run(&setting, &input, SAMPLE_RATE);
+                assert!(left == input && right == input);
+            }
+        }
+    }
+
+    /// A 1 kHz burst at `level`, then silence, through a delay of `time_ms` with `feedback`
+    fn burst(level: f32, burst_ms: f32, total_ms: f32) -> Vec<f32> {
+        let mut input = sine(1000.0, level, SAMPLE_RATE, ms(burst_ms));
+        input.resize(ms(total_ms), 0.0);
+        input
+    }
+
+    #[test]
+    fn test_the_ducker_turns_the_repeats_down_by_the_dials_decibels_while_playing() {
+        let input = burst(0.3, 600.0, 700.0);
+        let steady = DelaySettings { time_ms: 100.0, ..more(0.0, 0.0, 0.0) };
+        let plain = wet(&run(&steady, &input, SAMPLE_RATE).0, &input);
+        for dial in [0.1, 0.5, 1.0] {
+            let ducked =
+                wet(&run(&DelaySettings { duck: dial, ..steady }, &input, SAMPLE_RATE).0, &input);
+            let window = ms(300.0)..ms(550.0);
+            let down = -to_db(rms(&ducked[window.clone()]) / rms(&plain[window]));
+            let wanted = duck_db(dial).unwrap();
+            assert!((down - wanted).abs() < 1.0, "Dial {dial}: down {down} dB, wanted {wanted}");
+        }
+    }
+
+    #[test]
+    fn test_the_ducker_comes_back_in_three_release_times_and_a_quiet_noodle_ducks_less() {
+        let mut delay = new_delay(SAMPLE_RATE);
+        let full = DelaySettings { duck: 1.0, ..more(0.0, 0.0, 1.0) };
+        run_blocks(&mut delay, &full, &burst(0.3, 300.0, 300.0), BLOCK);
+        assert!(delay.duck_gain < 0.1);
+        run_blocks(&mut delay, &full, &vec![0.0; ms(3.0 * DUCK_RELEASE_MS)], BLOCK);
+        assert!(delay.duck_gain > 0.89, "Gain {} after three release times", delay.duck_gain);
+
+        // The soft knee: a level a decade lower asks for less than the whole depth
+        let held = |level: f32| {
+            let mut delay = new_delay(SAMPLE_RATE);
+            run_blocks(&mut delay, &full, &burst(level, 400.0, 400.0), BLOCK);
+            -to_db(delay.duck_gain)
+        };
+        assert!(held(0.3) > 23.0 && held(0.02) < held(0.3) - 3.0 && held(0.001) < 1.0);
+    }
+
+    #[test]
+    fn test_the_ducker_acts_on_what_is_heard_and_not_on_what_is_fed_back() {
+        let input = burst(0.3, 100.0, 1500.0);
+        let setting = DelaySettings { time_ms: 150.0, feedback: 0.5, ..more(0.0, 0.0, 0.0) };
+        let mut plain = new_delay(SAMPLE_RATE);
+        let mut ducked = new_delay(SAMPLE_RATE);
+        let heard_plain = run_blocks(&mut plain, &setting, &input, BLOCK).0;
+        let heard =
+            run_blocks(&mut ducked, &DelaySettings { duck: 1.0, ..setting }, &input, BLOCK).0;
+        assert!(plain.lines == ducked.lines, "The lines hold the same repeats");
+        // And the second repeat is lower in what is heard
+        let window = ms(300.0)..ms(400.0);
+        assert!(rms(&heard[window.clone()]) < 0.6 * rms(&heard_plain[window]));
+    }
+
+    #[test]
+    fn test_turning_the_more_dials_while_playing_makes_no_step_above_the_signals_own() {
+        for rate in [44_100.0, 192_000.0] {
+            let len = (rate * 2.0) as usize;
+            let input = sine(220.0, 0.5, rate, len);
+            let half = len / 2;
+            let steady = run(&more(0.0, 0.0, 0.0), &input, rate).0;
+            let limit = 1.1 * largest_step(&steady[half - 8..]);
+            for (from, to) in [(0.0, 1.0), (1.0, 0.0)] {
+                let (before, after) = (more(from, from, from), more(to, to, to));
+                let mut delay = new_delay(rate);
+                let before = DelaySettings { time_ms: 40.0, feedback: 0.5, ..before };
+                let after = DelaySettings { time_ms: 40.0, feedback: 0.5, ..after };
+                let (mut left, _) = run_blocks(&mut delay, &before, &input[..half], BLOCK);
+                left.extend(run_blocks(&mut delay, &after, &input[half..], BLOCK).0);
+                let step = largest_step(&left[half - 8..]);
+                assert!(step < limit, "{rate} Hz, {from} to {to}: step {step} against {limit}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_the_delay_still_goes_idle_with_all_three_more_dials_full() {
+        let mut delay = new_delay(SAMPLE_RATE);
+        let setting = DelaySettings {
+            low_cut: 1.0,
+            high_cut: 1.0,
+            duck: 1.0,
+            ..settings(1000.0, FEEDBACK_MAX, 1.0)
+        };
+        run_blocks(&mut delay, &setting, &noise(0.5, ms(1000.0)), BLOCK);
+        let (idle_at, _) = ring_out(&mut delay, &setting, ms(60_000.0));
+        assert!(idle_at < ms(45_000.0), "Idle after {} s", idle_at as f32 / SAMPLE_RATE);
+        assert_eq!(delay.duck_gain, 1.0);
+    }
+
+    /// The held duck, in dB, of a 2 s played phrase at three Ducker positions and two levels
+    /// of playing, front (oversampled rate, one channel) and back (host rate): what the soft
+    /// knee was set from. Run with `--ignored duck_report --nocapture`
+    #[test]
+    #[ignore]
+    fn duck_report() {
+        for (side, rate) in [("front", 4.0 * SAMPLE_RATE), ("back", SAMPLE_RATE)] {
+            for level_db in [-36.0, -30.0, -24.0, -18.0] {
+                let mut phrase = guitar_di(rate);
+                phrase.truncate((rate * 2.0) as usize);
+                set_rms_db(&mut phrase, level_db);
+                for dial in [0.25, 0.5, 1.0] {
+                    let mut delay = new_delay(rate);
+                    let setting = DelaySettings {
+                        time_ms: 350.0,
+                        feedback: 0.35,
+                        duck: dial,
+                        ..more(0.0, 0.0, 1.0)
+                    };
+                    let mut lowest = 1.0f32;
+                    let mut sum = 0.0f64;
+                    for block in phrase.chunks(BLOCK) {
+                        let (mut l, mut r) = (block.to_vec(), block.to_vec());
+                        delay.process(&setting, &mut l, &mut r);
+                        lowest = lowest.min(delay.duck_gain);
+                        sum += to_db(delay.duck_gain) as f64;
+                    }
+                    println!(
+                        "{side} phrase {level_db} dB RMS, dial {dial}: deepest {:.1} dB, mean {:.1} dB (asked {:.1})",
+                        to_db(lowest),
+                        sum / (phrase.len() / BLOCK) as f64,
+                        -duck_db(dial).unwrap()
+                    );
+                }
+            }
+        }
     }
 }

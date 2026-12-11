@@ -24,7 +24,10 @@ param chorus_rate
 param comp_level
 param comp_on
 param comp_sustain
+param delay_duck
 param delay_feedback
+param delay_high_cut
+param delay_low_cut
 param delay_mix
 param delay_note
 param delay_on
