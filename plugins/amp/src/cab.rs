@@ -64,10 +64,19 @@ const MIC_LOW_HZ: f32 = 350.0;
 const MIC_LOW_DB: f32 = 1.5;
 // Level in dB added at the dark end and taken away at the bright end, to keep the loudness
 const MIC_TRIM_DB: f32 = 0.4;
+// The last quarter of each dial's travel (from 7.5 up and from 2.5 down) does more than the
+// rest of it (#591): the shelf's corner comes down by this fraction of itself, into where a
+// guitar has its energy, and the shelf gets this many dB more. Squared, so it starts gently
+const MIC_END_CORNER_CUT: f32 = 0.15;
+const MIC_END_DB: f32 = 0.0;
+const MIC_END_TRIM_DB: f32 = 0.5;
 
 // Resonance dial: a bell at the speaker's resonance, this many dB at either end
 const THUMP_DB: f32 = 6.0;
 const THUMP_Q: f32 = 1.4;
+// At the ends the bell is wider by this fraction (its height stays), so a chord's low notes
+// all feel it (#591)
+const THUMP_END_WIDEN: f32 = 0.15;
 
 /// Which microphone hears the cabinet. The Mic dial moves it; this sets what it hears with
 // Frozen: the variant ids are what DAW projects store
@@ -793,15 +802,29 @@ impl CabVoicing {
         self.mic_type != MicType::Dynamic || self.voice.iter().any(GlidingBiquad::is_gliding)
     }
 
+    /// 0.0 over the middle half of a dial's travel, rising to 1.0 at either end (squared)
+    fn end_of_dial(position: f32) -> f32 {
+        let end = ((position.abs() - 0.5) * 2.0).max(0.0);
+        end * end
+    }
+
     fn mic_coeffs(model: &CabModel, mic: f32, sample_rate: f32) -> ([BiquadCoeffs; 2], bool) {
         let mic = mic.clamp(0.0, 1.0);
         let position = (mic - 0.5) * 2.0;
+        let end = Self::end_of_dial(position);
         let corner_hz = model.bite[0]
-            * (MIC_CORNER_RATIO[0] + (MIC_CORNER_RATIO[1] - MIC_CORNER_RATIO[0]) * mic);
-        let trim = 10.0f32.powf(-MIC_TRIM_DB * position / 20.0);
+            * (MIC_CORNER_RATIO[0] + (MIC_CORNER_RATIO[1] - MIC_CORNER_RATIO[0]) * mic)
+            * (1.0 - MIC_END_CORNER_CUT * end);
+        let end_trim = if position > 0.0 { MIC_END_TRIM_DB * end } else { 0.0 };
+        let trim = 10.0f32.powf(-(MIC_TRIM_DB + end_trim) * position / 20.0);
         (
             [
-                BiquadCoeffs::high_shelf(corner_hz, MIC_Q, MIC_DB * position, sample_rate),
+                BiquadCoeffs::high_shelf(
+                    corner_hz,
+                    MIC_Q,
+                    (MIC_DB + MIC_END_DB * end) * position,
+                    sample_rate,
+                ),
                 BiquadCoeffs::low_shelf(MIC_LOW_HZ, 0.707, -MIC_LOW_DB * position, sample_rate)
                     .scaled(trim),
             ],
@@ -811,8 +834,9 @@ impl CabVoicing {
 
     fn thump_coeffs(model: &CabModel, resonance: f32, sample_rate: f32) -> (BiquadCoeffs, bool) {
         let position = (resonance.clamp(0.0, 1.0) - 0.5) * 2.0;
+        let q = THUMP_Q / (1.0 + THUMP_END_WIDEN * Self::end_of_dial(position));
         (
-            BiquadCoeffs::peak(model.resonance_hz, THUMP_Q, THUMP_DB * position, sample_rate),
+            BiquadCoeffs::peak(model.resonance_hz, q, THUMP_DB * position, sample_rate),
             position == 0.0,
         )
     }
@@ -1934,6 +1958,106 @@ pub mod tests {
             assert!((change(1.0, cab.resonance_hz) - THUMP_DB).abs() < 0.1);
             assert!((change(0.0, cab.resonance_hz) + THUMP_DB).abs() < 0.1);
             assert!(change(1.0, 1000.0).abs() < 0.3 && change(0.0, 1000.0).abs() < 0.3);
+        }
+    }
+
+    #[test]
+    fn test_the_dials_do_more_in_the_last_quarter_and_the_middle_stays_as_it_was() {
+        // The middle half of each dial (2.5 to 7.5) is the plain law, so a preset there sounds
+        // as it did; the ends do more (#591). The numbers are what the report shows, with room
+        assert_eq!(CabVoicing::end_of_dial(0.0), 0.0);
+        assert_eq!(CabVoicing::end_of_dial(0.5), 0.0);
+        assert_eq!(CabVoicing::end_of_dial(-0.5), 0.0);
+        assert_eq!(CabVoicing::end_of_dial(1.0), 1.0);
+        assert_eq!(CabVoicing::end_of_dial(-1.0), 1.0);
+        for (name, cab) in every_cab() {
+            let ir = design(cab, 48000.0);
+            let mic = |dial: f32, freq: f32| CabVoicing::response_db(cab, dial, 0.5, freq, 48000.0);
+            let at_4k = mic(1.0, 4000.0) - mic(0.0, 4000.0);
+            assert!(at_4k >= 5.5, "{name}: Mic moves 4 kHz {at_4k:.1} dB end to end");
+            let band = band_change_db(cab, &ir, 1.0, 0.5) - band_change_db(cab, &ir, 0.0, 0.5);
+            assert!(band >= 0.5, "{name}: Mic moves 1 to 4 kHz {band:.1} dB end to end");
+            let low = low_band_change_db(cab, 1.0) - low_band_change_db(cab, 0.0);
+            assert!(low >= 3.5, "{name}: Res moves 60 to 400 Hz {low:.1} dB end to end");
+        }
+    }
+
+    /// What a dial setting does to the part of the cabinet's sound a guitar has most of: the
+    /// change in dB of the power from 1 to 4 kHz, after the cabinet's own rolloff
+    fn band_change_db(cab: &CabModel, ir: &CabIr, mic: f32, resonance: f32) -> f32 {
+        let (mut plain, mut voiced) = (0.0f32, 0.0f32);
+        for probe in 0..24 {
+            let freq_hz = 1000.0 * 4.0f32.powf(probe as f32 / 23.0);
+            let power = ir.magnitude(freq_hz, 48000.0).powi(2);
+            let dial = CabVoicing::response_db(cab, mic, resonance, freq_hz, 48000.0);
+            plain += power;
+            voiced += power * 10.0f32.powf(dial / 10.0);
+        }
+        10.0 * (voiced / plain).log10()
+    }
+
+    /// The change in dB of the power from 60 to 400 Hz, where a guitar's low notes are, as the
+    /// Resonance dial moves: the bell's width counts here, not only its height
+    fn low_band_change_db(cab: &CabModel, resonance: f32) -> f32 {
+        let (mut plain, mut voiced) = (0.0f32, 0.0f32);
+        for probe in 0..24 {
+            let freq_hz = 60.0 * (400.0f32 / 60.0).powf(probe as f32 / 23.0);
+            let dial = CabVoicing::response_db(cab, 0.5, resonance, freq_hz, 48000.0);
+            plain += 1.0;
+            voiced += 10.0f32.powf(dial / 10.0);
+        }
+        10.0 * (voiced / plain).log10()
+    }
+
+    /// What the Mic and Resonance dials do on every cabinet: the dB at probe frequencies at
+    /// 0, 2.5, 7.5 and 10, the change of the 1 to 4 kHz band (Mic) and of the 60 to 400 Hz band
+    /// (Resonance), and the ends of each dial:
+    ///   cargo test -p amp --release cab_dial_report -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn cab_dial_report() {
+        const PROBES_HZ: [f32; 7] = [100.0, 200.0, 500.0, 1000.0, 2000.0, 4000.0, 6000.0];
+        const SETTINGS: [f32; 6] = [0.0, 0.25, 0.5, 0.75, 0.9, 1.0];
+        for (label, mic_dial) in [("Mic", true), ("Res", false)] {
+            println!("{label} dial in dB at 48 kHz; band = change of 1 to 4 kHz power (Res: 60 to 400 Hz)");
+            print!("{:<12}{:>5}", "", "dial");
+            for freq_hz in PROBES_HZ {
+                print!("{:>7}", freq_hz);
+            }
+            println!("{:>7}", "band");
+            for (name, cab) in every_cab() {
+                let ir = design(cab, 48000.0);
+                for setting in SETTINGS {
+                    let (mic, resonance) = if mic_dial { (setting, 0.5) } else { (0.5, setting) };
+                    print!("{:<12}{:>5.1}", name, setting * 10.0);
+                    for freq_hz in PROBES_HZ {
+                        let db = CabVoicing::response_db(cab, mic, resonance, freq_hz, 48000.0);
+                        print!("{:>7.1}", db);
+                    }
+                    let band = if mic_dial {
+                        band_change_db(cab, &ir, mic, resonance)
+                    } else {
+                        low_band_change_db(cab, resonance)
+                    };
+                    println!("{:>7.1}", band);
+                }
+            }
+            println!();
+        }
+        println!("Ends of the dials (dB): Mic at 4 kHz, Mic in 1 to 4 kHz, Res at the resonance, Res in 60 to 400 Hz");
+        for (name, cab) in every_cab() {
+            let ir = design(cab, 48000.0);
+            let mic = |dial: f32, freq: f32| CabVoicing::response_db(cab, dial, 0.5, freq, 48000.0);
+            let res =
+                |dial: f32| CabVoicing::response_db(cab, 0.5, dial, cab.resonance_hz, 48000.0);
+            println!(
+                "{:<12}{:>8.1}{:>8.1}{:>8.1}{:>8.1}",
+                name,
+                mic(1.0, 4000.0) - mic(0.0, 4000.0),
+                band_change_db(cab, &ir, 1.0, 0.5) - band_change_db(cab, &ir, 0.0, 0.5),
+                res(1.0) - res(0.0),
+                low_band_change_db(cab, 1.0) - low_band_change_db(cab, 0.0)
+            );
         }
     }
 

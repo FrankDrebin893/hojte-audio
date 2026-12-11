@@ -7,6 +7,10 @@ GitHub release.
 
 ### Guitar Amp
 
+- The cabinet's Mic and Resonance dials are heard more at their ends: from 7.5 up and from 2.5 down the Mic's shelf reaches
+  lower into the guitar's range (the ends are 1 to 4 dB further apart at 4 kHz, most on the clear and high-gain amps), and the
+  Resonance bell gets wider, so a low chord feels it on more notes. The middle of both dials, and 5.0, sound as before; a
+  saved sound with a dial at an end changes a little, on purpose
 - The Drive's Hard and Asymmetric voicings now sound clearly different from Soft and from each other, through the amps (Hard is the subtlest on Thunder)
   (before, the three were so close that switching changed almost nothing). Hard is tighter and more forward: more of the
   low end stays out of the clipping. Asymmetric is looser and bigger-bodied, with much more second harmonic and a rounder,
