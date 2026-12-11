@@ -102,6 +102,10 @@ cargo test -p amp --release convolver_report -- --ignored --nocapture
 cargo test -p amp --release speaker_report -- --ignored --nocapture
 cargo test -p amp --release render_speakers -- --ignored
 
+# What the Cab Mic and Cab Res dials do on every cabinet (#591): dB at 100 Hz to 6 kHz at 0, 2.5, 5, 7.5, 9 and 10,
+# the change of the 1 to 4 kHz band (Mic) and of the 60 to 400 Hz band (Res), and the ends of each dial.
+cargo test -p amp --release cab_dial_report -- --ignored --nocapture
+
 # What makes a sound clear or blurred: octave bands of a guitar, and how much of two notes a
 # major third apart lies between their harmonics (what a clipper adds to a chord), for each amp
 # at Gain 3, 5 and 7 with and without its cabinet, and for Clear, Roar and Thunder through each
