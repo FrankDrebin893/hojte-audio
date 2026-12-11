@@ -12,7 +12,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Gate (`gate_on`) | on / off | on | Noise gate on the input |
 | Gate Threshold (`gate_thresh`) | -80 to -20 dB | -60 dB | Input level that opens the gate (closes 3 dB lower) |
 | Gate Release (`gate_release`) | 20-500 ms | 100 ms | Time to close after a 40 ms hold |
-| Gate Hum, Listen, Floor (`gate_hum`, `gate_listen`, `gate_floor`) | Off, 0.1-10.0 (Hum: Off then 45-65 Hz) | Off, Off, Full (0.0) | The Gate's More side, the last three ids (a second Gate block: `slot<n>_m1` to `_m3`). Hum: notches at f, 2f ... 12f in the signal, f from 45 to 65 Hz on a log scale, snapping to 50 and 60; Listen: a 12 dB/octave high-pass on the detector, 100 Hz to 1 kHz; Floor: the gate closes to -60 dB (0.1) up to -6 dB (10.0) instead of all the way |
+| Gate Hum, Listen, Floor (`gate_hum`, `gate_listen`, `gate_floor`) | Off, 0.1-10.0 (Hum: Off then 45-65 Hz) | Off, Off, Full (0.0) | The Gate's More side, the three ids before the Delay's (a second Gate block: `slot<n>_m1` to `_m3`). Hum: notches at f, 2f ... 12f in the signal, f from 45 to 65 Hz on a log scale, snapping to 50 and 60; Listen: a 12 dB/octave high-pass on the detector, 100 Hz to 1 kHz; Floor: the gate closes to -60 dB (0.1) up to -6 dB (10.0) instead of all the way |
 | Comp (`comp_on`) | on / off | off | Compressor pedal |
 | Comp Sustain (`comp_sustain`) | 0.0-10.0 | 5.0 | How much it evens out: threshold and ratio together |
 | Comp Level (`comp_level`) | 0.0-10.0 | 5.0 | The pedal's output, -12 to +12 dB around as loud as off |
@@ -58,6 +58,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Delay Time (`delay_time`) | 20-1000 ms | 350 ms | Time between repeats |
 | Delay Feedback (`delay_feedback`) | 0-90 % | 35 % | Level of each repeat against the one before |
 | Delay Mix (`delay_mix`) | 0-100 % | 25 % | Level of the repeats |
+| Delay Low Cut, High Cut, Ducker (`delay_low_cut`, `delay_high_cut`, `delay_duck`, #602) | Off, 0.1-10.0 | Off (0.0) | The Delay's More side, the last three ids (a second Delay block: `slot<n>_m1` to `_m3`). Low cut: the repeats' high-pass corner sweeps 170 to 800 Hz; High cut: their low-pass sweeps 4 kHz down to 1 kHz; Ducker: the repeats heard are turned down while you play, about -3 to -24 dB, and come back in about 350 ms |
 | Delay Sync (`delay_sync`) | on / off | off | The repeats follow the song's tempo: the Time knob picks Delay Note, and the time is `60000 / bpm` times the note's beats, kept to 20-1000 ms. With no tempo from the host, the Time knob's ms. Factory presets set it off |
 | Delay Note (`delay_note`) | 1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16 | 1/8 dotted | The note value while Sync is on (`suite_common::dsp::NoteValue`). Variant ids `quarter`, `dotted_eighth`, `eighth`, `eighth_triplet`, `sixteenth`; a new one goes at the end |
 | Reverb (`reverb_on`) | on / off | off | Stereo reverb behind the delay, or mono in front of the amp |

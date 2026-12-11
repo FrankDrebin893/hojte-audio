@@ -581,6 +581,17 @@ pub struct GuitarAmpParams {
 
     #[id = "gate_floor"]
     pub gate_floor: FloatParam,
+
+    // The Delay's More side (#602): the repeats' high-pass and low-pass and the ducker, Off at
+    // 0.0. After every other parameter, so none moves. Part of a sound: presets hold them
+    #[id = "delay_low_cut"]
+    pub delay_low_cut: FloatParam,
+
+    #[id = "delay_high_cut"]
+    pub delay_high_cut: FloatParam,
+
+    #[id = "delay_duck"]
+    pub delay_duck: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -891,6 +902,9 @@ impl Default for GuitarAmpParams {
             gate_floor: more_dial_param("Gate Floor", defaults.gate_floor, "Full", |dial| {
                 gate::floor_db(dial).map(|db| format!("-{} dB", db.round()))
             }),
+            delay_low_cut: cut_param("Delay Low Cut", defaults.delay.low_cut),
+            delay_high_cut: cut_param("Delay High Cut", defaults.delay.high_cut),
+            delay_duck: cut_param("Delay Ducker", defaults.delay.duck),
         }
     }
 }
@@ -1042,6 +1056,9 @@ impl GuitarAmpParams {
                 ),
                 feedback: self.delay_feedback.value(),
                 mix: self.delay_mix.value(),
+                low_cut: self.delay_low_cut.value(),
+                high_cut: self.delay_high_cut.value(),
+                duck: self.delay_duck.value(),
             },
             reverb: ReverbSettings {
                 on: self.reverb_on.value(),
@@ -2445,7 +2462,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The gate's More side is the very last of all, after the fuzz's voicing (#483)
+        // The Delay's More side (#602) is the very last of all, after the gate's
+        assert_eq!(ids[ids.len() - 3..], ["delay_low_cut", "delay_high_cut", "delay_duck"]);
+        ids.truncate(ids.len() - 3);
+        // The gate's More side comes after the fuzz's voicing (#483)
         assert_eq!(ids[ids.len() - 3..], ["gate_hum", "gate_listen", "gate_floor"]);
         ids.truncate(ids.len() - 3);
         // The fuzz's voicing (#483) comes after the EQ's cuts (#482)
@@ -2510,7 +2530,7 @@ mod tests {
 
     /// The delay on, one repeat, all wet
     fn settings(feedback: f32) -> DelaySettings {
-        DelaySettings { on: true, time_ms: 350.0, feedback, mix: 1.0 }
+        DelaySettings { on: true, time_ms: 350.0, feedback, mix: 1.0, ..DelaySettings::default() }
     }
 
     #[test]

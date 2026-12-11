@@ -454,8 +454,8 @@ effects! {
         home: |s, _| s.tremolo
     },
     Delay {
-        id: "delay", knobs: 5, more: 0,
-        slot: |p, on, [k1, k2, k3, k4, k5], _, tempo_bpm| DelaySettings {
+        id: "delay", knobs: 5, more: 3,
+        slot: |p, on, [k1, k2, k3, k4, k5], [m1, m2, m3], tempo_bpm| DelaySettings {
             on,
             time_ms: crate::delay_time_ms(
                 p.delay_time.preview_plain(k1),
@@ -465,6 +465,10 @@ effects! {
             ),
             feedback: p.delay_feedback.preview_plain(k2),
             mix: p.delay_mix.preview_plain(k3),
+            // The More side (#602): Low cut, High cut and Ducker, Off at 0.0 like the EQ's cuts
+            low_cut: p.delay_low_cut.preview_plain(m1),
+            high_cut: p.delay_high_cut.preview_plain(m2),
+            duck: p.delay_duck.preview_plain(m3),
         },
         pedal: Some(Pedal::Delay), effect: DelayEffect, settings: DelaySettings,
         home: |s, _| s.delay
@@ -548,12 +552,12 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
-            // Only the Drive and the Fuzz (#481, #483: their voicing) and the EQ (#482: its two cuts) have a More side
+            // The kinds with a More side, and how many dials it has (the match below is the table)
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,
-                // The Gate's Hum, Listen and Floor
-                EffectKind::Gate => 3,
+                // The Gate's Hum, Listen and Floor, and the Delay's Low cut, High cut and Ducker (#602)
+                EffectKind::Gate | EffectKind::Delay => 3,
                 _ => 0,
             };
             assert_eq!(more_of(kind), more, "{kind:?}");

@@ -790,6 +790,12 @@ fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
         EffectKind::Fuzz => vec![params.fuzz_voicing.as_ptr()],
         // The EQ's cuts (#482): the same 0.0 to 1.0 dials as a slot's More 1 and 2 hold
         EffectKind::Eq => vec![params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()],
+        // The Delay's repeats (#602): Low cut, High cut, Ducker
+        EffectKind::Delay => vec![
+            params.delay_low_cut.as_ptr(),
+            params.delay_high_cut.as_ptr(),
+            params.delay_duck.as_ptr(),
+        ],
         _ => Vec::new(),
     }
 }
@@ -1521,7 +1527,8 @@ mod tests {
         chain.put_in(&live, EffectKind::Delay, Zone::Back, 0).unwrap();
         let told = host.told.lock().unwrap();
         assert!(as_one_edit(&told));
-        assert_eq!(told.len(), 3 * 6);
+        // The switch, five knobs and the three More dials of the Delay (#602), each told in three calls
+        assert_eq!(told.len(), 3 * (6 + 3));
         assert!(told.iter().any(|&(_, ptr)| ptr == params.delay_sync.as_ptr()));
         assert!(told.iter().all(|&(_, ptr)| ptr != params.reverb_on.as_ptr()));
     }
@@ -1589,7 +1596,8 @@ mod tests {
     /// A kind without a More list plays the same whatever its More values are, so a duplicate with
     /// More values set plays as the pedal's own, to the bit, and a chain with every More value
     /// at its default is the chain from before. The Drive's and the Fuzz's voicing (#481, #483) and
-    /// the EQ's two cuts (#482) are the lists so far
+    /// the EQ's two cuts (#482), the Gate's three (Hum, Listen, Floor) and the Delay's three
+    /// (Low cut, High cut, Ducker: #602) are the lists so far
     #[test]
     fn test_more_values_play_as_the_default_for_every_kind_that_has_no_more_list() {
         let params = GuitarAmpParams::default();
@@ -1839,6 +1847,58 @@ mod tests {
         let chain = StoredChain::new();
         chain.memory().remember(EffectKind::Eq, values);
         assert_eq!(chain.memory().recall(EffectKind::Eq), Some(values));
+    }
+
+    /// The Delay's Low cut, High cut and Ducker (#602) are More 1 to 3: a slot's Delay plays them
+    /// as the pedal's own do, all Off at 0.0 (a slot from before), and written to the pedal or to
+    /// a slot they are the same dials
+    #[test]
+    fn test_a_slot_delay_reads_its_three_dials_from_more_1_to_3_and_writes_them_like_the_pedal() {
+        let params = GuitarAmpParams::default();
+        let told = |more| match params.block_settings_from(
+            EffectKind::Delay,
+            true,
+            [0.5, 0.4, 0.3, 0.0, 0.0],
+            more,
+            None,
+        ) {
+            BlockSettings::Delay(delay) => delay,
+            other => panic!("{other:?}"),
+        };
+        let off = told([0.0; MORE_KNOBS]);
+        assert_eq!((off.low_cut, off.high_cut, off.duck), (0.0, 0.0, 0.0));
+        let set = told([0.25, 0.75, 1.0]);
+        assert_eq!((set.low_cut, set.high_cut, set.duck), (0.25, 0.75, 1.0));
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Delay, EffectKind::Delay.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Delay, SPARE as u8);
+        let values = SlotValues { more: [0.3, 0.6, 0.9], ..SlotValues::DEFAULT };
+        let spare = params.more_of_slot(SPARE);
+        for (target, ptrs) in [
+            (
+                home,
+                [
+                    params.delay_low_cut.as_ptr(),
+                    params.delay_high_cut.as_ptr(),
+                    params.delay_duck.as_ptr(),
+                ],
+            ),
+            (duplicate, [spare.m1.as_ptr(), spare.m2.as_ptr(), spare.m3.as_ptr()]),
+        ] {
+            host.set.lock().unwrap().clear();
+            live.write(target, values);
+            let set = host.set.lock().unwrap().clone();
+            for (ptr, value) in ptrs.into_iter().zip([0.3, 0.6, 0.9]) {
+                assert!(set.contains(&(ptr, value)), "{target:?}: {set:?}");
+            }
+        }
+        assert_eq!(params.values_of(home).more, [0.0; MORE_KNOBS]);
+        // The memory of a Delay taken out keeps its three dials
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Delay, values);
+        assert_eq!(chain.memory().recall(EffectKind::Delay), Some(values));
     }
 
     /// With Sync on the time is the note's at the song's tempo, as for the pedal
