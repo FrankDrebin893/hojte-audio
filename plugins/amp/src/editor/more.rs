@@ -67,8 +67,10 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Gate, 1) => "Listen",
         (EffectKind::Gate, 2) => "Floor",
         // The Delay's (#602)
-        (EffectKind::Delay, 0) => "Low cut",
-        (EffectKind::Delay, 1) => "High cut",
+        // Shorter than the EQ's: three knobs stand 52 apart and "Low cut" beside "High cut"
+        // would touch
+        (EffectKind::Delay, 0) => "Lo cut",
+        (EffectKind::Delay, 1) => "Hi cut",
         (EffectKind::Delay, 2) => "Ducker",
         _ => "More",
     }

@@ -21,24 +21,27 @@ const SPREAD_MAX_MS: f64 = 5.0;
 const HIGHPASS_HZ: f32 = 170.0;
 const LOWPASS_HZ: f32 = 4000.0;
 
-// The More dials of the repeats (#602): Low cut moves the high-pass up from its tape corner and
-// High cut the low-pass down from its, on a log scale, and both are Off (the corners as they
-// were) under `MORE_OFF` of a turn. The ducker's depth is dB of turn-down across the dial
-pub const LOW_CUT_HZ: [f32; 2] = [HIGHPASS_HZ, 800.0];
-pub const HIGH_CUT_HZ: [f32; 2] = [LOWPASS_HZ, 1000.0];
-pub const DUCK_DB: [f32; 2] = [3.0, 24.0];
+/// Low cut (#602) moves the repeats' high-pass up from its tape corner to this, in Hz, on a log scale
+const LOW_CUT_HZ: [f32; 2] = [HIGHPASS_HZ, 800.0];
+/// High cut moves the repeats' low-pass down from its tape corner to this, in Hz, on a log scale
+const HIGH_CUT_HZ: [f32; 2] = [LOWPASS_HZ, 1000.0];
+/// The Ducker's depth in dB of turn-down, at the first turn of the dial and at full
+const DUCK_DB: [f32; 2] = [3.0, 24.0];
+/// Under this share of a turn a More dial is Off and the repeats are as they were
 const MORE_OFF: f32 = 0.01;
 
-// The ducker: a peak follower on the delay's input (it falls in `DETECT_RELEASE_MS`), a soft
-// knee from `KNEE_DB[0]` (no ducking) to `KNEE_DB[1]` (the whole depth) dBFS, and a gain that
-// goes down in `DUCK_ATTACK_MS` and comes back in `DUCK_RELEASE_MS`
+/// How fast the ducker's peak follower on the delay's input falls
 const DETECT_RELEASE_MS: f32 = 30.0;
+/// The ducker's soft knee in dBFS: no ducking at the first, the whole depth at the second
 const KNEE_DB: [f32; 2] = [-36.0, -12.0];
+/// How fast the ducker's gain goes down
 const DUCK_ATTACK_MS: f32 = 5.0;
+/// How fast the ducker's gain comes back
 const DUCK_RELEASE_MS: f32 = 350.0;
+/// The ducker's gain this close to 1.0 counts as settled
 const GAIN_SETTLED: f32 = 1e-5;
 
-// Samples between the reads of the More dials, counted across blocks
+/// Samples between the reads of the More dials, counted across blocks
 const CONTROL_EVERY: u32 = 32;
 
 /// Where Low cut (0.0 to 1.0) puts the repeats' high-pass, in Hz: None while it is Off
@@ -121,10 +124,11 @@ pub struct DelaySettings {
     pub feedback: f32,
     /// Level of the repeats, 0.0 to 1.0. The dry signal stays as it is
     pub mix: f32,
-    /// The More side: Low cut and High cut of the repeats and the Ducker, each 0.0 to 1.0 and
-    /// Off at 0.0 (`low_cut_hz`, `high_cut_hz`, `duck_db`)
+    /// More side: Low cut of the repeats, 0.0 to 1.0, Off at 0.0 (`low_cut_hz`)
     pub low_cut: f32,
+    /// More side: High cut of the repeats, 0.0 to 1.0, Off at 0.0 (`high_cut_hz`)
     pub high_cut: f32,
+    /// More side: the Ducker's depth, 0.0 to 1.0, Off at 0.0 (`duck_db`)
     pub duck: f32,
 }
 

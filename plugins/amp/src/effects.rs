@@ -552,7 +552,7 @@ mod tests {
         for (kind, id, knobs) in ids {
             assert_eq!((id_of(kind), knobs_of(kind)), (id, knobs), "{kind:?}");
             assert!(knobs <= KNOBS);
-            // Only the Drive and the Fuzz (#481, #483: their voicing) and the EQ (#482: its two cuts) have a More side
+            // The kinds with a More side, and how many dials it has (the match below is the table)
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,

@@ -7269,6 +7269,35 @@ fn test_a_slot_fuzzs_voicing_plays_as_the_pedals_own_to_the_bit_on_each_side() {
     }
 }
 
+/// The Delay's three More dials (#602) read from a slot's More 1 to 3 play as the pedal's own
+/// `delay_*` dials do, to the bit, on each side of the amp; and with the dials turned the sound
+/// is not the one with them Off, so the test is not comparing the same thing twice
+#[test]
+fn test_a_slot_delays_more_dials_play_as_the_pedals_own_to_the_bit_on_each_side() {
+    let params = crate::GuitarAmpParams::default();
+    let input = power_chords(SAMPLE_RATE, 1.0);
+    let knobs = [0.3, 0.5, 0.8, 0.0, 0.0];
+    let block_of = |more| params.block_settings_from(EffectKind::Delay, true, knobs, more, None);
+    let plain = block_of([0.0; 3]);
+    let turned = block_of([0.6, 0.6, 0.8]);
+    assert!(matches!(turned, BlockSettings::Delay(DelaySettings { duck, .. }) if duck == 0.8));
+    for zone in zones_of(EffectKind::Delay) {
+        let mut heard = Vec::new();
+        for block in [plain, turned] {
+            let slot = on_the_spare_slot(line_of(EffectKind::Delay, zone, false), block);
+            let own = on_its_own(
+                AmpSettings { layout: line_of(EffectKind::Delay, zone, true), ..slot_base() },
+                block,
+            );
+            let (from_slot, from_own) =
+                (run_stereo(&slot, &input, SAMPLE_RATE), run_stereo(&own, &input, SAMPLE_RATE));
+            assert!(from_slot == from_own, "{zone:?}: not the pedal's sound");
+            heard.push(from_own);
+        }
+        assert!(heard[0] != heard[1], "{zone:?}: the dials change nothing");
+    }
+}
+
 #[test]
 fn test_an_effect_on_a_slot_is_heard_when_on_and_leaves_the_amp_alone_when_off() {
     let input = power_chords(SAMPLE_RATE, 1.0);
