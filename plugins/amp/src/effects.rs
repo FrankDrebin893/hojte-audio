@@ -474,11 +474,15 @@ effects! {
         home: |s, _| s.delay
     },
     Reverb {
-        id: "reverb", knobs: 2, more: 0,
-        slot: |p, on, [k1, k2, ..], _, _| ReverbSettings {
+        id: "reverb", knobs: 2, more: 3,
+        slot: |p, on, [k1, k2, ..], [m1, m2, m3], _| ReverbSettings {
             on,
             decay_s: p.reverb_decay.preview_plain(k1),
             mix: p.reverb_mix.preview_plain(k2),
+            // The More side (#603): Pre-delay, Low cut and High cut of the tail, Off at 0.0
+            pre_delay: p.reverb_pre_delay.preview_plain(m1),
+            tail_low_cut: p.reverb_low_cut.preview_plain(m2),
+            tail_high_cut: p.reverb_high_cut.preview_plain(m3),
         },
         pedal: Some(Pedal::Reverb), effect: ReverbEffect, settings: ReverbSettings,
         home: |s, _| s.reverb
@@ -556,8 +560,8 @@ mod tests {
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz => 1,
                 EffectKind::Eq => 2,
-                // The Gate's Hum, Listen and Floor, and the Delay's Low cut, High cut and Ducker (#602)
-                EffectKind::Gate | EffectKind::Delay => 3,
+                // Three dials each: the Gate's, the Delay's (#602) and the Reverb's (#603)
+                EffectKind::Gate | EffectKind::Delay | EffectKind::Reverb => 3,
                 _ => 0,
             };
             assert_eq!(more_of(kind), more, "{kind:?}");

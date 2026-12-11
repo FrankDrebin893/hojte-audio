@@ -1,8 +1,8 @@
 //! Stereo reverb behind the delay: a smooth, dark tail that leaves the attack and the low
 //! notes of the guitar alone
 
-use crate::delay::{read_cubic, soft_limit, SILENCE};
-use crate::dsp::filters::{Biquad, BiquadCoeffs, ANTI_DENORMAL};
+use crate::delay::{follow, read_cubic, soft_limit, SILENCE};
+use crate::dsp::filters::{Biquad, BiquadCoeffs, OnePoleLp, ANTI_DENORMAL};
 use crate::dsp::smoothing_coeff;
 use crate::effect::{mono_through_stereo, Effect, EffectSettings, Rates};
 use crate::order::Zone;
@@ -67,6 +67,23 @@ const DIAL_SETTLED: f32 = 1e-5;
 // Fade of the input to the network when the reverb is switched
 const FADE_MS: f32 = 10.0;
 
+/// Pre-delay (#603): the time before the tail starts, on top of the network's own shortest
+/// line, in ms. The dial's full turn
+pub const PRE_DELAY_MAX_MS: f32 = 100.0;
+/// Under this share of a turn a More dial is Off and the reverb is the reverb it was
+const MORE_OFF: f32 = 0.01;
+/// Low cut (#603) puts a high-pass on the tail: its corner in Hz at the first turn of the dial
+/// and at full, on a log scale
+const TAIL_LOW_CUT_HZ: [f32; 2] = [120.0, 800.0];
+/// High cut puts a low-pass on the tail: its corner in Hz at the first turn and at full, on a
+/// log scale
+const TAIL_HIGH_CUT_HZ: [f32; 2] = [10_000.0, 1500.0];
+/// A cut comes in over this share of a turn above Off, so Off to the first turn does not step
+const CUT_RAMP: f32 = 0.04;
+/// The most the pre-delay's read point moves against the signal, in samples per sample: a turn
+/// of the dial bends the pitch of what enters the tail by at most this much, and never clicks
+const PRE_DELAY_SLEW: f32 = 0.25;
+
 /// What the knobs say, read once per block. The reverb smooths the values itself
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ReverbSettings {
@@ -76,12 +93,60 @@ pub struct ReverbSettings {
     pub decay_s: f32,
     /// Level of the tail, 0.0 to 1.0. The dry signal stays as it is
     pub mix: f32,
+    /// More side: Pre-delay, 0.0 to 1.0, Off at 0.0 (`pre_delay_ms`)
+    pub pre_delay: f32,
+    /// More side: Low cut of the tail, 0.0 to 1.0, Off at 0.0 (`tail_low_cut_hz`)
+    pub tail_low_cut: f32,
+    /// More side: High cut of the tail, 0.0 to 1.0, Off at 0.0 (`tail_high_cut_hz`)
+    pub tail_high_cut: f32,
 }
 
 impl Default for ReverbSettings {
     fn default() -> Self {
-        Self { on: false, decay_s: 1.5, mix: 0.2 }
+        Self {
+            on: false,
+            decay_s: 1.5,
+            mix: 0.2,
+            pre_delay: 0.0,
+            tail_low_cut: 0.0,
+            tail_high_cut: 0.0,
+        }
     }
+}
+
+/// How long the tail waits for a Pre-delay dial (0.0 to 1.0), in ms: None while it is Off
+pub fn pre_delay_ms(dial: f32) -> Option<f32> {
+    let dial = dial.clamp(0.0, 1.0);
+    (dial >= MORE_OFF).then_some(PRE_DELAY_MAX_MS * dial)
+}
+
+/// Where Low cut (0.0 to 1.0) puts the tail's high-pass, in Hz: None while it is Off
+pub fn tail_low_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, TAIL_LOW_CUT_HZ)
+}
+
+/// Where High cut (0.0 to 1.0) puts the tail's low-pass, in Hz: None while it is Off
+pub fn tail_high_cut_hz(dial: f32) -> Option<f32> {
+    cut_hz(dial, TAIL_HIGH_CUT_HZ)
+}
+
+fn cut_hz(dial: f32, [first, last]: [f32; 2]) -> Option<f32> {
+    let dial = dial.clamp(0.0, 1.0);
+    (dial >= MORE_OFF).then(|| first * (last / first).powf(dial))
+}
+
+/// How much of a cut is in, 0.0 to 1.0, for a dial that is not Off
+fn cut_amount(dial: f32) -> f32 {
+    ((dial - MORE_OFF) / CUT_RAMP).clamp(0.0, 1.0)
+}
+
+/// The More side of a block's settings, as `run` takes it
+#[derive(Clone, Copy)]
+struct MoreDials {
+    /// Where the pre-delay is set, in samples: 0.0 while it is Off
+    pre_samples: f32,
+    low_cut: f32,
+    high_cut: f32,
 }
 
 /// Below -100 dBFS everything that is kept is kept as an exact zero: nothing is left to turn
@@ -206,6 +271,30 @@ pub struct Reverb {
     feed: f32,
     feed_step: f32,
 
+    // The pre-delay's buffer, written once in `set_sample_rate`: the mono input of the last
+    // `PRE_DELAY_MAX_MS`, and where the next sample goes
+    pre: Vec<f32>,
+    pre_write: usize,
+    // The delay the read point is at, in samples, on its way to the setting. 0.0 is no
+    // pre-delay: the buffer is then neither written nor read
+    pre_now: f32,
+    // Samples in a row that only zeros were written to the buffer, and whether anything else
+    // was since it was last cleared
+    pre_quiet_run: usize,
+    pre_dirty: bool,
+    // The buffer's length: that many zeros in a row and it holds nothing
+    pre_len: usize,
+
+    // The tail's Low cut and High cut, smoothed like `mix`, the one-poles they act through
+    // (a low-pass of the tail each, the high-pass is the tail less its low-pass; the states
+    // follow the tail while a cut is Off, so a cut does not step when it comes in) and the
+    // dials the coefficients were last set for
+    tail_low: f32,
+    tail_high: f32,
+    tail_lows: [OnePoleLp; 2],
+    tail_highs: [OnePoleLp; 2],
+    tone_dials: [f32; 2],
+
     // Samples in a row that only zeros went into the lines
     quiet_run: usize,
     // The longest buffer: after this many the diffusers and lines hold nothing but zeros
@@ -237,6 +326,17 @@ impl Reverb {
             dial_coeff: 1.0,
             feed: 0.0,
             feed_step: 1.0,
+            pre: Vec::new(),
+            pre_write: 0,
+            pre_now: 0.0,
+            pre_quiet_run: 0,
+            pre_dirty: false,
+            pre_len: 0,
+            tail_low: 0.0,
+            tail_high: 0.0,
+            tail_lows: [OnePoleLp::new(); 2],
+            tail_highs: [OnePoleLp::new(); 2],
+            tone_dials: [f32::NAN; 2],
             quiet_run: 0,
             idle_after: 0,
             idle: true,
@@ -270,6 +370,11 @@ impl Reverb {
         for (step, rate_hz) in self.mod_step.iter_mut().zip(MOD_HZ) {
             *step = rate_hz / sample_rate;
         }
+        // The pre-delay's room: the longest delay, and what the interpolation reads around it
+        self.pre_len = (PRE_DELAY_MAX_MS * 0.001 * sample_rate).ceil() as usize + 5;
+        self.pre = vec![1.0; self.pre_len];
+        // Written to once here, so the memory is there before the audio thread needs it
+        std::hint::black_box(&mut self.pre[..]);
 
         self.low_cut.set(BiquadCoeffs::highpass(
             LOW_CUT_HZ,
@@ -294,12 +399,20 @@ impl Reverb {
             line.buffer.fill(0.0);
             line.write = 0;
         }
+        self.pre.fill(0.0);
+        self.pre_write = 0;
+        self.pre_now = 0.0;
+        self.pre_dirty = false;
         self.rest();
     }
 
     /// For when the buffers hold nothing but zeros
     fn rest(&mut self) {
         self.low_cut.reset();
+        for filter in self.tail_lows.iter_mut().chain(&mut self.tail_highs) {
+            filter.reset();
+        }
+        self.pre_quiet_run = self.pre_len;
         self.damping_state = [0.0; LINES];
         self.mod_phase = MOD_START;
         self.ramping = false;
@@ -320,7 +433,11 @@ impl Reverb {
     pub(crate) fn buffers(&self) -> Vec<(usize, usize)> {
         let lines = self.lines.iter().map(|line| &line.buffer);
         let diffusers = self.diffusers.iter().map(|diffuser| &diffuser.buffer);
-        lines.chain(diffusers).map(|buffer| (buffer.as_ptr() as usize, buffer.capacity())).collect()
+        lines
+            .chain(diffusers)
+            .chain([&self.pre])
+            .map(|buffer| (buffer.as_ptr() as usize, buffer.capacity()))
+            .collect()
     }
 
     /// Gains, damping and level for a decay time
@@ -385,12 +502,103 @@ impl Reverb {
         }
     }
 
+    /// The input after the pre-delay, which moves a step towards `target` (in samples): the
+    /// read point never moves faster than `PRE_DELAY_SLEW` against the signal. At 0.0 the buffer
+    /// is out of the way and the input goes through as it is
+    fn pre_stage(&mut self, input: f32, target: f32) -> f32 {
+        if self.pre_now != target {
+            let gap = target - self.pre_now;
+            self.pre_now = if gap.abs() <= PRE_DELAY_SLEW {
+                target
+            } else {
+                self.pre_now + PRE_DELAY_SLEW.copysign(gap)
+            };
+        }
+        if self.pre_now > 0.0 {
+            self.pre_delayed(input)
+        } else {
+            input
+        }
+    }
+
+    /// Writes a sample of the input to the pre-delay's buffer and returns what is `pre_now`
+    /// samples old. Under one sample the read is a straight line between the newest sample and
+    /// the one before, from there a cubic through four, so the delay moves smoothly through 1
+    fn pre_delayed(&mut self, input: f32) -> f32 {
+        let sample = audible(input);
+        if sample == 0.0 {
+            self.pre_quiet_run = self.pre_quiet_run.saturating_add(1);
+        } else {
+            self.pre_quiet_run = 0;
+            self.pre_dirty = true;
+        }
+        let len = self.pre.len();
+        self.pre[self.pre_write] = sample;
+        self.pre_write = if self.pre_write + 1 == len { 0 } else { self.pre_write + 1 };
+
+        let behind = |back: usize| self.pre[(self.pre_write + len - back) % len];
+        if self.pre_now < 1.0 {
+            let newest = behind(1);
+            newest + self.pre_now * (behind(2) - newest)
+        } else {
+            // `read_cubic` counts from the place the next sample goes: its `whole` is one
+            // more than the age of the sample it lands on
+            let age = self.pre_now.min(PRE_DELAY_MAX_MS * 0.001 * self.sample_rate);
+            let whole = age as usize;
+            read_cubic(&self.pre, self.pre_write, whole + 1, age - whole as f32)
+        }
+    }
+
+    /// Puts the tail's one-poles at the corners the smoothed Low cut and High cut say, when
+    /// they have moved. An Off cut keeps its filter following the tail at the corner of its
+    /// first turn, so it comes in from where it stands
+    fn set_tone(&mut self) {
+        let dials = [self.tail_low, self.tail_high];
+        if dials == self.tone_dials {
+            return;
+        }
+        self.tone_dials = dials;
+        let low = tail_low_cut_hz(dials[0].max(MORE_OFF)).unwrap_or(TAIL_LOW_CUT_HZ[0]);
+        let high = tail_high_cut_hz(dials[1].max(MORE_OFF)).unwrap_or(TAIL_HIGH_CUT_HZ[0]);
+        for (lows, highs) in self.tail_lows.iter_mut().zip(self.tail_highs.iter_mut()) {
+            lows.set(low, self.sample_rate);
+            highs.set(high, self.sample_rate);
+        }
+    }
+
+    /// The tail through its Low cut (the tail less its own low-pass) and High cut. With a cut
+    /// Off that stage is skipped and the tail goes through as it is; the filters follow the
+    /// tail either way
+    fn toned(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let mut tail = [left, right];
+        let low = (self.tail_low >= MORE_OFF).then(|| cut_amount(self.tail_low));
+        let high = (self.tail_high >= MORE_OFF).then(|| cut_amount(self.tail_high));
+        for (channel, sample) in tail.iter_mut().enumerate() {
+            let lows = self.tail_lows[channel].process(*sample);
+            if let Some(amount) = low {
+                *sample -= amount * lows;
+            }
+            let highs = self.tail_highs[channel].process(*sample);
+            if let Some(amount) = high {
+                *sample += amount * (highs - *sample);
+            }
+        }
+        (tail[0], tail[1])
+    }
+
     /// Adds the tail to a block in place. The network is fed the average of the channels
     pub fn process(&mut self, settings: &ReverbSettings, left: &mut [f32], right: &mut [f32]) {
         debug_assert_eq!(left.len(), right.len());
         let len = left.len().min(right.len());
         let decay_s = settings.decay_s.clamp(DECAY_MIN_S, DECAY_MAX_S);
         let mix = settings.mix.clamp(0.0, 1.0);
+        let more = MoreDials {
+            // In samples: 0.0 while it is Off
+            pre_samples: pre_delay_ms(settings.pre_delay)
+                .map_or(0.0, |ms| ms * 0.001 * self.sample_rate),
+            low_cut: settings.tail_low_cut.clamp(0.0, 1.0),
+            high_cut: settings.tail_high_cut.clamp(0.0, 1.0),
+        };
 
         let mut start = 0;
         while start < len {
@@ -406,21 +614,39 @@ impl Reverb {
                 };
                 // Nothing is heard yet, so there is nothing to smooth
                 self.mix = mix;
+                [self.tail_low, self.tail_high] = [more.low_cut, more.high_cut];
+                self.set_tone();
+                // The pre-delay starts where it is set, on a buffer that holds nothing
+                self.pre_now = more.pre_samples;
+                if self.pre_dirty {
+                    self.pre.fill(0.0);
+                    self.pre_dirty = false;
+                }
                 self.feed = 1.0;
                 self.idle = false;
                 start = first;
             }
-            start = self.run(settings.on, decay_s, mix, &mut left[..len], &mut right[..len], start);
+            start = self.run(
+                settings.on,
+                decay_s,
+                mix,
+                more,
+                &mut left[..len],
+                &mut right[..len],
+                start,
+            );
         }
     }
 
     /// Processes from `start` to the end of the block or to where the reverb falls idle.
     /// Returns where it stopped
+    #[allow(clippy::too_many_arguments)]
     fn run(
         &mut self,
         on: bool,
         decay_s: f32,
         mix: f32,
+        more: MoreDials,
         left: &mut [f32],
         right: &mut [f32],
         start: usize,
@@ -430,6 +656,7 @@ impl Reverb {
         for index in start..left.len() {
             if self.until_tick == 0 {
                 self.tick(decay_s);
+                self.set_tone();
                 self.until_tick = TICK;
             }
             self.until_tick -= 1;
@@ -451,7 +678,16 @@ impl Reverb {
                 }
             }
 
+            if self.tail_low != more.low_cut {
+                self.tail_low = follow(self.tail_low, more.low_cut, self.dial_coeff);
+            }
+            if self.tail_high != more.high_cut {
+                self.tail_high = follow(self.tail_high, more.high_cut, self.dial_coeff);
+            }
+
             let input = 0.5 * (left[index] + right[index]) * self.feed;
+            let input = self.pre_stage(input, more.pre_samples);
+            let pre_active = self.pre_now > 0.0;
             let mut diffused = self.low_cut.process(input as f64) as f32;
             for diffuser in &mut self.diffusers {
                 diffused = diffuser.process(diffused);
@@ -493,12 +729,17 @@ impl Reverb {
                 self.lines[line].push(sample);
             }
 
+            (tail_left, tail_right) = self.toned(tail_left, tail_right);
             let level = self.mix * self.current.level;
             left[index] += soft_limit(level * tail_left);
             right[index] += soft_limit(level * tail_right);
 
             self.quiet_run = if quiet { self.quiet_run + 1 } else { 0 };
-            if self.quiet_run >= self.idle_after {
+            // What is still on its way through the pre-delay is not heard yet: the reverb is
+            // not idle until the buffer has held nothing for its whole length
+            if self.quiet_run >= self.idle_after
+                && (!pre_active || self.pre_quiet_run >= self.pre_len)
+            {
                 self.rest();
                 return index + 1;
             }
@@ -609,7 +850,7 @@ mod tests {
     }
 
     fn settings(decay_s: f32, mix: f32) -> ReverbSettings {
-        ReverbSettings { on: true, decay_s, mix }
+        ReverbSettings { on: true, decay_s, mix, ..ReverbSettings::default() }
     }
 
     fn off() -> ReverbSettings {
@@ -1009,6 +1250,363 @@ mod tests {
         reverb.reset();
         assert!(reverb.is_idle());
         assert!(run_blocks(&mut reverb, &settings(2.0, 1.0), &input, BLOCK) == first);
+    }
+
+    /// Decay 1 s, all wet, with the three More dials at these positions
+    fn more(pre_delay: f32, tail_low_cut: f32, tail_high_cut: f32) -> ReverbSettings {
+        ReverbSettings { pre_delay, tail_low_cut, tail_high_cut, ..settings(1.0, 1.0) }
+    }
+
+    #[test]
+    fn test_the_more_dials_are_off_under_a_hundredth_and_map_to_their_ends() {
+        for dial in [0.0, 0.005, 0.0099] {
+            assert_eq!(pre_delay_ms(dial), None);
+            assert_eq!((tail_low_cut_hz(dial), tail_high_cut_hz(dial)), (None, None));
+        }
+        assert_eq!(ReverbSettings::default().pre_delay, 0.0);
+        assert_eq!(
+            (ReverbSettings::default().tail_low_cut, ReverbSettings::default().tail_high_cut),
+            (0.0, 0.0)
+        );
+        assert!((pre_delay_ms(0.01).unwrap() - 1.0).abs() < 1e-4);
+        assert!((pre_delay_ms(1.0).unwrap() - PRE_DELAY_MAX_MS).abs() < 1e-4);
+        assert!((tail_low_cut_hz(1.0).unwrap() - 800.0).abs() < 1e-2);
+        assert!((tail_high_cut_hz(1.0).unwrap() - 1500.0).abs() < 1e-2);
+        assert!((tail_low_cut_hz(0.01).unwrap() - 120.0).abs() < 5.0);
+        assert!((tail_high_cut_hz(0.01).unwrap() - 10_000.0).abs() < 300.0);
+        // The corners only go one way
+        let (mut low, mut high) = (0.0, f32::MAX);
+        for step in 1..=100 {
+            let dial = step as f32 / 100.0;
+            assert!(tail_low_cut_hz(dial).unwrap() > low && tail_high_cut_hz(dial).unwrap() < high);
+            (low, high) = (tail_low_cut_hz(dial).unwrap(), tail_high_cut_hz(dial).unwrap());
+        }
+    }
+
+    #[test]
+    fn test_a_dial_under_a_hundredth_is_the_reverb_as_it_was_to_the_bit() {
+        let input = guitar_di(SAMPLE_RATE)[..seconds(1.5, SAMPLE_RATE)].to_vec();
+        let plain = run(&settings(1.0, 0.6), &input, SAMPLE_RATE);
+        let under = ReverbSettings {
+            pre_delay: 0.005,
+            tail_low_cut: 0.009,
+            tail_high_cut: 0.001,
+            ..settings(1.0, 0.6)
+        };
+        assert!(run(&under, &input, SAMPLE_RATE) == plain);
+    }
+
+    #[test]
+    fn test_the_pre_delay_starts_the_tail_later_and_leaves_the_dry_and_the_decay_alone() {
+        let first_tail = |output: &[f32], input: &[f32]| {
+            without(output, input).iter().position(|&sample| sample != 0.0).unwrap()
+        };
+        let mut input = vec![0.0; seconds(2.2, SAMPLE_RATE)];
+        input[0] = 1.0;
+        let (off, _) = run(&more(0.0, 0.0, 0.0), &input, SAMPLE_RATE);
+        let (full, _) = run(&more(1.0, 0.0, 0.0), &input, SAMPLE_RATE);
+        let (half, _) = run(&more(0.5, 0.0, 0.0), &input, SAMPLE_RATE);
+        let hundred_ms = seconds(0.1, SAMPLE_RATE);
+        let (start_off, start_half, start_full) =
+            (first_tail(&off, &input), first_tail(&half, &input), first_tail(&full, &input));
+        assert!(start_full.abs_diff(start_off + hundred_ms) <= 1, "{start_off} to {start_full}");
+        assert!(
+            start_half.abs_diff(start_off + hundred_ms / 2) <= 1,
+            "{start_off} to {start_half}"
+        );
+        // The dry signal is never delayed: the sample is there at once and nothing else is before
+        // the tail
+        assert_eq!(full[0], 1.0);
+        assert_eq!(full[1..start_full], input[1..start_full]);
+        // The tail is as long as it was
+        let (tail_off, tail_full) = (without(&off, &input), without(&full, &input));
+        for centre_hz in [500.0, 2000.0] {
+            let (a, b) = (
+                decay_at(&tail_off, SAMPLE_RATE, centre_hz),
+                decay_at(&tail_full, SAMPLE_RATE, centre_hz),
+            );
+            assert!((b / a - 1.0).abs() < 0.1, "{a} s against {b} s around {centre_hz} Hz");
+        }
+    }
+
+    /// The tail's level at one frequency with the dials, against the tail without them, in dB
+    fn tail_change_db(dials: ReverbSettings, freq_hz: f32) -> f32 {
+        let input = sine(freq_hz, 0.3, SAMPLE_RATE, seconds(2.0, SAMPLE_RATE));
+        let level = |settings: &ReverbSettings| {
+            let (left, _) = run(settings, &input, SAMPLE_RATE);
+            let from = seconds(1.0, SAMPLE_RATE);
+            level_at_fast(&without(&left, &input)[from..], SAMPLE_RATE, freq_hz as f64)
+        };
+        (20.0 * (level(&dials) / level(&more(0.0, 0.0, 0.0))).log10()) as f32
+    }
+
+    #[test]
+    fn test_low_cut_takes_the_lows_out_of_the_tail_and_leaves_the_highs() {
+        let full = more(0.0, 1.0, 0.0);
+        let (at_200, at_2k) = (tail_change_db(full, 200.0), tail_change_db(full, 2000.0));
+        assert!(at_200 < -12.0, "{at_200} dB at 200 Hz");
+        // A one-pole high-pass (the tail less its low-pass) at its highest corner, 800 Hz, is
+        // still 1.1 dB down at 2 kHz
+        assert!(at_2k > -1.3, "{at_2k} dB at 2 kHz");
+        // The first turn is gentle and it grows with the dial
+        let (small, middle) = (
+            tail_change_db(more(0.0, 0.1, 0.0), 200.0),
+            tail_change_db(more(0.0, 0.5, 0.0), 200.0),
+        );
+        assert!(small > middle && middle > at_200, "{small} {middle} {at_200}");
+        // The highs have nothing to do with it
+        let at_6k = tail_change_db(more(0.0, 1.0, 0.0), 6000.0);
+        assert!(at_6k.abs() < 0.8, "{at_6k} dB at 6 kHz");
+    }
+
+    #[test]
+    fn test_high_cut_darkens_the_tail_and_leaves_the_lows() {
+        let full = more(0.0, 0.0, 1.0);
+        let (at_6k, at_500) = (tail_change_db(full, 6000.0), tail_change_db(full, 500.0));
+        assert!(at_6k < -12.0, "{at_6k} dB at 6 kHz");
+        assert!(at_500 > -0.5, "{at_500} dB at 500 Hz");
+        let (small, middle) = (
+            tail_change_db(more(0.0, 0.0, 0.1), 6000.0),
+            tail_change_db(more(0.0, 0.0, 0.5), 6000.0),
+        );
+        assert!(small > middle && middle > at_6k, "{small} {middle} {at_6k}");
+    }
+
+    #[test]
+    fn test_the_cuts_act_on_the_tail_only() {
+        // The dry signal is the same with the cuts at full as with them Off, until the tail
+        // starts: and a dry sample is never in the tail's filters
+        let input = noise(0.5, seconds(0.3, SAMPLE_RATE));
+        let (plain, _) = run(&more(0.0, 0.0, 0.0), &input, SAMPLE_RATE);
+        let (cut, _) = run(&more(0.0, 1.0, 1.0), &input, SAMPLE_RATE);
+        let start = seconds(0.010, SAMPLE_RATE);
+        assert_eq!(plain[..start], cut[..start]);
+        assert_eq!(cut[..start], input[..start]);
+        // With the mix at 0.0 nothing of the tail is left to cut
+        let dry = ReverbSettings { mix: 0.0, ..more(1.0, 1.0, 1.0) };
+        let (left, right) = run(&dry, &input, SAMPLE_RATE);
+        assert!(left == input && right == input);
+    }
+
+    /// How far a tail steps while a dial is turned at `from` to `to` (while a 440 Hz sine plays),
+    /// against how far it steps when the dial is left where it was and where it goes
+    fn tail_steps(from: ReverbSettings, to: ReverbSettings, sample_rate: f32) -> (f32, f32) {
+        let input = sine(440.0, 0.5, sample_rate, seconds(3.0, sample_rate));
+        let half = input.len() / 2;
+        let window = half - 100..half + seconds(0.8, sample_rate);
+        let step_of = |first: &ReverbSettings, second: &ReverbSettings| {
+            let mut reverb = new_reverb(sample_rate);
+            let (mut output, _) = run_blocks(&mut reverb, first, &input[..half], BLOCK);
+            output.extend(run_blocks(&mut reverb, second, &input[half..], BLOCK).0);
+            largest_step(&without(&output, &input)[window.clone()])
+        };
+        let steady = step_of(&from, &from).max(step_of(&to, &to));
+        (step_of(&from, &to), steady)
+    }
+
+    #[test]
+    fn test_a_dial_turned_while_playing_steps_no_higher_than_the_tail_does_by_itself() {
+        let turns = [
+            (more(0.0, 0.0, 0.0), more(0.0, 1.0, 0.0)),
+            (more(0.0, 1.0, 0.0), more(0.0, 0.0, 0.0)),
+            (more(0.0, 0.0, 0.0), more(0.0, 0.0, 1.0)),
+            (more(0.0, 0.0, 1.0), more(0.0, 0.0, 0.0)),
+            // Off to the first turn and back: nothing steps where a cut comes in
+            (more(0.0, 0.0, 0.0), more(0.0, 0.01, 0.01)),
+            (more(0.0, 0.01, 0.01), more(0.0, 0.0, 0.0)),
+        ];
+        for sample_rate in [44100.0, 192000.0] {
+            for (from, to) in turns {
+                let (turned, steady) = tail_steps(from, to, sample_rate);
+                assert!(
+                    turned <= 1.5 * steady,
+                    "{sample_rate} Hz, {from:?} to {to:?}: step {turned} against {steady}"
+                );
+            }
+        }
+    }
+
+    /// The pre-delay on its own, a 440 Hz sine through it while the delay moves from `from` to
+    /// `to` ms: the largest step of what comes out, against the sine's own largest step
+    fn pre_delay_steps(from_ms: f32, to_ms: f32, sample_rate: f32) -> (f32, f32) {
+        let mut reverb = new_reverb(sample_rate);
+        reverb.pre_now = from_ms * 0.001 * sample_rate;
+        let target = to_ms * 0.001 * sample_rate;
+        let input = sine(440.0, 0.5, sample_rate, seconds(2.0, sample_rate));
+        let output: Vec<f32> =
+            input.iter().map(|&sample| reverb.pre_stage(sample, target)).collect();
+        assert_eq!(reverb.pre_now, target);
+        // From where the sine has come through the whole delay
+        let from = seconds(from_ms.max(to_ms) * 0.001, sample_rate) + 10;
+        (largest_step(&output[from.min(output.len() - 1000)..]), largest_step(&input))
+    }
+
+    #[test]
+    fn test_the_pre_delay_glide_steps_no_more_than_its_slew_allows_at_every_rate() {
+        for sample_rate in [44100.0, 192000.0] {
+            for (from, to) in [
+                (0.0, 100.0),
+                (100.0, 0.0),
+                (1.0, 100.0),
+                (100.0, 1.0),
+                (30.0, 60.0),
+                (60.0, 30.0),
+                (0.0, 1.0),
+            ] {
+                let (turned, own) = pre_delay_steps(from, to, sample_rate);
+                // A read point that moves by the slew against the signal turns its steps up or
+                // down by that much, no more
+                let limit = (1.0 + PRE_DELAY_SLEW) * own * 1.001;
+                assert!(
+                    turned <= limit,
+                    "{sample_rate} Hz, {from} to {to} ms: step {turned} against {own}"
+                );
+                // The way up reads slower than the signal does: no step is larger than its own
+                if to > from {
+                    assert!(
+                        turned <= own * 1.001,
+                        "{sample_rate} Hz, {from} to {to} ms: step {turned} against {own}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_a_pre_delay_turned_while_playing_does_not_click_in_the_whole_output() {
+        for sample_rate in [44100.0, 192000.0] {
+            let input = sine(440.0, 0.5, sample_rate, seconds(3.0, sample_rate));
+            let half = input.len() / 2;
+            for (from, to) in [(0.0, 1.0), (1.0, 0.0), (0.2, 0.9), (0.9, 0.2), (0.0, 0.01)] {
+                let mut reverb = new_reverb(sample_rate);
+                let (mut output, _) =
+                    run_blocks(&mut reverb, &more(from, 0.0, 0.0), &input[..half], BLOCK);
+                output
+                    .extend(run_blocks(&mut reverb, &more(to, 0.0, 0.0), &input[half..], BLOCK).0);
+                let limit = 1.5 * peak(&output) * std::f32::consts::TAU * 440.0 / sample_rate;
+                let step = largest_step(&output[half - 100..]);
+                assert!(
+                    step < limit,
+                    "{sample_rate} Hz, {from} to {to}: step {step} against {limit}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_the_pre_delay_glides_to_where_it_is_set_and_a_cut_that_comes_in_does_not_step() {
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let input = sine(440.0, 0.5, SAMPLE_RATE, seconds(1.5, SAMPLE_RATE));
+        run_blocks(&mut reverb, &more(1.0, 0.0, 0.0), &input[..seconds(0.5, SAMPLE_RATE)], BLOCK);
+        assert!((reverb.pre_now - 0.1 * SAMPLE_RATE).abs() < 0.01, "{}", reverb.pre_now);
+        // Off again: the read point comes back to 0.0 by itself, at no more than a quarter of a
+        // sample a sample, and then the buffer is out of the way
+        run_blocks(&mut reverb, &more(0.0, 0.0, 0.0), &input[..seconds(0.1, SAMPLE_RATE)], BLOCK);
+        assert!(reverb.pre_now > 0.0);
+        run_blocks(&mut reverb, &more(0.0, 0.0, 0.0), &input[..seconds(0.5, SAMPLE_RATE)], BLOCK);
+        assert_eq!(reverb.pre_now, 0.0);
+        // A cut at its first turn is as good as nothing, and then it grows
+        let first = tail_change_db(more(0.0, 0.01, 0.01), 200.0).abs();
+        assert!(first < 0.05, "{first} dB at the first turn");
+    }
+
+    #[test]
+    fn test_with_all_three_dials_at_full_the_tail_still_dies_to_exact_silence_and_the_reverb_goes_idle(
+    ) {
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let setting = more(1.0, 1.0, 1.0);
+        let setting = ReverbSettings { decay_s: DECAY_MIN_S, ..setting };
+        run_blocks(&mut reverb, &setting, &noise(0.5, seconds(0.25, SAMPLE_RATE)), BLOCK);
+        assert!(!reverb.is_idle());
+        let (left, right) =
+            run_blocks(&mut reverb, &setting, &vec![0.0; seconds(1.4, SAMPLE_RATE)], BLOCK);
+        assert!(reverb.is_idle());
+        let end = seconds(1.2, SAMPLE_RATE);
+        assert!(left[end..].iter().chain(&right[end..]).all(|&sample| sample == 0.0));
+        // And it is as idle as ever: the next block comes out as it goes in with the reverb off
+        let input = noise(0.5, 4800);
+        let (left, _) = run_blocks(&mut reverb, &off(), &input, BLOCK);
+        assert_eq!(left, input);
+    }
+
+    #[test]
+    fn test_what_waits_in_the_pre_delay_is_not_lost_when_the_reverb_falls_idle() {
+        // A burst, and a second burst that goes into the pre-delay just before the reverb would
+        // fall idle: it is heard when it comes out, the reverb does not drop it
+        let setting = ReverbSettings { decay_s: DECAY_MIN_S, ..more(0.5, 0.0, 0.0) };
+        let burst = |at_ms: f32, input: &mut Vec<f32>| {
+            let at = seconds(at_ms * 0.001, SAMPLE_RATE);
+            input[at..at + seconds(0.01, SAMPLE_RATE)]
+                .copy_from_slice(&noise(0.5, seconds(0.01, SAMPLE_RATE)));
+        };
+        let mut probe = vec![0.0; seconds(2.0, SAMPLE_RATE)];
+        burst(0.0, &mut probe);
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let mut idle_at = None;
+        for (index, sample) in probe.iter().enumerate() {
+            let (mut left, mut right) = ([*sample], [*sample]);
+            reverb.process(&setting, &mut left, &mut right);
+            if reverb.is_idle() && idle_at.is_none() && index > seconds(0.05, SAMPLE_RATE) {
+                idle_at = Some(index);
+            }
+        }
+        let idle_at = idle_at.expect("the reverb falls idle");
+        let mut input = vec![0.0; seconds(2.0, SAMPLE_RATE)];
+        burst(0.0, &mut input);
+        let second = idle_at - seconds(0.03, SAMPLE_RATE);
+        burst(second as f32 * 1000.0 / SAMPLE_RATE, &mut input);
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let mut output = Vec::new();
+        for sample in &input {
+            let (mut left, mut right) = ([*sample], [*sample]);
+            reverb.process(&setting, &mut left, &mut right);
+            output.push(left[0]);
+        }
+        // The second burst is out of the pre-delay 50 ms after it went in, and its tail follows
+        let tail = without(&output, &input);
+        let from = second + seconds(0.05 + 0.02, SAMPLE_RATE);
+        assert!(
+            peak(&tail[from..from + seconds(0.1, SAMPLE_RATE)]) > 1e-3,
+            "no tail after the second burst"
+        );
+    }
+
+    #[test]
+    fn test_the_output_with_the_three_dials_on_does_not_depend_on_the_block_size() {
+        let mut input = guitar_di(SAMPLE_RATE)[..seconds(0.6, SAMPLE_RATE)].to_vec();
+        input.extend(vec![0.0; seconds(1.0, SAMPLE_RATE)]);
+        input.extend(noise(0.3, seconds(0.4, SAMPLE_RATE)));
+        let half = seconds(1.8, SAMPLE_RATE);
+        let pass = |block: usize| {
+            let mut reverb = new_reverb(SAMPLE_RATE);
+            let (mut left, mut right) =
+                run_blocks(&mut reverb, &more(0.7, 0.4, 0.6), &input[..half], block);
+            let (l, r) = run_blocks(&mut reverb, &more(0.3, 0.9, 0.2), &input[half..], block);
+            left.extend(l);
+            right.extend(r);
+            (left, right)
+        };
+        let whole = pass(input.len());
+        for block in [1, 7, 64, 500] {
+            assert!(pass(block) == whole, "block of {}", block);
+        }
+    }
+
+    #[test]
+    fn test_the_more_dials_allocate_nothing_when_they_move() {
+        let mut reverb = new_reverb(192000.0);
+        let before = reverb.buffers();
+        let input = noise(0.5, 48_000);
+        for (index, block) in input.chunks(BLOCK).enumerate() {
+            let dial = (index % 40) as f32 / 40.0;
+            let setting = ReverbSettings {
+                on: (index / 100) % 2 == 0,
+                ..more(dial, 1.0 - dial, (dial * 3.0) % 1.0)
+            };
+            run_blocks(&mut reverb, &setting, block, BLOCK);
+        }
+        reverb.reset();
+        assert_eq!(reverb.buffers(), before);
     }
 
     /// Median time to process one block, in microseconds

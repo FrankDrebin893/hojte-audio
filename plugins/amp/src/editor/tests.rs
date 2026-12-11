@@ -4881,6 +4881,74 @@ fn test_the_delays_more_view_looks_as_it_did_with_the_dials_off() {
     harness.snapshot("more_delay_off");
 }
 
+// The Reverb's More side (#603): Pre-delay, Low cut and High cut, on the pedal that stands on its
+// own parameters and on a duplicate on a slot, with the lists the plugin ships
+#[cfg(target_os = "linux")]
+fn two_reverbs() -> (Chain, u8, u8) {
+    let chain = chain_of(&[EffectKind::Reverb, EffectKind::Reverb], &[]);
+    let slot_of = |home: bool| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == EffectKind::Reverb && Chain::is_home(block) == home)
+            .unwrap()
+            .slot
+    };
+    let slots = (slot_of(true), slot_of(false));
+    (chain, slots.0, slots.1)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_reverbs_more_plate_turns_the_pedals_own_dials_and_a_duplicates_more_values() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_reverbs();
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert!(pedal_top(&harness, home).is_some() && pedal_top(&harness, duplicate).is_some());
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let places = more::knob_places(3);
+    let own = [
+        params.reverb_pre_delay.as_ptr(),
+        params.reverb_low_cut.as_ptr(),
+        params.reverb_high_cut.as_ptr(),
+    ];
+    let more_of = params.more_of_slot(duplicate as usize);
+    let slot_more = [more_of.m1.as_ptr(), more_of.m2.as_ptr(), more_of.m3.as_ptr()];
+    for (slot, wanted) in [(home, own), (duplicate, slot_more)] {
+        let at = pedal_top(&harness, slot).unwrap() + more::MORE_ICON;
+        let at = screen(&harness, at);
+        click(&mut harness, at);
+        assert_eq!(view.borrow().views.of(slot), more::PedalView::More);
+        let top = pedal_top(&harness, slot).unwrap();
+        for (index, ptr) in wanted.into_iter().enumerate() {
+            drag(&mut harness, top + places[index], top + places[index] + vec2(0.0, -30.0));
+            assert!(touched(ptr), "slot {slot}: knob {index} did not turn its parameter");
+        }
+    }
+    // Nothing but the three dials was turned
+    assert!(!touched(params.reverb_decay.as_ptr()) && !touched(params.reverb_mix.as_ptr()));
+}
+
+// The More view of the Reverb with the three dials Off, on the pedal that stands on its own
+// parameters and on a duplicate: the plate covers the Decay and Mix knobs
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_reverbs_more_view_looks_as_it_did_with_the_dials_off() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_reverbs();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
+    harness.run_ok();
+    harness.snapshot("more_reverb_off");
+}
+
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,
 // Listen, Floor) that turn the gate's own parameters, and the plate comes down again with the icon.
 // The window opens on the face, and a gate on a slot of its own keeps its own view

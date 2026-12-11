@@ -550,7 +550,7 @@ impl Delay {
 }
 
 /// A step of a one-pole follower that arrives
-fn follow(value: f32, target: f32, coeff: f32) -> f32 {
+pub(crate) fn follow(value: f32, target: f32, coeff: f32) -> f32 {
     let next = value + coeff * (target - value);
     if (target - next).abs() < DIAL_SETTLED {
         target

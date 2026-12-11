@@ -11,6 +11,12 @@ GitHub release.
   lower into the guitar's range (measured on seven cabinets, the ends are 0 to 1.1 dB further apart at 4 kHz), and the
   Resonance bell gets wider (the 60 to 400 Hz band moves 0.3 to 0.5 dB more at the ends). The effect is small. The middle
   of both dials, and 5.0, sound as before; a saved sound with a dial at an end changes a little, on purpose
+- The Reverb has a More side (the three dots beside its footswitch) with Pre-delay, Low cut and High cut, all Off (0.0) so every
+  saved sound plays as before. Pre-delay holds the tail back by 1 to 100 ms (on top of the reverb's own 15 ms) so the pick and the
+  note stay clear before the room opens; the dry sound is never delayed, and turning it while playing glides (a little pitch bend of
+  what enters the tail, never a click). Low cut takes the lows out of the tail (the corner sweeps from 120 Hz up to 800 Hz) and High
+  cut darkens it (from 10 kHz down to 1.5 kHz); neither touches the dry sound. A duplicated Reverb has the same three controls.
+  The open plate covers the Reverb's Decay and Mix knobs until the dots are clicked again
 - The Delay has a More side (the three dots beside its footswitch) with Low cut, High cut and a Ducker, all Off (0.0) so every saved
   sound plays as before. Low cut thins the repeats (the corner of their high-pass sweeps from 170 Hz up to 800 Hz) and High cut
   darkens them (the corner of their low-pass sweeps from 4 kHz down to 1 kHz); neither touches the dry sound. The Ducker turns the

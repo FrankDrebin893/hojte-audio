@@ -24,6 +24,17 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `duck_report`), driving a gain on the repeats that are heard only (attack 5 ms, release 350 ms, a one-pole on the gain, so it is back
   within 0.5 dB three release times after any depth): what is fed back is untouched (`test_the_ducker_acts_on_what_is_heard_and_not_on_what_is_fed_back`
   compares the lines), and the idle rules are unchanged. `duck_report` prints the held dB of a phrase at three positions, front and back
+- The Reverb's More side (#603, `ReverbSettings::pre_delay`, `tail_low_cut`, `tail_high_cut`; `reverb_pre_delay`, `reverb_low_cut`,
+  `reverb_high_cut`, a slot's More 1 to 3, all Off at 0.0 and then the reverb is the reverb it was, to the bit). Pre-delay (`pre_delay_ms`,
+  1 to 100 ms, linear) is a buffer of `PRE_DELAY_MAX_MS` made in `set_sample_rate`, on the mono input after the fade and in front of
+  the 150 Hz cut; the read point (`pre_now`, in samples) moves at most `PRE_DELAY_SLEW` (0.25) samples a sample (`pre_stage`), so a turn
+  bends the pitch of what enters the tail by at most a quarter and never steps (a smoothing of the dial itself, as for Decay, would have
+  read at up to 2.7 times the speed). At Off the buffer is neither written nor read. Idle counts the buffer too, but only while
+  it is in use (`pre_quiet_run`, `pre_dirty`): at Off the idle rule is the old one to the sample, since a later idle would move the
+  modulation's phase at the next note. Low cut and High cut are one-poles on the tail after the network (`tail_low_cut_hz` 120 to
+  800 Hz, `tail_high_cut_hz` 10 kHz down to 1.5 kHz, log scale; the high-pass is the tail less its low-pass, so at full it is 1.1 dB
+  down at 2 kHz and 0.5 dB at 6 kHz), smoothed like Mix with the coefficients redone every `TICK`. A cut comes in over the first
+  `CUT_RAMP` of a turn above Off, and the filters follow the tail while a cut is Off, so Off to the first turn does not step
 - The pitch shifter (`pitch.rs`, the algorithm of the Pitch Shifter plugin in
   `suite_common::dsp::pitch`) stands on either side of the amp (behind the cabinet since #268, one
   instance a channel at the host's rate); in front it is on one channel at the amp's
