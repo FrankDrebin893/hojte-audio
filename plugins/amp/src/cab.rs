@@ -66,9 +66,11 @@ const MIC_LOW_DB: f32 = 1.5;
 const MIC_TRIM_DB: f32 = 0.4;
 // The last quarter of each dial's travel (from 7.5 up and from 2.5 down) does more than the
 // rest of it (#591): the shelf's corner comes down by this fraction of itself, into where a
-// guitar has its energy, and the shelf gets this many dB more. Squared, so it starts gently
+// guitar has its energy (its height stays MIC_DB: more dB broke the click limits). Squared,
+// so it starts gently
 const MIC_END_CORNER_CUT: f32 = 0.15;
-const MIC_END_DB: f32 = 0.0;
+// Extra trim in dB at the bright end only (not the dark end, where it made Velvet too loud
+// at Mic 0), to keep the loudness with the lower corner
 const MIC_END_TRIM_DB: f32 = 0.5;
 
 // Resonance dial: a bell at the speaker's resonance, this many dB at either end
@@ -819,12 +821,7 @@ impl CabVoicing {
         let trim = 10.0f32.powf(-(MIC_TRIM_DB + end_trim) * position / 20.0);
         (
             [
-                BiquadCoeffs::high_shelf(
-                    corner_hz,
-                    MIC_Q,
-                    (MIC_DB + MIC_END_DB * end) * position,
-                    sample_rate,
-                ),
+                BiquadCoeffs::high_shelf(corner_hz, MIC_Q, MIC_DB * position, sample_rate),
                 BiquadCoeffs::low_shelf(MIC_LOW_HZ, 0.707, -MIC_LOW_DB * position, sample_rate)
                     .scaled(trim),
             ],
