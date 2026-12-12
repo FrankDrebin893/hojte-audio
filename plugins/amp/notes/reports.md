@@ -112,6 +112,10 @@ cargo test -p amp --release cab_dial_report -- --ignored --nocapture
 # and the crest and the distortion of a held 220 Hz note at 2 and 8. `chain/tests/dial_reach.rs`
 cargo test -p amp --release dial_reach_report -- --ignored --nocapture
 
+# The Gain dial along its length (#613): the distortion of a held 220 Hz note at Gain 0, 2, 4, 5, 6, 7, 8, 9 and 10 for every amp
+# with its own cabinet, and the loudness of the riff against Gain 5 at the same settings
+cargo test -p amp --release gain_reach_report -- --ignored --nocapture
+
 # What makes a sound clear or blurred: octave bands of a guitar, and how much of two notes a
 # major third apart lies between their harmonics (what a clipper adds to a chord), for each amp
 # at Gain 3, 5 and 7 with and without its cabinet, and for Clear, Roar and Thunder through each

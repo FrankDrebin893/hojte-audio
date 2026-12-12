@@ -87,6 +87,7 @@ pub fn dump_model(model: &AmpModel) -> String {
     let _ = writeln!(out, "air_shelf = {}", fmt_slice(&model.air_shelf));
     let _ = writeln!(out, "level_db = {}", fmt_slice(&model.level_db));
     let _ = writeln!(out, "makeup_db = {}", fmt_slice(&model.makeup_db));
+    let _ = writeln!(out, "gain_lift_db = {}", model.gain_lift_db);
 
     for (i, stage) in model.stages.iter().enumerate() {
         let _ = writeln!(out, "stage{i}.coupling_hz = {}", stage.coupling_hz);
@@ -193,6 +194,7 @@ pub fn apply_overrides(model: &mut AmpModel, text: &str) -> Result<(), String> {
             "air_shelf" => model.air_shelf = parse_array(val, key)?,
             "level_db" => model.level_db = parse_array(val, key)?,
             "makeup_db" => model.makeup_db = parse_array(val, key)?,
+            "gain_lift_db" => model.gain_lift_db = parse_f32(val, key)?,
 
             "tone.bass_hz" => model.tone.bass_hz = parse_f32(val, key)?,
             "tone.bass_db" => model.tone.bass_db = parse_f32(val, key)?,

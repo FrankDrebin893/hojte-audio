@@ -903,6 +903,15 @@ pub struct AmpModel {
     /// made up here instead of in `level_db` does not push the power stage, so the low end
     /// of the dial stays clean on hard pick attacks
     pub makeup_db: [f32; 5],
+    /// Extra gain in dB, over all the stages together, that the Gain dial brings in on top of
+    /// `stages[..].gain_db` past 5 (#613): none at 5, half of it at 7, all of it from 9 on
+    /// (`preamp::gain_lift_share`), shared equally by the stages. `level_db` is turned down by the
+    /// same amount, so what is heard stays as loud (`makeup_db` takes back what the clipping eats).
+    /// The clean amps' stages are straight lines up to a knee well above the signal: the dial's
+    /// own ramp is too slow to reach it before 10, and a straight ramp that reached it by 8 would
+    /// be far harder at 10. This brings the knee into reach at 8 and keeps 10 near 8.
+    /// 0.0 leaves the dial as the points of `gain_db` and `level_db` say
+    pub gain_lift_db: f32,
     pub tone: ToneModel,
     pub power: PowerModel,
     pub cab: CabModel,
@@ -967,6 +976,7 @@ static CLEAR: AmpModel = AmpModel {
     level_db: [39.5, 32.5, 23.5, 15.5, 7.0],
     // The power stage holds the peaks, so nothing is made up or taken back behind it
     makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 86.3,
         bass_db: 10.0,
@@ -1053,6 +1063,7 @@ static ROAR: AmpModel = AmpModel {
     air_shelf: [4319.0, 6.16],
     level_db: [45.5, 14.5, 7.0, 4.0, 2.0],
     makeup_db: [1.5, 1.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 95.0,
         bass_db: 10.0,
@@ -1102,7 +1113,7 @@ static GLOW: AmpModel = AmpModel {
     stages: [
         StageModel {
             coupling_hz: 26.0,
-            gain_db: [-2.0, 10.0, 14.0],
+            gain_db: [-2.0, 10.0, 18.0],
             headroom: [2.2, 3.0],
             bias: 0.05,
             bias_shift: 0.52,
@@ -1112,7 +1123,7 @@ static GLOW: AmpModel = AmpModel {
         },
         StageModel {
             coupling_hz: 57.2,
-            gain_db: [-4.0, 11.0, 17.0],
+            gain_db: [-4.0, 11.0, 21.0],
             headroom: [1.6, 2.2],
             bias: 0.1,
             bias_shift: 0.48,
@@ -1127,8 +1138,9 @@ static GLOW: AmpModel = AmpModel {
     lowcut_hz: None,
     mud_cut: [300.0, 0.8, 0.0],
     air_shelf: [3000.0, 0.85],
-    level_db: [28.0, 20.0, 8.5, 5.5, 1.0],
-    makeup_db: [-0.3, 0.1, 0.2, 0.3, 0.1],
+    level_db: [28.0, 20.0, 8.5, 1.5, -7.0],
+    makeup_db: [-0.3, 0.1, 0.2, 0.3, 3.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 125.7,
         bass_db: 10.0,
@@ -1224,6 +1236,7 @@ static THUNDER: AmpModel = AmpModel {
     air_shelf: [4173.0, 3.24],
     level_db: [9.0, 7.2, 6.3, 5.0, 4.5],
     makeup_db: [0.0; 5],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 117.0,
         bass_db: 10.0,
@@ -1308,6 +1321,7 @@ static SONG: AmpModel = AmpModel {
     air_shelf: [3518.0, 1.0],
     level_db: [24.0, 14.0, 4.0, 1.0, -1.5],
     makeup_db: [1.3, 1.0, 0.3, 0.2, 0.2],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 126.5,
         bass_db: 10.0,
@@ -1392,6 +1406,7 @@ static RUMBLE: AmpModel = AmpModel {
     air_shelf: [3000.0, 0.5],
     level_db: [21.0, 13.0, 7.0, 3.5, 1.0],
     makeup_db: [1.0, 0.6, -0.6, -0.3, 0.1],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 88.6,
         bass_db: 10.0,
@@ -1477,6 +1492,7 @@ static CRACK: AmpModel = AmpModel {
     air_shelf: [3000.0, 1.0],
     level_db: [30.0, 19.0, 8.0, 4.0, 1.0],
     makeup_db: [0.9, 0.5, 0.1, 0.0, -0.1],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 103.5,
         bass_db: 10.0,
@@ -1561,6 +1577,7 @@ static SPARK: AmpModel = AmpModel {
     air_shelf: [3000.0, 1.25],
     level_db: [30.0, 19.0, 8.0, 4.0, 1.0],
     makeup_db: [0.8, 0.5, 0.1, -0.2, -0.5],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 124.7,
         bass_db: 10.0,
@@ -1656,6 +1673,7 @@ static SHARP: AmpModel = AmpModel {
     air_shelf: [5938.0, 0.5],
     level_db: [4.0, 2.2, 1.3, 0.0, -0.5],
     makeup_db: [0.2, 0.3, 0.4, 0.2, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 110.3,
         bass_db: 10.0,
@@ -1749,6 +1767,7 @@ static EDGE: AmpModel = AmpModel {
     air_shelf: [3000.0, 0.49],
     level_db: [7.3, 2.3, -0.7, -2.7, -3.7],
     makeup_db: [0.2, -0.1, -0.2, -0.2, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 121.2,
         bass_db: 10.0,
@@ -1825,7 +1844,8 @@ static WOOD: AmpModel = AmpModel {
     mud_cut: [200.0, 0.95, -0.48],
     air_shelf: [3000.0, 0.6],
     level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
-    makeup_db: [-0.2, -0.3, -0.2, -0.1, -0.4],
+    makeup_db: [-0.2, -0.3, -0.2, 1.4, 17.0],
+    gain_lift_db: 27.0,
     tone: ToneModel {
         bass_hz: 110.8,
         bass_db: 10.0,
@@ -1905,6 +1925,7 @@ static SNAP: AmpModel = AmpModel {
     air_shelf: [3605.0, 0.43],
     level_db: [31.5, 26.0, 18.0, 9.5, 0.0],
     makeup_db: [0.0, -0.1, -0.1, 0.0, -0.2],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 111.0,
         bass_db: 10.0,
@@ -1981,7 +2002,8 @@ static FLAT: AmpModel = AmpModel {
     mud_cut: [200.0, 1.0, 0.0],
     air_shelf: [4000.0, 0.0],
     level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
-    makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    makeup_db: [0.0, 0.0, 0.0, 1.0, 16.0],
+    gain_lift_db: 30.0,
     tone: ToneModel {
         bass_hz: 100.0,
         bass_db: 10.0,
@@ -2058,7 +2080,8 @@ static VELVET: AmpModel = AmpModel {
     mud_cut: [200.0, 0.8, 2.5],
     air_shelf: [4500.0, -6.0],
     level_db: [31.5, 25.5, 19.5, 8.0, 3.0],
-    makeup_db: [0.5, 0.5, 2.0, 0.5, -4.0],
+    makeup_db: [0.5, 0.5, 2.0, 0.5, 7.5],
+    gain_lift_db: 24.0,
     tone: ToneModel {
         bass_hz: 140.0,
         bass_db: 14.0,
@@ -2134,6 +2157,7 @@ static POCKET: AmpModel = AmpModel {
     air_shelf: [3000.0, -1.0],
     level_db: [29.5, 20.0, 8.5, 5.5, 1.0],
     makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 120.0,
         bass_db: 10.0,
@@ -2184,7 +2208,7 @@ static SOLID: AmpModel = AmpModel {
     stages: [
         StageModel {
             coupling_hz: 60.0,
-            gain_db: [0.0, 8.0, 14.0],
+            gain_db: [0.0, 8.0, 17.0],
             headroom: [3.0, 3.0],
             bias: 0.0,
             bias_shift: 0.0,
@@ -2194,7 +2218,7 @@ static SOLID: AmpModel = AmpModel {
         },
         StageModel {
             coupling_hz: 90.0,
-            gain_db: [-2.0, 8.0, 14.0],
+            gain_db: [-2.0, 8.0, 17.0],
             headroom: [1.1, 1.1],
             bias: 0.0,
             bias_shift: 0.0,
@@ -2209,8 +2233,9 @@ static SOLID: AmpModel = AmpModel {
     lowcut_hz: Some(230.0),
     mud_cut: [350.0, 1.0, -1.5],
     air_shelf: [4000.0, 3.0],
-    level_db: [31.5, 26.0, 21.0, 14.0, 10.5],
-    makeup_db: [4.5, 4.5, 5.0, 6.0, 6.0],
+    level_db: [31.5, 26.0, 21.0, 11.0, 4.5],
+    makeup_db: [4.5, 4.5, 5.0, 6.0, 7.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 110.0,
         bass_db: 10.0,
