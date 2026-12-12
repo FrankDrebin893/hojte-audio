@@ -171,3 +171,42 @@ fn test_next_runs_long_reports_in_the_background_and_tests_a_smoothing_first() {
         "`/next` lost the click test first"
     );
 }
+
+/// `/track` never approves, stops on `Pause automation`, forbids the builder to edit `score.sh`, and `/next` leaves
+/// `track/` pull requests to the evaluator
+#[test]
+fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
+    let text = read(".claude/skills/track/SKILL.md");
+    assert!(text.contains("`Pause automation`"), "/track does not stop on `Pause automation`");
+    for line in text.lines().filter(|l| l.contains("state:approved") || l.contains("/approve")) {
+        assert!(line.contains("Never") || line.contains("never"), "/track may approve: {line}");
+    }
+    let coach = &text[text.find("## coach").expect("no coach entry")
+        ..text.find("## nightly").expect("no nightly entry")];
+    let coach_flat = coach.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        coach_flat.contains("changes `tracks/<track>/score.sh` is never auto-merged")
+            && coach_flat.contains("never goes through `/track evaluate`")
+            && coach_flat.contains("`needs:engineer`"),
+        "the coach lost its rule that a `score.sh` pull request is never auto-merged"
+    );
+    assert!(
+        read_flat("docs/agents/track-tasks.md").contains("changes score.sh is never auto-merged"),
+        "the coach prompt lost its `score.sh` rule"
+    );
+    let build = &text[text.find("## build <track>").expect("no build entry")
+        ..text.find("## evaluate <pull request>").expect("no evaluate entry")];
+    assert!(
+        build.contains("Never edit `tracks/<track>/score.sh`"),
+        "the builder's brief lost its ban on editing `score.sh`"
+    );
+    let flat = read_flat(".claude/skills/next/SKILL.md");
+    assert!(
+        flat.contains("branch starts with `track/`") && flat.contains("`/track evaluate`"),
+        "`/next` lost its hand-off of `track/` pull requests"
+    );
+    for prompt in ["Højte tracks", "Højte coach"] {
+        assert!(read("docs/agents/automation.md").contains(prompt), "automation.md lacks {prompt}");
+        assert!(read("docs/agents/track-tasks.md").contains(prompt), "no prompt for {prompt}");
+    }
+}

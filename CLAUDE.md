@@ -44,7 +44,7 @@ detail lives. Each detail is next to what it governs.
 - `.claude/hooks/session-start.sh` - What a cloud session installs when it starts, so `scripts/check.sh` runs there in full (`scripts/README.md`, Testing)
 - `.claude/skills/` - The repo's own skills, one folder each with a `SKILL.md`: `/issue`, `/spec`, `/groom`, `/next`,
   `/specwriter`, `/scout`, `/design`, `/feedback`, `/retrospective`, `/page`, `/release`, `/release-prep`,
-  `/release-review`, `/piano-release`, `/piano-readme`. Everything general comes from Matt Pocock's plugin, see "Agent skills".
+  `/release-review`, `/piano-release`, `/piano-readme`, `/track`. Everything general comes from Matt Pocock's plugin, see "Agent skills".
   `.claude/settings.json` has the hooks and the plugin
 - `.claude/retrospectives.md` - The older log of what each Builder pull request taught; since 2026-11-12 a retro is an issue
   (`from:retro`), not an entry. There is no file of learnings: a rule that comes out of feedback or a retro is written where it applies (see "Rules from feedback")
