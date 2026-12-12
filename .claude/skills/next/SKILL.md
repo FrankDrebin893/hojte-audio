@@ -126,7 +126,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      on the issue, `needs-owner.yml` takes the label off, and the next run picks the issue up
      again with his answer
    - **It opened a pull request**: go to step 5
-5. **Review and retrospective, each in a session of its own.** When the builder reports a pull
+5. **Review and retrospective, each in a session of its own.** A pull request whose branch starts with `track/` is not
+   reviewed, merged or fixed here: `/track evaluate` is its reviewer and turns on its auto-merge. When the builder reports a pull
    request, start the reviewer as a fresh sub-session (the way step 3 starts one), not the
    builder's session; the builder stays available for fixes. Do "Space first" (step 3)
    before each session that will build or run tests, and count it against the cold-build cap.
