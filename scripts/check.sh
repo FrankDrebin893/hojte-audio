@@ -484,6 +484,7 @@ full() {
     step bash scripts/test-run-report.sh
     step bash scripts/test-snapshot-diff.sh
     step bash scripts/test-edit-hook.sh
+    step bash scripts/test-scorecard.sh
     echo "== All of CI's steps pass$(skipped_note)"
 }
 

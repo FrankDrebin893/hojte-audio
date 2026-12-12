@@ -227,6 +227,32 @@ signal. With `KEEP_TONE=1` the true signal keeps the guitar's tone where it was 
 which is the one to judge the balance of low and high by. Not part of CI; it needs python with numpy,
 scipy and soundfile. How to read its table: `plugins/pitch_shifter/CLAUDE.md`.
 
+## Tracks
+
+A track is one thing to improve, scored by numbers (the improvement loop, parent issue "Improvement loop: measure every
+part of Højte DSP and keep making it better"). Its files are in `tracks/<track>/`:
+
+- `README.md` - the goal, the numbers and their targets, the guards, and "Don't try again";
+- `score.sh` - called as `score.sh --set <train|heldout|all>`, prints one JSON object,
+  `{"target": {"name": 1.0}, "guards": {"name": 1.0}, "set": "train"}`. A number whose name ends in `_lower` is better
+  when it is lower, any other when it is higher. Guards are the numbers that may not get worse (CPU, loudness, a test's 0 or 1);
+- `baseline.json` - the same object, as scored on `main` when the track was last kept.
+
+To add a track: make the folder with those three files, then run `scripts/scorecard.sh <track> --set train --repeat 3`.
+
+- `scorecard.sh <track> [--set train|heldout|all] [--repeat <n>] [--out <dir>]` runs `score.sh` n times (default 3) and
+  writes `<dir>/<set>.json` (default `target/scorecard/<track>`): the mean and the spread (largest minus smallest) of every number.
+  The spread of one run is 0, so measure the noise floor with a repeat of 3 or more
+- `scorecard-compare.py <before> <after>` (the files `scorecard.sh` wrote, or a `baseline.json`) prints a table and a last
+  line, the verdict. A number counts as better or worse only past twice the larger spread of the two. The verdict is `better`,
+  `no change`, `worse: <name>` (a target got worse; exit 0) or `guard broken: <name>` (exit 1)
+- `check-scorecard-alone.sh <base> <head>` is a step of the `changes` job of `ci.yml`: a pull request that changes
+  `tracks/<track>/score.sh` and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
+- `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
+
+The ledger is the standing issue "Improvement tracks". The coach writes one comment a week, and each attempt adds one line:
+`date | track | hypothesis | pull request or branch | before -> after | kept or dropped`.
+
 ## Health
 
 `health.yml` runs `health.sh --sound` every Monday (and by hand with "Run workflow"), adds the line
