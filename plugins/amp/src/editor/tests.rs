@@ -2036,6 +2036,121 @@ fn test_the_delays_sync_button_stands_clear_of_the_knobs_and_on_the_face() {
     ]);
 }
 
+#[test]
+fn test_the_tremolos_sync_button_stands_clear_of_the_knobs_and_on_the_face() {
+    let knob = SLIM_KNOB_RADIUS + TICKS;
+    let (first, depth) = (SLIM_KNOBS[0], SLIM_KNOBS[1]);
+    assert_eq!(TREM_SYNC_CAPTION.x, TREM_SYNC_BUTTON.x);
+    assert_eq!(TREM_SYNC_LED.x, TREM_SYNC_BUTTON.x);
+    // Across, right of the Depth knob's scale and its tape, inside the face
+    for (name, y) in
+        [("caption", TREM_SYNC_CAPTION.y), ("LED", TREM_SYNC_LED.y), ("button", TREM_SYNC_BUTTON.y)]
+    {
+        if (y - depth.y).abs() < knob + 24.0 {
+            in_a_row(&[
+                ("the Depth knob", depth.x - 24.0, depth.x + 24.0),
+                (name, TREM_SYNC_LED.x - 20.0, TREM_SYNC_LED.x + 20.0),
+                ("the face's edge", PEDAL_WIDTH / 2.0, PEDAL_WIDTH),
+            ]);
+        }
+    }
+    // From top to bottom: the Rate knob's tape, the caption, the LED, the button, the switch
+    let rate_tape_bottom = first.y + SLIM_KNOB_RADIUS + 18.0 + 15.0 + 2.0 + 16.0;
+    in_a_row(&[
+        ("the Rate knob's tape", 0.0, rate_tape_bottom),
+        ("the Sync caption", TREM_SYNC_CAPTION.y - 7.0, TREM_SYNC_CAPTION.y + 7.0),
+        ("the Sync LED", TREM_SYNC_LED.y - LAMP, TREM_SYNC_LED.y + LAMP),
+        ("the Sync button", TREM_SYNC_BUTTON.y - BUTTON, TREM_SYNC_BUTTON.y + BUTTON + 2.5),
+        ("the On switch", SLIM_SWITCH.y - SWITCH, SLIM_SWITCH.y + SWITCH),
+    ]);
+}
+
+/// Where the top centre of the Tremolo that is `key` (the pedal's own, or a slot's number) is, in
+/// the window's points, from where its Sync button is drawn
+#[cfg(target_os = "linux")]
+fn tremolo_top(harness: &Harness, key: &str) -> Pos2 {
+    let button = harness.ctx.read_response(Id::new(("push-button", format!("trem-sync-{key}"))));
+    screen(
+        harness,
+        button.expect("a Tremolo with its Sync button").rect.center() - TREM_SYNC_BUTTON,
+    )
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_tremolos_sync_button_and_note_knob_work_on_the_pedal_and_on_a_slot() {
+    use crate::user_presets::tests::Host;
+    let chain = chain_of(&[EffectKind::Tremolo, EffectKind::Tremolo], &[]);
+    let slot = chain
+        .blocks()
+        .iter()
+        .find(|&&block| block.kind == EffectKind::Tremolo && !Chain::is_home(block))
+        .unwrap()
+        .slot;
+    assert_eq!(slot, 0, "the duplicate stands on the first slot");
+    // Sync starts Off, and a click turns it on, through the host: the pedal's own, then the slot's
+    for synced in [false, true] {
+        let mut params = GuitarAmpParams::default();
+        if synced {
+            // The host here sets nothing, so the parameters start where a project had them
+            params.trem_sync = BoolParam::new("Tremolo Sync", true);
+            params.slot1.k3 = crate::dial_param("Slot 1 Knob 3", 1.0);
+        }
+        params.chain.put(chain);
+        let host = Host::default();
+        let setter = ParamSetter::new(&host);
+        let (mut harness, _) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+        let own_key = "own".to_owned();
+        let slot_key = slot.to_string();
+        let sources = [
+            (
+                own_key,
+                params.trem_sync.as_ptr(),
+                params.trem_rate.as_ptr(),
+                params.trem_note.as_ptr(),
+            ),
+            (
+                slot_key,
+                params.slot1.k3.as_ptr(),
+                params.slot1.k1.as_ptr(),
+                params.slot1.k4.as_ptr(),
+            ),
+        ];
+        for (key, sync, rate, note) in sources {
+            let top = tremolo_top(&harness, &key);
+            if !synced {
+                let button = top + TREM_SYNC_BUTTON;
+                click(&mut harness, button);
+                assert!(touched(sync), "{key}: the Sync button did not turn Sync");
+            } else {
+                // With Sync on, the first knob turns the note, not the rate
+                let knob = top + SLIM_KNOBS[0];
+                drag(&mut harness, knob, knob + vec2(0.0, -30.0));
+                assert!(touched(note), "{key}: the Rate knob did not turn the note");
+                assert!(!touched(rate), "{key}: the Rate knob turned the rate");
+            }
+        }
+    }
+}
+
+// The Tremolo with Sync on (#604), on the pedal that stands on its own parameters and on a duplicate
+// on a slot: the Rate knob shows the note on its tape and the lamp over the button is lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_tremolo_with_sync_on_looks_as_it_did_on_the_pedal_and_on_a_slot() {
+    let mut params =
+        GuitarAmpParams { trem_sync: BoolParam::new("Tremolo Sync", true), ..Default::default() };
+    params.slot1.k3 = crate::dial_param("Slot 1 Knob 3", 1.0);
+    params.chain.put(chain_of(&[EffectKind::Tremolo, EffectKind::Tremolo], &[]));
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, _) = line_harness(width, height, &params, &setter, 0.0);
+    harness.run_ok();
+    harness.snapshot("tremolo_sync_on");
+}
+
 /// The faces of every amp's head in the lane it stands in (the first or the second)
 fn heads() -> impl Iterator<Item = (Amp, Rect, ui::HeadFaces)> {
     let head = Rect::from_min_size(Pos2::new(0.0, STACK_TOP), vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));

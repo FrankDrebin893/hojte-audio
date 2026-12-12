@@ -844,9 +844,15 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
         EffectKind::Phaser => {
             (p.phaser_on.as_ptr(), vec![p.phaser_rate.as_ptr(), p.phaser_depth.as_ptr()])
         }
-        EffectKind::Tremolo => {
-            (p.trem_on.as_ptr(), vec![p.trem_rate.as_ptr(), p.trem_depth.as_ptr()])
-        }
+        EffectKind::Tremolo => (
+            p.trem_on.as_ptr(),
+            vec![
+                p.trem_rate.as_ptr(),
+                p.trem_depth.as_ptr(),
+                p.trem_sync.as_ptr(),
+                p.trem_note.as_ptr(),
+            ],
+        ),
         EffectKind::Delay => (
             p.delay_on.as_ptr(),
             vec![
@@ -1987,6 +1993,44 @@ mod tests {
             other => panic!("{other:?}"),
         };
         assert_eq!(free(Some(60.0)), free(Some(120.0)));
+    }
+
+    /// With Sync on the rate is the note's at the song's tempo, as for the pedal, for each of
+    /// the five notes; a slot never set (Sync at the middle) plays as the pedal did before
+    #[test]
+    fn test_a_slot_tremolo_follows_the_tempo_with_sync_on_as_the_pedal_does() {
+        use nih_plug::prelude::BoolParam;
+        let rate = |params: &GuitarAmpParams, knobs: [f32; KNOBS], tempo| match params
+            .block_settings_from(EffectKind::Tremolo, true, knobs, [0.0; MORE_KNOBS], tempo)
+        {
+            BlockSettings::Tremolo(tremolo) => tremolo.rate_hz,
+            other => panic!("{other:?}"),
+        };
+        let params = GuitarAmpParams::default();
+        // The slot's Rate knob where the pedal's is
+        let at_rate = params.trem_rate.unmodulated_normalized_value();
+        for (index, position) in [0.0, 0.25, 0.5, 0.75, 1.0].into_iter().enumerate() {
+            let note = params.trem_note.preview_plain(position);
+            assert_eq!(note.to_index(), index);
+            for tempo in [Some(60.0), Some(120.0), Some(97.5), Some(300.0), None] {
+                let pedal = GuitarAmpParams {
+                    trem_sync: BoolParam::new("", true),
+                    trem_note: nih_plug::prelude::EnumParam::new("", note),
+                    ..GuitarAmpParams::default()
+                };
+                let told = rate(&params, [at_rate, 0.5, 1.0, position, 0.5], tempo);
+                assert_eq!(told, pedal.settings(tempo).tremolo.rate_hz, "{note:?} at {tempo:?}");
+                // The pedal's rate is its knob's where there is no tempo, and the slot's too
+                if tempo.is_none() {
+                    assert_eq!(told, params.trem_rate.value());
+                }
+            }
+        }
+        // A slot's Sync at the middle (where every slot starts) is Off, whatever the tempo
+        let free = params.trem_rate.preview_plain(0.4);
+        for tempo in [None, Some(60.0), Some(200.0)] {
+            assert_eq!(rate(&params, [0.4, 0.5, 0.5, 0.5, 0.5], tempo), free);
+        }
     }
 
     const SPARE: usize = 12;

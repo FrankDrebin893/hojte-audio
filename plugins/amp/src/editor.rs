@@ -265,6 +265,11 @@ const GATE_LAMP: Vec2 = vec2(58.0, 71.0);
 const SYNC_CAPTION: Vec2 = vec2(60.0, 156.0);
 const SYNC_LED: Vec2 = vec2(60.0, 180.0);
 const SYNC_BUTTON: Vec2 = vec2(60.0, 212.0);
+// The Tremolo's Sync stack (#604) is the same on the slim face: the Delay's heights, at the x of
+// the slim pedal's first knob, in the lower right that the Depth knob and the switch leave empty
+const TREM_SYNC_CAPTION: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_CAPTION.y);
+const TREM_SYNC_LED: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_LED.y);
+const TREM_SYNC_BUTTON: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_BUTTON.y);
 
 /// How far down the stack a lane's top is: with one amp the lane stands in the middle of the
 /// stack's height, with two the first is at the top and the second under it
@@ -672,10 +677,41 @@ impl Pedals<'_> {
         let face = ui::mini_pedal(ui, rect, &kind_look(kind));
         let top = face.center_top();
         if is_slim(kind) {
+            // While the Tremolo follows the song's tempo (Sync) its Rate knob, the first, picks
+            // the note in the same place and its tape shows it. A slot's Sync is its third
+            // knob, the note its fourth
+            let sync = kind == EffectKind::Tremolo
+                && match src {
+                    Src::Own => params.trem_sync.value(),
+                    Src::Slot(slot, _) => params.trem_sync.preview_plain(slot.k3.value()),
+                };
             for (index, (&(param, caption), offset)) in knobs.iter().zip(SLIM_KNOBS).enumerate() {
-                self.knob(ui, src, index, param, top + offset, SLIM_KNOB_RADIUS, caption);
+                if sync && index == 0 {
+                    self.knob(
+                        ui,
+                        src,
+                        3,
+                        &params.trem_note,
+                        top + offset,
+                        SLIM_KNOB_RADIUS,
+                        caption,
+                    );
+                } else {
+                    self.knob(ui, src, index, param, top + offset, SLIM_KNOB_RADIUS, caption);
+                }
             }
             self.on_switch(ui, src, on, top + SLIM_SWITCH, top + SLIM_LED);
+            if kind == EffectKind::Tremolo {
+                silk_label(ui.painter(), top + TREM_SYNC_CAPTION, "Sync", LAMP_CAPTION_SIZE);
+                rig_led(ui.painter(), top + TREM_SYNC_LED, sync);
+                let id = format!("trem-sync-{}", src.key());
+                if chrome_button(ui, top + TREM_SYNC_BUTTON, &id).clicked() {
+                    match src {
+                        Src::Own => set(setter, &params.trem_sync, !sync),
+                        Src::Slot(slot, _) => set(setter, &slot.k3, if sync { 0.0 } else { 1.0 }),
+                    }
+                }
+            }
             return face;
         }
 

@@ -7,6 +7,12 @@ GitHub release.
 
 ### Guitar Amp
 
+- The Tremolo can follow the song's tempo. A Sync button, like the Delay's, sits on the lower right of the Tremolo pedal (and of a
+  duplicated one): with it on, the Rate knob picks a note (1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16) and the wobble makes one dip and
+  return per note at the host's tempo, so it stays in time as the tempo changes (a note may go faster than the knob's 12 Hz, up to
+  24 Hz, to stay on the beat at fast tempos). A host that gives no tempo leaves the Rate knob in charge. Sync starts Off, so every
+  saved sound plays as before. The wobble's place in the bar is not locked: it runs at the note's speed from where it is. Fix: a
+  duplicated Delay with Sync on now follows the tempo too (it was told no tempo unless the pedal's own Delay had Sync on)
 - The cabinet's Mic and Resonance dials are heard more at their ends: from 7.5 up and from 2.5 down the Mic's shelf reaches
   lower into the guitar's range (measured on seven cabinets, the ends are 0 to 1.1 dB further apart at 4 kHz), and the
   Resonance bell gets wider (the 60 to 400 Hz band moves 0.3 to 0.5 dB more at the ends). The effect is small. The middle

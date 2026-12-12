@@ -236,8 +236,10 @@ param slot9_m3
 param slot9_on
 param treble
 param trem_depth
+param trem_note
 param trem_on
 param trem_rate
+param trem_sync
 param tuner
 param wah_mode
 param wah_on

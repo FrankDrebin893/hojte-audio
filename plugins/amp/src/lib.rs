@@ -57,17 +57,18 @@ use drive::DriveVoicing;
 use eq::EqSettings;
 use fuzz::{FuzzSettings, FuzzVoicing};
 use gate::{GATE_RELEASE_MS, GATE_THRESHOLD_DB};
-use layout::Layout;
+use layout::{Layout, Voice};
 use looper::{CountInPlan, Looper, LooperSettings};
 use metronome::{ClickOut, Metronome, MetronomeSettings, Sound, TimeSignature};
 use mods::chorus::{self, ChorusSettings};
 use mods::flanger::{self, FlangerSettings};
 use mods::phaser::{self, PhaserSettings};
 use mods::tremolo::{self, TremoloSettings};
+use order::Pedal;
 use pitch::{PitchSettings, LATENCY_MS, SEMITONES};
 use reverb::{ReverbSettings, DECAY_MAX_S, DECAY_MIN_S};
 use second::SecondSettings;
-use slots::{SlotMoreParams, SlotParams, StoredChain};
+use slots::{EffectKind, SlotMoreParams, SlotParams, StoredChain};
 use suite_common::dsp::NoteValue;
 use wah::{WahMode, WahSettings};
 
@@ -86,6 +87,10 @@ const CLICK_PORT_NAME: PortNames = PortNames {
 
 // The note the delay's Time knob picks when Sync is first switched on
 const DELAY_NOTE: NoteValue = NoteValue::DottedEighth;
+
+// The note the tremolo's Rate knob picks when Sync is first switched on: 1/8, the position
+// every slot's fourth knob already holds, so a pedal and a new slot agree
+const TREM_NOTE: NoteValue = NoteValue::Eighth;
 
 const LEVEL_MIN_DB: f32 = -30.0;
 const LEVEL_MAX_DB: f32 = 6.0;
@@ -603,6 +608,14 @@ pub struct GuitarAmpParams {
 
     #[id = "reverb_high_cut"]
     pub reverb_high_cut: FloatParam,
+
+    /// The tremolo follows the song's tempo: the Rate knob picks `trem_note`, and `trem_rate`
+    /// keeps its Hz for when Sync is off (and for a host that gives no tempo)
+    #[id = "trem_sync"]
+    pub trem_sync: BoolParam,
+
+    #[id = "trem_note"]
+    pub trem_note: EnumParam<NoteValue>,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -919,6 +932,8 @@ impl Default for GuitarAmpParams {
             reverb_pre_delay: pre_delay_param("Reverb Pre-delay", defaults.reverb.pre_delay),
             reverb_low_cut: cut_param("Reverb Low Cut", defaults.reverb.tail_low_cut),
             reverb_high_cut: cut_param("Reverb High Cut", defaults.reverb.tail_high_cut),
+            trem_sync: BoolParam::new("Tremolo Sync", false),
+            trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
         }
     }
 }
@@ -968,8 +983,32 @@ impl GuitarAmpParams {
 
     /// What the knobs say now, with the song at `tempo_bpm` (`None` where the host gives
     /// no tempo)
+    #[cfg(test)]
     fn settings(&self, tempo_bpm: Option<f64>) -> AmpSettings {
-        let layout = Layout::of(&self.chain.get());
+        self.settings_on(Layout::of(&self.chain.get()), tempo_bpm)
+    }
+
+    /// Whether anything that plays follows the song's tempo, so `process` asks the host for it:
+    /// the Delay's or the Tremolo's Sync, on the pedal or on a block on a slot. The Delay is
+    /// asked whether it is on or not (its tail keeps its time); the Tremolo has no tail, so
+    /// only while it is on. Reads parameters only: no lock, no allocation
+    fn wants_tempo(&self, layout: &Layout) -> bool {
+        layout.voices().iter().any(|voice| match *voice {
+            Voice::Home(Pedal::Delay) => self.delay_sync.value(),
+            Voice::Home(Pedal::Tremolo) => self.trem_on.value() && self.trem_sync.value(),
+            Voice::Slot { kind: EffectKind::Delay, slot, .. } => {
+                let slot = self.slot(slot as usize);
+                self.delay_sync.preview_plain(slot.k4.value())
+            }
+            Voice::Slot { kind: EffectKind::Tremolo, slot, .. } => {
+                let slot = self.slot(slot as usize);
+                slot.on.value() && self.trem_sync.preview_plain(slot.k3.value())
+            }
+            _ => false,
+        })
+    }
+
+    fn settings_on(&self, layout: Layout, tempo_bpm: Option<f64>) -> AmpSettings {
         AmpSettings {
             bypass: self.bypass.value(),
             in_gain_db: self.in_gain.value(),
@@ -1053,7 +1092,12 @@ impl GuitarAmpParams {
             },
             tremolo: TremoloSettings {
                 on: self.trem_on.value(),
-                rate_hz: self.trem_rate.value(),
+                rate_hz: tremolo_rate_hz(
+                    self.trem_rate.value(),
+                    self.trem_sync.value(),
+                    self.trem_note.value(),
+                    tempo_bpm,
+                ),
                 depth: self.trem_depth.value(),
             },
             cab_on: self.cab_on.value(),
@@ -1099,6 +1143,18 @@ fn delay_time_ms(knob_ms: f32, sync: bool, note: NoteValue, tempo_bpm: Option<f6
         tempo_bpm,
         TIME_MIN_MS,
         TIME_MAX_MS,
+    )
+}
+
+/// The tremolo's rate: the Rate knob's Hz, or with Sync on one turn per note at the song's tempo,
+/// kept to the synced range. A tempo that changes glides as a turn of the knob does
+fn tremolo_rate_hz(knob_hz: f32, sync: bool, note: NoteValue, tempo_bpm: Option<f64>) -> f32 {
+    suite_common::dsp::note_rate_hz(
+        knob_hz,
+        sync.then_some(note),
+        tempo_bpm,
+        tremolo::SYNC_MIN_HZ,
+        tremolo::SYNC_MAX_HZ,
     )
 }
 
@@ -1317,10 +1373,11 @@ impl Plugin for GuitarAmpPlugin {
         while let Some(event) = context.next_event() {
             self.midi.take(&event);
         }
-        // The song's tempo is only asked for while the delay follows it
+        // The song's tempo is only asked for while a delay or a tremolo follows it
+        let layout = Layout::of(&self.params.chain.get());
         let tempo_bpm =
-            if self.params.delay_sync.value() { context.transport().tempo } else { None };
-        let settings = self.params.settings(tempo_bpm);
+            if self.params.wants_tempo(&layout) { context.transport().tempo } else { None };
+        let settings = self.params.settings_on(layout, tempo_bpm);
 
         match buffer.as_slice() {
             [left, right] => self.chain.process(&settings, left, Some(&mut **right)),
@@ -2497,7 +2554,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The Reverb's More side (#603) is the very last of all, after the Delay's
+        // The Tremolo's Sync (#604) is the very last of all, after the Reverb's More side
+        assert_eq!(ids[ids.len() - 2..], ["trem_sync", "trem_note"]);
+        ids.truncate(ids.len() - 2);
+        // The Reverb's More side (#603) comes after the Delay's
         assert_eq!(ids[ids.len() - 3..], ["reverb_pre_delay", "reverb_low_cut", "reverb_high_cut"]);
         ids.truncate(ids.len() - 3);
         // The Delay's More side (#602) comes after the gate's
@@ -2605,6 +2665,87 @@ mod tests {
         assert!(!params.delay_sync.value());
         assert_eq!(params.delay_note.value(), NoteValue::DottedEighth);
         assert_eq!(params.settings(Some(120.0)), params.settings(None));
+    }
+
+    #[test]
+    fn test_the_tremolos_sync_follows_the_note_at_the_tempo_and_starts_off() {
+        let params = GuitarAmpParams::default();
+        assert!(!params.trem_sync.value());
+        assert_eq!(params.trem_note.value(), NoteValue::Eighth);
+        assert_eq!(params.trem_note.default_plain_value(), NoteValue::Eighth);
+        // Off: the tempo is of no matter, as before; a project from before names neither id
+        assert_eq!(params.settings(Some(120.0)), params.settings(None));
+        assert_eq!(params.settings(None).tremolo.rate_hz, params.trem_rate.value());
+        let at = |note, bpm| tremolo_rate_hz(5.0, true, note, bpm);
+        assert!((at(NoteValue::Eighth, Some(120.0)) - 4.0).abs() < 1e-5);
+        assert!((at(NoteValue::Quarter, Some(90.0)) - 1.5).abs() < 1e-5);
+        assert!((at(NoteValue::EighthTriplet, Some(150.0)) - 7.5).abs() < 1e-5);
+        // Past the knob's 12 Hz: a 1/16 at 240 bpm stays on the beat
+        assert_eq!(at(NoteValue::Sixteenth, Some(240.0)), 16.0);
+        // No tempo: the knob's rate
+        assert_eq!(at(NoteValue::Eighth, None), 5.0);
+        assert_eq!(tremolo_rate_hz(5.0, false, NoteValue::Eighth, Some(120.0)), 5.0);
+    }
+
+    /// The tempo is asked of the host while a Delay or a Tremolo that plays follows it: on the
+    /// pedal or on a duplicate, and not otherwise (#604)
+    #[test]
+    fn test_the_tempo_is_asked_for_only_while_a_delay_or_a_tremolo_follows_it() {
+        use nih_plug::prelude::BoolParam;
+        use slots::Chain;
+        let wants = |params: &GuitarAmpParams| {
+            let layout = Layout::of(&params.chain.get());
+            params.wants_tempo(&layout)
+        };
+        let params = GuitarAmpParams::default();
+        assert!(!wants(&params));
+        // The pedals' own Sync: the Delay's with the pedal off too (its tail keeps its time),
+        // the Tremolo's only with the pedal on
+        let delay = GuitarAmpParams { delay_sync: BoolParam::new("", true), ..Default::default() };
+        assert!(wants(&delay));
+        let off = GuitarAmpParams { trem_sync: BoolParam::new("", true), ..Default::default() };
+        assert!(!wants(&off));
+        let on = GuitarAmpParams {
+            trem_sync: BoolParam::new("", true),
+            trem_on: BoolParam::new("", true),
+            ..Default::default()
+        };
+        assert!(wants(&on));
+        // A Tremolo or a Delay that is taken off the line asks for nothing
+        let gone = GuitarAmpParams {
+            trem_sync: BoolParam::new("", true),
+            trem_on: BoolParam::new("", true),
+            delay_sync: BoolParam::new("", true),
+            ..Default::default()
+        };
+        let mut chain = Chain::default();
+        chain.remove(Pedal::Tremolo.index() as u8);
+        chain.remove(Pedal::Delay.index() as u8);
+        gone.chain.put(chain);
+        assert!(!wants(&gone));
+        // A duplicate on a slot: its Sync knob up (above the middle) and, for the Tremolo, its
+        // switch on
+        let duplicates = |trem: bool, sync: f32, on: bool| {
+            let mut params = GuitarAmpParams::default();
+            let mut chain = Chain::default();
+            let kind = if trem { EffectKind::Tremolo } else { EffectKind::Delay };
+            let slot = chain.add(kind, crate::order::Zone::Back, 0).unwrap();
+            assert_eq!(slot, 12);
+            params.chain.put(chain);
+            let knob = |name: &str, value| dial_param(name, value);
+            if trem {
+                params.slot13.k3 = knob("k3", sync);
+            } else {
+                params.slot13.k4 = knob("k4", sync);
+            }
+            params.slot13.on = BoolParam::new("on", on);
+            wants(&params)
+        };
+        assert!(duplicates(true, 1.0, true));
+        assert!(!duplicates(true, 1.0, false));
+        assert!(!duplicates(true, 0.5, true), "a slot that was never set is Off");
+        assert!(duplicates(false, 1.0, false), "the duplicated Delay follows the tempo too");
+        assert!(!duplicates(false, 0.5, true));
     }
 
     #[test]
