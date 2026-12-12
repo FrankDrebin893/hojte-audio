@@ -136,8 +136,8 @@ pub struct StageModel {
 #[derive(Clone, Copy)]
 pub struct ToneModel {
     pub bass_hz: f32,
-    /// Shelf gain in dB from dial centre to the start of the dial's last quarter (7.5 and 2.5);
-    /// past that the shelf goes on by `bass_reach` (#613)
+    /// Shelf gain in dB at either end of the Bass dial, with `bass_reach` at 0.0. At 7.5 and 2.5
+    /// it is half of this, and past that the shelf goes on by `bass_reach` (#613)
     pub bass_db: f32,
     /// How far the last quarter of the Bass dial (above 7.5, below 2.5) reaches past the shelf's
     /// own range, as a multiple of `tonestack::END_LIFT`: 0.0 leaves the dial as it was (#613)
@@ -152,7 +152,8 @@ pub struct ToneModel {
     /// Octaves the mid frequency moves, up with Bass and down with Treble
     pub mid_shift_octaves: f32,
     pub treble_hz: f32,
-    /// The same for Treble as `bass_db` is for Bass: the gain to 7.5 and 2.5, then `treble_reach`
+    /// Shelf gain in dB at either end of the Treble dial, with `treble_reach` at 0.0. At 7.5 and
+    /// 2.5 it is half of this, and past that the shelf goes on by `treble_reach` (#613)
     pub treble_db: f32,
     /// The same for Treble
     pub treble_reach: f32,

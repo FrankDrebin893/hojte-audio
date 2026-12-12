@@ -12,6 +12,7 @@ const SHELF_Q: f32 = 0.6;
 pub const END_LIFT: f32 = 1.0;
 // The shelf never goes past this many times its range
 const SHELF_CEILING: f32 = 2.5;
+/// How much the rise of the last quarter eases off towards the end of the dial (0.0 is a straight rise)
 const END_EASE: f32 = 0.3;
 
 /// A dial position from -1.0 to 1.0 around the centre, with the lift of the last quarter

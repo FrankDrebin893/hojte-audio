@@ -5,12 +5,13 @@ use crate::dsp::{curve, db_to_gain, smoothing_coeff, Ramp};
 
 const RESONANCE_Q: f32 = 1.2;
 const PRESENCE_Q: f32 = 0.6;
-// The Presence dial reaches further than the model's `presence_db` alone says (#613): from the
-// centre the shelf's gain changes by `presence_db` plus this many dB over the whole dial, and the
-// shelf's corner comes down by this share of itself at either end, into where a guitar has its
-// top end. Both are zero at the centre, so Presence 5 is the shelf it always was
+/// Extra dB the Presence shelf's gain changes over the whole dial, on top of the model's `presence_db`
+/// (#613); zero at the centre, so Presence 5 is the shelf it always was
 const PRESENCE_EXTRA_DB: f32 = 6.0;
+/// The least dB the Presence shelf's gain changes over the whole dial (#613)
 const PRESENCE_MIN_SLOPE_DB: f32 = 24.0;
+/// The share of itself the Presence corner comes down by at either end of the dial, into where a
+/// guitar has its top end (#613); zero at the centre
 const PRESENCE_CORNER_DROP: f32 = 0.75;
 
 /// The corner in Hz and the gain in dB of the Presence shelf at a dial position (0.0 to 1.0).
