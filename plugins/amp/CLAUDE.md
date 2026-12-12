@@ -17,7 +17,7 @@ Wood (#400: an electric guitar made to sound acoustic, its "cabinet" the body of
 stage keeps two notes played together apart; `clean_report` holds it against the others), and, from #563, Flat
 (neutral: within 1.5 dB of flat from 80 Hz to 8 kHz with the dials at 5, no bright boost, no sag, nothing bent at the
 reference level up to Gain 7.5, bending above it) and Velvet (dark and warm: a bump near 200 Hz, a top rolled off from 4.5 kHz, a wide Bass
-range, a late soft breakup at Gain 10 only; `flat_and_velvet_report` and `chain/tests/flat_and_velvet.rs`), and, from #564, Pocket (a small amp turned up: breaks up from
+range, a soft breakup from Gain 8 (about -44 dB, from #613) and a harder one at 10; `flat_and_velvet_report` and `chain/tests/flat_and_velvet.rs`), and, from #564, Pocket (a small amp turned up: breaks up from
 about Gain 3, the strongest bias shift, a mid hump at 900 Hz, a top gone by 5 kHz, fuzzy at Gain 10) and Solid (transistor style:
 symmetric, no sag, bright, its stages only add gain and the power stage's knee, `clean_to` 0.8, is what clips;
 `pocket_and_solid_report` and `chain/tests/pocket_and_solid.rs`). They

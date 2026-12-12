@@ -15,7 +15,7 @@ GitHub release.
   the factory preset Kniv has its Master turned down a little to stay as loud as the rest
 - Gain changes the sound more on the amps that hardly changed it. Flat, Velvet and Wood, which stayed clean up the whole dial, now
   start to bend from about Gain 8 (a held note goes from no distortion to about -30 to -45 dB, a mild break-up) and are harder at 10
-  (about -10 to -15 dB), and Glow and Solid reach further at the top. Loudness is kept within about 3 dB across the dial. Gain 5 and
+  (about -10 to -15 dB), and Glow and Solid get a little more at the top (a held note at Gain 10 goes from about -22 to -17 dB on Glow and from -25 to -23 dB on Solid). Loudness is kept within about 3 dB across the dial. Gain 5 and
   everything under it sound exactly as before; Clear and Snap are clean up the whole dial on purpose and are not changed. Wood, Flat
   and Velvet stay clean up to Gain 7.5 as before
 - The Tremolo can follow the song's tempo. A Sync button, like the Delay's, sits on the lower right of the Tremolo pedal (and of a

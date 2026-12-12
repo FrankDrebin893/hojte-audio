@@ -266,7 +266,13 @@ fn test_a_sweep_of_gain_changes_the_clipping_on_every_amp_that_clips() {
             s.thd_db[1]
         );
     }
-    // The amps that did not bend at all before now do at 8, audibly, and not before 7.5
+    // The amps that did not bend at all before now do at 8, audibly, and not before 7.5 (Gain 7 is still clean)
+    let note = sine(220.0, HELD_NOTE, SAMPLE_RATE, 19_200);
+    for amp in [Amp::Flat, Amp::Velvet, Amp::Wood] {
+        let held = run(&with_dial(amp, Dial::Gain, 0.7), &note, SAMPLE_RATE);
+        let thd = thd_db(&held[9600..], SAMPLE_RATE, 220.0);
+        assert!(thd < -100.0, "{amp:?}: THD at Gain 7 is {thd:.1} dB");
+    }
     for amp in [Amp::Flat, Amp::Velvet, Amp::Wood, Amp::Glow, Amp::Solid] {
         let s = sweep(amp, Dial::Gain, &riff);
         assert!(s.thd_db[1] > -50.0, "{amp:?}: THD at Gain 8 is {:.1} dB", s.thd_db[1]);
