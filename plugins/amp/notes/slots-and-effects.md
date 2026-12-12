@@ -59,9 +59,21 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   0, 0.5 and 1.0 are the positions a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0, so `params_of` hands the
   pedal's and the slot's alike to `Memory`, `StoredChain`, presets and the dial memory, and a duplicate plays as
   the original. A stepped value is mapped from its 0..1 position by the kind in its `slot:` closure
-  (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. A new kind with a
-  list: `more:` in the table, `pedal_more` for its own parameters, the list in `editor/more.rs` (`SHIPPED`). The
+  (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. The
   view (face or More) is never a parameter
+
+  **A kind that gets a More side touches, in this order:**
+  1. `more:` in the table (`more_count`) and the kind's `slot:` closure, a field of the same table row in `effects.rs`
+  2. `pedal_more` in `slots.rs`: the pedal's own parameters, so both sides (its own and `slot<n>_m<k>`) read alike
+  3. `SHIPPED` in `editor/more.rs`
+  4. the parameters and their `#[id]`s in `lib.rs`, appended last and never renamed, and the ids test (`UPDATE_IDS`, `files.md`)
+  5. `presets.rs` and `user_presets.rs`: a preset line without the values plays the sound from before
+  6. the slot test to copy, in `slots.rs`: `test_a_slot_eq_reads_its_cuts_from_more_1_and_2_and_writes_them_like_the_pedal`,
+     or the Delay's `test_a_slot_delay_reads_its_three_dials_from_more_1_to_3_and_writes_them_like_the_pedal` beside it
+  7. "Off is as before": an empty `fingerprint_report` diff (`chain/tests.rs`)
+  8. the stale-list sweep: `grep -rn "More side\|have a More" plugins/amp/` and read each hit. Never write a list of the
+     kinds that have one: name `more_count`
+  9. each constant gets its own doc comment (the rule in `/next`, "The reviewer"), never one over several
 - **Drive, wah and pitch shifter behind the cabinet** (#268, the `back` instances
   inside `DriveEffect`, `WahEffect` and `PitchEffect`, played from `AmpChain::homes`): made for the host's rate next to the ones in front, so a pedal that
   changes sides allocates nothing (the pitch shifter's buffers, about 1 MB, once a channel).

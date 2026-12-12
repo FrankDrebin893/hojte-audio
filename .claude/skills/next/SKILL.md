@@ -248,6 +248,9 @@ What every sub-session is asked to do, for issue `<n>`:
   said so. Then `python3 -I scripts/snapshot-diff.py <plugin>` and paste its table: a changed render differs only where the
   change draws. A render that differs elsewhere is named in the pull request with the reason, and counts as not looked at
   until it has been opened
+- A caption on a plate (a knob's label, a More side's captions) is checked before the pull request says "no overlap" or
+  "clear": crop the captions row of the snapshot at 4x, open the crop, and look at the gap between neighbours (1 px apart
+  counts as touching). Shorten a caption or move it until there is a gap, and say in the pull request that the crop was looked at
 - Editor tests find a position with the layout's own functions (`board_offset`, `knob_places`, `plate_rect`), never a
   constant copied from a render. A test that needs the size of a drawn thing asks the code that draws it (the tape under a
   knob: `suite_common::ui::knob_caption_reach`)
