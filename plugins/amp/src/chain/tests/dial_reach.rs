@@ -167,7 +167,7 @@ fn test_a_sweep_of_bass_and_treble_reaches_five_db_on_every_amp() {
         for amp in Amp::ALL {
             let s = sweep(amp, dial, &riff);
             // Solid clips in its power stage and keeps less of it: it is named, and its
-            // reach is as far as the dial may go (`SHELF_CEILING`)
+            // floor is lower
             let floor = if amp == Amp::Solid { 3.0 } else { 4.5 };
             assert!(
                 s.own_db >= floor,

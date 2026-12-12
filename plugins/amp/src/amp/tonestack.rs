@@ -5,17 +5,20 @@ use crate::dsp::filters::{BiquadCoeffs, GlidingBiquad};
 // Gentle slopes, as from a network of a few resistors and capacitors
 const SHELF_Q: f32 = 0.6;
 
-// The last quarter of the Bass and Treble dials (from 7.5 up and from 2.5 down) reaches further than
-// the shelf's own range (#613): the shelf is turned up by up to this share of its range at
-// the end, rising from nothing at 7.5 (and 2.5), so the middle half of each dial and 5 are
-// as they were. The rise eases off towards the end, so full Bass and Treble are not wild
+/// How far the last quarter of the dial is turned up, as a multiple of the amp's reach (#613)
 pub const END_LIFT: f32 = 1.0;
-// The shelf never goes past this many times its range
+/// The shelf never goes past this many times its range; the ceiling is met only near the dial's ends
 const SHELF_CEILING: f32 = 2.5;
 /// How much the rise of the last quarter eases off towards the end of the dial (0.0 is a straight rise)
 const END_EASE: f32 = 0.3;
 
 /// A dial position from -1.0 to 1.0 around the centre, with the lift of the last quarter
+///
+/// The last quarter of the Bass and Treble dials (from 7.5 up and from 2.5 down) reaches further
+/// than the shelf's own range (#613): the shelf is turned up by `END_LIFT` times the amp's reach
+/// (a share of its range), rising from nothing at 7.5 (and 2.5), so the middle half of each dial
+/// and 5 are as they were. The rise eases off towards the end (`END_EASE`), so at the very end it
+/// is (1 - `END_EASE`) of that, and full Bass and Treble are not wild
 pub fn lifted(position: f32, reach: f32) -> f32 {
     let end = ((position.abs() - 0.5) * 2.0).max(0.0);
     let lifted = position + position.signum() * END_LIFT * reach * end * (1.0 - END_EASE * end);
