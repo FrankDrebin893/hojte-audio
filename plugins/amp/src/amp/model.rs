@@ -136,7 +136,8 @@ pub struct StageModel {
 #[derive(Clone, Copy)]
 pub struct ToneModel {
     pub bass_hz: f32,
-    /// Shelf gain in dB from dial centre to either end
+    /// Shelf gain in dB from dial centre to the start of the dial's last quarter (7.5 and 2.5);
+    /// past that the shelf goes on by `bass_reach` (#613)
     pub bass_db: f32,
     /// How far the last quarter of the Bass dial (above 7.5, below 2.5) reaches past the shelf's
     /// own range, as a multiple of `tonestack::END_LIFT`: 0.0 leaves the dial as it was (#613)
@@ -151,6 +152,7 @@ pub struct ToneModel {
     /// Octaves the mid frequency moves, up with Bass and down with Treble
     pub mid_shift_octaves: f32,
     pub treble_hz: f32,
+    /// The same for Treble as `bass_db` is for Bass: the gain to 7.5 and 2.5, then `treble_reach`
     pub treble_db: f32,
     /// The same for Treble
     pub treble_reach: f32,
@@ -183,8 +185,12 @@ pub struct PowerModel {
     /// Low peak from the speaker's resonance pushing back on the power stage
     pub resonance_hz: f32,
     pub resonance_db: f32,
+    /// Corner of the Presence shelf with the dial at 5; it comes down by up to 75 percent of
+    /// itself towards either end (`poweramp::presence_shelf`, #613)
     pub presence_hz: f32,
-    /// High shelf gain in dB with Presence at 10
+    /// Gain of the Presence shelf in dB with the dial at 5 is half of this; the dial then
+    /// changes it by this plus 6 dB (at least 24 dB) over its whole range, so at 10 it is half
+    /// of this plus half of the larger of this plus 6 and 24 (about 12.5 dB on Flat)
     pub presence_db: f32,
 }
 
