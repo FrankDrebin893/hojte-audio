@@ -56,6 +56,11 @@ jobs:
           echo "Changed files:"; printf '%s\n' "$files"
           echo "Heavy checks needed: $code"
 
+      # A scorecard change (tracks/<track>/score.sh) comes alone, never with code outside tracks/
+      - name: A scorecard change comes alone
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check-scorecard-alone.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+
   test:
     name: Test (${{ matrix.os }})
     needs: changes
@@ -185,6 +190,11 @@ jobs:
       - name: Test the edit hook
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-edit-hook.sh
+
+      # The improvement loop's harness: scripts/scorecard.sh, scorecard-compare.py and the rule that a scorecard change comes alone
+      - name: Test the scorecard harness
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-scorecard.sh
 
   lint:
     name: Format and clippy
