@@ -73,12 +73,13 @@ GitHub release.
 ### Guitar Amp
 
 - The Gate has a More side (the dots left of its footswitch) with three dials for single-coil hum. All three start Off, so no
-  saved sound changes. Hum puts narrow notches (4 Hz wide) on the mains and its next eleven multiples, up to about 600 Hz, in the signal: its dial reads in Hz and
-  snaps to 50 Hz and 60 Hz, so set it to the mains where you live. Listen takes the low end out of what the gate listens to
+  saved sound changes. Hum learns the hum itself, the mains and every harmonic of it however high they go, from what the amp hears when you are not playing, and takes
+  it out of both the sound and what the gate listens to, so the gate closes over it and the buzz is gone from the amp's output
+  (it needs about half a second of the hum to learn, and follows a mains that is a little off). Set it to the mains where you live: 50 Hz or 60 Hz. Listen takes the low end out of what the gate listens to
   (100 Hz to 1 kHz, 12 dB an octave), so hum no longer holds the gate open after a note while a pick attack still opens it.
   Floor stops the gate closing all the way: Full by default, then -60 dB up to -6 dB. They work on a second Gate block too, and
-  are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). The 100 Hz notch dips an
-  open G string (98 Hz) by about 3 dB; the other open strings are untouched.
+  are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). Hum learns only while
+  you are not playing over it, so a note is left as it was.
 - A new look for the amp's window: the amp, its pedals and the mixer sit on a slate-grey rack, the mixer is split into two pods
   and the strip along the top is trimmed to match. Every control is where it was
 - The glow inside each amp head is smooth and sits where it should: the pilot lamp's halo is on the lamp on the control panel

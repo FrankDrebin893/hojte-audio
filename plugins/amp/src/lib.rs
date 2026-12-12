@@ -575,7 +575,7 @@ pub struct GuitarAmpParams {
     #[id = "fuzz_voicing"]
     pub fuzz_voicing: EnumParam<FuzzVoicing>,
 
-    // The gate's More side: the hum notches, the detector's high-pass and how far down the gate
+    // The gate's More side: the hum canceller, the detector's high-pass and how far down the gate
     // closes. Off (Full) at 0.0. After every other parameter, so none moves. Part of a sound:
     // presets hold them
     #[id = "gate_hum"]
@@ -1187,8 +1187,8 @@ fn cut_param(name: &str, default: f32) -> FloatParam {
         }))
 }
 
-/// The gate's Hum: Off at 0.0, then the notch's fundamental in Hz, shown and typed as that
-/// (`gate::hum_hz`: it snaps to 50 and 60)
+/// The gate's Hum: Off at 0.0, then the mains in Hz, shown and typed as that
+/// (`gate::hum_hz`: 50 or 60)
 fn hum_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_value_to_string(Arc::new(|dial| match gate::hum_hz(dial) {
