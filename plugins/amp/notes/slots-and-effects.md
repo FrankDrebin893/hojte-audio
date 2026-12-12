@@ -61,9 +61,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the original. A stepped value is mapped from its 0..1 position by the kind in its `slot:` closure
   (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. The
   view (face or More) is never a parameter
-  
+
   **A kind that gets a More side touches, in this order:**
-  1. `more:` in the table (`more_count`) and the kind's `slot:` closure in `slots.rs`
+  1. `more:` in the table (`more_count`) and the kind's `slot:` closure, a field of the same table row in `effects.rs`
   2. `pedal_more` in `slots.rs`: the pedal's own parameters, so both sides (its own and `slot<n>_m<k>`) read alike
   3. `SHIPPED` in `editor/more.rs`
   4. the parameters and their `#[id]`s in `lib.rs`, appended last and never renamed, and the ids test (`UPDATE_IDS`, `files.md`)
