@@ -106,6 +106,12 @@ cargo test -p amp --release render_speakers -- --ignored
 # the change of the 1 to 4 kHz band (Mic) and of the 60 to 400 Hz band (Res), and the ends of each dial.
 cargo test -p amp --release cab_dial_report -- --ignored --nocapture
 
+# How far the Presence, Gain, Bass and Treble dials reach (#613): for every amp with its own cabinet, one riff at the reference
+# level, the other dials at 5, the dial at 2 against 8: the change of loudness, the largest change of any octave band with the
+# level taken out (and its centre), the same over the dial's own bands (Presence 2 to 8 kHz, Bass 62 to 500 Hz, Treble 1 to 8 kHz),
+# and the crest and the distortion of a held 220 Hz note at 2 and 8. `chain/tests/dial_reach.rs`
+cargo test -p amp --release dial_reach_report -- --ignored --nocapture
+
 # What makes a sound clear or blurred: octave bands of a guitar, and how much of two notes a
 # major third apart lies between their harmonics (what a clipper adds to a chord), for each amp
 # at Gain 3, 5 and 7 with and without its cabinet, and for Clear, Roar and Thunder through each

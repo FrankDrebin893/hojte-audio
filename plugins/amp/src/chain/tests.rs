@@ -31,6 +31,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 mod acoustic;
+mod dial_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
 
@@ -1637,6 +1638,10 @@ fn after_a_jump(amp: Amp) -> f32 {
         1.35
     } else if amp == Amp::Crack {
         1.6
+    } else if amp == Amp::Roar {
+        // Presence, Bass and Treble at 9 reach further than they did (#613): the new amp
+        // starts a little steeper with them up
+        1.3
     } else {
         1.2
     }
