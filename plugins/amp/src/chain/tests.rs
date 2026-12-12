@@ -7927,3 +7927,51 @@ fn test_the_voicings_differ_through_an_amp() {
         assert!(between >= -10.0, "{amp:?}: Hard against Asymmetric {between:.1} dB");
     }
 }
+
+/// The gate's Hum, through a high-gain amp: a whole buzz of the mains (40 harmonics) that is there all
+/// along, and a note on top of it at 3 s. Hum takes the buzz out of the amp's output, under the
+/// note too, leaves the note as it was, and lets the gate close over the buzz
+#[test]
+fn test_the_gate_hum_takes_a_buzz_out_through_a_high_gain_amp() {
+    let sr = SAMPLE_RATE;
+    let len = (sr * 6.0) as usize;
+    let mut hum = vec![0.0f32; len];
+    for n in 1..=40 {
+        let part = crate::test_util::sine(50.0 * n as f32, 0.003 / (n as f32).powf(1.2), sr, len);
+        for (h, s) in hum.iter_mut().zip(part) {
+            *h += s;
+        }
+    }
+    let note = decaying_note(sr, 3.0);
+    let start = (3.0 * sr) as usize;
+    let mut played = vec![0.0f32; len];
+    let room = note.len().min(len - start);
+    played[start..start + room].copy_from_slice(&note[..room]);
+    let both: Vec<f32> = played.iter().zip(&hum).map(|(a, b)| a + b).collect();
+    let window = start + 4800..start + 48_000;
+    for (amp, gain) in [(Amp::Thunder, 1.0), (Amp::Roar, 0.6)] {
+        let clean = run(&with_amp(amp, gain), &played, sr);
+        let under = |out: &[f32]| -> f32 {
+            let diff: Vec<f32> = out[window.clone()]
+                .iter()
+                .zip(&clean[window.clone()])
+                .map(|(a, b)| a - b)
+                .collect();
+            to_db(rms(&diff)) - to_db(rms(&clean[window.clone()]))
+        };
+        let off = under(&run(&with_amp(amp, gain), &both, sr));
+        let on = AmpSettings { gate_hum: crate::gate::hum_dial(50.0), ..with_amp(amp, gain) };
+        let cancelled = under(&run(&on, &both, sr));
+        assert!(off > -30.0, "{amp:?}: without Hum the buzz is {off:.1} dB under the note");
+        assert!(
+            cancelled < off - 11.0 && cancelled < -33.0,
+            "{amp:?}: Hum {cancelled:.1} dB against {off:.1} dB without"
+        );
+        // The note, with Hum on and no buzz, is the note
+        let note_only = under(&run(&on, &played, sr));
+        assert!(note_only < -40.0, "{amp:?}: Hum changed the note by {note_only:.1} dB");
+        // And the buzz alone is gone by the last second
+        let alone = run(&on, &hum, sr);
+        assert!(to_db(rms(&alone[len - 48_000..])) < -100.0, "{amp:?}: the gate did not close");
+    }
+}
