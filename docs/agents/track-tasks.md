@@ -26,7 +26,9 @@ Work in the repository FrankDrebin893/hojte-audio. If an open issue titled "Paus
 line saying so. Otherwise run the skill /track with the argument "coach". Follow it exactly: it reads the ledger on the issue
 "Improvement tracks", moves dropped hypotheses to each track's "Don't try again", spot-checks one kept change per track for
 gaming, refreshes the baselines, posts the "Plan" comment on the ledger issue, and runs /retrospective on a week that had a
-revise. It changes no DSP and no score.sh in a pull request that also changes anything else. Never set state:approved, never
+revise. It changes no DSP and no score.sh in a pull request that also changes anything else. A pull request that changes
+score.sh is never auto-merged and never goes through the evaluator's accept path: it gets needs:engineer and the exact question
+(what the scorecard change is and why); only README-only and baseline-only pull requests keep the light path. Never set state:approved, never
 comment /approve, never merge by hand, never name a person. End with the link to the plan comment and anything that needs the
 engineer, with the exact question.
 ```

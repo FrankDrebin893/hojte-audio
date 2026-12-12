@@ -92,7 +92,11 @@ branches merged or closed in the last seven days. It changes no DSP and no `scor
 3. Spot-check one kept change per track for gaming: render or read what the sound or the look did (not only the number)
    and compare it with what the scorecard said. A number that rose while the spot check says the sound did not is a finding:
    open a pull request that changes only the scorecard (`tracks/<track>/score.sh`, nothing else, and a new `baseline.json`
-   in it), and write the finding in the plan
+   in it), and write the finding in the plan. A pull request that changes `tracks/<track>/score.sh` is never auto-merged and never
+   goes through `/track evaluate` or its accept path: turn on no auto-merge, set `needs:engineer` on the track's issue, and
+   comment the exact question (what the gaming finding was, what the new scorecard changes and why); it merges only after a fresh
+   independent reviewer session has scored it and the engineer has commented. Only a `README.md`-only or `baseline.json`-only
+   coach pull request keeps the light path
 4. Refresh each track's `baseline.json` from `main`: `scripts/scorecard.sh <track> --set all --repeat 3`, in a pull request that
    touches only `baseline.json`
 5. Post the plan as a comment on the ledger issue that starts `## Plan <date>`: per track one to three ranked hypotheses, what to
