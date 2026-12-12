@@ -250,6 +250,31 @@ To add a track: make the folder with those three files, then run `scripts/scorec
   `tracks/<track>/score.sh` and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
 - `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
 
+### The private corpus
+
+`corpus.py` (stdlib Python, tested by `test-corpus.py` on made-up audio, a step of `check.sh` and CI) holds the repository's part of the
+improvement loop's private audio corpus. The audio is never in the repository: it lives in the project files, `listen/corpus/`
+(`guitar-di/`, `amp-ref/`, `split.json`; `tracks/README.md`). Four commands, run on the PC that has the REAPER folder:
+
+- `corpus.py select <takes dir> [--count 40] [--kinds kinds.json] [--out selection.json] [--copy-to <dir>]` measures every
+  `.wav` under the folder, skips the silent (peak under -60 dBFS) and the clipped (5 or more samples at 0.999 of full scale), sorts the rest
+  into kinds by the tokens of the file name (`palm`, `chord`, `note`, `acoustic`, `solo`, `rhythm`; `--kinds` replaces the table) and takes in turn
+  from each kind, so each is covered. A take of no kind only fills what is left. It prints how many fell in each kind and exits 1 when a kind has no take
+  (then add tokens with `--kinds`). The thresholds are chosen, not measured on the owner's takes: look at `skipped` in the output
+- `corpus.py split <corpus dir>` writes `split.json`: a file goes to `train` when a hash of its name, 0 to 99, is under 70, else to `heldout`.
+  A file already in `split.json` keeps its set, so a new file never moves an old one. A reference named `<take stem>__<tone>.wav` takes its take's set
+- `corpus.py list <corpus dir> [--train-cases bench/cases/x.json ...] [--jobs jobs.json] [--min-refs 30]` prints each file with its set, length,
+  RMS and peak, and exits 1 on a file without a set, a file in both, a name in `split.json` not on disk, a held-out file named in a given case file
+  (`di` or `ref`, compared by file name), fewer references than `--min-refs`, or a take with fewer renders than the job has tracks
+- `corpus.py reaper-job <selection.json> <template.rpp> <out dir> [--tones Clean,Crunch]` writes one `.rpp` per chosen take and a `jobs.json`. The template is
+  a copy of the practice project: its tracks that are named in `--tones` (all, by default) are kept with their FX chains and selected, their own items are
+  replaced by the take at position 0, everything else of the project (render settings included) is kept
+
+To render on the PC (not yet tried on it; the first run there confirms each step): copy the practice project, set Render once by hand to
+selected tracks as stems with the file name `$project__$track` into `amp-ref/`, and check the plugin on each tone has its time effects off.
+Then `python scripts/corpus.py reaper-job selection.json template.rpp jobs/`, and for each project `reaper.exe -nosplash -renderproject jobs\<take>.rpp`
+(REAPER may need to be closed first). Finish with `split` and `list --jobs jobs/jobs.json --min-refs 30`.
+
 The ledger is the standing issue "Improvement tracks". The coach writes one comment a week, and each attempt adds one line:
 `date | track | hypothesis | pull request or branch | before -> after | kept or dropped`.
 
