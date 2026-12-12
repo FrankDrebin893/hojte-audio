@@ -7,6 +7,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
   rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
   the oversampler's fraction of a millisecond while it is on
+- The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
+  host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
+  50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
+  `slots-and-effects.md`
 - The gate's More side (`gate.rs`: `GateSettings::hum`, `listen`, `floor`; the plate is drawn for the always-first gate under
   `more::GATE_SLOT`, the 17th place among the views, and `own_knob` gives its three knobs): all Off at 0.0 and then the
   gate is the gate it was, to the bit (`test_with_the_more_dials_at_zero_the_gate_is_as_it_was`). Hum is twelve f64 notches

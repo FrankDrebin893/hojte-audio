@@ -20,6 +20,14 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   them, and the amp plays them. Behind the cabinet nothing changed, to the bit
   (`fingerprint_report` before and after). No latency in either place. `zone_report` prints the
   level, latency and cost of each effect on each side, `render_zones` writes them for listening
+- **The Tremolo's Sync** (#604): the Tremolo has four knobs, on the pedal (`trem_rate`, `trem_depth`, `trem_sync`,
+  `trem_note`) and on a slot (`k1` Rate, `k2` Depth, `k3` Sync, `k4` Note, both at 0.5 on a slot never set: Off and 1/8).
+  Like `DelaySettings.time_ms`, `TremoloSettings.rate_hz` is what is played: `GuitarAmpParams::settings` and the table's
+  slot closure put `tremolo_rate_hz` (the knob's Hz, or one turn per note at the host's tempo through
+  `suite_common::dsp::note_rate_hz`) into it, and the tremolo keeps it to 0.25-24 Hz. `process` asks the host for the
+  tempo only when `wants_tempo` says a Delay or Tremolo that plays follows it: the pedal's own Sync (the Delay's whether
+  it is on or not, as its tail keeps its time; the Tremolo's with its switch on) or a block on a slot with its Sync knob
+  up (and, for the Tremolo, its switch on). Before #604 a duplicated Delay with Sync on a slot was told no tempo
 - **Slot parameters** (#268, `layout.rs`, `extras.rs`, `slots.rs`): a block on a slot that is
   not its pedal's own (`Chain::is_home`), a second Delay, a Gate block, plays from
   `slot<n>_on` and `slot<n>_k<m>`. `GuitarAmpParams::slot_settings` turns the slot's 0..1 values

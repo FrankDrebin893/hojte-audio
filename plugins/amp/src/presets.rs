@@ -1030,7 +1030,7 @@ impl Preset {
     }
 
     /// Every switch the preset holds, with the position it gets
-    fn switches<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a BoolParam, bool); 16] {
+    fn switches<'a>(&self, params: &'a GuitarAmpParams) -> [(&'a BoolParam, bool); 17] {
         [
             (&params.amp2_on, self.second.on),
             (&params.gate_on, self.gate.0),
@@ -1046,6 +1046,7 @@ impl Preset {
             // The factory presets keep the delay on its Time knob's ms. The note it would
             // pick is left as it is, like the microphone: it is not heard while Sync is off
             (&params.delay_sync, false),
+            (&params.trem_sync, false),
             (&params.reverb_on, self.reverb.0),
             (&params.pitch_on, false),
             (&params.eq_on, false),
@@ -1462,13 +1463,15 @@ mod tests {
     }
 
     #[test]
-    fn test_factory_presets_keep_the_delay_off_the_songs_tempo() {
+    fn test_factory_presets_keep_the_delay_and_the_tremolo_off_the_songs_tempo() {
         // Each sets Sync off, so it sounds as it did before there was Sync
         let params = GuitarAmpParams::default();
         for preset in &PRESETS {
             let switches = preset.switches(&params);
-            let sync = switches.iter().find(|(param, _)| std::ptr::eq(*param, &params.delay_sync));
-            assert_eq!(sync.map(|&(_, on)| on), Some(false), "{}", preset.name);
+            for sync in [&params.delay_sync, &params.trem_sync] {
+                let found = switches.iter().find(|(param, _)| std::ptr::eq(*param, sync));
+                assert_eq!(found.map(|&(_, on)| on), Some(false), "{}", preset.name);
+            }
         }
     }
 

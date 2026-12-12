@@ -181,6 +181,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   a `rig_led` above it and its `silk_label` above that, right of the Mix knob where the Gate
   has its lamp (#145). While it is lit the Time knob, in the same place, picks Delay Note and
   its tape shows the note
+- **The Tremolo's Sync (#604):** the same stack on the slim face, in the lower right at the x of
+  the first knob (`TREM_SYNC_CAPTION`, `_LED`, `_BUTTON` at the Delay's heights), drawn for the pedal
+  and for a duplicate, not in the line's miniature. Lit, the Rate knob picks Tremolo Note
 - **Signal lamps:** a light that follows the sound and not a switch (gate open, output clipping)
   is a `signal_lamp`, with a `silk_label` of size 13 centred 18 px under it, placed beside the
   control it belongs to. An LED above or beside a switch only ever says that the switch is on.

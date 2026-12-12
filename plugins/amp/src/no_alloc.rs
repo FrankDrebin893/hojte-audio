@@ -624,7 +624,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             BlockSettings::Phaser(PhaserSettings { on, rate_hz: 0.1 + 7.0 * dial, depth: dial })
         }
         EffectKind::Tremolo => {
-            BlockSettings::Tremolo(TremoloSettings { on, rate_hz: 0.5 + 11.0 * dial, depth: dial })
+            BlockSettings::Tremolo(TremoloSettings { on, rate_hz: 0.25 + 23.5 * dial, depth: dial })
         }
         EffectKind::Delay => BlockSettings::Delay(DelaySettings {
             on,
