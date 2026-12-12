@@ -137,6 +137,57 @@ fn dial_reach_report() {
     }
 }
 
+/// Distortion of a held 220 Hz note at the reference level along the Gain dial, every amp with its
+/// own cabinet, and the change of the riff's loudness against Gain 5 (`level`), to see where each amp
+/// starts to bend and that the loudness holds:
+///   cargo test -p amp --release gain_reach_report -- --ignored --nocapture
+#[test]
+#[ignore]
+fn gain_reach_report() {
+    const DIALS: [f32; 9] = [0.0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+    let recording = at_rms_db(&guitar_di(SAMPLE_RATE), REFERENCE_DI_DB);
+    let note = sine(220.0, HELD_NOTE, SAMPLE_RATE, 19_200);
+    print!("\nTHD of a held 220 Hz note (dB) at Gain");
+    for dial in DIALS {
+        print!("{:>7.0}", dial * 10.0);
+    }
+    print!("\n{:<8}", "");
+    for _ in DIALS {
+        print!("{:>7}", "");
+    }
+    println!();
+    let mut levels = Vec::new();
+    for amp in Amp::ALL {
+        print!("{:<8}", amp.model().name);
+        let mut row = Vec::new();
+        let mut centre = 0.0;
+        for dial in DIALS {
+            let settings = with_dial(amp, Dial::Gain, dial);
+            let held = run(&settings, &note, SAMPLE_RATE);
+            print!("{:>7.1}", thd_db(&held[9600..], SAMPLE_RATE, 220.0));
+            let loudness = loudness_lufs(&[&run(&settings, &recording, SAMPLE_RATE)], SAMPLE_RATE);
+            if dial == 0.5 {
+                centre = loudness;
+            }
+            row.push(loudness);
+        }
+        println!();
+        levels.push((amp, row.iter().map(|l| l - centre).collect::<Vec<f32>>()));
+    }
+    print!("\nLoudness of the riff (LU) against Gain 5, at Gain");
+    for dial in DIALS {
+        print!("{:>7.0}", dial * 10.0);
+    }
+    println!();
+    for (amp, row) in levels {
+        print!("{:<8}", amp.model().name);
+        for level in row {
+            print!("{:>7.1}", level);
+        }
+        println!();
+    }
+}
+
 /// A shorter riff than the report's, for the tests: the first six seconds of `guitar_di`
 fn short_riff() -> Vec<f32> {
     let recording = at_rms_db(&guitar_di(SAMPLE_RATE), REFERENCE_DI_DB);
@@ -199,5 +250,55 @@ fn test_the_middle_of_the_dials_sounds_as_it_did() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn test_a_sweep_of_gain_changes_the_clipping_on_every_amp_that_clips() {
+    let riff = short_riff();
+    // Clear and Snap are the amps that stay clean up the whole dial, by design: they are named
+    for amp in Amp::ALL.into_iter().filter(|amp| !matches!(amp, Amp::Clear | Amp::Snap)) {
+        let s = sweep(amp, Dial::Gain, &riff);
+        assert!(
+            s.thd_db[1] >= s.thd_db[0] + 4.0,
+            "{amp:?}: THD of a held note {:.1} dB at Gain 2, {:.1} dB at Gain 8",
+            s.thd_db[0],
+            s.thd_db[1]
+        );
+    }
+    // The amps that did not bend at all before now do at 8, audibly, and not before 7.5
+    for amp in [Amp::Flat, Amp::Velvet, Amp::Wood, Amp::Glow, Amp::Solid] {
+        let s = sweep(amp, Dial::Gain, &riff);
+        assert!(s.thd_db[1] > -50.0, "{amp:?}: THD at Gain 8 is {:.1} dB", s.thd_db[1]);
+        assert!(s.thd_db[1] - s.thd_db[0] >= 15.0, "{amp:?}: {:?}", s.thd_db);
+        // And what is heard stays as loud: the riff at 8 is within 3 LU of the riff at 2
+        assert!(
+            s.level_db.abs() <= 3.0,
+            "{amp:?}: Gain 2 to 8 moves the level {:.1} LU",
+            s.level_db
+        );
+    }
+}
+
+#[test]
+fn test_gain_at_5_and_under_is_the_dial_without_the_lift() {
+    // `gain_lift_db` brings in nothing up to 5, so the dial there is as the model's points
+    // say, to the bit (the sound of the whole amp is held by `fingerprint_report`, saved before and after)
+    for dial in [0.0f32, 0.1, 0.25, 0.4, 0.5] {
+        assert_eq!(crate::amp::preamp::gain_lift_share(dial), 0.0, "at {dial}");
+    }
+    assert_eq!(crate::amp::preamp::gain_lift_share(0.9), 1.0);
+    assert_eq!(crate::amp::preamp::gain_lift_share(1.0), 1.0);
+    let mut last = 0.0;
+    for step in 0..=100 {
+        let share = crate::amp::preamp::gain_lift_share(step as f32 / 100.0);
+        assert!(share >= last, "falls at {step}");
+        last = share;
+    }
+    // Only the amps with a lift have one, and the ones that were clean up the whole dial
+    // before are the ones that carry it
+    for amp in Amp::ALL {
+        let lifted = amp.model().gain_lift_db > 0.0;
+        assert_eq!(lifted, matches!(amp, Amp::Flat | Amp::Velvet | Amp::Wood), "{amp:?}");
     }
 }

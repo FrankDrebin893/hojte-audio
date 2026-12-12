@@ -12,11 +12,11 @@ lead), Rumble (a big, loose, dark amp with the low end let through), and, from #
 warm, slightly woolly mid-gain), Spark (its bright, chimey cousin), Sharp (crisp, tight modern high
 gain with a bite at 3.6 kHz and deep sag) and Edge (dense, hot-rodded high gain, looser low end),
 Wood (#400: an electric guitar made to sound acoustic, its "cabinet" the body of a guitar open to
-9 kHz, nothing clipping at the reference level up to Gain 7.5; `wood_report` and
+9 kHz, nothing clipping at the reference level up to Gain 7.5, bending above it (#613); `wood_report` and
 `chain/tests/acoustic.rs`) and Snap (#413: clean with a snap, bright, tight and quick, whose power
 stage keeps two notes played together apart; `clean_report` holds it against the others), and, from #563, Flat
 (neutral: within 1.5 dB of flat from 80 Hz to 8 kHz with the dials at 5, no bright boost, no sag, nothing bent at the
-reference level up to Gain 7.5) and Velvet (dark and warm: a bump near 200 Hz, a top rolled off from 4.5 kHz, a wide Bass
+reference level up to Gain 7.5, bending above it) and Velvet (dark and warm: a bump near 200 Hz, a top rolled off from 4.5 kHz, a wide Bass
 range, a late soft breakup at Gain 10 only; `flat_and_velvet_report` and `chain/tests/flat_and_velvet.rs`), and, from #564, Pocket (a small amp turned up: breaks up from
 about Gain 3, the strongest bias shift, a mid hump at 900 Hz, a top gone by 5 kHz, fuzzy at Gain 10) and Solid (transistor style:
 symmetric, no sag, bright, its stages only add gain and the power stage's knee, `clean_to` 0.8, is what clips;

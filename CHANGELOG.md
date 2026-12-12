@@ -12,7 +12,12 @@ GitHub release.
   its top end as the dial goes up. Bass and Treble reach further in the last quarter of each dial (from 7.5 up and from 2.5 down), so a
   2 to 8 sweep moves its band 5 to 6 dB on most amps (Velvet's Bass about 8.5 dB), and about 3.5 dB on Solid. The middle half of Bass and Treble and every dial at 5 sound exactly as before; a
   saved sound with Presence away from 5, or Bass or Treble toward an end, sounds different on purpose (Presence up is louder), and
-  the factory preset Kniv has its Master turned down a little to stay as loud as the rest. Gain is not changed yet
+  the factory preset Kniv has its Master turned down a little to stay as loud as the rest
+- Gain changes the sound more on the amps that hardly changed it. Flat, Velvet and Wood, which stayed clean up the whole dial, now
+  start to bend from about Gain 8 (a held note goes from no distortion to about -30 to -45 dB, a mild break-up) and are harder at 10
+  (about -10 to -15 dB), and Glow and Solid reach further at the top. Loudness is kept within about 3 dB across the dial. Gain 5 and
+  everything under it sound exactly as before; Clear and Snap are clean up the whole dial on purpose and are not changed. Wood, Flat
+  and Velvet stay clean up to Gain 7.5 as before
 - The Tremolo can follow the song's tempo. A Sync button, like the Delay's, sits on the lower right of the Tremolo pedal (and of a
   duplicated one): with it on, the Rate knob picks a note (1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16) and the wobble makes one dip and
   return per note at the host's tempo, so it stays in time as the tempo changes (a note may go faster than the knob's 12 Hz, up to
