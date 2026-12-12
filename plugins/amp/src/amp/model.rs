@@ -138,6 +138,9 @@ pub struct ToneModel {
     pub bass_hz: f32,
     /// Shelf gain in dB from dial centre to either end
     pub bass_db: f32,
+    /// How far the last quarter of the Bass dial (above 7.5, below 2.5) reaches past the shelf's
+    /// own range, as a multiple of `tonestack::END_LIFT`: 0.0 leaves the dial as it was (#613)
+    pub bass_reach: f32,
     pub mid_hz: f32,
     pub mid_q: f32,
     pub mid_db: f32,
@@ -149,6 +152,8 @@ pub struct ToneModel {
     pub mid_shift_octaves: f32,
     pub treble_hz: f32,
     pub treble_db: f32,
+    /// The same for Treble
+    pub treble_reach: f32,
     /// Overall level change in dB that comes with the Mid dial, centre to end
     pub mid_level_db: f32,
 }
@@ -958,6 +963,7 @@ static CLEAR: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 86.3,
         bass_db: 10.0,
+        bass_reach: 3.4,
         mid_hz: 420.6,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -966,6 +972,7 @@ static CLEAR: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 4026.0,
         treble_db: 10.0,
+        treble_reach: 4.5,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1042,6 +1049,7 @@ static ROAR: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 95.0,
         bass_db: 10.0,
+        bass_reach: 1.6,
         mid_hz: 656.6,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1050,6 +1058,7 @@ static ROAR: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 4992.0,
         treble_db: 10.0,
+        treble_reach: 2.6,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1116,6 +1125,7 @@ static GLOW: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 125.7,
         bass_db: 10.0,
+        bass_reach: 0.15,
         mid_hz: 630.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1124,6 +1134,7 @@ static GLOW: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 3060.0,
         treble_db: 10.0,
+        treble_reach: 1.6,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1209,6 +1220,7 @@ static THUNDER: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 117.0,
         bass_db: 10.0,
+        bass_reach: 0.0,
         mid_hz: 384.0,
         mid_q: 0.6,
         mid_db: 12.0,
@@ -1217,6 +1229,7 @@ static THUNDER: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3199.0,
         treble_db: 10.0,
+        treble_reach: 0.55,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1291,6 +1304,7 @@ static SONG: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 126.5,
         bass_db: 10.0,
+        bass_reach: 0.3,
         mid_hz: 1046.0,
         mid_q: 0.8,
         mid_db: 9.0,
@@ -1299,6 +1313,7 @@ static SONG: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3175.0,
         treble_db: 10.0,
+        treble_reach: 1.1,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1373,6 +1388,7 @@ static RUMBLE: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 88.6,
         bass_db: 10.0,
+        bass_reach: 1.4,
         mid_hz: 458.4,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1381,6 +1397,7 @@ static RUMBLE: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 2562.0,
         treble_db: 10.0,
+        treble_reach: 0.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1456,6 +1473,7 @@ static CRACK: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 103.5,
         bass_db: 10.0,
+        bass_reach: 1.0,
         mid_hz: 624.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1464,6 +1482,7 @@ static CRACK: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 2765.0,
         treble_db: 10.0,
+        treble_reach: 0.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1538,6 +1557,7 @@ static SPARK: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 124.7,
         bass_db: 10.0,
+        bass_reach: 0.5,
         mid_hz: 1169.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1546,6 +1566,7 @@ static SPARK: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3549.0,
         treble_db: 10.0,
+        treble_reach: 3.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1631,6 +1652,7 @@ static SHARP: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 110.3,
         bass_db: 10.0,
+        bass_reach: 0.9,
         mid_hz: 1116.0,
         mid_q: 0.6,
         mid_db: 12.0,
@@ -1639,6 +1661,7 @@ static SHARP: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3690.0,
         treble_db: 10.0,
+        treble_reach: 2.3,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1722,6 +1745,7 @@ static EDGE: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 121.2,
         bass_db: 10.0,
+        bass_reach: 0.35,
         mid_hz: 1007.0,
         mid_q: 0.7,
         mid_db: 10.0,
@@ -1730,6 +1754,7 @@ static EDGE: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3485.0,
         treble_db: 10.0,
+        treble_reach: 0.35,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1797,6 +1822,7 @@ static WOOD: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 110.8,
         bass_db: 10.0,
+        bass_reach: 1.0,
         mid_hz: 690.8,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -1805,6 +1831,7 @@ static WOOD: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 4412.0,
         treble_db: 10.0,
+        treble_reach: 2.5,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1874,6 +1901,7 @@ static SNAP: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 111.0,
         bass_db: 10.0,
+        bass_reach: 0.7,
         mid_hz: 444.1,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1882,6 +1910,7 @@ static SNAP: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 3529.0,
         treble_db: 10.0,
+        treble_reach: 3.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1949,6 +1978,7 @@ static FLAT: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 100.0,
         bass_db: 10.0,
+        bass_reach: 1.9,
         mid_hz: 700.0,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -1957,6 +1987,7 @@ static FLAT: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 4000.0,
         treble_db: 10.0,
+        treble_reach: 1.7,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2024,6 +2055,7 @@ static VELVET: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 140.0,
         bass_db: 14.0,
+        bass_reach: 1.0,
         mid_hz: 500.0,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -2032,6 +2064,7 @@ static VELVET: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3500.0,
         treble_db: 10.0,
+        treble_reach: 0.2,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2097,6 +2130,7 @@ static POCKET: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 120.0,
         bass_db: 10.0,
+        bass_reach: 1.6,
         mid_hz: 900.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -2105,6 +2139,7 @@ static POCKET: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 2400.0,
         treble_db: 10.0,
+        treble_reach: 1.1,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2172,6 +2207,7 @@ static SOLID: AmpModel = AmpModel {
     tone: ToneModel {
         bass_hz: 110.0,
         bass_db: 10.0,
+        bass_reach: 4.0,
         mid_hz: 1000.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -2180,6 +2216,7 @@ static SOLID: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3500.0,
         treble_db: 10.0,
+        treble_reach: 6.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {

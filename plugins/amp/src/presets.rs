@@ -629,7 +629,7 @@ pub static PRESETS: [Preset; 49] = [
         name: "Kniv",
         amp: Amp::Sharp,
         second: NO_SECOND,
-        dials: [6.5, 5.5, 5.0, 5.5, 5.5, 4.7],
+        dials: [6.5, 5.5, 5.0, 5.5, 5.5, 4.4],
         gate: (ON, -56.0, 60.0),
         drive: (OFF, [3.0, 5.0, 5.0]),
         cab: (ON, [5.5, 5.0]),

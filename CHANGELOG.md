@@ -7,6 +7,12 @@ GitHub release.
 
 ### Guitar Amp
 
+- Presence, Bass and Treble change the sound more. Presence 2 to 8 now moves the top end by 3 to 8 dB on every amp (it was 0.1 to
+  2 dB): the dial's range is wider and its shelf comes down into where a guitar has its top end as the dial goes up. Bass and Treble
+  reach further in the last quarter of each dial (from 7.5 up and from 2.5 down), so a 2 to 8 sweep moves the strongest band 5 to 7 dB
+  (3 to 5 dB before), a little less on Solid. The middle half of Bass and Treble and every dial at 5 sound exactly as before; a
+  saved sound with Presence away from 5, or Bass or Treble toward an end, sounds different on purpose (Presence up is louder), and
+  the factory preset Kniv has its Master turned down a little to stay as loud as the rest. Gain is not changed yet
 - The Tremolo can follow the song's tempo. A Sync button, like the Delay's, sits on the lower right of the Tremolo pedal (and of a
   duplicated one): with it on, the Rate knob picks a note (1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16) and the wobble makes one dip and
   return per note at the host's tempo, so it stays in time as the tempo changes (a note may go faster than the knob's 12 Hz, up to

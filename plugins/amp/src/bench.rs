@@ -100,6 +100,7 @@ pub fn dump_model(model: &AmpModel) -> String {
     let t = &model.tone;
     let _ = writeln!(out, "tone.bass_hz = {}", t.bass_hz);
     let _ = writeln!(out, "tone.bass_db = {}", t.bass_db);
+    let _ = writeln!(out, "tone.bass_reach = {}", t.bass_reach);
     let _ = writeln!(out, "tone.mid_hz = {}", t.mid_hz);
     let _ = writeln!(out, "tone.mid_q = {}", t.mid_q);
     let _ = writeln!(out, "tone.mid_db = {}", t.mid_db);
@@ -108,6 +109,7 @@ pub fn dump_model(model: &AmpModel) -> String {
     let _ = writeln!(out, "tone.mid_shift_octaves = {}", t.mid_shift_octaves);
     let _ = writeln!(out, "tone.treble_hz = {}", t.treble_hz);
     let _ = writeln!(out, "tone.treble_db = {}", t.treble_db);
+    let _ = writeln!(out, "tone.treble_reach = {}", t.treble_reach);
     let _ = writeln!(out, "tone.mid_level_db = {}", t.mid_level_db);
 
     let p = &model.power;
@@ -194,6 +196,7 @@ pub fn apply_overrides(model: &mut AmpModel, text: &str) -> Result<(), String> {
 
             "tone.bass_hz" => model.tone.bass_hz = parse_f32(val, key)?,
             "tone.bass_db" => model.tone.bass_db = parse_f32(val, key)?,
+            "tone.bass_reach" => model.tone.bass_reach = parse_f32(val, key)?,
             "tone.mid_hz" => model.tone.mid_hz = parse_f32(val, key)?,
             "tone.mid_q" => model.tone.mid_q = parse_f32(val, key)?,
             "tone.mid_db" => model.tone.mid_db = parse_f32(val, key)?,
@@ -202,6 +205,7 @@ pub fn apply_overrides(model: &mut AmpModel, text: &str) -> Result<(), String> {
             "tone.mid_shift_octaves" => model.tone.mid_shift_octaves = parse_f32(val, key)?,
             "tone.treble_hz" => model.tone.treble_hz = parse_f32(val, key)?,
             "tone.treble_db" => model.tone.treble_db = parse_f32(val, key)?,
+            "tone.treble_reach" => model.tone.treble_reach = parse_f32(val, key)?,
             "tone.mid_level_db" => model.tone.mid_level_db = parse_f32(val, key)?,
 
             "power.drive_db" => model.power.drive_db = parse_array(val, key)?,

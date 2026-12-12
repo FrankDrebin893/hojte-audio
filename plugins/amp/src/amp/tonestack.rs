@@ -5,6 +5,22 @@ use crate::dsp::filters::{BiquadCoeffs, GlidingBiquad};
 // Gentle slopes, as from a network of a few resistors and capacitors
 const SHELF_Q: f32 = 0.6;
 
+// The last quarter of the Bass and Treble dials (from 7.5 up and from 2.5 down) reaches further than
+// the shelf's own range (#613): the shelf is turned up by up to this share of its range at
+// the end, rising from nothing at 7.5 (and 2.5), so the middle half of each dial and 5 are
+// as they were. The rise eases off towards the end, so full Bass and Treble are not wild
+pub const END_LIFT: f32 = 1.0;
+// The shelf never goes past this many times its range
+const SHELF_CEILING: f32 = 2.5;
+const END_EASE: f32 = 0.3;
+
+/// A dial position from -1.0 to 1.0 around the centre, with the lift of the last quarter
+pub fn lifted(position: f32, reach: f32) -> f32 {
+    let end = ((position.abs() - 0.5) * 2.0).max(0.0);
+    let lifted = position + position.signum() * END_LIFT * reach * end * (1.0 - END_EASE * end);
+    lifted.clamp(-SHELF_CEILING, SHELF_CEILING)
+}
+
 /// The three filters the dials come to, as a passive tone network behaves: the mids sink
 /// when Bass and Treble are both up, and the mid frequency follows the other two dials
 pub struct ToneCurve {
@@ -18,6 +34,9 @@ impl ToneCurve {
     pub fn new(model: &ToneModel, bass: f32, mid: f32, treble: f32, sample_rate: f32) -> Self {
         // -1.0 to 1.0 around the dial centre
         let (bass, mid, treble) = (bass * 2.0 - 1.0, mid * 2.0 - 1.0, treble * 2.0 - 1.0);
+        // How far the shelves go; the mid and the scoop follow the plain dials
+        let (bass_shelf, treble_shelf) =
+            (lifted(bass, model.bass_reach), lifted(treble, model.treble_reach));
 
         let mid_db =
             model.mid_centre_db + model.mid_db * mid - model.scoop_db * 0.5 * (bass + treble);
@@ -28,7 +47,7 @@ impl ToneCurve {
             bass: BiquadCoeffs::low_shelf(
                 model.bass_hz,
                 SHELF_Q,
-                model.bass_db * bass,
+                model.bass_db * bass_shelf,
                 sample_rate,
             )
             .scaled(level),
@@ -36,7 +55,7 @@ impl ToneCurve {
             treble: BiquadCoeffs::high_shelf(
                 model.treble_hz,
                 SHELF_Q,
-                model.treble_db * treble,
+                model.treble_db * treble_shelf,
                 sample_rate,
             ),
         }

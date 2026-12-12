@@ -5,6 +5,23 @@ use crate::dsp::{curve, db_to_gain, smoothing_coeff, Ramp};
 
 const RESONANCE_Q: f32 = 1.2;
 const PRESENCE_Q: f32 = 0.6;
+// The Presence dial reaches further than the model's `presence_db` alone says (#613): from the
+// centre the shelf's gain changes by `presence_db` plus this many dB over the whole dial, and the
+// shelf's corner comes down by this share of itself at either end, into where a guitar has its
+// top end. Both are zero at the centre, so Presence 5 is the shelf it always was
+const PRESENCE_EXTRA_DB: f32 = 6.0;
+const PRESENCE_MIN_SLOPE_DB: f32 = 24.0;
+const PRESENCE_CORNER_DROP: f32 = 0.75;
+
+/// The corner in Hz and the gain in dB of the Presence shelf at a dial position (0.0 to 1.0).
+/// Presence 5 (0.5) is `presence_hz` and half of `presence_db`, to the bit
+pub fn presence_shelf(model: &PowerModel, presence: f32) -> (f32, f32) {
+    let from_centre = presence - 0.5;
+    let gain_db = model.presence_db * 0.5
+        + from_centre * (model.presence_db + PRESENCE_EXTRA_DB).max(PRESENCE_MIN_SLOPE_DB);
+    let corner_hz = model.presence_hz * (1.0 - PRESENCE_CORNER_DROP * (from_centre * 2.0).abs());
+    (corner_hz, gain_db)
+}
 
 /// The power stage: Master drives a symmetric clipper whose headroom sags under sustained
 /// load. Presence and the low resonance sit in front of the clipper, as they do in a stage
@@ -89,12 +106,8 @@ impl PowerAmp {
         sample_rate: f32,
         steps: u32,
     ) {
-        let coeffs = BiquadCoeffs::high_shelf(
-            model.presence_hz,
-            PRESENCE_Q,
-            model.presence_db * presence,
-            sample_rate,
-        );
+        let (corner_hz, gain_db) = presence_shelf(model, presence);
+        let coeffs = BiquadCoeffs::high_shelf(corner_hz, PRESENCE_Q, gain_db, sample_rate);
         self.presence.set(coeffs, steps);
     }
 
@@ -217,7 +230,8 @@ mod tests {
                 to_db(rms(&run(amp, 0.5, presence, &input)[LEN / 2..]))
             };
             assert!(level(1.0, 8000.0) > level(0.0, 8000.0) + 0.6 * model.presence_db);
-            assert!((level(1.0, 300.0) - level(0.0, 300.0)).abs() < 1.0);
+            // (the corner comes down at the ends of the dial, so a little of 300 Hz is in reach of it)
+            assert!((level(1.0, 300.0) - level(0.0, 300.0)).abs() < 2.5);
             assert!(level(0.5, model.resonance_hz) > level(0.5, 500.0) + 0.6 * model.resonance_db);
         }
     }
