@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chord Progressions: build a row of chords with the guitar shapes</title>
-<meta name="description" content="Pick a key and a mode, tap chords into a row of up to 16 bars, see what usually comes next and the guitar shape of every chord, hear it as a loop, download it as WAV or MIDI and share the row as a link. Free, from Højte.">
+<title>Chord Progressions: build guitar chord progressions in any key</title>
+<meta name="description" content="Pick a key and mode, build a progression up to 16 bars, see common next chords and guitar voicings, play it as a loop, export WAV or MIDI, and share via URL. Free from Højte.">
 <meta property="og:title" content="Chord Progressions">
-<meta property="og:description" content="Build a row of chords in any key, see what usually comes next, read the guitar shapes, play it as a loop and save it as WAV or MIDI.">
+<meta property="og:description" content="Build chord progressions in any key, see guitar voicings and common next chords, loop playback, and export WAV or MIDI.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
 <meta name="theme-color" content="#0c0b0a">
@@ -60,8 +60,8 @@
   </section>
 
   <section aria-labelledby="row-h">
-    <h2 class="hl" id="row-h">Your row in <span id="keyname"></span> <span class="label" id="count"></span></h2>
-    <ol class="seq" id="row" aria-label="The row of bars"></ol>
+    <h2 class="hl" id="row-h">Your progression in <span id="keyname"></span> <span class="label" id="count"></span></h2>
+    <ol class="seq" id="row" aria-label="The chord progression"></ol>
   </section>
 
   <section aria-labelledby="add-h">
@@ -69,12 +69,11 @@
     <div class="addgrid">
       <div>
         <div class="palette" id="palette" role="group" aria-label="Chords of the key"></div>
-        <p class="hint" id="full" hidden>The row is full at 16 bars. Remove a chord or use fewer bars per chord to add more.</p>
+        <p class="hint" id="full" hidden>The progression is full at 16 bars. Remove a chord or use fewer bars per chord to add more.</p>
         <p class="lead" id="nextLead"></p>
         <ul class="next" id="next" aria-label="Chords that usually follow"></ul>
-        <p class="hint tonic-note">Tonic means a chord that feels like home. The table counts the first chord of the key and also the third and sixth, which share two notes with it.</p>
-        <p class="hint">The list is a hand-written table of what often follows what, not a rule. The moods are fixed
-          presets: one puts its own four chords on the row and moves the chords it uses to the front of the list.</p>
+        <p class="hint tonic-note">Tonic chords feel like home: the I chord, plus the iii and vi chords which share two notes with it.</p>
+        <p class="hint">Suggestions come from a curated table of common progressions rather than harmonic analysis. Mood presets load four-chord progressions and prioritize those chords in the suggestions.</p>
       </div>
       <div class="preview" id="preview" aria-live="off"></div>
     </div>
@@ -114,23 +113,16 @@
   </section>
 
   <section class="amp" aria-labelledby="amp-h">
-    <h2 class="hl" id="amp-h">Take it to the amp</h2>
+    <h2 class="hl" id="amp-h">Practice with the Guitar Amp</h2>
     <ol class="steps">
-      <li>Put on headphones, so only your guitar reaches the amp's input, and press Play here.</li>
-      <li>In the Guitar Amp, open the looper and set its Tempo to the tempo above. Pick the Bars that match your row (1, 2, 4 or 8, or Free for other lengths), and a Count-in if you want one.</li>
-      <li>Play along through the amp and press Record on the looper. Without a Count-in, press it on the first bar of the row; with one, press it a moment early: the looper counts you in and records from the downbeat that follows.</li>
+      <li>Wear headphones so only your guitar goes into the amp input, then press Play above.</li>
+      <li>In Guitar Amp, open the looper and match its Tempo to the BPM above. Set Bars to match your progression (1, 2, 4, 8, or Free), and enable Count-in if needed.</li>
+      <li>Play along and press Record on the looper. Without a count-in, press it on bar 1; with a count-in, press it slightly early so the looper counts you in before recording on the downbeat.</li>
     </ol>
-    <p class="hint">The amp has no audio import, so the loop here is a guide to play over, not something the looper plays back.
-      The WAV is the loop played once with a short tail, the MIDI file the same notes with the tempo and the length of the row,
-      both without the click, for a DAW.</p>
+    <p class="hint">Guitar Amp doesn't import audio files, so use the browser loop as a backing guide. Exported WAV files render one pass of the loop with a short tail, and MIDI files export the notes, tempo, and bar length without the click for your DAW.</p>
   </section>
 
-  <p class="about">Pick a key and a mode, then tap chords to build a row of up to 16 bars: each chord can be moved,
-    repeated or removed, and held for one to four bars. The seven chords of the key are the keys under the row,
-    named by numeral and by letter. The lit ones are those that usually follow the last chord, and the list says
-    which part of the key each belongs to: tonic, subdominant or dominant. Every chord shows the shape the Guitar
-    Chord Atlas gives it, with a link to its card there. The row, key, mode, tempo and bars per chord are in the
-    address of the page, so a copied link opens the same row; nothing is sent anywhere. Play sounds each chord as a strum of its shape, made in your browser the moment you press it; the WAV and MIDI files are made there too. Your last key, mode and tempo, and whether the click and the loop are on, are remembered in this browser only.</p>
+  <p class="about">Choose a key and mode, then click chords to build a progression up to 16 bars. Chords can be reordered, duplicated, removed, or held for 1 to 4 bars. The seven diatonic chords are labeled by Roman numeral and name, with common next choices highlighted and grouped by function (tonic, subdominant, dominant). Each chord shows its voicing from the Guitar Chord Atlas with a direct link. Your progression, key, mode, tempo, and bar length live in the URL hash for easy sharing, while playback and WAV/MIDI rendering happen locally in your browser. Preferences for key, mode, tempo, click, and loop are saved in local browser storage.</p>
 </main>
 
 <footer class="bottom">
@@ -142,7 +134,7 @@
       <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
     </nav>
     <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte</a>;
-      the name Højte and its logo are not part of any licence:
+      the Højte name and logo are not covered by any licence:
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
   </div>
 </footer>

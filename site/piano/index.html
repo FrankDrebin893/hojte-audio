@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Højte Piano: a chord readout for your MIDI keyboard</title>
-  <meta name="description" content="A free Windows app for practising piano with a MIDI keyboard: play through any SoundFont or SFZ piano and read the chord, its Roman numeral, the staff and the circle of fifths while you play.">
-  <meta property="og:title" content="Højte Piano: a chord readout for your MIDI keyboard">
+  <title>Højte Piano: real-time chord readout for your MIDI keyboard</title>
+  <meta name="description" content="A free Windows app for practicing piano with a MIDI keyboard. Play through any SoundFont or SFZ piano and see the chord name, Roman numeral, grand staff, and circle of fifths in real time.">
+  <meta property="og:title" content="Højte Piano: real-time chord readout for your MIDI keyboard">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://hojte.net/hojte-audio/piano/screenshots/main-window.png">
   <meta name="theme-color" content="#0c0b0a">
@@ -33,10 +33,8 @@
   <div class="top">
     <div class="wrap">
       <h1 class="band" id="top">Højte Piano</h1>
-      <p class="say">A chord readout for your MIDI keyboard</p>
-      <p>Højte Piano plays your MIDI keyboard through any SoundFont or SFZ piano and names the
-        chord you hold: its Roman numeral, inversion and voicing, the notes on a grand staff
-        and its place on the circle of fifths.</p>
+      <p class="say">Real-time chord readout for your MIDI keyboard</p>
+      <p>Play your MIDI keyboard through any SoundFont or SFZ piano while Højte Piano displays the chord name, Roman numeral, inversion, voicing, grand staff notation, and position on the circle of fifths.</p>
       <div class="downloads">
         <a id="hero-download-btn" class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true"><span id="hero-download-label">Download for Windows</span><small>latest release</small></a>
         <a class="button plain" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">All releases</a>
@@ -49,7 +47,7 @@
     <div class="paint">
       <div class="wrap">
         <figure class="shot">
-          <img src="screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano in C major holding G7/B: the chord name, V65, the grand staff and the circle of fifths on a dark display above a 61-key keyboard, with two knobs and twelve keys on a scarlet panel to the right">
+          <img src="screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano in C major holding G7/B, showing the chord name, V65, grand staff, circle of fifths, 61-key keyboard, and control panel">
         </figure>
       </div>
     </div>
@@ -71,39 +69,39 @@
     <section id="tour" class="part">
       <div class="wrap">
         <h2>Tour</h2>
-        <p class="lead">Five more screens of the app, each a screenshot of its own window.</p>
+        <p class="lead">Five additional views from the app.</p>
         <div class="tabs" role="tablist" aria-label="Screens of the app">
           <button type="button" class="tape tour-btn active" role="tab" aria-selected="true"
                   data-src="screenshots/zen-mode.png" data-w="1920" data-h="780"
                   data-title="Zen mode (F11)"
                   data-dim="F major, Bbmaj7, IVmaj7"
-                  data-desc="F11 leaves only the chord readout and the keyboard. In F major, holding Bbmaj7: B natural and the black keys out of the key are dimmed, and the keys in it stay bright.">Zen mode</button>
+                  data-desc="Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.">Zen mode</button>
           <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
                   data-src="screenshots/song-practice.png" data-w="1920" data-h="1080"
                   data-title="Song practice"
                   data-dim="Ode to Joy"
-                  data-desc="Six pieces come with it (Ode to Joy, Bach's Prelude in C and Minuet in G, Satie's first Gymnopédie, Für Elise and Pachelbel's Canon), and any .mid file can be dropped in. The right hand falls in teal, the left in violet; Wait for Me holds each chord until you play it.">Song practice</button>
+                  data-desc="Includes six built-in pieces (Ode to Joy, Bach's Prelude in C and Minuet in G, Satie's Gymnopédie No. 1, Für Elise, and Pachelbel's Canon), or load any .mid file. Right hand falls in teal, left hand in violet; Wait for Me pauses each chord until you play it.">Song practice</button>
           <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
                   data-src="screenshots/recorder.png" data-w="1920" data-h="1260"
                   data-title="Recorder and MIDI log"
                   data-dim="Take 2, A–B loop"
-                  data-desc="Your last ten takes stay in memory, sustain pedal and all, on a piano roll. Loop a part between A and B, slow it to half speed, save a take as a .mid file, and watch the raw MIDI below.">Recorder</button>
+                  data-desc="Keeps your last ten takes in memory, including sustain pedal data, on a piano roll. Set an A–B loop, slow playback to half speed, export any take as a .mid file, and inspect raw MIDI events below.">Recorder</button>
           <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
                   data-src="screenshots/settings.png" data-w="1920" data-h="840"
                   data-title="Settings (Ctrl+,)"
                   data-dim=".sf2 and .sfz, MIDI learn"
-                  data-desc="Keep several SoundFonts and SFZ pianos and switch between them with one click. Voice the piano Natural or Stage grand, choose ASIO or WASAPI, and teach a key, pad or pedal on your keyboard to record, play a take, start the metronome, tap the tempo, or play and restart a song.">Settings</button>
+                  data-desc="Store multiple SoundFont and SFZ pianos and switch between them in one click. Toggle between Natural and Stage grand voicing, choose ASIO or WASAPI, and map keys, pads, or pedals on your keyboard to record, play takes, toggle the metronome, tap tempo, or control song playback.">Settings</button>
           <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
                   data-src="screenshots/first-run.png" data-w="1920" data-h="900"
                   data-title="First run"
                   data-dim="Three steps"
-                  data-desc="Before a piano sound is chosen, the display shows three steps: connect your keyboard, choose a piano sound, start the audio. Play a chord and the readout takes over.">First run</button>
+                  data-desc="Before you pick a piano sound, the display walks through three setup steps: connect your MIDI keyboard, pick a SoundFont or SFZ file, and start audio. Play any chord to switch to the live readout.">First run</button>
         </div>
         <figure class="screen">
           <img id="tour-active-img" src="screenshots/zen-mode.png" width="1920" height="780" loading="lazy" alt="Zen mode (F11)">
           <figcaption class="caption"><b id="tour-active-title">Zen mode (F11)</b> / <span id="tour-active-dim">F major, Bbmaj7, IVmaj7</span></figcaption>
         </figure>
-        <p id="tour-active-desc" class="screen-text">F11 leaves only the chord readout and the keyboard. In F major, holding Bbmaj7: B natural and the black keys out of the key are dimmed, and the keys in it stay bright.</p>
+        <p id="tour-active-desc" class="screen-text">Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.</p>
       </div>
     </section>
 
@@ -190,16 +188,12 @@
           <div>
             <h3>What it shows</h3>
             <ul class="points">
-              <li>The chord's name, its Roman numeral with figured bass, the inversion and the
-                voicing, with every note spelled for the key and its interval</li>
-              <li>A grand staff in the key signature, a circle of fifths to pick the key, and a
-                strip of the key's seven chords that lights the one you play and plays any you click</li>
-              <li>Twelve scales: major, three minors, five modes, both pentatonics and the blues.
-                The keys out of the scale are dimmed, and the tonic is marked</li>
-              <li>Knobs for Volume and the metronome's Click, and twelve keys for the key, scale,
-                tempo, recording and songs</li>
-              <li>Six pieces to practise with falling notes, and any .mid file of your own</li>
-              <li>An optional AI assistant to ask about theory (Shift+F2). It needs your own API key for the AI service behind it</li>
+              <li>Chord symbol, Roman numeral with figured bass, inversion, and voicing, with notes spelled for the selected key and labeled by interval</li>
+              <li>Grand staff in the current key signature, an interactive circle of fifths to change keys, and a diatonic chord strip that highlights what you play and lets you audition chords by clicking</li>
+              <li>Twelve scales (major, three minors, five modes, major/minor pentatonic, and blues), with out-of-scale keys dimmed and the tonic marked</li>
+              <li>Knobs for Volume and Metronome Click, plus twelve buttons for key, scale, tempo, recording, and songs</li>
+              <li>Six built-in pieces for falling-note practice, plus support for any standard <code>.mid</code> file</li>
+              <li>Optional AI theory assistant (Shift+F2) using your own API key</li>
             </ul>
           </div>
         </div>
@@ -209,8 +203,7 @@
     <section id="releases" class="part">
       <div class="wrap">
         <h2>Download</h2>
-        <p class="lead">One zip: the app as a single .exe, its licence and the notices of what
-          it is built with. Nothing to install, no .NET to add.</p>
+        <p class="lead">Single zip download containing a standalone <code>.exe</code>, licence, and third-party notices. No installer and no separate .NET runtime required.</p>
         <div class="cols">
           <div>
             <div class="downloads">
@@ -221,16 +214,13 @@
           <div>
             <h3>What it needs</h3>
             <ul class="points">
-              <li>Windows 10 or 11, 64-bit</li>
-              <li>A USB MIDI keyboard or digital piano, or a 5-pin MIDI interface. Without one,
-                the keys on screen can be played with the mouse</li>
-              <li>An ASIO driver for about 5 ms of delay (your audio interface's, or
-                <a href="https://asio4all.org/">ASIO4ALL</a>), or the WASAPI output built into Windows</li>
-              <li>A piano sound: any <code>.sf2</code> SoundFont or <code>.sfz</code> piano, for example the free
-                <a href="https://sfzinstruments.github.io/pianos/salamander">Salamander Grand Piano</a> or one from
+              <li>Windows 10 or 11 (64-bit)</li>
+              <li>A USB MIDI keyboard, digital piano, or 5-pin MIDI interface (or click the on-screen keys with your mouse)</li>
+              <li>An ASIO driver for ~5 ms latency (your audio interface's driver or <a href="https://asio4all.org/">ASIO4ALL</a>), or built-in Windows WASAPI</li>
+              <li>A piano sound file: any <code>.sf2</code> SoundFont or <code>.sfz</code> piano, such as the free
+                <a href="https://sfzinstruments.github.io/pianos/salamander">Salamander Grand Piano</a> or instruments from
                 <a href="https://musical-artifacts.com/artifacts?formats=sf2&amp;tags=piano">Musical Artifacts</a></li>
-              <li>The .exe is not signed yet. If Windows SmartScreen stops it the first time,
-                click <b>More info</b>, then <b>Run anyway</b></li>
+              <li>Because the <code>.exe</code> is unsigned, Windows SmartScreen may warn you on first launch. Click <b>More info</b>, then <b>Run anyway</b></li>
             </ul>
           </div>
         </div>
@@ -241,35 +231,31 @@
       <div class="wrap">
         <h2>Setup and shortcuts</h2>
         <ol class="steps">
-          <li><b>Unzip and run.</b> Unpack the zip anywhere, your desktop for example, and run
-            <code>PianoMidiVisualizationApp.exe</code>.</li>
-          <li><b>Choose a piano sound.</b> Download a <code>.sf2</code> or <code>.sfz</code> piano and click
-            <b>2 · Choose a piano sound</b> in the checklist on the display.</li>
-          <li><b>Play.</b> Your keyboard and the audio connect by themselves, now and every time
-            after. Choose a key on the toolbar or the circle of fifths, and play.</li>
+          <li><b>Unzip and run.</b> Extract the archive anywhere and launch <code>PianoMidiVisualizationApp.exe</code>.</li>
+          <li><b>Choose a piano sound.</b> Download an <code>.sf2</code> or <code>.sfz</code> piano and click <b>2 · Choose a piano sound</b> on the checklist.</li>
+          <li><b>Play.</b> Your MIDI keyboard and audio device connect automatically on launch. Pick a key from the toolbar or circle of fifths and start playing.</li>
         </ol>
-        <p>Your settings, the window, the key and what you taught the keyboard are kept for next
-          time, in <code>%LOCALAPPDATA%\<wbr>PianoMidiVisualizationApp\<wbr>settings.json</code>.</p>
+        <p>Window layout, key selection, and MIDI mappings are saved in <code>%LOCALAPPDATA%\<wbr>PianoMidiVisualizationApp\<wbr>settings.json</code>.</p>
 
         <details>
           <summary>Keyboard shortcuts</summary>
           <div class="scroll">
           <table>
-            <tr><th>Keys</th><th>Does</th></tr>
-            <tr><td class="v">Ctrl+,</td><td>Opens or closes the settings: MIDI, piano sound, audio and the keys you taught</td></tr>
-            <tr><td class="v">Ctrl+O</td><td>Opens a .mid file for song practice</td></tr>
-            <tr><td class="v">Ctrl+M</td><td>Starts or stops the metronome, 30 to 240 bpm</td></tr>
-            <tr><td class="v">Ctrl+R</td><td>Arms recording, which starts with your first note, or stops and keeps the take</td></tr>
-            <tr><td class="v">Ctrl+Shift+R</td><td>Plays or stops the chosen take</td></tr>
-            <tr><td class="v">Shift+F2</td><td>Shows or hides the assistant</td></tr>
-            <tr><td class="v">Shift+F3</td><td>Shows or hides the MIDI log</td></tr>
-            <tr><td class="v">Shift+F5</td><td>Shows or hides the recorder</td></tr>
-            <tr><td class="v">Shift+F6</td><td>Shows or hides the circle of fifths</td></tr>
-            <tr><td class="v">Shift+F7</td><td>Shows or hides the strip of the key's chords</td></tr>
-            <tr><td class="v">Shift+F8</td><td>Shows or hides the grand staff</td></tr>
-            <tr><td class="v">Shift+F9</td><td>Switches between the chord readout and song practice</td></tr>
-            <tr><td class="v">F11</td><td>Zen mode: only the chord readout and the keyboard</td></tr>
-            <tr><td class="v">Esc</td><td>Stops listening for a key to learn, or closes the settings</td></tr>
+            <tr><th>Keys</th><th>Action</th></tr>
+            <tr><td class="v">Ctrl+,</td><td>Open or close Settings (MIDI, piano sound, audio, and MIDI learn)</td></tr>
+            <tr><td class="v">Ctrl+O</td><td>Open a <code>.mid</code> file for song practice</td></tr>
+            <tr><td class="v">Ctrl+M</td><td>Toggle the metronome (30 to 240 bpm)</td></tr>
+            <tr><td class="v">Ctrl+R</td><td>Arm recording (starts on your first note) or stop and save the take</td></tr>
+            <tr><td class="v">Ctrl+Shift+R</td><td>Play or stop the selected take</td></tr>
+            <tr><td class="v">Shift+F2</td><td>Toggle the theory assistant</td></tr>
+            <tr><td class="v">Shift+F3</td><td>Toggle the MIDI log</td></tr>
+            <tr><td class="v">Shift+F5</td><td>Toggle the recorder</td></tr>
+            <tr><td class="v">Shift+F6</td><td>Toggle the circle of fifths</td></tr>
+            <tr><td class="v">Shift+F7</td><td>Toggle the diatonic chord strip</td></tr>
+            <tr><td class="v">Shift+F8</td><td>Toggle the grand staff</td></tr>
+            <tr><td class="v">Shift+F9</td><td>Switch between chord readout and song practice</td></tr>
+            <tr><td class="v">F11</td><td>Toggle Zen mode (chord readout and keyboard only)</td></tr>
+            <tr><td class="v">Esc</td><td>Cancel MIDI learn or close Settings</td></tr>
           </table>
           </div>
         </details>
@@ -281,10 +267,9 @@
     <div class="wrap">
       <div>
         <h2 id="support-h">Free to use</h2>
-        <p>Every plugin and Højte Piano are free and open source. If you want to chip in, a coffee on
-          Ko-fi pays for the testing and the time.</p>
+        <p>Every plugin and Højte Piano are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
       </div>
-      <a class="button" href="https://ko-fi.com/hojte">Donate<small>a coffee, via Ko-fi</small></a>
+      <a class="button" href="https://ko-fi.com/hojte">Donate<small>via Ko-fi</small></a>
     </div>
   </section>
 
@@ -297,12 +282,12 @@
       </nav>
       <p>© 2026 Rasmus Højte. Højte Piano is free software under the
         <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/piano/LICENSE">MIT licence</a>.
-        The name Højte and its logo are not part of that licence:
+        The Højte name and logo are not covered by that licence:
         <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
-      <p>Built with NAudio, MeltySynth, DryWetMIDI and CommunityToolkit.Mvvm.
-        The screenshots are taken from the app's own window. Fonts, each under the SIL Open
+      <p>Built with NAudio, MeltySynth, DryWetMIDI, and CommunityToolkit.Mvvm.
+        Screenshots are captured directly from the app window. Fonts used under the SIL Open
         Font License: <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
-        <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a> and
+        <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
         <a href="../fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>.</p>
     </div>
   </footer>
