@@ -139,8 +139,9 @@ public class AudioEngine : IAudioEngine
     {
         using var enumerator = new MMDeviceEnumerator();
         var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+        // No silent fallback to the default output: it made the sound come out of another device.
         return devices.FirstOrDefault(d => d.FriendlyName == friendlyName)
-               ?? enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+               ?? throw new InvalidOperationException($"Output device \"{friendlyName}\" not found.");
     }
 
     private void DisposeOutput()

@@ -85,7 +85,10 @@ public partial class MainViewModel
                 SetMidiProblem(null);
             else if (e.PropertyName is nameof(Settings.SelectedAudioDriver) or nameof(Settings.UseAsio)
                                     or nameof(Settings.SoundFontPath))
+            {
+                if (e.PropertyName == nameof(Settings.UseAsio)) SelectOutputForMode();
                 SetAudioProblem(null);
+            }
             else
                 return;
             RefreshSetupStatus();
@@ -108,6 +111,19 @@ public partial class MainViewModel
         // "None found" is stale the moment the list changes; a failed open stays until retried.
         if (Settings.SelectedMidiDevice == null) SetMidiProblem(null);
         RefreshSetupStatus();
+    }
+
+    /// <summary>
+    /// ASIO drivers and WASAPI devices share one selected name. After the mode switch the old name
+    /// belongs to the other list: left alone, WASAPI would not find it and play on the default
+    /// output instead of the device the player picked. Pick the first output of the new mode.
+    /// </summary>
+    private void SelectOutputForMode()
+    {
+        var names = Settings.UseAsio ? Settings.AsioDriverNames : Settings.WasapiDeviceNames;
+        string? current = Settings.SelectedAudioDriver;
+        if (current != null && names.Contains(current)) return;
+        Settings.SelectedAudioDriver = names.Count > 0 ? names[0] : null;
     }
 
     private void OnAudioOutputsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshSetupStatus();
