@@ -9,6 +9,8 @@ mod board;
 mod cab;
 mod cab_stage;
 mod chain;
+#[cfg(test)]
+mod clean;
 mod comp;
 mod delay;
 mod dial_memory;

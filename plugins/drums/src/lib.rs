@@ -2,6 +2,8 @@ use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use std::sync::Arc;
 
+#[cfg(test)]
+mod clean;
 mod drum_kit;
 mod dsp;
 mod editor;

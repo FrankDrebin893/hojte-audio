@@ -3,6 +3,8 @@ use nih_plug_egui::EguiState;
 use std::sync::Arc;
 
 mod bass;
+#[cfg(test)]
+mod clean;
 mod editor;
 #[cfg(test)]
 mod no_alloc;
