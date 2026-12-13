@@ -1,0 +1,21 @@
+{
+ "target": {
+  "rig_tone_t15": 7.0,
+  "rig_tone_t50": 6.8,
+  "rig_shape_t15": 0.68,
+  "rig_shape_t50": 0.6,
+  "keep_tone_m4": 4.7,
+  "keep_tone_m6": 4.2
+ },
+ "guards": {
+  "cpu_pct_lower": 3.5,
+  "lag_ms_lower": 12.0,
+  "ids_ok": 1.0,
+  "no_alloc_ok": 1.0,
+  "chord_e_m12_artifacts_lower": -19.1,
+  "chord_am_m12_artifacts_lower": -20.3,
+  "chord_e_m5_artifacts_lower": -22.2,
+  "chord_am_m5_artifacts_lower": -27.5
+ },
+ "set": "train"
+}
