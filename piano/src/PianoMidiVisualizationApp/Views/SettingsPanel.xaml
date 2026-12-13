@@ -154,6 +154,20 @@
                             </Style>
                         </ComboBox.Style>
                     </ComboBox>
+                    <CheckBox Content="Exclusive" Foreground="{StaticResource Brush.Text.Primary}" VerticalAlignment="Center"
+                              Margin="6,0,0,0" IsChecked="{Binding Settings.WasapiExclusive}"
+                              ToolTip="Lower latency, but other apps lose the device. Used only if the device allows it; otherwise shared mode. Takes effect on the next Start audio.">
+                        <CheckBox.Style>
+                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Settings.UseAsio}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </CheckBox.Style>
+                    </CheckBox>
                     <Button Content="Start audio" Width="88" Height="26" Margin="6,0,0,0" Padding="10,0"
                             Style="{StaticResource Style.PrimaryButton}"
                             Command="{Binding StartAudioCommand}"

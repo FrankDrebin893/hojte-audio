@@ -63,7 +63,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
     public IReadOnlyList<string> GetAsioDriverNames() => ["ASIO4ALL v2"];
     public IReadOnlyList<string> GetWasapiDeviceNames() => ["Speakers (High Definition Audio)"];
 
-    public void Initialize(string driverName, bool useAsio, string soundFontPath) { }
+    public void Initialize(string driverName, bool useAsio, string soundFontPath, bool wasapiExclusive = false) { }
     public void Start() => IsRunning = true;
     public void Stop() => IsRunning = false;
     public void NoteOn(int channel, int note, int velocity) { }
