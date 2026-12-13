@@ -1,0 +1,12 @@
+# synthetic, made for this track
+voice groove
+drive 0
+sub 0
+note 0.0000 4.0000 38 100
+note 5.0000 4.0000 39 100
+note 10.0000 4.0000 41 100
+note 15.0000 4.0000 42 100
+note 20.0000 4.0000 43 100
+note 25.0000 4.0000 44 100
+note 30.0000 4.0000 46 100
+note 35.0000 4.0000 47 100

@@ -1,0 +1,23 @@
+{
+ "target": {
+  "bass_repeat_in_band": 1.0,
+  "string_inharmonicity_in_band": 1.0,
+  "string_decay_in_band": 1.0,
+  "metal_low_share_lower": 0.0079,
+  "repluck_dip_db_lower": 26.4608,
+  "repluck_click_db_lower": 23.1676,
+  "drums_repeat_in_band": 0.4277
+ },
+ "guards": {
+  "drums_human0_repeat_dist_db_lower": 2.5748,
+  "bass_cpu_pct_lower": 0.95,
+  "drums_cymbals_cpu_pct_lower": 5.3,
+  "bass_ids_ok": 1.0,
+  "bass_no_alloc_ok": 1.0,
+  "drums_ids_ok": 1.0,
+  "drums_no_alloc_ok": 1.0,
+  "bass_report_ok": 1.0,
+  "drums_report_ok": 1.0
+ },
+ "set": "train"
+}
