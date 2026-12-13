@@ -10,6 +10,9 @@ public class AppSettings
     public string? LastMidiDevice { get; set; }
     public string? LastAudioDriver { get; set; }
     public bool UseAsio { get; set; } = true;
+
+    /// <summary>WASAPI exclusive mode: lower latency, but takes the device from other apps. Off by default.</summary>
+    public bool WasapiExclusive { get; set; }
     public string? SoundFontPath { get; set; }
     public List<SoundBankEntry> SoundBanks { get; set; } = new();
     public float Volume { get; set; } = 0.8f;

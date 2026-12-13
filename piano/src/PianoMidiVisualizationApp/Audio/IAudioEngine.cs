@@ -4,7 +4,7 @@ public interface IAudioEngine : IDisposable
 {
     IReadOnlyList<string> GetAsioDriverNames();
     IReadOnlyList<string> GetWasapiDeviceNames();
-    void Initialize(string driverName, bool useAsio, string soundFontPath);
+    void Initialize(string driverName, bool useAsio, string soundFontPath, bool wasapiExclusive = false);
     void Start();
     void Stop();
     void NoteOn(int channel, int note, int velocity);

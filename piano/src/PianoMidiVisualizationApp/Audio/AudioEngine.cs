@@ -12,6 +12,9 @@ public class AudioEngine : IAudioEngine
     /// <summary>Requested WASAPI buffer in shared mode (was 50 ms); Windows raises it to the device's minimum.</summary>
     private const int WasapiLatencyMs = 20;
 
+    /// <summary>Requested WASAPI buffer in the opt-in exclusive mode.</summary>
+    private const int WasapiExclusiveLatencyMs = 10;
+
     private IWavePlayer? _outputDevice;
     private INotePlayer? _sampleProvider;
     private MasterMixSampleProvider? _mixer;
@@ -82,7 +85,7 @@ public class AudioEngine : IAudioEngine
         }
     }
 
-    public void Initialize(string driverName, bool useAsio, string soundFontPath)
+    public void Initialize(string driverName, bool useAsio, string soundFontPath, bool wasapiExclusive = false)
     {
         Stop();
         DisposeOutput();
@@ -102,8 +105,27 @@ public class AudioEngine : IAudioEngine
         else
         {
             var device = GetWasapiDevice(driverName);
-            var wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, true, WasapiLatencyMs);
-            wasapiOut.Init(_mixer);
+            WasapiOut? wasapiOut = null;
+            if (wasapiExclusive)
+            {
+                // Exclusive mode wants a format the device supports and many devices (Bluetooth
+                // above all) refuse it: then carry on in shared mode.
+                try
+                {
+                    wasapiOut = new WasapiOut(device, AudioClientShareMode.Exclusive, true, WasapiExclusiveLatencyMs);
+                    wasapiOut.Init(_mixer);
+                }
+                catch
+                {
+                    wasapiOut?.Dispose();
+                    wasapiOut = null;
+                }
+            }
+            if (wasapiOut == null)
+            {
+                wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, true, WasapiLatencyMs);
+                wasapiOut.Init(_mixer);
+            }
             _outputDevice = wasapiOut;
         }
     }

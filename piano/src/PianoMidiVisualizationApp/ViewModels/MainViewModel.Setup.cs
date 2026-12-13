@@ -354,7 +354,7 @@ public partial class MainViewModel
         string soundName = Path.GetFileName(Settings.SoundFontPath);
         try
         {
-            _audioEngine.Initialize(driver, Settings.UseAsio, Settings.SoundFontPath);
+            _audioEngine.Initialize(driver, Settings.UseAsio, Settings.SoundFontPath, Settings.WasapiExclusive);
             ResetSustainPedals();   // the new engine starts with every pedal up
             _audioEngine.Volume = Settings.Volume;
             _audioEngine.Voicing = Settings.Voicing;

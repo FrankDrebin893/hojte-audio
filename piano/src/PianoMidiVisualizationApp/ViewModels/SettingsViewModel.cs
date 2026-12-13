@@ -46,6 +46,9 @@ public partial class SettingsViewModel : ObservableObject
     private bool _useAsio = true;
 
     [ObservableProperty]
+    private bool _wasapiExclusive;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SoundFontFileName))]
     private string _soundFontPath = "";
 
@@ -410,6 +413,7 @@ public partial class SettingsViewModel : ObservableObject
     public void ApplyFrom(AppSettings settings)
     {
         UseAsio = settings.UseAsio;
+        WasapiExclusive = settings.WasapiExclusive;
 
         if (settings.SoundBanks is { Count: > 0 })
         {
@@ -459,6 +463,7 @@ public partial class SettingsViewModel : ObservableObject
             LastMidiDevice = SelectedMidiDevice?.Name,
             LastAudioDriver = SelectedAudioDriver,
             UseAsio = UseAsio,
+            WasapiExclusive = WasapiExclusive,
             SoundFontPath = SoundFontPath,
             SoundBanks = SoundBanks.ToList(),
             Volume = Volume,
