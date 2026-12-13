@@ -238,7 +238,7 @@ part of Højte DSP and keep making it better"). Its files are in `tracks/<track>
   when it is lower, any other when it is higher. Guards are the numbers that may not get worse (CPU, loudness, a test's 0 or 1);
 - `baseline.json` - the same object, as scored on `main` when the track was last kept.
 
-The tracks so far: `pitch` (the pitch shifter, `tracks/pitch/README.md`; its `score.sh` needs `CORPUS_DIR`, the private corpus); `natural` (the bass and the drums on synthetic lines and grooves, `tracks/natural/README.md`; no corpus, about two minutes).
+The tracks so far: `pitch` (the pitch shifter, `tracks/pitch/README.md`; its `score.sh` needs `CORPUS_DIR`, the private corpus); `natural` (the bass and the drums on synthetic lines and grooves, `tracks/natural/README.md`; no corpus, about two minutes); `site` (the page's speed and accessibility, measured with Lighthouse, `tracks/site/README.md`; no corpus, needs Node and Chromium, about ten minutes a scorecard run).
 
 To add a track: make the folder with those three files, then run `scripts/scorecard.sh <track> --set train --repeat 3`.
 
