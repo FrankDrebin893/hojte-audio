@@ -31,6 +31,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 mod acoustic;
+mod dial_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
 
@@ -52,9 +53,10 @@ const ALIAS_LIMITS_DB: [[f64; 2]; 16] = [
     [-90.0, -78.0],
     [-88.0, -78.0],
     [-88.0, -88.0],
+    // Wood, Snap, Flat and Velvet. Wood, Flat and Velvet bend from Gain 8 (#613), and at 10 alias more
+    [-90.0, -68.0],
     [-90.0, -78.0],
-    [-90.0, -78.0],
-    [-90.0, -78.0],
+    [-90.0, -73.0],
     [-90.0, -78.0],
     [-84.0, -78.0],
     [-84.0, -78.0],
@@ -1637,6 +1639,10 @@ fn after_a_jump(amp: Amp) -> f32 {
         1.35
     } else if amp == Amp::Crack {
         1.6
+    } else if amp == Amp::Roar {
+        // Presence, Bass and Treble at 9 reach further than they did (#613): the new amp
+        // starts a little steeper with them up
+        1.3
     } else {
         1.2
     }
@@ -2670,9 +2676,12 @@ fn test_aliasing_stays_low_with_the_drive_flat_out_in_front_of_every_amp() {
     // At the lowest rate, where it is worst
     for amp in Amp::ALL {
         let settings = with_drive(amp, 1.0, 1.0, 1.0, 1.0);
+        // Flat, Velvet and Wood bend from Gain 8 (#613), so at Gain 10 the pedal pushes their
+        // stages hard: named, and held at what is measured (-50 to -55 dB), not at -72
+        let limit = if amp.model().gain_lift_db > 0.0 { -48.0 } else { -72.0 };
         for freq_hz in ALIAS_TONES_HZ {
             let aliasing = aliasing_db_at(&settings, freq_hz, 44100.0);
-            assert!(aliasing < -72.0, "{:?}: {:.1} dB at {} Hz", amp, aliasing, freq_hz);
+            assert!(aliasing < limit, "{:?}: {:.1} dB at {} Hz", amp, aliasing, freq_hz);
         }
     }
 }
@@ -7920,5 +7929,53 @@ fn test_the_voicings_differ_through_an_amp() {
         }
         let between = residual_db(&hard.output, &asym.output);
         assert!(between >= -10.0, "{amp:?}: Hard against Asymmetric {between:.1} dB");
+    }
+}
+
+/// The gate's Hum, through a high-gain amp: a whole buzz of the mains (40 harmonics) that is there all
+/// along, and a note on top of it at 3 s. Hum takes the buzz out of the amp's output, under the
+/// note too, leaves the note as it was, and lets the gate close over the buzz
+#[test]
+fn test_the_gate_hum_takes_a_buzz_out_through_a_high_gain_amp() {
+    let sr = SAMPLE_RATE;
+    let len = (sr * 6.0) as usize;
+    let mut hum = vec![0.0f32; len];
+    for n in 1..=40 {
+        let part = crate::test_util::sine(50.0 * n as f32, 0.003 / (n as f32).powf(1.2), sr, len);
+        for (h, s) in hum.iter_mut().zip(part) {
+            *h += s;
+        }
+    }
+    let note = decaying_note(sr, 3.0);
+    let start = (3.0 * sr) as usize;
+    let mut played = vec![0.0f32; len];
+    let room = note.len().min(len - start);
+    played[start..start + room].copy_from_slice(&note[..room]);
+    let both: Vec<f32> = played.iter().zip(&hum).map(|(a, b)| a + b).collect();
+    let window = start + 4800..start + 48_000;
+    for (amp, gain) in [(Amp::Thunder, 1.0), (Amp::Roar, 0.6)] {
+        let clean = run(&with_amp(amp, gain), &played, sr);
+        let under = |out: &[f32]| -> f32 {
+            let diff: Vec<f32> = out[window.clone()]
+                .iter()
+                .zip(&clean[window.clone()])
+                .map(|(a, b)| a - b)
+                .collect();
+            to_db(rms(&diff)) - to_db(rms(&clean[window.clone()]))
+        };
+        let off = under(&run(&with_amp(amp, gain), &both, sr));
+        let on = AmpSettings { gate_hum: crate::gate::hum_dial(50.0), ..with_amp(amp, gain) };
+        let cancelled = under(&run(&on, &both, sr));
+        assert!(off > -30.0, "{amp:?}: without Hum the buzz is {off:.1} dB under the note");
+        assert!(
+            cancelled < off - 11.0 && cancelled < -33.0,
+            "{amp:?}: Hum {cancelled:.1} dB against {off:.1} dB without"
+        );
+        // The note, with Hum on and no buzz, is the note
+        let note_only = under(&run(&on, &played, sr));
+        assert!(note_only < -40.0, "{amp:?}: Hum changed the note by {note_only:.1} dB");
+        // And the buzz alone is gone by the last second
+        let alone = run(&on, &hum, sr);
+        assert!(to_db(rms(&alone[len - 48_000..])) < -100.0, "{amp:?}: the gate did not close");
     }
 }

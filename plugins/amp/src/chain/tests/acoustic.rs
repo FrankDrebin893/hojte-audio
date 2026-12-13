@@ -57,11 +57,13 @@ fn response_db(amp: Amp, freq_hz: f32) -> f32 {
 #[test]
 fn test_wood_and_snap_keep_two_notes_apart_across_the_gain_dial() {
     // The clean topology's preamp is a straight line at the reference level, so two held
-    // notes come out as two notes. Wood's power stage stays under its knee all the way up;
-    // Snap's, from a lower knee, starts to round off above Gain 5
-    for gain in [0.0, 0.3, 0.5, 0.8, 1.0] {
+    // notes come out as two notes. Wood's stages stay under their knee up to Gain 7 and bend
+    // from 8 on (its Gain lift, #613: `test_a_sweep_of_gain_changes_the_clipping_on_every_amp_that_clips`);
+    // Snap's power stage, from a lower knee, starts to round off above Gain 5
+    for gain in [0.0, 0.3, 0.5, 0.7, 0.8, 1.0] {
         let snap_limit = if gain > 0.5 { -55.0 } else { -100.0 };
-        for (amp, limit) in [(Amp::Wood, -100.0), (Amp::Snap, snap_limit)] {
+        let wood_limit = if gain > 0.75 { 0.0 } else { -100.0 };
+        for (amp, limit) in [(Amp::Wood, wood_limit), (Amp::Snap, snap_limit)] {
             let settings = AmpSettings { gate_on: false, ..with_amp(amp, gain) };
             let blur = blur_db(&settings, REFERENCE_DI_DB);
             assert!(blur < limit, "{amp:?} at Gain {gain}: {blur:.1} dB");

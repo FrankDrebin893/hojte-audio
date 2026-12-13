@@ -4,6 +4,8 @@ use std::sync::Arc;
 use suite_common::dsp::NoteValue;
 
 mod bells;
+#[cfg(test)]
+mod clean;
 mod editor;
 #[cfg(test)]
 mod no_alloc;

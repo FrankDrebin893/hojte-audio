@@ -317,7 +317,7 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 81] {
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 83] {
     use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
@@ -353,6 +353,8 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 81] {
         ("trem_on", Switch(&params.trem_on)),
         ("trem_rate", Knob(&params.trem_rate)),
         ("trem_depth", Knob(&params.trem_depth)),
+        ("trem_sync", Switch(&params.trem_sync)),
+        ("trem_note", Note(&params.trem_note)),
         ("cab_on", Switch(&params.cab_on)),
         ("cab_mic", Knob(&params.cab_mic)),
         ("cab_res", Knob(&params.cab_res)),
@@ -1047,6 +1049,30 @@ pub(crate) mod tests {
         // Either one moved is an edit of the sound as it stands
         let now = UserPreset::capture(&params);
         for line in ["delay_sync = on", "delay_note = sixteenth"] {
+            let moved = UserPreset::parse(&params, &format!("{}{line}\n", now.to_text(&params)));
+            assert_ne!(moved, now, "{line}");
+            assert!(!moved.matches(&params), "{line}");
+        }
+    }
+
+    #[test]
+    fn test_a_preset_from_before_the_tremolos_sync_opens_with_it_off_and_a_new_one_keeps_it() {
+        let params = GuitarAmpParams::default();
+        // Saved before there was Sync: it names neither, and reads Off and 1/8
+        let old = UserPreset::parse(&params, SAVED);
+        assert_eq!(old.value(&params, "trem_sync"), 0.0);
+        assert_eq!(old.value(&params, "trem_note"), NoteValue::Eighth.to_index() as f32);
+        let text = format!("{SAVED}trem_sync = on\ntrem_note = eighth_triplet\n");
+        let synced = UserPreset::parse(&params, &text);
+        assert_eq!(synced.value(&params, "trem_sync"), 1.0);
+        assert_eq!(synced.value(&params, "trem_note"), NoteValue::EighthTriplet.to_index() as f32);
+        let written = synced.to_text(&params);
+        for line in ["trem_sync = on", "trem_note = eighth_triplet"] {
+            assert!(written.lines().any(|each| each == line), "{line} is not in\n{written}");
+        }
+        assert_eq!(UserPreset::parse(&params, &written), synced);
+        let now = UserPreset::capture(&params);
+        for line in ["trem_sync = on", "trem_note = sixteenth"] {
             let moved = UserPreset::parse(&params, &format!("{}{line}\n", now.to_text(&params)));
             assert_ne!(moved, now, "{line}");
             assert!(!moved.matches(&params), "{line}");

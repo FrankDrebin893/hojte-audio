@@ -1,3 +1,4 @@
+pub mod clean;
 pub mod dsp;
 pub mod host;
 pub mod ids;

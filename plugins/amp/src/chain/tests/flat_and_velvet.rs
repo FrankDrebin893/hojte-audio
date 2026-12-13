@@ -144,10 +144,12 @@ fn test_velvet_breaks_up_very_late_and_softly() {
         let blur = blur_db(&whole(Amp::Velvet, gain), REFERENCE_DI_DB);
         assert!(blur < -60.0, "Gain {gain}, two notes: {blur:.1} dB");
     }
-    // At Gain 10 it does break up, softly: a little, not a wall (a clip that rounds the note
-    // off makes 3rd and 5th at about -35 dB, a hard one -15 dB)
+    // From Gain 8 it does break up (its Gain lift, #613), a little at first and not before:
+    // a clip that rounds the note off makes 3rd and 5th at about -35 dB, a hard one -15 dB
+    let eight = thd(0.8, HELD_NOTE);
+    assert!((-60.0..-30.0).contains(&eight), "Gain 8: {eight:.1} dB");
     let full = thd(1.0, HELD_NOTE);
-    assert!((-45.0..-25.0).contains(&full), "Gain 10: {full:.1} dB");
+    assert!((-25.0..-5.0).contains(&full), "Gain 10: {full:.1} dB");
 }
 
 #[test]

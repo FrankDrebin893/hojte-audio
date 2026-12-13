@@ -9,6 +9,23 @@ GitHub release.
 
 ### Guitar Amp
 
+- Presence, Bass and Treble change the sound more. Presence 2 to 8 now moves the top end (2 to 8 kHz) by about 3 to 9 dB on every amp
+  except Solid, where it is about 2 dB (it was 0.1 to 2 dB): the dial's range is wider and its shelf comes down into where a guitar has
+  its top end as the dial goes up. Bass and Treble reach further in the last quarter of each dial (from 7.5 up and from 2.5 down), so a
+  2 to 8 sweep moves its band 5 to 6 dB on most amps (Velvet's Bass about 8.5 dB), and about 3.5 dB on Solid. The middle half of Bass and Treble and every dial at 5 sound exactly as before; a
+  saved sound with Presence away from 5, or Bass or Treble toward an end, sounds different on purpose (Presence up is louder), and
+  the factory preset Kniv has its Master turned down a little to stay as loud as the rest
+- Gain changes the sound more on the amps that hardly changed it. Flat, Velvet and Wood, which stayed clean up the whole dial, now
+  start to bend from about Gain 8 (a held note goes from no distortion to about -30 to -45 dB, a mild break-up) and are harder at 10
+  (about -10 to -15 dB), and Glow and Solid get a little more at the top (a held note at Gain 10 goes from about -22 to -17 dB on Glow and from -25 to -23 dB on Solid). Loudness is kept within about 3 dB across the dial. Gain 5 and
+  everything under it sound exactly as before; Clear and Snap are clean up the whole dial on purpose and are not changed. Wood, Flat
+  and Velvet stay clean up to Gain 7.5 as before
+- The Tremolo can follow the song's tempo. A Sync button, like the Delay's, sits on the lower right of the Tremolo pedal (and of a
+  duplicated one): with it on, the Rate knob picks a note (1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16) and the wobble makes one dip and
+  return per note at the host's tempo, so it stays in time as the tempo changes (a note may go faster than the knob's 12 Hz, up to
+  24 Hz, to stay on the beat at fast tempos). A host that gives no tempo leaves the Rate knob in charge. Sync starts Off, so every
+  saved sound plays as before. The wobble's place in the bar is not locked: it runs at the note's speed from where it is. Fix: a
+  duplicated Delay with Sync on now follows the tempo too (it was told no tempo unless the pedal's own Delay had Sync on)
 - The cabinet's Mic and Resonance dials are heard more at their ends: from 7.5 up and from 2.5 down the Mic's shelf reaches
   lower into the guitar's range (measured on seven cabinets, the ends are 0 to 1.1 dB further apart at 4 kHz), and the
   Resonance bell gets wider (the 60 to 400 Hz band moves 0.3 to 0.5 dB more at the ends). The effect is small. The middle
@@ -42,12 +59,13 @@ GitHub release.
   nothing. A saved preset that has gone from its folder shows a ? before its name and leaves the sound alone. The plate is
   taller (312 instead of 264 points). The choice is saved with the project
 - The Gate has a More side (the dots left of its footswitch) with three dials for single-coil hum. All three start Off, so no
-  saved sound changes. Hum puts narrow notches (4 Hz wide) on the mains and its next eleven multiples, up to about 600 Hz, in the signal: its dial reads in Hz and
-  snaps to 50 Hz and 60 Hz, so set it to the mains where you live. Listen takes the low end out of what the gate listens to
+  saved sound changes. Hum learns the hum itself, the mains and every harmonic of it however high they go, from what the amp hears when you are not playing, and takes
+  it out of both the sound and what the gate listens to, so the gate closes over it and the buzz is gone from the amp's output
+  (it needs about half a second of the hum to learn, and follows a mains that is a little off). Set it to the mains where you live: 50 Hz or 60 Hz. Listen takes the low end out of what the gate listens to
   (100 Hz to 1 kHz, 12 dB an octave), so hum no longer holds the gate open after a note while a pick attack still opens it.
   Floor stops the gate closing all the way: Full by default, then -60 dB up to -6 dB. They work on a second Gate block too, and
-  are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). The 100 Hz notch dips an
-  open G string (98 Hz) by about 3 dB; the other open strings are untouched.
+  are saved with presets and projects (`gate_hum`, `gate_listen`, `gate_floor` for a host to automate). Hum learns only while
+  you are not playing over it, so a note is left as it was.
 
 ## 0.7.0
 

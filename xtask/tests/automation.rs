@@ -171,3 +171,78 @@ fn test_next_runs_long_reports_in_the_background_and_tests_a_smoothing_first() {
         "`/next` lost the click test first"
     );
 }
+
+/// The merge path of every kind of pull request a role opens, and the PC-side rules of `/spec` and `/next`, stay written down
+#[test]
+fn test_merge_paths_and_pc_work_rules_are_pinned() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let reviewer = &next[next.find("## The reviewer").expect("no reviewer section")..];
+    assert!(
+        reviewer.contains("says who reviews it and whether auto-merge goes on")
+            && reviewer.contains("`tracks/*/score.sh`"),
+        "the reviewer lost its merge-path check"
+    );
+    assert!(
+        next.contains("call `list_devices` once")
+            && next.contains("on \"Checks on a real machine\""),
+        "`/next` lost its device check before PC work"
+    );
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("who reviews it") && spec.contains("whether auto-merge goes on"),
+        "`/spec` lost its per-kind review and auto-merge line"
+    );
+    assert!(
+        spec.contains("**repo side**")
+            && spec.contains("**PC side**")
+            && spec.contains("probe to run first on the PC"),
+        "`/spec` lost its repo-side and PC-side split or its probe rule"
+    );
+    let track = read_flat(".claude/skills/track/SKILL.md");
+    assert!(
+        track.contains("The coach's own run starts that reviewer")
+            && track.contains(
+                "`baseline.json`-only coach pull request keeps the light path: auto-merge goes on"
+            ),
+        "`/track` lost who starts the `score.sh` reviewer or the light path's merge rule"
+    );
+}
+
+/// `/track` never approves, stops on `Pause automation`, forbids the builder to edit `score.sh`, and `/next` leaves
+/// `track/` pull requests to the evaluator
+#[test]
+fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
+    let text = read(".claude/skills/track/SKILL.md");
+    assert!(text.contains("`Pause automation`"), "/track does not stop on `Pause automation`");
+    for line in text.lines().filter(|l| l.contains("state:approved") || l.contains("/approve")) {
+        assert!(line.contains("Never") || line.contains("never"), "/track may approve: {line}");
+    }
+    let coach = &text[text.find("## coach").expect("no coach entry")
+        ..text.find("## nightly").expect("no nightly entry")];
+    let coach_flat = coach.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        coach_flat.contains("changes `tracks/<track>/score.sh` is never auto-merged")
+            && coach_flat.contains("never goes through `/track evaluate`")
+            && coach_flat.contains("`needs:engineer`"),
+        "the coach lost its rule that a `score.sh` pull request is never auto-merged"
+    );
+    assert!(
+        read_flat("docs/agents/track-tasks.md").contains("changes score.sh is never auto-merged"),
+        "the coach prompt lost its `score.sh` rule"
+    );
+    let build = &text[text.find("## build <track>").expect("no build entry")
+        ..text.find("## evaluate <pull request>").expect("no evaluate entry")];
+    assert!(
+        build.contains("Never edit `tracks/<track>/score.sh`"),
+        "the builder's brief lost its ban on editing `score.sh`"
+    );
+    let flat = read_flat(".claude/skills/next/SKILL.md");
+    assert!(
+        flat.contains("branch starts with `track/`") && flat.contains("`/track evaluate`"),
+        "`/next` lost its hand-off of `track/` pull requests"
+    );
+    for prompt in ["Højte tracks", "Højte coach"] {
+        assert!(read("docs/agents/automation.md").contains(prompt), "automation.md lacks {prompt}");
+        assert!(read("docs/agents/track-tasks.md").contains(prompt), "no prompt for {prompt}");
+    }
+}

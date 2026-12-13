@@ -1,0 +1,15 @@
+{
+ "target": {
+  "a11y_failures_lower": 4.0,
+  "accessibility": 98.0,
+  "best_practices": 99.5,
+  "lcp_ms_lower": 4819.5,
+  "performance": 90.0,
+  "seo": 100.0,
+  "total_bytes_lower": 3807497.04
+ },
+ "guards": {
+  "links_ok": 1.0
+ },
+ "set": "train"
+}

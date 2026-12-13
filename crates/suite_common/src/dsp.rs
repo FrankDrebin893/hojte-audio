@@ -81,6 +81,24 @@ pub fn delay_time_ms(
     }
 }
 
+/// A slow oscillator's rate in Hz: `knob_hz` as it is, or with `sync` one turn per note at
+/// `tempo_bpm` (`bpm / (60 * beats)`), kept to `min_hz..=max_hz`. With no tempo (a host that
+/// gives none, or one that is no tempo) the knob's Hz stand
+pub fn note_rate_hz(
+    knob_hz: f32,
+    sync: Option<NoteValue>,
+    tempo_bpm: Option<f64>,
+    min_hz: f32,
+    max_hz: f32,
+) -> f32 {
+    match (sync, tempo_bpm) {
+        (Some(note), Some(bpm)) if bpm.is_finite() && bpm > 0.0 => {
+            ((bpm / (60.0 * note.beats())) as f32).clamp(min_hz, max_hz)
+        }
+        _ => knob_hz,
+    }
+}
+
 /// White noise in -1.0..1.0 (xorshift)
 pub struct Noise {
     state: u32,
@@ -374,6 +392,34 @@ mod tests {
         // A host that gives no tempo, or one that is no tempo
         for tempo in [None, Some(0.0), Some(-120.0), Some(f64::NAN), Some(f64::INFINITY)] {
             assert_eq!(delay_time_ms(350.0, Some(NoteValue::Quarter), tempo, 20.0, 1000.0), 350.0);
+        }
+    }
+
+    #[test]
+    fn test_a_synced_rate_is_one_turn_per_note_at_the_tempo() {
+        use NoteValue::*;
+        let at = |note, bpm| note_rate_hz(5.0, Some(note), Some(bpm), 0.25, 24.0);
+        let notes = [Quarter, DottedEighth, Eighth, EighthTriplet, Sixteenth];
+        for (note, hz) in notes.into_iter().zip([2.0, 2.666_667, 4.0, 6.0, 8.0]) {
+            assert!((at(note, 120.0) - hz).abs() < 1e-4, "{note:?}: {}", at(note, 120.0));
+        }
+        // Slower and faster than the range: its ends
+        assert_eq!(at(Quarter, 10.0), 0.25);
+        assert_eq!(at(Sixteenth, 400.0), 24.0);
+        // The rate is the delay's time turned over: a note's seconds are its turn
+        for note in notes {
+            let ms = delay_time_ms(350.0, Some(note), Some(97.0), 1.0, 5000.0);
+            assert!((at(note, 97.0) * ms / 1000.0 - 1.0).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn test_without_sync_or_a_tempo_the_knobs_rate_stands() {
+        for tempo in [None, Some(120.0), Some(0.0), Some(f64::NAN)] {
+            assert_eq!(note_rate_hz(5.0, None, tempo, 0.25, 24.0), 5.0);
+        }
+        for tempo in [None, Some(0.0), Some(-120.0), Some(f64::NAN), Some(f64::INFINITY)] {
+            assert_eq!(note_rate_hz(5.0, Some(NoteValue::Quarter), tempo, 0.25, 24.0), 5.0);
         }
     }
 

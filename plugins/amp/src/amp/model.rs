@@ -136,8 +136,12 @@ pub struct StageModel {
 #[derive(Clone, Copy)]
 pub struct ToneModel {
     pub bass_hz: f32,
-    /// Shelf gain in dB from dial centre to either end
+    /// Shelf gain in dB at either end of the Bass dial, with `bass_reach` at 0.0. At 7.5 and 2.5
+    /// it is half of this, and past that the shelf goes on by `bass_reach` (#613)
     pub bass_db: f32,
+    /// How far the last quarter of the Bass dial (above 7.5, below 2.5) reaches past the shelf's
+    /// own range, as a multiple of `tonestack::END_LIFT`: 0.0 leaves the dial as it was (#613)
+    pub bass_reach: f32,
     pub mid_hz: f32,
     pub mid_q: f32,
     pub mid_db: f32,
@@ -148,7 +152,11 @@ pub struct ToneModel {
     /// Octaves the mid frequency moves, up with Bass and down with Treble
     pub mid_shift_octaves: f32,
     pub treble_hz: f32,
+    /// Shelf gain in dB at either end of the Treble dial, with `treble_reach` at 0.0. At 7.5 and
+    /// 2.5 it is half of this, and past that the shelf goes on by `treble_reach` (#613)
     pub treble_db: f32,
+    /// The same for Treble
+    pub treble_reach: f32,
     /// Overall level change in dB that comes with the Mid dial, centre to end
     pub mid_level_db: f32,
 }
@@ -178,8 +186,12 @@ pub struct PowerModel {
     /// Low peak from the speaker's resonance pushing back on the power stage
     pub resonance_hz: f32,
     pub resonance_db: f32,
+    /// Corner of the Presence shelf with the dial at 5; it comes down by up to 75 percent of
+    /// itself towards either end (`poweramp::presence_shelf`, #613)
     pub presence_hz: f32,
-    /// High shelf gain in dB with Presence at 10
+    /// Gain of the Presence shelf in dB with the dial at 5 is half of this; the dial then
+    /// changes it by this plus 6 dB (at least 24 dB) over its whole range, so at 10 it is half
+    /// of this plus half of the larger of this plus 6 and 24 (about 12.5 dB on Flat)
     pub presence_db: f32,
 }
 
@@ -891,6 +903,15 @@ pub struct AmpModel {
     /// made up here instead of in `level_db` does not push the power stage, so the low end
     /// of the dial stays clean on hard pick attacks
     pub makeup_db: [f32; 5],
+    /// Extra gain in dB, over all the stages together, that the Gain dial brings in on top of
+    /// `stages[..].gain_db` past 5 (#613): none at 5, half of it at 7, all of it from 9 on
+    /// (`preamp::gain_lift_share`), shared equally by the stages. `level_db` is turned down by the
+    /// same amount, so what is heard stays as loud (`makeup_db` takes back what the clipping eats).
+    /// The clean amps' stages are straight lines up to a knee well above the signal: the dial's
+    /// own ramp is too slow to reach it before 10, and a straight ramp that reached it by 8 would
+    /// be far harder at 10. This brings the knee into reach at 8 and keeps 10 near 8.
+    /// 0.0 leaves the dial as the points of `gain_db` and `level_db` say
+    pub gain_lift_db: f32,
     pub tone: ToneModel,
     pub power: PowerModel,
     pub cab: CabModel,
@@ -955,9 +976,11 @@ static CLEAR: AmpModel = AmpModel {
     level_db: [39.5, 32.5, 23.5, 15.5, 7.0],
     // The power stage holds the peaks, so nothing is made up or taken back behind it
     makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 86.3,
         bass_db: 10.0,
+        bass_reach: 3.4,
         mid_hz: 420.6,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -966,6 +989,7 @@ static CLEAR: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 4026.0,
         treble_db: 10.0,
+        treble_reach: 4.5,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1039,9 +1063,11 @@ static ROAR: AmpModel = AmpModel {
     air_shelf: [4319.0, 6.16],
     level_db: [45.5, 14.5, 7.0, 4.0, 2.0],
     makeup_db: [1.5, 1.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 95.0,
         bass_db: 10.0,
+        bass_reach: 1.6,
         mid_hz: 656.6,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1050,6 +1076,7 @@ static ROAR: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 4992.0,
         treble_db: 10.0,
+        treble_reach: 2.6,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1086,7 +1113,7 @@ static GLOW: AmpModel = AmpModel {
     stages: [
         StageModel {
             coupling_hz: 26.0,
-            gain_db: [-2.0, 10.0, 14.0],
+            gain_db: [-2.0, 10.0, 18.0],
             headroom: [2.2, 3.0],
             bias: 0.05,
             bias_shift: 0.52,
@@ -1096,7 +1123,7 @@ static GLOW: AmpModel = AmpModel {
         },
         StageModel {
             coupling_hz: 57.2,
-            gain_db: [-4.0, 11.0, 17.0],
+            gain_db: [-4.0, 11.0, 21.0],
             headroom: [1.6, 2.2],
             bias: 0.1,
             bias_shift: 0.48,
@@ -1111,11 +1138,13 @@ static GLOW: AmpModel = AmpModel {
     lowcut_hz: None,
     mud_cut: [300.0, 0.8, 0.0],
     air_shelf: [3000.0, 0.85],
-    level_db: [28.0, 20.0, 8.5, 5.5, 1.0],
-    makeup_db: [-0.3, 0.1, 0.2, 0.3, 0.1],
+    level_db: [28.0, 20.0, 8.5, 1.5, -7.0],
+    makeup_db: [-0.3, 0.1, 0.2, 0.3, 3.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 125.7,
         bass_db: 10.0,
+        bass_reach: 0.15,
         mid_hz: 630.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1124,6 +1153,7 @@ static GLOW: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 3060.0,
         treble_db: 10.0,
+        treble_reach: 1.6,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1206,9 +1236,11 @@ static THUNDER: AmpModel = AmpModel {
     air_shelf: [4173.0, 3.24],
     level_db: [9.0, 7.2, 6.3, 5.0, 4.5],
     makeup_db: [0.0; 5],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 117.0,
         bass_db: 10.0,
+        bass_reach: 0.0,
         mid_hz: 384.0,
         mid_q: 0.6,
         mid_db: 12.0,
@@ -1217,6 +1249,7 @@ static THUNDER: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3199.0,
         treble_db: 10.0,
+        treble_reach: 0.55,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1288,9 +1321,11 @@ static SONG: AmpModel = AmpModel {
     air_shelf: [3518.0, 1.0],
     level_db: [24.0, 14.0, 4.0, 1.0, -1.5],
     makeup_db: [1.3, 1.0, 0.3, 0.2, 0.2],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 126.5,
         bass_db: 10.0,
+        bass_reach: 0.3,
         mid_hz: 1046.0,
         mid_q: 0.8,
         mid_db: 9.0,
@@ -1299,6 +1334,7 @@ static SONG: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3175.0,
         treble_db: 10.0,
+        treble_reach: 1.1,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1370,9 +1406,11 @@ static RUMBLE: AmpModel = AmpModel {
     air_shelf: [3000.0, 0.5],
     level_db: [21.0, 13.0, 7.0, 3.5, 1.0],
     makeup_db: [1.0, 0.6, -0.6, -0.3, 0.1],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 88.6,
         bass_db: 10.0,
+        bass_reach: 1.4,
         mid_hz: 458.4,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1381,6 +1419,7 @@ static RUMBLE: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 2562.0,
         treble_db: 10.0,
+        treble_reach: 0.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1453,9 +1492,11 @@ static CRACK: AmpModel = AmpModel {
     air_shelf: [3000.0, 1.0],
     level_db: [30.0, 19.0, 8.0, 4.0, 1.0],
     makeup_db: [0.9, 0.5, 0.1, 0.0, -0.1],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 103.5,
         bass_db: 10.0,
+        bass_reach: 1.0,
         mid_hz: 624.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1464,6 +1505,7 @@ static CRACK: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 2765.0,
         treble_db: 10.0,
+        treble_reach: 0.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1535,9 +1577,11 @@ static SPARK: AmpModel = AmpModel {
     air_shelf: [3000.0, 1.25],
     level_db: [30.0, 19.0, 8.0, 4.0, 1.0],
     makeup_db: [0.8, 0.5, 0.1, -0.2, -0.5],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 124.7,
         bass_db: 10.0,
+        bass_reach: 0.5,
         mid_hz: 1169.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1546,6 +1590,7 @@ static SPARK: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3549.0,
         treble_db: 10.0,
+        treble_reach: 3.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1628,9 +1673,11 @@ static SHARP: AmpModel = AmpModel {
     air_shelf: [5938.0, 0.5],
     level_db: [4.0, 2.2, 1.3, 0.0, -0.5],
     makeup_db: [0.2, 0.3, 0.4, 0.2, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 110.3,
         bass_db: 10.0,
+        bass_reach: 0.9,
         mid_hz: 1116.0,
         mid_q: 0.6,
         mid_db: 12.0,
@@ -1639,6 +1686,7 @@ static SHARP: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3690.0,
         treble_db: 10.0,
+        treble_reach: 2.3,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1719,9 +1767,11 @@ static EDGE: AmpModel = AmpModel {
     air_shelf: [3000.0, 0.49],
     level_db: [7.3, 2.3, -0.7, -2.7, -3.7],
     makeup_db: [0.2, -0.1, -0.2, -0.2, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 121.2,
         bass_db: 10.0,
+        bass_reach: 0.35,
         mid_hz: 1007.0,
         mid_q: 0.7,
         mid_db: 10.0,
@@ -1730,6 +1780,7 @@ static EDGE: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3485.0,
         treble_db: 10.0,
+        treble_reach: 0.35,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1793,10 +1844,12 @@ static WOOD: AmpModel = AmpModel {
     mud_cut: [200.0, 0.95, -0.48],
     air_shelf: [3000.0, 0.6],
     level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
-    makeup_db: [-0.2, -0.3, -0.2, -0.1, -0.4],
+    makeup_db: [-0.2, -0.3, -0.2, 1.4, 17.0],
+    gain_lift_db: 27.0,
     tone: ToneModel {
         bass_hz: 110.8,
         bass_db: 10.0,
+        bass_reach: 1.0,
         mid_hz: 690.8,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -1805,6 +1858,7 @@ static WOOD: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 4412.0,
         treble_db: 10.0,
+        treble_reach: 2.5,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1871,9 +1925,11 @@ static SNAP: AmpModel = AmpModel {
     air_shelf: [3605.0, 0.43],
     level_db: [31.5, 26.0, 18.0, 9.5, 0.0],
     makeup_db: [0.0, -0.1, -0.1, 0.0, -0.2],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 111.0,
         bass_db: 10.0,
+        bass_reach: 0.7,
         mid_hz: 444.1,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -1882,6 +1938,7 @@ static SNAP: AmpModel = AmpModel {
         mid_shift_octaves: 0.4,
         treble_hz: 3529.0,
         treble_db: 10.0,
+        treble_reach: 3.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -1945,10 +2002,12 @@ static FLAT: AmpModel = AmpModel {
     mud_cut: [200.0, 1.0, 0.0],
     air_shelf: [4000.0, 0.0],
     level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
-    makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    makeup_db: [0.0, 0.0, 0.0, 1.0, 16.0],
+    gain_lift_db: 30.0,
     tone: ToneModel {
         bass_hz: 100.0,
         bass_db: 10.0,
+        bass_reach: 1.9,
         mid_hz: 700.0,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -1957,6 +2016,7 @@ static FLAT: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 4000.0,
         treble_db: 10.0,
+        treble_reach: 1.7,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2020,10 +2080,12 @@ static VELVET: AmpModel = AmpModel {
     mud_cut: [200.0, 0.8, 2.5],
     air_shelf: [4500.0, -6.0],
     level_db: [31.5, 25.5, 19.5, 8.0, 3.0],
-    makeup_db: [0.5, 0.5, 2.0, 0.5, -4.0],
+    makeup_db: [0.5, 0.5, 2.0, 0.5, 7.5],
+    gain_lift_db: 24.0,
     tone: ToneModel {
         bass_hz: 140.0,
         bass_db: 14.0,
+        bass_reach: 1.0,
         mid_hz: 500.0,
         mid_q: 0.6,
         mid_db: 8.0,
@@ -2032,6 +2094,7 @@ static VELVET: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3500.0,
         treble_db: 10.0,
+        treble_reach: 0.2,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2094,9 +2157,11 @@ static POCKET: AmpModel = AmpModel {
     air_shelf: [3000.0, -1.0],
     level_db: [29.5, 20.0, 8.5, 5.5, 1.0],
     makeup_db: [0.0, 0.0, 0.0, 0.0, 0.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 120.0,
         bass_db: 10.0,
+        bass_reach: 1.6,
         mid_hz: 900.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -2105,6 +2170,7 @@ static POCKET: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 2400.0,
         treble_db: 10.0,
+        treble_reach: 1.1,
         mid_level_db: 2.0,
     },
     power: PowerModel {
@@ -2142,7 +2208,7 @@ static SOLID: AmpModel = AmpModel {
     stages: [
         StageModel {
             coupling_hz: 60.0,
-            gain_db: [0.0, 8.0, 14.0],
+            gain_db: [0.0, 8.0, 17.0],
             headroom: [3.0, 3.0],
             bias: 0.0,
             bias_shift: 0.0,
@@ -2152,7 +2218,7 @@ static SOLID: AmpModel = AmpModel {
         },
         StageModel {
             coupling_hz: 90.0,
-            gain_db: [-2.0, 8.0, 14.0],
+            gain_db: [-2.0, 8.0, 17.0],
             headroom: [1.1, 1.1],
             bias: 0.0,
             bias_shift: 0.0,
@@ -2167,11 +2233,13 @@ static SOLID: AmpModel = AmpModel {
     lowcut_hz: Some(230.0),
     mud_cut: [350.0, 1.0, -1.5],
     air_shelf: [4000.0, 3.0],
-    level_db: [31.5, 26.0, 21.0, 14.0, 10.5],
-    makeup_db: [4.5, 4.5, 5.0, 6.0, 6.0],
+    level_db: [31.5, 26.0, 21.0, 11.0, 4.5],
+    makeup_db: [4.5, 4.5, 5.0, 6.0, 7.0],
+    gain_lift_db: 0.0,
     tone: ToneModel {
         bass_hz: 110.0,
         bass_db: 10.0,
+        bass_reach: 4.0,
         mid_hz: 1000.0,
         mid_q: 0.7,
         mid_db: 8.0,
@@ -2180,6 +2248,7 @@ static SOLID: AmpModel = AmpModel {
         mid_shift_octaves: 0.3,
         treble_hz: 3500.0,
         treble_db: 10.0,
+        treble_reach: 6.0,
         mid_level_db: 2.0,
     },
     power: PowerModel {

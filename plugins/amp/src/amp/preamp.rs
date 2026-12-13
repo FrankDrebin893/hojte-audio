@@ -192,6 +192,14 @@ impl Stage {
     }
 }
 
+/// How much of `AmpModel::gain_lift_db` the Gain dial has brought in: 0.0 up to 5 (so the
+/// dial's middle and everything under it is as it was, to the bit), a smooth rise to 1.0 at 9,
+/// and 1.0 from there
+pub fn gain_lift_share(gain: f32) -> f32 {
+    let x = ((gain - 0.5) / 0.4).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 /// The gain stages of an amp in series
 pub struct Preamp {
     tight: OnePoleHp,
@@ -304,14 +312,18 @@ impl Preamp {
 
     /// Moves to a Gain dial position over the next `steps` samples
     pub fn set_gain(&mut self, model: &AmpModel, gain: f32, steps: u32) {
+        let lift_db = model.gain_lift_db * gain_lift_share(gain);
+        let per_stage_db = lift_db / model.stage_count as f32;
         for (stage, stage_model) in self.stages.iter_mut().zip(&model.stages) {
-            stage.gain.set_target(db_to_gain(curve(&stage_model.gain_db, gain)), steps);
+            stage
+                .gain
+                .set_target(db_to_gain(curve(&stage_model.gain_db, gain) + per_stage_db), steps);
         }
 
         // Odd numbers of inverting stages are turned back, so the amp keeps the polarity
         // of its input
         let polarity = if self.stage_count % 2 == 1 { -1.0 } else { 1.0 };
-        self.level.set_target(polarity * db_to_gain(curve(&model.level_db, gain)), steps);
+        self.level.set_target(polarity * db_to_gain(curve(&model.level_db, gain) - lift_db), steps);
 
         let bright = (1.0 - gain) * (1.0 - gain);
         self.bright_gain.set_target((db_to_gain(model.bright_db) - 1.0) * bright, steps);
@@ -387,11 +399,12 @@ mod tests {
             let (low, centre, full) =
                 (distortion(amp, 0.0), distortion(amp, 0.5), distortion(amp, 1.0));
             // The clean topology's stages hardly bend at any Gain, even for this tone, which
-            // is hotter than the reference level
+            // is hotter than the reference level, but for Flat, Velvet and Wood, whose Gain
+            // lift (#613) bends them at the top of the dial, and only there
             if amp.model().topology == AmpTopology::CleanAcoustic {
                 for (dial, held) in [(0, low), (5, centre), (10, full)] {
-                    // Velvet's second stage bends softly at the top of the dial, and only there
-                    let limit = if amp == Amp::Velvet && dial == 10 { -25.0 } else { -40.0 };
+                    let lifted = dial == 10 && amp.model().gain_lift_db > 0.0;
+                    let limit = if lifted { 0.0 } else { -40.0 };
                     assert!(held < limit, "{amp:?}: {held:.1} dB at gain {dial}");
                 }
             } else {

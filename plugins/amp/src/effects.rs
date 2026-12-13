@@ -444,10 +444,16 @@ effects! {
         home: |s, _| s.flanger
     },
     Tremolo {
-        id: "tremolo", knobs: 2, more: 0,
-        slot: |p, on, [k1, k2, ..], _, _| TremoloSettings {
+        id: "tremolo", knobs: 4, more: 0,
+        slot: |p, on, [k1, k2, k3, k4, ..], _, tempo_bpm| TremoloSettings {
             on,
-            rate_hz: p.trem_rate.preview_plain(k1),
+            // Sync is the third knob, the note the fourth, as on the pedal (#604)
+            rate_hz: crate::tremolo_rate_hz(
+                p.trem_rate.preview_plain(k1),
+                p.trem_sync.preview_plain(k3),
+                p.trem_note.preview_plain(k4),
+                tempo_bpm,
+            ),
             depth: p.trem_depth.preview_plain(k2),
         },
         pedal: Some(Pedal::Tremolo), effect: Tremolo, settings: TremoloSettings,
@@ -548,7 +554,7 @@ mod tests {
             (Chorus, "chorus", 2),
             (Flanger, "flanger", 2),
             (Phaser, "phaser", 2),
-            (Tremolo, "tremolo", 2),
+            (Tremolo, "tremolo", 4),
             (Delay, "delay", 5),
             (Reverb, "reverb", 2),
         ];

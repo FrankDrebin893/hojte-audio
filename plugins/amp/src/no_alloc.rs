@@ -624,7 +624,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             BlockSettings::Phaser(PhaserSettings { on, rate_hz: 0.1 + 7.0 * dial, depth: dial })
         }
         EffectKind::Tremolo => {
-            BlockSettings::Tremolo(TremoloSettings { on, rate_hz: 0.5 + 11.0 * dial, depth: dial })
+            BlockSettings::Tremolo(TremoloSettings { on, rate_hz: 0.25 + 23.5 * dial, depth: dial })
         }
         EffectKind::Delay => BlockSettings::Delay(DelaySettings {
             on,
@@ -773,6 +773,113 @@ fn test_every_effect_of_the_table_allocates_nothing_on_either_side() {
                     body.is_idle();
                 }
             });
+        }
+    }
+}
+
+/// The song's tempo as a host gives it while the amp plays: it changes every few blocks, across
+/// the range the Delay's and the Tremolo's rates are made for, and there is a stretch with none
+/// (a host with no song, or a tempo that is not given)
+fn changing_tempo(block: usize) -> host::TestTransport {
+    const TEMPOS: [Option<f64>; 6] =
+        [Some(60.0), Some(90.0), Some(133.3), Some(200.0), None, Some(40.0)];
+    host::TestTransport {
+        tempo: TEMPOS[block / 8 % TEMPOS.len()],
+        playing: !block.is_multiple_of(5),
+    }
+}
+
+/// Plays `plugin` through its own `process` with the tempo changing between blocks, at the rates
+/// the standalone offers, and fails unless the plugin asked the host for the tempo
+fn assert_following_the_tempo_allocates_nothing(name: &str, plugin: &mut GuitarAmpPlugin) {
+    for sample_rate in [44_100.0, 48_000.0, 96_000.0] {
+        let asked = host::assert_process_allocates_nothing_with_transport(
+            &format!("{name} at {sample_rate} Hz"),
+            plugin,
+            sample_rate,
+            host::BLOCKS[0],
+            60,
+            &[],
+            changing_tempo,
+        );
+        assert!(asked > 0, "{name} never asked the host for the tempo: the test proves nothing");
+    }
+}
+
+/// The Delay's Sync (#145): on, the Delay on and off (its tail keeps its time), at every note
+/// value, through the plugin's own `process`, with the tempo changing
+#[test]
+fn test_a_synced_delay_allocates_nothing() {
+    use nih_plug::prelude::{BoolParam, Enum, EnumParam};
+    use suite_common::dsp::NoteValue;
+    for on in [true, false] {
+        for index in 0..NoteValue::variants().len() {
+            let mut plugin = GuitarAmpPlugin {
+                params: std::sync::Arc::new(crate::GuitarAmpParams {
+                    delay_on: BoolParam::new("Delay", on),
+                    delay_sync: BoolParam::new("Delay Sync", true),
+                    delay_note: EnumParam::new("Delay Note", NoteValue::from_index(index)),
+                    ..crate::GuitarAmpParams::default()
+                }),
+                ..GuitarAmpPlugin::default()
+            };
+            assert_following_the_tempo_allocates_nothing(
+                "Guitar Amp with a synced Delay",
+                &mut plugin,
+            );
+        }
+    }
+}
+
+/// The Tremolo's Sync (#604): on, at every note value, through the plugin's own `process`, with the
+/// tempo changing
+#[test]
+fn test_a_synced_tremolo_allocates_nothing() {
+    use nih_plug::prelude::{BoolParam, Enum, EnumParam};
+    use suite_common::dsp::NoteValue;
+    for index in 0..NoteValue::variants().len() {
+        let mut plugin = GuitarAmpPlugin {
+            params: std::sync::Arc::new(crate::GuitarAmpParams {
+                trem_on: BoolParam::new("Tremolo", true),
+                trem_sync: BoolParam::new("Tremolo Sync", true),
+                trem_note: EnumParam::new("Tremolo Note", NoteValue::from_index(index)),
+                ..crate::GuitarAmpParams::default()
+            }),
+            ..GuitarAmpPlugin::default()
+        };
+        assert_following_the_tempo_allocates_nothing(
+            "Guitar Amp with a synced Tremolo",
+            &mut plugin,
+        );
+    }
+}
+
+/// Both again as a block on a slot, in front of the amp and behind the cabinet: `wants_tempo`
+/// reads the slot's Sync knob, which is up (above the middle) here
+#[test]
+fn test_a_synced_delay_and_tremolo_on_slots_allocate_nothing() {
+    use crate::slots::{Chain, EffectKind};
+    use nih_plug::prelude::BoolParam;
+    for kind in [EffectKind::Delay, EffectKind::Tremolo] {
+        for zone in [crate::order::Zone::Front, crate::order::Zone::Back] {
+            let mut params = crate::GuitarAmpParams::default();
+            let mut chain = Chain::default();
+            assert_eq!(chain.add(kind, zone, 0).unwrap(), 12);
+            params.chain.put(chain);
+            // The Sync knob is the Delay's fourth and the Tremolo's third
+            match kind {
+                EffectKind::Delay => params.slot13.k4 = crate::dial_param("k4", 1.0),
+                _ => params.slot13.k3 = crate::dial_param("k3", 1.0),
+            }
+            params.slot13.on = BoolParam::new("on", true);
+            let mut plugin = GuitarAmpPlugin {
+                params: std::sync::Arc::new(params),
+                ..GuitarAmpPlugin::default()
+            };
+            assert_following_the_tempo_allocates_nothing(
+                &format!("Guitar Amp with a synced {kind:?} on a slot, {zone:?}"),
+                &mut plugin,
+            );
         }
     }
 }

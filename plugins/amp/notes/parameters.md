@@ -12,7 +12,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Gate (`gate_on`) | on / off | on | Noise gate on the input |
 | Gate Threshold (`gate_thresh`) | -80 to -20 dB | -60 dB | Input level that opens the gate (closes 3 dB lower) |
 | Gate Release (`gate_release`) | 20-500 ms | 100 ms | Time to close after a 40 ms hold |
-| Gate Hum, Listen, Floor (`gate_hum`, `gate_listen`, `gate_floor`) | Off, 0.1-10.0 (Hum: Off then 45-65 Hz) | Off, Off, Full (0.0) | The Gate's More side, the three ids before the Delay's (a second Gate block: `slot<n>_m1` to `_m3`). Hum: notches at f, 2f ... 12f in the signal, f from 45 to 65 Hz on a log scale, snapping to 50 and 60; Listen: a 12 dB/octave high-pass on the detector, 100 Hz to 1 kHz; Floor: the gate closes to -60 dB (0.1) up to -6 dB (10.0) instead of all the way |
+| Gate Hum, Listen, Floor (`gate_hum`, `gate_listen`, `gate_floor`) | Off, 0.1-10.0 (Hum: Off, then 50 Hz in the lower half and 60 Hz in the upper) | Off, Off, Full (0.0) | The Gate's More side, the three ids before the Delay's (a second Gate block: `slot<n>_m1` to `_m3`). Hum: learns the mains hum and all its harmonics and takes it out of the signal and the detector, 50 or 60 Hz; Listen: a 12 dB/octave high-pass on the detector, 100 Hz to 1 kHz; Floor: the gate closes to -60 dB (0.1) up to -6 dB (10.0) instead of all the way |
 | Comp (`comp_on`) | on / off | off | Compressor pedal |
 | Comp Sustain (`comp_sustain`) | 0.0-10.0 | 5.0 | How much it evens out: threshold and ratio together |
 | Comp Level (`comp_level`) | 0.0-10.0 | 5.0 | The pedal's output, -12 to +12 dB around as loud as off |
@@ -49,6 +49,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Phaser Rate (`phaser_rate`) | 0.1-8 Hz | 0.5 Hz | Speed of the sweep, 200 Hz to 1.6 kHz |
 | Flanger Rate (`flanger_rate`) | 0.05-5 Hz | 0.3 Hz | Speed of the sweep, 0.5 to 6 ms |
 | Tremolo Rate (`trem_rate`) | 0.5-12 Hz | 5 Hz | Speed of the volume wobble |
+| Tremolo Sync (`trem_sync`, #604) | on / off | off | The wobble follows the song's tempo: the Rate knob picks Tremolo Note, and the rate is `bpm / (60 * beats)` Hz (one dip and return per note), kept to 0.25-24 Hz (`mods/tremolo.rs` `SYNC_MIN_HZ`, `SYNC_MAX_HZ`; the knob stays 0.5-12 Hz). With no tempo from the host, the Rate knob's Hz. The phase is not locked to the bar. On a duplicated Tremolo it is the third knob (`slot<n>_k3`, on above 0.5, so a slot at the middle is Off). Factory presets set it off. One of the very last two ids |
+| Tremolo Note (`trem_note`, #604) | 1/4, 1/8 dotted, 1/8, 1/8 triplet, 1/16 | 1/8 | The note value while Sync is on (`NoteValue`, the Delay's, same variant ids). On a duplicated Tremolo it is the fourth knob (`slot<n>_k4`; 0.5 is 1/8, the default). The very last id |
 | Depth (`chorus_depth`, `phaser_depth`, `flanger_depth`, `trem_depth`) | 0-100 % | 50 % | Width of the sweep; for chorus and flanger also the level of the voice |
 | Cabinet (`cab_on`) | on / off | on | Off passes the amp at about the same level, for a cabinet elsewhere |
 | Cab Mic (`cab_mic`) | 0.0-10.0 | 5.0 | Darker to brighter microphone position: a high shelf of 7 dB, as it was over the middle half of the dial (2.5 to 7.5); over the last quarter at either end its corner comes down by up to 15 % and, at the bright end, 0.5 dB of trim is added, so the ends move 4 kHz by 5.7 to 11.6 dB between them, by cabinet, 0 to 1.1 dB more than before (#591) |

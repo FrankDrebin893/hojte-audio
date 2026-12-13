@@ -2,6 +2,8 @@ use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use std::sync::Arc;
 
+#[cfg(test)]
+mod clean;
 mod editor;
 #[cfg(test)]
 mod no_alloc;

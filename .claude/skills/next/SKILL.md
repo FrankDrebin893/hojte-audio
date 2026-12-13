@@ -36,6 +36,11 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      or `state:review` (left over: an earlier session ended, or a milestone merged and more are
      left); or a sub-issue with no state label whose body says `Parent: #<p>` and whose parent has
      an approval on record (step 2 reads the parent)
+   - **PC work:** before picking an issue whose Done when or Progress comment names the PC, Remote Control or a commercial plugin,
+     call `list_devices` once (a tool that is not there counts as not linked). Linked: the PC steps are the issue's own work, as a
+     Remote Control session. Not linked: build the repo side with `Part of`, and in the same run put each PC step as one checkbox
+     line (what to do, what should happen, a link to the issue) on "Checks on a real machine", with no `needs:engineer`; the first
+     Progress comment says so
    - **A Progress comment's "Blocked" line is not a block once what it waits on is closed.** When it
      names a "Check: ..." issue that is now closed, read that issue's last comment: the result is
      the answer, and the issue is buildable again, with that result taken into the spec (a failed
@@ -126,7 +131,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      on the issue, `needs-owner.yml` takes the label off, and the next run picks the issue up
      again with his answer
    - **It opened a pull request**: go to step 5
-5. **Review and retrospective, each in a session of its own.** When the builder reports a pull
+5. **Review and retrospective, each in a session of its own.** A pull request whose branch starts with `track/` is not
+   reviewed, merged or fixed here: `/track evaluate` is its reviewer and turns on its auto-merge. When the builder reports a pull
    request, start the reviewer as a fresh sub-session (the way step 3 starts one), not the
    builder's session; the builder stays available for fixes. Do "Space first" (step 3)
    before each session that will build or run tests, and count it against the cold-build cap.
@@ -248,6 +254,9 @@ What every sub-session is asked to do, for issue `<n>`:
   said so. Then `python3 -I scripts/snapshot-diff.py <plugin>` and paste its table: a changed render differs only where the
   change draws. A render that differs elsewhere is named in the pull request with the reason, and counts as not looked at
   until it has been opened
+- A caption on a plate (a knob's label, a More side's captions) is checked before the pull request says "no overlap" or
+  "clear": crop the captions row of the snapshot at 4x, open the crop, and look at the gap between neighbours (1 px apart
+  counts as touching). Shorten a caption or move it until there is a gap, and say in the pull request that the crop was looked at
 - Editor tests find a position with the layout's own functions (`board_offset`, `knob_places`, `plate_rect`), never a
   constant copied from a render. A test that needs the size of a drawn thing asks the code that draws it (the tape under a
   knob: `suite_common::ui::knob_caption_reach`)
@@ -372,7 +381,12 @@ What every sub-session is asked to do, for issue `<n>`:
      before the first full `scripts/check.sh`, and wait with `scripts/wait-check.sh <log>`, never `sleep`, a Monitor loop or
      an `echo waiting`; both tables go in the pull request. "CI runs it" is for what a cloud session cannot build
    - The standalone window looked at, if an editor changed
-   - `CHANGELOG.md` under `Unreleased` says what a player will notice
+   - `CHANGELOG.md` under `Unreleased` says what a player will notice. Write each number in it from the report's output
+     at the end of the work, never from the aim, as a range with its exceptions named (the worst amp and the best), and
+     compare the description's table and the changelog line by line before the pull request is opened
+   - A constant or field whose value or law changed: `grep` its name across `src/`, `notes/` and the tests, and re-read each
+     comment that names it against the formula. Each constant has its own `///` (never one block over several, never a
+     plain `//`). A fix to one comment is followed by the same check on its siblings, in the same pass
    - `/page`: the page and the changelog checked against the branch, ending with
      `scripts/page-check.sh mark`
    - Commit. The review and the retrospective are not yours: the orchestrator starts them in
@@ -481,6 +495,11 @@ thinks of its work, nor why it did what it did. Its brief:
 > When the diff holds a new or changed render (`tests/snapshots/*.png`), also open `.claude/skills/design/REVIEW.md` and
 > the surface's source of truth, and list what the renders show against its rule breaks and its Function row as findings
 > (no fifth score; the verdict stays the four scores').
+>
+> When the diff adds or changes a skill or scheduled task that opens pull requests, check that each kind of pull request it
+> opens says who reviews it and whether auto-merge goes on. A missing line is a finding. So is any path by which a pull request
+> that changes a file that decides what is scored or approved (`tracks/*/score.sh`, `approval-guard.yml`, the xtask tests that
+> pin approval rules) can reach auto-merge with no independent review (a finding, not a fifth score).
 >
 > Then list each finding as file, line and what is wrong, and end with one line:
 > `Verdict: accept` if all four pass, otherwise `Verdict: revise`, followed by ` (commit <head sha>)`, the head

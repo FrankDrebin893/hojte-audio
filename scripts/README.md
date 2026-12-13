@@ -227,6 +227,59 @@ signal. With `KEEP_TONE=1` the true signal keeps the guitar's tone where it was 
 which is the one to judge the balance of low and high by. Not part of CI; it needs python with numpy,
 scipy and soundfile. How to read its table: `plugins/pitch_shifter/CLAUDE.md`.
 
+## Tracks
+
+A track is one thing to improve, scored by numbers (the improvement loop, parent issue "Improvement loop: measure every
+part of Højte DSP and keep making it better"). Its files are in `tracks/<track>/`:
+
+- `README.md` - the goal, the numbers and their targets, the guards, and "Don't try again";
+- `score.sh` - called as `score.sh --set <train|heldout|all>`, prints one JSON object,
+  `{"target": {"name": 1.0}, "guards": {"name": 1.0}, "set": "train"}`. A number whose name ends in `_lower` is better
+  when it is lower, any other when it is higher. Guards are the numbers that may not get worse (CPU, loudness, a test's 0 or 1);
+- `baseline.json` - the same object, as scored on `main` when the track was last kept.
+
+The tracks so far: `pitch` (the pitch shifter, `tracks/pitch/README.md`; its `score.sh` needs `CORPUS_DIR`, the private corpus); `natural` (the bass and the drums on synthetic lines and grooves, `tracks/natural/README.md`; no corpus, about two minutes); `site` (the page's speed and accessibility, measured with Lighthouse, `tracks/site/README.md`; no corpus, needs Node and Chromium, about ten minutes a scorecard run).
+
+To add a track: make the folder with those three files, then run `scripts/scorecard.sh <track> --set train --repeat 3`.
+
+- `scorecard.sh <track> [--set train|heldout|all] [--repeat <n>] [--out <dir>]` runs `score.sh` n times (default 3) and
+  writes `<dir>/<set>.json` (default `target/scorecard/<track>`): the mean and the spread (largest minus smallest) of every number.
+  The spread of one run is 0, so measure the noise floor with a repeat of 3 or more
+- `scorecard-compare.py <before> <after>` (the files `scorecard.sh` wrote, or a `baseline.json`) prints a table and a last
+  line, the verdict. A number counts as better or worse only past twice the larger spread of the two. The verdict is `better`,
+  `no change`, `worse: <name>` (a target got worse; exit 0) or `guard broken: <name>` (exit 1)
+- `check-scorecard-alone.sh <base> <head>` is a step of the `changes` job of `ci.yml`: a pull request that changes
+  `tracks/<track>/score.sh` and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
+- `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
+
+### The private corpus
+
+`corpus.py` (stdlib Python, tested by `test-corpus.py` on made-up audio, a step of `check.sh` and CI) holds the repository's part of the
+improvement loop's private audio corpus. The audio is never in the repository: it lives in the project files, `listen/corpus/`
+(`guitar-di/`, `amp-ref/`, `split.json`; `tracks/README.md`). Four commands, run on the PC that has the REAPER folder:
+
+- `corpus.py select <takes dir> [--count 40] [--kinds kinds.json] [--out selection.json] [--copy-to <dir>]` measures every
+  `.wav` under the folder, skips the silent (peak under -60 dBFS) and the clipped (5 or more samples at 0.999 of full scale), sorts the rest
+  into kinds by the tokens of the file name (`palm`, `chord`, `note`, `acoustic`, `solo`, `rhythm`; `--kinds` replaces the table) and takes in turn
+  from each kind, so each is covered. A take of no kind only fills what is left. It prints how many fell in each kind and exits 1 when a kind has no take
+  (then add tokens with `--kinds`). The thresholds are chosen, not measured on the owner's takes: look at `skipped` in the output
+- `corpus.py split <corpus dir>` writes `split.json`: a file goes to `train` when a hash of its name, 0 to 99, is under 70, else to `heldout`.
+  A file already in `split.json` keeps its set, so a new file never moves an old one. A reference named `<take stem>__<tone>.wav` takes its take's set
+- `corpus.py list <corpus dir> [--train-cases bench/cases/x.json ...] [--jobs jobs.json] [--min-refs 30]` prints each file with its set, length,
+  RMS and peak, and exits 1 on a file without a set, a file in both, a name in `split.json` not on disk, a held-out file named in a given case file
+  (`di` or `ref`, compared by file name), fewer references than `--min-refs`, or a take with fewer renders than the job has tracks
+- `corpus.py reaper-job <selection.json> <template.rpp> <out dir> [--tones Clean,Crunch]` writes one `.rpp` per chosen take and a `jobs.json`. The template is
+  a copy of the practice project: its tracks that are named in `--tones` (all, by default) are kept with their FX chains and selected, their own items are
+  replaced by the take at position 0, everything else of the project (render settings included) is kept
+
+To render on the PC (not yet tried on it; the first run there confirms each step): copy the practice project, set Render once by hand to
+selected tracks as stems with the file name `$project__$track` into `amp-ref/`, and check the plugin on each tone has its time effects off.
+Then `python scripts/corpus.py reaper-job selection.json template.rpp jobs/`, and for each project `reaper.exe -nosplash -renderproject jobs\<take>.rpp`
+(REAPER may need to be closed first). Finish with `split` and `list --jobs jobs/jobs.json --min-refs 30`.
+
+The ledger is the standing issue "Improvement tracks". The coach writes one comment a week, and each attempt adds one line:
+`date | track | hypothesis | pull request or branch | before -> after | kept or dropped`.
+
 ## Health
 
 `health.yml` runs `health.sh --sound` every Monday (and by hand with "Run workflow"), adds the line

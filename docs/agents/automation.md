@@ -13,6 +13,11 @@ open issue titled `Pause automation` exists:
 | Builder | Nightly 01:47 | `/next` | Only what Rasmus approved; nothing to do, it stops at once |
 | Release Manager | Fridays 06:30 | `/release-prep` | Only when a release is due (`/release-prep`, step 2) and no `release/*` pull request is open; it opens that pull request as a draft with auto-merge off and never tags; `/release` finishes it, and Rasmus's "ship it" is the one gate before merge and tag |
 | Release Analyst | Mondays 07:15 | `/release-review` | A review per release at 7 and 28 days on the issue "Release reviews"; 3 ideas a run (`from:review`), none while 10 of them are ungroomed, none from thin evidence |
+| Højte tracks | Nightly, after the Builder | `/track nightly` | One attempt a night per track, two tracks at most; a track sleeps after three nights with nothing kept, until the coach has a new idea; `/track evaluate` reviews its pull requests, never `/next` |
+| Højte coach | Sundays, morning | `/track coach` | One plan comment a week on the issue "Improvement tracks"; changes no DSP |
+
+The two track tasks are created by the owner on claude.ai from the prompts in `docs/agents/track-tasks.md`; the nightly one runs on the
+Builder's model and the coach on the account default. A prompt changed there must be pasted into its task again.
 
 The board's State follows the label by `board-sync.yml`, so a session that sets a label needs no
 `scripts/move-issue.sh` (it needs the secret `BOARD_TOKEN`, a classic token with the `project`

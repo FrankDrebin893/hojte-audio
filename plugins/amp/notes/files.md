@@ -80,7 +80,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   2. Guards that refuse a value of the constants.
      `test_sag_lowers_sustained_peaks_and_recovers` (named; `amp/poweramp.rs`: an amp with
      `sag` 0 is named in its `matches!`, every other amp must sag), `test_gain_dial_adds_distortion` (named) and `test_level_is_consistent_across_the_gain_dial` (seen; `chain/tests.rs`:
-     `level_db` and `makeup_db` keep the level the same across the dial),
+     `level_db`, `makeup_db` and, on Flat, Velvet and Wood, `gain_lift_db` (the output is turned down by it) keep the level the same across the dial),
      `test_snap_keeps_the_attack_better_than_every_other_amp` (named; `chain/tests.rs`: every amp but those named in its `matches!` has a lower crest than Snap),
      `test_ir_has_the_shape_of_a_guitar_speaker` (named; `cab.rs`: the `CabModel`), and the click tests (named) of switching into the amp:
      `test_switching_amps_does_not_click`, `test_switching_amps_with_the_pedals_on_does_not_click` and

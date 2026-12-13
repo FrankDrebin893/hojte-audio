@@ -20,6 +20,14 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   them, and the amp plays them. Behind the cabinet nothing changed, to the bit
   (`fingerprint_report` before and after). No latency in either place. `zone_report` prints the
   level, latency and cost of each effect on each side, `render_zones` writes them for listening
+- **The Tremolo's Sync** (#604): the Tremolo has four knobs, on the pedal (`trem_rate`, `trem_depth`, `trem_sync`,
+  `trem_note`) and on a slot (`k1` Rate, `k2` Depth, `k3` Sync, `k4` Note, both at 0.5 on a slot never set: Off and 1/8).
+  Like `DelaySettings.time_ms`, `TremoloSettings.rate_hz` is what is played: `GuitarAmpParams::settings` and the table's
+  slot closure put `tremolo_rate_hz` (the knob's Hz, or one turn per note at the host's tempo through
+  `suite_common::dsp::note_rate_hz`) into it, and the tremolo keeps it to 0.25-24 Hz. `process` asks the host for the
+  tempo only when `wants_tempo` says a Delay or Tremolo that plays follows it: the pedal's own Sync (the Delay's whether
+  it is on or not, as its tail keeps its time; the Tremolo's with its switch on) or a block on a slot with its Sync knob
+  up (and, for the Tremolo, its switch on). Before #604 a duplicated Delay with Sync on a slot was told no tempo
 - **Slot parameters** (#268, `layout.rs`, `extras.rs`, `slots.rs`): a block on a slot that is
   not its pedal's own (`Chain::is_home`), a second Delay, a Gate block, plays from
   `slot<n>_on` and `slot<n>_k<m>`. `GuitarAmpParams::slot_settings` turns the slot's 0..1 values
@@ -51,9 +59,21 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   0, 0.5 and 1.0 are the positions a slot's `slot<n>_m1` holds as 0.0, 0.5 and 1.0, so `params_of` hands the
   pedal's and the slot's alike to `Memory`, `StoredChain`, presets and the dial memory, and a duplicate plays as
   the original. A stepped value is mapped from its 0..1 position by the kind in its `slot:` closure
-  (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. A new kind with a
-  list: `more:` in the table, `pedal_more` for its own parameters, the list in `editor/more.rs` (`SHIPPED`). The
+  (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. The
   view (face or More) is never a parameter
+
+  **A kind that gets a More side touches, in this order:**
+  1. `more:` in the table (`more_count`) and the kind's `slot:` closure, a field of the same table row in `effects.rs`
+  2. `pedal_more` in `slots.rs`: the pedal's own parameters, so both sides (its own and `slot<n>_m<k>`) read alike
+  3. `SHIPPED` in `editor/more.rs`
+  4. the parameters and their `#[id]`s in `lib.rs`, appended last and never renamed, and the ids test (`UPDATE_IDS`, `files.md`)
+  5. `presets.rs` and `user_presets.rs`: a preset line without the values plays the sound from before
+  6. the slot test to copy, in `slots.rs`: `test_a_slot_eq_reads_its_cuts_from_more_1_and_2_and_writes_them_like_the_pedal`,
+     or the Delay's `test_a_slot_delay_reads_its_three_dials_from_more_1_to_3_and_writes_them_like_the_pedal` beside it
+  7. "Off is as before": an empty `fingerprint_report` diff (`chain/tests.rs`)
+  8. the stale-list sweep: `grep -rn "More side\|have a More" plugins/amp/` and read each hit. Never write a list of the
+     kinds that have one: name `more_count`
+  9. each constant gets its own doc comment (the rule in `/next`, "The reviewer"), never one over several
 - **Drive, wah and pitch shifter behind the cabinet** (#268, the `back` instances
   inside `DriveEffect`, `WahEffect` and `PitchEffect`, played from `AmpChain::homes`): made for the host's rate next to the ones in front, so a pedal that
   changes sides allocates nothing (the pitch shifter's buffers, about 1 MB, once a channel).
