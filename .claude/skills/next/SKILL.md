@@ -36,6 +36,11 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      or `state:review` (left over: an earlier session ended, or a milestone merged and more are
      left); or a sub-issue with no state label whose body says `Parent: #<p>` and whose parent has
      an approval on record (step 2 reads the parent)
+   - **PC work:** before picking an issue whose Done when or Progress comment names the PC, Remote Control or a commercial plugin,
+     call `list_devices` once (a tool that is not there counts as not linked). Linked: the PC steps are the issue's own work, as a
+     Remote Control session. Not linked: build the repo side with `Part of`, and in the same run put each PC step as one checkbox
+     line (what to do, what should happen, a link to the issue) on "Checks on a real machine", with no `needs:engineer`; the first
+     Progress comment says so
    - **A Progress comment's "Blocked" line is not a block once what it waits on is closed.** When it
      names a "Check: ..." issue that is now closed, read that issue's last comment: the result is
      the answer, and the issue is buildable again, with that result taken into the spec (a failed
@@ -485,6 +490,11 @@ thinks of its work, nor why it did what it did. Its brief:
 > When the diff holds a new or changed render (`tests/snapshots/*.png`), also open `.claude/skills/design/REVIEW.md` and
 > the surface's source of truth, and list what the renders show against its rule breaks and its Function row as findings
 > (no fifth score; the verdict stays the four scores').
+>
+> When the diff adds or changes a skill or scheduled task that opens pull requests, check that each kind of pull request it
+> opens says who reviews it and whether auto-merge goes on. A missing line is a finding. So is any path by which a pull request
+> that changes a file that decides what is scored or approved (`tracks/*/score.sh`, `approval-guard.yml`, the xtask tests that
+> pin approval rules) can reach auto-merge with no independent review (a finding, not a fifth score).
 >
 > Then list each finding as file, line and what is wrong, and end with one line:
 > `Verdict: accept` if all four pass, otherwise `Verdict: revise`, followed by ` (commit <head sha>)`, the head
