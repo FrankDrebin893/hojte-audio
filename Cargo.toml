@@ -13,9 +13,9 @@ license = "GPL-3.0-or-later"
 # hojt-vst3-infinite-tail; tag hojt-1 keeps the commit, never delete it). VST3 hosts that
 # read the tail length once, before the first block, would otherwise see 0 and may cut
 # delay and reverb tails (#20)
-nih_plug = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "a919da2bc4b888730574bce162dcc985cfd6b364" }
-nih_plug_egui = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "a919da2bc4b888730574bce162dcc985cfd6b364" }
-nih_plug_xtask = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "a919da2bc4b888730574bce162dcc985cfd6b364" }
+nih_plug = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "7a57982e8fde97c328e757b4c097e6827d7bb6df" }
+nih_plug_egui = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "7a57982e8fde97c328e757b4c097e6827d7bb6df" }
+nih_plug_xtask = { git = "https://github.com/FrankDrebin893/nih-plug.git", rev = "7a57982e8fde97c328e757b4c097e6827d7bb6df" }
 # Only for its `windows_keyboard_workaround` feature, which nih_plug_egui does not turn on:
 # a plugin's editor is a child window of the host's, and on Windows nothing ever gives it the
 # keyboard focus, so a name typed on a label tape was never heard. With the feature on,
