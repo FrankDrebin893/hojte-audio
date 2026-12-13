@@ -106,7 +106,17 @@ pub trait Voiced: Sized {
 
 /// `seconds` of the plugin's sound
 pub fn render<V: Voiced>(voice: &mut V, seconds: f32) -> Vec<f32> {
-    (0..(seconds * RATE) as usize).map(|_| voice.next()).collect()
+    let heard: Vec<f32> = (0..(seconds * RATE) as usize).map(|_| voice.next()).collect();
+    assert_finite(&heard, "the instrument");
+    heard
+}
+
+/// Panics when a sample of what a plugin played is NaN or infinite. The measures fold a NaN
+/// into their floor (-200 dB reads as the best card there is), so it must stop here
+pub fn assert_finite(samples: &[f32], what: &str) {
+    if let Some(at) = samples.iter().position(|s| !s.is_finite()) {
+        panic!("{what} played {} at sample {at}: no score can be read from that", samples[at]);
+    }
 }
 
 /// The largest click, [`click_db`], at the start and at the end of a note, over `notes`: 30 ms of
@@ -202,6 +212,7 @@ pub fn micros_per_block_per_voice<V: Voiced>(settings: &V::Settings, notes: &[u8
                 sum += voice.next();
             }
             let elapsed = start.elapsed().as_secs_f64() * 1e6;
+            assert!(sum.is_finite(), "the instrument played a sample that is no number");
             black_box(sum);
             elapsed
         })
@@ -233,6 +244,7 @@ pub fn run<E: Processed>(
     for (index, block) in output.chunks_mut(BLOCK).enumerate() {
         effect.process(&settings_at(index), block);
     }
+    assert_finite(&output, "the effect");
     output
 }
 
@@ -325,6 +337,7 @@ pub fn micros_per_block<E: Processed>(settings: &E::Settings) -> f64 {
                 effect.process(settings, block);
             }
             let elapsed = start.elapsed().as_secs_f64() * 1e6;
+            assert_finite(&audio, "the effect");
             black_box(&audio);
             elapsed
         })
@@ -369,6 +382,61 @@ mod tests {
                 0.0
             }
         }
+    }
+
+    /// A made-up instrument and a made-up effect that go to NaN
+    struct Broken;
+
+    impl Voiced for Broken {
+        type Settings = ();
+        fn create() -> Self {
+            Broken
+        }
+        fn apply(&mut self, _: &()) {}
+        fn note_on(&mut self, _: u8, _: f32) {}
+        fn note_off(&mut self, _: u8) {}
+        fn next(&mut self) -> f32 {
+            f32::NAN
+        }
+    }
+
+    impl Processed for Broken {
+        type Settings = ();
+        fn create() -> Self {
+            Broken
+        }
+        fn process(&mut self, _: &(), block: &mut [f32]) {
+            block.fill(f32::INFINITY);
+        }
+    }
+
+    #[test]
+    fn test_a_plugin_that_plays_nan_is_stopped_not_scored() {
+        let panics = |f: fn()| std::panic::catch_unwind(f).is_err();
+        assert!(panics(|| {
+            note_clicks_db::<Broken>(&(), &[60]);
+        }));
+        assert!(panics(|| {
+            after_the_note_db::<Broken>(&(), 60, 0.1, 0.1);
+        }));
+        assert!(panics(|| {
+            evenness_db::<Broken>(&(), &[60, 64], 0.1);
+        }));
+        assert!(panics(|| {
+            micros_per_block_per_voice::<Broken>(&(), &[60]);
+        }));
+        assert!(panics(|| {
+            alias_sweep_db::<Broken>(&(), 1.0);
+        }));
+        assert!(panics(|| {
+            burst_clicks_db::<Broken>(&());
+        }));
+        assert!(panics(|| {
+            silence_db::<Broken>(&(), 0.1);
+        }));
+        assert!(panics(|| {
+            micros_per_block::<Broken>(&());
+        }));
     }
 
     #[test]
