@@ -208,6 +208,26 @@ mod tests {
         harness.snapshot("editor");
     }
 
+    // The faults of the editor's picture, counted for the look track (`tracks/look/README.md`):
+    // `cargo test -p drums --lib audit_report -- --ignored --nocapture` prints one line a state
+    #[test]
+    #[ignore = "a report, run by tracks/look/score.sh"]
+    #[cfg(target_os = "linux")]
+    fn audit_report() {
+        use suite_common::ui::{audit, snapshot::newer_version};
+        let params = crate::DrumSynthParams::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        for (state, check) in
+            [("default", UpdateCheck::resting(params.update.clone())), ("update", newer_version())]
+        {
+            let mut harness = pedal_harness(WINDOW_WIDTH, WINDOW_HEIGHT, |ctx| {
+                draw(ctx, &setter, &params, &check, None)
+            });
+            audit::report("drums", state, &mut harness);
+        }
+    }
+
     // The no-audio lamp is drawn when the audio is the dummy backend, and only then: with the audio
     // running (or in a DAW, which has no status) the window is the one it was (pixel for pixel)
     #[test]

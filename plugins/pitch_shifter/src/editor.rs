@@ -192,6 +192,26 @@ mod tests {
         harness.snapshot("editor");
     }
 
+    // The faults of the editor's picture, counted for the look track (`tracks/look/README.md`):
+    // `cargo test -p pitch_shifter --lib audit_report -- --ignored --nocapture` prints one line a state
+    #[test]
+    #[ignore = "a report, run by tracks/look/score.sh"]
+    #[cfg(target_os = "linux")]
+    fn audit_report() {
+        use suite_common::ui::{audit, snapshot::newer_version};
+        let params = crate::GuitarPitchShifterParams::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        for (state, check) in
+            [("default", UpdateCheck::resting(params.update.clone())), ("update", newer_version())]
+        {
+            let mut harness = pedal_harness(WINDOW_WIDTH, WINDOW_HEIGHT, |ctx| {
+                draw(ctx, &setter, &params, &check, None)
+            });
+            audit::report("pitch_shifter", state, &mut harness);
+        }
+    }
+
     use nih_plug_egui::egui::{epaint::Shape, Pos2, RawInput, Rect, Ui};
 
     fn collect(shape: &Shape, out: &mut Vec<Shape>) {

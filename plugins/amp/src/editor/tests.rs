@@ -12,6 +12,10 @@ use suite_common::ui::snapshot::{pedal_harness, Harness, NoHost};
 #[cfg(target_os = "linux")]
 static FOLDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+// The faults of the pictures, counted for the look track (`tests/audit.rs`)
+#[cfg(target_os = "linux")]
+mod audit;
+
 // The picture on the face is compiled in: a build without it is a build of other sources
 #[test]
 fn test_the_pedal_is_drawn_with_its_art() {
