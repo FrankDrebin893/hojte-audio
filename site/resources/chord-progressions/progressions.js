@@ -153,7 +153,7 @@
       cell.appendChild(ctl);
       frag.appendChild(cell);
     });
-    var empty = el('li', 'step empty', state.row.length ? '' : 'Nothing in the row yet. Tap the lit chord below, or pick a mood to start with four chords.');
+    var empty = el('li', 'step empty', state.row.length ? '' : 'Your progression is empty. Click a highlighted chord below, or pick a mood preset to start with four chords.');
     if (!state.row.length) frag.appendChild(empty);
     rowEl.replaceChildren(frag);
     document.getElementById('count').textContent = barsUsed() + ' of ' + Theory.MAX_BARS + ' bars';
@@ -177,8 +177,8 @@
   function drawNext() {
     var cs = chords(), list = suggestions(), frag = document.createDocumentFragment();
     nextLead.textContent = state.row.length
-      ? 'After ' + cs[state.row[state.row.length - 1] - 1].name + ', players usually go to'
-      : 'The home chord is';
+      ? 'Common chords after ' + cs[state.row[state.row.length - 1] - 1].name
+      : 'Home chord';
     list.forEach(function (n) {
       var li = el('li'), b = el('button', 'sg');
       b.type = 'button';
@@ -275,7 +275,7 @@
     loopOn: function () { return loopOn; },
     onStop: function () { setPlaying(false); },
     onSuspended: function () {
-      playNote.textContent = 'No sound? Your browser is holding the audio back. On an iPhone, check that the silent switch is off and the volume is up, then press Play again.';
+      playNote.textContent = 'No sound? Your browser blocked audio playback. On iPhone, make sure the silent switch is off and volume is up, then press Play again.';
     }
   });
   var playingSig = '';
@@ -332,7 +332,7 @@
   midBtn.addEventListener('click', function () {
     if (!state.row.length) return;
     download(fname('mid'), ProgAudio.midiFile(currentPlan()), 'audio/midi');
-    fileNote.textContent = 'MIDI saved: the guitar at ' + state.tempo + ' BPM, ' + state.row.length * state.perChord + ' bars';
+    fileNote.textContent = 'MIDI saved (' + state.tempo + ' BPM, ' + state.row.length * state.perChord + ' bars)';
   });
   wavBtn.addEventListener('click', function () {
     if (!state.row.length) return;
@@ -341,9 +341,9 @@
     var name = fname('wav');
     ProgAudio.renderWav(currentPlan()).then(function (bytes) {
       download(name, bytes, 'audio/wav');
-      fileNote.textContent = 'WAV saved: one pass of ' + state.row.length * state.perChord + ' bars and a short tail';
+      fileNote.textContent = 'WAV saved (' + state.row.length * state.perChord + ' bars + tail)';
     }, function () {
-      fileNote.textContent = 'This browser cannot render the WAV. The MIDI file works.';
+      fileNote.textContent = 'WAV rendering is not supported in this browser. Use MIDI export instead.';
     }).then(function () { wavBtn.disabled = !state.row.length; });
   });
 
@@ -399,8 +399,8 @@
     midBtn.disabled = !has;
     setOn(clickTab, clickOn);
     setOn(loopTab, loopOn);
-    if (!has) playNote.textContent = 'Add a chord to the row, then Play.';
-    else if (playNote.textContent === 'Add a chord to the row, then Play.') playNote.textContent = '';
+    if (!has) playNote.textContent = 'Add a chord to the progression, then press Play.';
+    else if (playNote.textContent === 'Add a chord to the progression, then press Play.') playNote.textContent = '';
     if (sig() !== fileSig) { fileNote.textContent = ''; fileSig = sig(); }
     playbackChanged();
     tempoOut.textContent = state.tempo + ' BPM';

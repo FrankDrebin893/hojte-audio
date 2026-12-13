@@ -139,7 +139,7 @@ async function chordsProgressions() {
     check((await page.locator('#moods button').count()) >= 2, 'mood tabs are missing');
     eq(await page.locator('#palette .pk').count(), 7, 'chord keys');
     eq(await count(page), 0, 'chords in the row at load');
-    check(/Nothing in the row/.test(await page.locator('#row .empty').textContent()), 'the empty row says nothing');
+    check(/Your progression is empty/.test(await page.locator('#row .empty').textContent()), 'the empty row says nothing');
     eq(await page.locator('#count').textContent(), '0 of 16 bars', 'the bar count');
   });
 
