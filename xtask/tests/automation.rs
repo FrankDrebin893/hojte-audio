@@ -172,6 +172,42 @@ fn test_next_runs_long_reports_in_the_background_and_tests_a_smoothing_first() {
     );
 }
 
+/// The merge path of every kind of pull request a role opens, and the PC-side rules of `/spec` and `/next`, stay written down
+#[test]
+fn test_merge_paths_and_pc_work_rules_are_pinned() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let reviewer = &next[next.find("## The reviewer").expect("no reviewer section")..];
+    assert!(
+        reviewer.contains("says who reviews it and whether auto-merge goes on")
+            && reviewer.contains("`tracks/*/score.sh`"),
+        "the reviewer lost its merge-path check"
+    );
+    assert!(
+        next.contains("call `list_devices` once")
+            && next.contains("on \"Checks on a real machine\""),
+        "`/next` lost its device check before PC work"
+    );
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("who reviews it") && spec.contains("whether auto-merge goes on"),
+        "`/spec` lost its per-kind review and auto-merge line"
+    );
+    assert!(
+        spec.contains("**repo side**")
+            && spec.contains("**PC side**")
+            && spec.contains("probe to run first on the PC"),
+        "`/spec` lost its repo-side and PC-side split or its probe rule"
+    );
+    let track = read_flat(".claude/skills/track/SKILL.md");
+    assert!(
+        track.contains("The coach's own run starts that reviewer")
+            && track.contains(
+                "`baseline.json`-only coach pull request keeps the light path: auto-merge goes on"
+            ),
+        "`/track` lost who starts the `score.sh` reviewer or the light path's merge rule"
+    );
+}
+
 /// `/track` never approves, stops on `Pause automation`, forbids the builder to edit `score.sh`, and `/next` leaves
 /// `track/` pull requests to the evaluator
 #[test]

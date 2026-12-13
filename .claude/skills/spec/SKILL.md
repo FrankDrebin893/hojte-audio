@@ -22,6 +22,16 @@ in CLAUDE.md.
    download, a repo that is not attached) is never written as the build's first act: the spec marks it
    "needs engineer", says what to bring (the text, or the repo to attach with `add_repo`) and puts it under
    **Questions**. A step the agent can do itself is still done first.
+   When a **Done when** line can only be met on the engineer's PC (a corpus made from his files, renders through a commercial
+   plugin, a measurement on real takes) and later work reads what it makes, write two sub-issues, each with `Parent: #<p>`: a
+   **repo side** (scripts, tests on made-up data, docs; its Done-when is what a cloud session can show, so its pull request says
+   `Closes`) and a **PC side** (run, render, measure, pick thresholds from real data; it names Remote Control and `list_devices` and what
+   it needs from the PC), which `Waits for` the repo side. A try that only confirms finished code stays a checkbox on "Checks on a
+   real machine", not a sub-issue.
+   Where the spec asks for a file format or command line of a tool the agent cannot run here (REAPER's project format), it names a
+   probe to run first on the PC, or a sample file to read, as a step of the PC-side sub-issue, and says which part of the build waits
+   for it. The repo side writes the format only against a named sample; thresholds chosen rather than measured are listed as
+   "chosen, to be measured on the PC side".
    When the spec will name a new module, file or `pub` path, find out that the name is free before writing it:
    `grep -rn "<name>::"` over the crate's `src` and tests, look for `mod <name>`, `<name>.rs` and `<name>/` in the
    crate, and check that it does not shadow a crate-root module (`crate::<name>`) that the file's own code or the
@@ -47,6 +57,9 @@ in CLAUDE.md.
      parameter the plate shows), say both sides: the pedal's own slot (its parameters, read through `pedal_more` in
      `plugins/amp/src/slots.rs`) and a duplicated slot (`slot<n>_m<k>`, `SlotMoreParams`), with the normalized values each
      position takes; a spec that names one side is incomplete
+     When the spec adds or changes a skill or task that opens pull requests, it lists each kind of pull request with who reviews it
+     (a fresh session, the evaluator, the engineer) and whether auto-merge goes on, and says which kinds are never auto-merged
+     (any that changes a file that decides what is scored or approved). A missing line is a question under **Questions**, never guessed
    - **Ids**: parameters added with their `#[id]`, range and default; persisted fields. Never
      a renamed or removed id (Versioning)
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a
