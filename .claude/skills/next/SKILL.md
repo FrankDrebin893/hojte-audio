@@ -376,7 +376,12 @@ What every sub-session is asked to do, for issue `<n>`:
      before the first full `scripts/check.sh`, and wait with `scripts/wait-check.sh <log>`, never `sleep`, a Monitor loop or
      an `echo waiting`; both tables go in the pull request. "CI runs it" is for what a cloud session cannot build
    - The standalone window looked at, if an editor changed
-   - `CHANGELOG.md` under `Unreleased` says what a player will notice
+   - `CHANGELOG.md` under `Unreleased` says what a player will notice. Write each number in it from the report's output
+     at the end of the work, never from the aim, as a range with its exceptions named (the worst amp and the best), and
+     compare the description's table and the changelog line by line before the pull request is opened
+   - A constant or field whose value or law changed: `grep` its name across `src/`, `notes/` and the tests, and re-read each
+     comment that names it against the formula. Each constant has its own `///` (never one block over several, never a
+     plain `//`). A fix to one comment is followed by the same check on its siblings, in the same pass
    - `/page`: the page and the changelog checked against the branch, ending with
      `scripts/page-check.sh mark`
    - Commit. The review and the retrospective are not yours: the orchestrator starts them in
