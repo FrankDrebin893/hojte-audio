@@ -1,0 +1,13 @@
+{
+ "target": {
+  "overlaps_lower": 16.0,
+  "clipped_lower": 3.0,
+  "faint_lower": 152.0,
+  "small_lower": 28.0
+ },
+ "guards": {
+  "ids_ok": 1.0,
+  "snapshots_ok": 1.0
+ },
+ "set": "train"
+}
