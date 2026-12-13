@@ -28,6 +28,8 @@ pub mod amp;
 pub mod art;
 pub mod artwork;
 pub mod audio_lamp;
+#[cfg(feature = "snapshot")]
+pub mod audit;
 pub mod frame;
 pub mod hardware;
 pub mod host_keys;
