@@ -9,6 +9,9 @@ public class AudioEngine : IAudioEngine
 {
     private const int SampleRate = 44100;
 
+    /// <summary>Requested WASAPI buffer in shared mode (was 50 ms); Windows raises it to the device's minimum.</summary>
+    private const int WasapiLatencyMs = 20;
+
     private IWavePlayer? _outputDevice;
     private INotePlayer? _sampleProvider;
     private MasterMixSampleProvider? _mixer;
@@ -99,7 +102,7 @@ public class AudioEngine : IAudioEngine
         else
         {
             var device = GetWasapiDevice(driverName);
-            var wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, true, 50);
+            var wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, true, WasapiLatencyMs);
             wasapiOut.Init(_mixer);
             _outputDevice = wasapiOut;
         }
