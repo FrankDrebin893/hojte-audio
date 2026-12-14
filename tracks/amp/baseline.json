@@ -1,0 +1,37 @@
+{
+ "target": {
+  "clean_band_db_lower": 9.8621,
+  "clean_envelope_db_lower": 1.5633,
+  "clean_mr_stft_lower": 0.5047,
+  "crunch_band_db_lower": 4.3217,
+  "crunch_envelope_db_lower": 1.3378000000000003,
+  "crunch_mr_stft_lower": 0.4457,
+  "metal_band_db_lower": 6.1290000000000004,
+  "metal_envelope_db_lower": 1.6704999999999999,
+  "metal_mr_stft_lower": 1.1106
+ },
+ "guards": {
+  "cpu_clear_pct_lower": 1.3,
+  "cpu_crack_pct_lower": 1.8,
+  "cpu_edge_pct_lower": 2.2333333333333334,
+  "cpu_flat_pct_lower": 1.2,
+  "cpu_glow_pct_lower": 1.3999999999999997,
+  "cpu_pocket_pct_lower": 1.3999999999999997,
+  "cpu_roar_pct_lower": 1.8999999999999997,
+  "cpu_rumble_pct_lower": 1.6000000000000003,
+  "cpu_sharp_pct_lower": 2.3333333333333335,
+  "cpu_snap_pct_lower": 1.2,
+  "cpu_solid_pct_lower": 1.5,
+  "cpu_song_pct_lower": 1.8666666666666665,
+  "cpu_spark_pct_lower": 1.6000000000000003,
+  "cpu_thunder_pct_lower": 2.2,
+  "cpu_velvet_pct_lower": 1.2,
+  "cpu_wood_pct_lower": 1.2,
+  "guard_tests_ok": 1.0,
+  "ids_ok": 1.0,
+  "no_alloc_ok": 1.0,
+  "spread_worst_loss_db_lower": 0.0,
+  "user_cab_level_ok": 1.0
+ },
+ "set": "train"
+}
