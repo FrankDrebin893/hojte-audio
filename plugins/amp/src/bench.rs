@@ -10,6 +10,7 @@ use crate::dsp::oversample::{factor_for, Oversampler, MAX_FACTOR};
 use crate::dsp::shaper::output_clip;
 use crate::dsp::{curve, db_to_gain};
 use crate::effect::CHUNK;
+use crate::gate::Gate;
 use crate::user_cab;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -28,6 +29,9 @@ pub struct RenderConfig {
     pub master: f32,
     pub cab_off: bool,
     pub ir_path: Option<PathBuf>,
+    /// The gate in front of the input gain, as the chain has it: `(threshold dBFS, release ms)`.
+    /// Its detector hears the take as it is, it turns the take down after the input trim
+    pub gate: Option<(f32, f32)>,
 }
 
 impl Default for RenderConfig {
@@ -42,6 +46,7 @@ impl Default for RenderConfig {
             master: 0.5,
             cab_off: false,
             ir_path: None,
+            gate: None,
         }
     }
 }
@@ -256,6 +261,31 @@ pub fn apply_overrides(model: &mut AmpModel, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn new_gate(sample_rate: f32, threshold_db: f32, release_ms: f32) -> Gate {
+    let mut gate = Gate::new();
+    gate.set_sample_rate(sample_rate);
+    gate.set(true, threshold_db, release_ms);
+    gate
+}
+
+/// The gain the gate is at (0.0 closed to 1.0 open) after each sample of `di`, with the gate's settings
+/// as the chain gives them: what `amp_bench --gate-trace` writes, for the gate track's scorecard
+pub fn gate_gain_trace(
+    di: &[f32],
+    sample_rate: f32,
+    threshold_db: f32,
+    release_ms: f32,
+) -> Vec<f32> {
+    let mut gate = new_gate(sample_rate, threshold_db, release_ms);
+    di.iter()
+        .map(|&sample| {
+            let mut one = [sample];
+            gate.process(&[sample], &mut one);
+            gate.gain()
+        })
+        .collect()
+}
+
 /// Renders a mono DI buffer through `model` and `cfg` at `sample_rate`.
 pub fn render_buffer(
     di: &[f32],
@@ -317,6 +347,8 @@ pub fn render_buffer(
     dc.set_sample_rate(sample_rate);
 
     let in_gain = db_to_gain(cfg.in_gain_db);
+    let mut gate =
+        cfg.gate.map(|(threshold_db, release_ms)| new_gate(sample_rate, threshold_db, release_ms));
     let mut output = Vec::with_capacity(di.len());
     let mut block = [0.0f32; CHUNK];
     let mut up = [0.0f32; CHUNK * MAX_FACTOR];
@@ -325,6 +357,9 @@ pub fn render_buffer(
         let n = chunk.len();
         for (dst, &src) in block[..n].iter_mut().zip(chunk) {
             *dst = src * in_gain;
+        }
+        if let Some(gate) = gate.as_mut() {
+            gate.process(chunk, &mut block[..n]);
         }
         let up_len = n * factor;
         oversampler.upsample(&block[..n], &mut up[..up_len]);

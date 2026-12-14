@@ -149,6 +149,12 @@ pub struct Gate {
     gain: f32,
 }
 
+impl Default for Gate {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Gate {
     pub fn new() -> Self {
         let mut gate = Self {
@@ -1142,5 +1148,53 @@ pub mod tests {
         more.set_more(0.0, 0.0, 0.0);
         assert_eq!(run(&mut plain, &input), run(&mut more, &input));
         assert_eq!(plain.gain(), more.gain());
+    }
+
+    /// The bench's gate (`amp_bench --gate-thresh-db`) is the chain's: it takes the hiss between notes out
+    /// of what the amp plays, and its gain trace is the gain the gate has on those samples
+    #[test]
+    fn test_the_bench_gates_the_take_as_the_chain_does() {
+        use crate::bench::{gate_gain_trace, parse_amp_name, render_buffer, RenderConfig};
+        let model = *parse_amp_name("thunder").unwrap().model();
+        let mut take = decaying_note(SAMPLE_RATE, 0.5);
+        let gap = take.len();
+        take.extend(hiss(-72.0, 24_000));
+        let plain = RenderConfig { gain: 0.8, ..RenderConfig::default() };
+        let gated = RenderConfig { gate: Some((-60.0, 100.0)), ..plain.clone() };
+        let before = render_buffer(&take, SAMPLE_RATE, &model, &plain).unwrap();
+        let after = render_buffer(&take, SAMPLE_RATE, &model, &gated).unwrap();
+        let tail = |x: &[f32]| rms_db(&x[x.len() - 12_000..]);
+        assert!(tail(&after) < tail(&before) - 20.0, "{} against {}", tail(&after), tail(&before));
+        // The note itself comes through
+        let note = |x: &[f32]| rms_db(&x[2000..6000]);
+        assert!((note(&after) - note(&before)).abs() < 1.0);
+        let trace = gate_gain_trace(&take, SAMPLE_RATE, -60.0, 100.0);
+        assert_eq!(trace.len(), take.len());
+        assert_eq!(trace[4000], 1.0);
+        assert!(trace[trace.len() - 1] < 0.001, "{} after {gap} samples", trace[trace.len() - 1]);
+    }
+
+    /// The gate's cost, for the gate track's CPU guard: nanoseconds a sample at 48 kHz, the best of
+    /// seven runs over ten seconds of a note and hiss
+    ///
+    ///   cargo test -p amp --release gate_cpu_report -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn gate_cpu_report() {
+        let mut input = decaying_note(SAMPLE_RATE, 2.0);
+        input.extend(hiss(-70.0, 96_000 * 4));
+        let mut best = f64::MAX;
+        for _ in 0..7 {
+            let mut gate = new_gate(-60.0, 100.0);
+            let mut signal = input.clone();
+            let start = std::time::Instant::now();
+            for (heard, out) in input.chunks(64).zip(signal.chunks_mut(64)) {
+                gate.process(heard, out);
+            }
+            let ns = start.elapsed().as_secs_f64() * 1e9 / input.len() as f64;
+            std::hint::black_box(&signal);
+            best = best.min(ns);
+        }
+        println!("gate_cpu_ns_per_sample {best:.3}");
     }
 }

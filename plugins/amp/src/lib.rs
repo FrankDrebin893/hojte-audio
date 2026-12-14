@@ -22,7 +22,7 @@ mod effects;
 mod eq;
 mod extras;
 mod fuzz;
-mod gate;
+pub mod gate;
 mod lamps;
 mod layout;
 mod looks;
