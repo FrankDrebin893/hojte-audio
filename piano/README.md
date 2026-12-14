@@ -119,10 +119,6 @@ right-hand hardware deck holds the rotary volume and click knobs and panel keys.
   Piano · ASIO". It turns amber when either isn't ready, its tooltip says why, and clicking it
   opens Settings.
 - **MIDI log**: a scrolling list of every raw MIDI message, handy when a keyboard misbehaves.
-- **AI Music Assistant** (optional): a chat panel for music theory and practice questions. It
-  knows the chord you're holding and the selected key. It uses Google
-  Gemini (`gemini-2.5-flash-lite`) and needs your own Gemini API key. Your messages and that
-  context are sent to Google.
 - **Everything is remembered**: devices, sound, key, metronome, panel layout, window position
   and the open song are saved to `%LOCALAPPDATA%\PianoMidiVisualizationApp\settings.json`.
   MIDI and audio reconnect by themselves on the next launch.
@@ -138,7 +134,6 @@ right-hand hardware deck holds the rotary volume and click knobs and panel keys.
 | **Ctrl+Shift+R** | Play / stop the selected take |
 | **Ctrl+O** | Open a MIDI song |
 | **Shift+F1** | Status bar |
-| **Shift+F2** | AI Music Assistant |
 | **Shift+F3** | MIDI log |
 | **Shift+F5** | Recorder |
 | **Shift+F6** | Circle of fifths |
@@ -156,7 +151,6 @@ Get the latest `win-x64.zip` from the [project website](https://hojte.net/hojte-
 - A MIDI keyboard (connected via USB or MIDI interface)
 - A SoundFont (.sf2) or SFZ (.sfz) piano. None is bundled. Free options include [GeneralUser GS](https://schristiancollins.com/generaluser.php), [FluidR3](https://github.com/musescore/MuseScore/tree/master/share/sound) or [Salamander Grand Piano](https://sfzinstruments.github.io/pianos/salamander)
 - (Optional) An ASIO driver. [ASIO4ALL](https://asio4all.org/) works with most audio hardware
-- (Optional) A [Google Gemini API key](https://aistudio.google.com/apikey), for the AI Music Assistant
 
 ## Getting started
 
@@ -177,8 +171,7 @@ Then play. You'll hear sound and see the keys light up. Pick a **Key** in the to
 the Roman numerals, chord strip and key highlighting.
 
 The dot next to **Connect** turns green once the keyboard is connected and flashes when MIDI
-data arrives. **Volume** sets the master volume and **Click** the metronome; **Voicing** switches between Natural and Stage grand. To use the AI
-assistant, paste your Gemini API key into **Gemini key**.
+data arrives. **Volume** sets the master volume and **Click** the metronome; **Voicing** switches between Natural and Stage grand.
 
 ## Building
 

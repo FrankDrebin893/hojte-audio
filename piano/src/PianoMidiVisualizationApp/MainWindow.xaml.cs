@@ -248,9 +248,6 @@ public partial class MainWindow : Window
             case Key.F1 when shift:
                 vm.ToggleStatusBarCommand.Execute(null);
                 break;
-            case Key.F2 when shift:
-                vm.ToggleChatPanelCommand.Execute(null);
-                break;
             case Key.F3 when shift:
                 vm.ToggleMidiLogCommand.Execute(null);
                 break;
