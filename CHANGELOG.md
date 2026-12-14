@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.
+
 ## 0.8.0
 
 ### Guitar Amp
