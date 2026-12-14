@@ -1,0 +1,23 @@
+{
+ "target": {
+  "default_attack_loss_db_lower": 0.0879,
+  "default_chatter_per_note_lower": 0.0,
+  "default_hiss_out_db": 60.0,
+  "default_tail_lost_ms_lower": 0.8333,
+  "high_attack_loss_db_lower": 0.0878,
+  "high_chatter_per_note_lower": 0.0,
+  "high_hiss_out_db": 60.0,
+  "high_tail_lost_ms_lower": 60.4167,
+  "low_attack_loss_db_lower": 0.0065,
+  "low_chatter_per_note_lower": 0.0,
+  "low_hiss_out_db": 0.0,
+  "low_tail_lost_ms_lower": 0.0
+ },
+ "guards": {
+  "gate_cpu_ns_per_sample_lower": 4.461,
+  "gate_tests_ok": 1.0,
+  "ids_ok": 1.0,
+  "no_alloc_ok": 1.0
+ },
+ "set": "all"
+}
