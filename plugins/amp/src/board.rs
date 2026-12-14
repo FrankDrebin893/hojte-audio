@@ -636,39 +636,17 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     ui::plus_button(ui, plus, SLOT_PLUS_RADIUS, &format!("slot-{zone:?}"), !full).clicked()
 }
 
-/// Paints the smoked-ash & fjord-navy floorboard enclosure below the pedals.
-fn paint_floorboard_deck(painter: &Painter, board_window: Pos2, shown: &Line, lefts: &[f32; KEYS]) {
-    let first = shown.pieces.first().copied().unwrap_or(Piece::Gate);
-    let last = shown.pieces.last().copied().unwrap_or(Piece::Stack);
-    let left = board_window.x + lefts[first.key()] - 22.0;
-    let right = board_window.x + lefts[last.key()] + last.width() + 22.0;
+/// Paints what the floor of the window carries under the pedals: the pre/post divider bar. The
+/// pedals stand on the window's own full-width floor (the studio wall's), with no box of their
+/// own round them
+fn paint_floorboard_deck(
+    painter: &Painter,
+    board_window: Pos2,
+    _shown: &Line,
+    lefts: &[f32; KEYS],
+) {
     let top = board_window.y + PEDAL_TOP - 20.0;
     let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 20.0;
-    let deck = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom));
-
-    // Drop shadow onto the midnight-slate matte bench floor
-    painter.rect_filled(deck.translate(vec2(0.0, 12.0)), 10.0, Color32::from_black_alpha(190));
-    // Fjord-navy anodized aluminum deck
-    painter.rect_filled(deck, 10.0, Color32::from_rgb(20, 31, 45));
-    painter.rect_stroke(
-        deck,
-        10.0,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(166, 186, 208, 56)),
-        StrokeKind::Inside,
-    );
-    // Smoked-ash side cheeks
-    let cheek_w = 8.0;
-    let smoked_ash = Color32::from_rgb(66, 60, 54);
-    painter.rect_filled(
-        Rect::from_min_max(deck.min, Pos2::new(deck.left() + cheek_w, deck.bottom())),
-        4.0,
-        smoked_ash,
-    );
-    painter.rect_filled(
-        Rect::from_min_max(Pos2::new(deck.right() - cheek_w, deck.top()), deck.max),
-        4.0,
-        smoked_ash,
-    );
 
     // Brushed-silver pre/post divider bar centered between Pre-Amp and Post-Cab sections
     let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
