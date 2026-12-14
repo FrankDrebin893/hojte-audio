@@ -713,14 +713,31 @@ fn test_the_wah_looks_as_it_did() {
 fn test_the_wahs_controls_stand_clear_of_each_other_and_on_the_face() {
     let knob = WAH_KNOB_RADIUS + TICKS;
     let [bite, sens] = WAH_KNOBS;
-    // Across the rocker's row: Bite's scale, the rocker with its ticks, the tape of its value
-    // and the face's edge
+    // Across the rocker's row: the face's left edge, Bite's scale, the rocker with its ticks, the
+    // tape of its value and the face's right edge
+    let rocker = ROCKER_TOP.x;
     in_a_row(&[
+        ("the face's left edge", -PEDAL_WIDTH, -PEDAL_WIDTH / 2.0),
         ("Bite's scale", bite.x - knob, bite.x + knob),
-        ("the rocker's ticks", -ui::widgets::ROCKER_REACH, ui::widgets::ROCKER_REACH),
+        (
+            "the rocker's ticks",
+            rocker - ui::widgets::ROCKER_REACH,
+            rocker + ui::widgets::ROCKER_REACH,
+        ),
         ("the rocker's tape", ROCKER_TAPE.x - 22.0, ROCKER_TAPE.x + 22.0),
         ("the face's edge", PEDAL_WIDTH / 2.0, PEDAL_WIDTH),
     ]);
+    // At the toe, the rocker's cap stands beside Bite, clear of its scale
+    in_a_row(&[
+        ("Bite's scale", bite.x - knob, bite.x + knob),
+        (
+            "the rocker's cap",
+            rocker - ui::widgets::ROCKER_CAP_HALF_WIDTH,
+            rocker + ui::widgets::ROCKER_CAP_HALF_WIDTH,
+        ),
+    ]);
+    assert_eq!(ROCKER_TOE.x, rocker);
+    assert_eq!(ROCKER_HEEL.x, rocker);
     // The cap at either end of its slot stays inside the face between the captions
     let cap = ui::widgets::ROCKER_CAP_HEIGHT / 2.0;
     in_a_row(&[
