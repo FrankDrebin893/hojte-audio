@@ -410,6 +410,11 @@ effects! {
             // the pedal's own parameters, Off at 0.0, so a slot from before plays both Off
             low_cut: p.eq_low_cut.preview_plain(m1),
             high_cut: p.eq_high_cut.preview_plain(m2),
+            // Match (#625): the one curve the project keeps, and the pedal's own amount. A slot
+            // has no amount of its own until the editor gives the More side its third control
+            // (the second milestone, after the look pick): it reads no More value for it
+            match_curve: p.eq_match_curve.get(),
+            match_amount: p.eq_match_amt.value(),
         },
         pedal: Some(Pedal::Eq), effect: Eq, settings: EqSettings, home: |s, _| s.eq
     },

@@ -51,6 +51,12 @@ impl BiquadCoeffs {
         )
     }
 
+    /// Band-pass with 0 dB at the centre (constant peak gain), narrower as Q rises
+    pub fn bandpass(freq_hz: f32, q: f32, sample_rate: f32) -> Self {
+        let (cos, alpha) = Self::prototype(freq_hz, q, sample_rate);
+        Self::normalised([alpha, 0.0, -alpha], [1.0 + alpha, -2.0 * cos, 1.0 - alpha])
+    }
+
     /// Notch: nothing at the centre, flat away from it
     pub fn notch(freq_hz: f32, q: f32, sample_rate: f32) -> Self {
         let (cos, alpha) = Self::prototype(freq_hz, q, sample_rate);

@@ -10,6 +10,9 @@ use crate::dsp::lerp;
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
 
+pub mod match_curve;
+use match_curve::{band_hz, MatchCurve, BANDS, BAND_Q};
+
 /// What a band does with its dial at either end, in dB: the dial's middle is flat
 pub const GAIN_DB: f32 = 12.0;
 
@@ -89,11 +92,25 @@ pub struct EqSettings {
     /// The cuts, 0.0 to 1.0, Off at 0.0 and cutting more as they go up: see `low_cut_hz`
     pub low_cut: f32,
     pub high_cut: f32,
+    /// The curve of Match (#625), set by the editor from a recording, and how much of it is
+    /// applied, 0.0 to 1.0. A flat curve, or none of it, leaves the signal untouched
+    pub match_curve: MatchCurve,
+    pub match_amount: f32,
 }
 
 impl Default for EqSettings {
     fn default() -> Self {
-        Self { on: false, low: 0.5, mid: 0.5, freq: 0.5, high: 0.5, low_cut: 0.0, high_cut: 0.0 }
+        Self {
+            on: false,
+            low: 0.5,
+            mid: 0.5,
+            freq: 0.5,
+            high: 0.5,
+            low_cut: 0.0,
+            high_cut: 0.0,
+            match_curve: MatchCurve::FLAT,
+            match_amount: 1.0,
+        }
     }
 }
 
@@ -118,6 +135,13 @@ pub struct Eq {
     // can be left out
     flat: [bool; 3],
     keep: [u32; 3],
+    // Match (#625): a bell for each band of the curve, behind the three bands, with a filter for
+    // either channel. What each was designed for (dB, NaN until designed), whether it is the
+    // identity, and how many samples it still has to run before it can be left out
+    matched: [[GlidingBiquad; 2]; BANDS],
+    match_designed: [f32; BANDS],
+    match_flat: [bool; BANDS],
+    match_keep: [u32; BANDS],
     // Share of the pedal in its output: 0.0 switched off, 1.0 on
     mix: f32,
     fade_step: f32,
@@ -140,6 +164,10 @@ impl Eq {
             cut_mix: [0.0; 2],
             flat: [true; 3],
             keep: [0; 3],
+            matched: [[GlidingBiquad::new(); 2]; BANDS],
+            match_designed: [f32::NAN; BANDS],
+            match_flat: [true; BANDS],
+            match_keep: [0; BANDS],
             mix: 0.0,
             fade_step: 1.0,
             glide_steps: 1,
@@ -218,6 +246,30 @@ impl Eq {
         }
         self.designed = [low, mid, if mid != 0.0 { hz } else { self.designed[2] }, high];
         self.design_cuts(settings, steps);
+        self.design_match(settings, steps);
+    }
+
+    /// Designs the bells of Match whose gain has moved, to be arrived at in `steps` samples
+    fn design_match(&mut self, settings: &EqSettings, steps: u32) {
+        let gains = settings.match_curve.applied(settings.match_amount);
+        for (band, db) in gains.into_iter().enumerate() {
+            if db == self.match_designed[band] {
+                continue;
+            }
+            self.match_designed[band] = db;
+            let coeffs = if db == 0.0 {
+                BiquadCoeffs::IDENTITY
+            } else {
+                BiquadCoeffs::peak(band_hz(band), BAND_Q, db, self.rate)
+            };
+            for filter in &mut self.matched[band] {
+                filter.set(coeffs, steps);
+            }
+            self.match_flat[band] = db == 0.0;
+            if db == 0.0 {
+                self.match_keep[band] = steps + FLUSH;
+            }
+        }
     }
 
     /// Designs the cuts whose dials have moved. A cut that comes in starts from rest at its
@@ -273,8 +325,13 @@ impl Eq {
             self.designed = [f32::NAN; 4];
             self.cut_designed = [f32::NAN; 2];
             self.cut_mix = [0.0; 2];
+            for filter in self.matched.iter_mut().flatten() {
+                filter.reset();
+            }
+            self.match_designed = [f32::NAN; BANDS];
             self.design(settings, 0);
             self.keep = [0; 3];
+            self.match_keep = [0; BANDS];
             self.mix = 0.0;
             self.idle = false;
         } else {
@@ -293,6 +350,12 @@ impl Eq {
         for keep in &mut self.keep {
             *keep = keep.saturating_sub(len as u32);
         }
+        let run_match: [bool; BANDS] =
+            std::array::from_fn(|band| !self.match_flat[band] || self.match_keep[band] > 0);
+        for keep in &mut self.match_keep {
+            *keep = keep.saturating_sub(len as u32);
+        }
+        let any_match = run_match.contains(&true);
         // The cuts that are asked for or still fading out
         let run_cut: [bool; 2] =
             std::array::from_fn(|cut| self.cut_on[cut] || self.cut_mix[cut] > 0.0);
@@ -315,7 +378,7 @@ impl Eq {
                     }
                 }
             }
-            if !run.contains(&true) && !run_cut.contains(&true) {
+            if !run.contains(&true) && !run_cut.contains(&true) && !any_match {
                 continue;
             }
             for (channel, samples) in channels.iter_mut().enumerate() {
@@ -331,6 +394,13 @@ impl Eq {
                 for (band, filters) in self.bands.iter_mut().enumerate() {
                     if run[band] {
                         wet = filters[channel].process(wet);
+                    }
+                }
+                if any_match {
+                    for (band, filters) in self.matched.iter_mut().enumerate() {
+                        if run_match[band] {
+                            wet = filters[channel].process(wet);
+                        }
                     }
                 }
                 let wet = wet as f32;

@@ -38,6 +38,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | EQ (`eq_on`) | on / off | off | EQ pedal, either side of the amp |
 | EQ Low, Mid, High (`eq_low`, `eq_mid`, `eq_high`) | 0.0-10.0 | 5.0 | -12 to +12 dB, 5 is flat: Low and High shelves at 100 Hz and 4 kHz, Mid a bell |
 | EQ Freq (`eq_freq`) | 0.0-10.0 | 5.0 | The centre of Mid, 200 Hz to 5 kHz on a log scale (5 is 1 kHz) |
+| EQ Match Amount (`eq_match_amt`, #625) | 0.0-10.0 | 10.0 | How much of the EQ's Match curve (`eq_match_curve`, a `#[persist]` list of 21 gains in dB, never a parameter) is applied; the very last id. No control draws it yet (the editor of #625 follows the look pick). An EQ on a slot reads this same amount until the editor gives the More side a third control (then `slot<n>_m3` carries it, 0.0, what a slot from before holds, being none of it). A preset holds neither the amount nor the curve (`LEFT_ALONE`) |
 | EQ Low Cut, EQ High Cut (`eq_low_cut`, `eq_high_cut`, #482) | Off, 0.1-10.0 | Off (0.0) | The EQ's More side, the last two ids. Off under 0.01 of a turn; above it the corner of a 12 dB/octave high-pass sweeps 30 Hz to 400 Hz and of a low-pass 16 kHz down to 2 kHz, on a log scale. On a slot they are `slot<n>_m1` and `_m2` |
 | Wah (`wah_on`) | on / off | off | Wah pedal, in front of the amp or behind the cabinet |
 | Wah Pedal (`wah_pedal`) | 0.0-10.0 | 5.0 | The rocker: 0 is the heel (350 Hz), 10 the toe (2.2 kHz), on a log scale. Map a controller or an expression pedal to it in the host. In Auto mode, where the rocker rests |

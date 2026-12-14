@@ -7098,6 +7098,7 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             high: 0.1,
             low_cut: 0.3,
             high_cut: 0.4,
+            ..EqSettings::default()
         }),
         EffectKind::Chorus => {
             BlockSettings::Chorus(ChorusSettings { on: true, rate_hz: 1.5, depth: 0.9 })
