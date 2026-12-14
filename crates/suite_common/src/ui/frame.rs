@@ -244,16 +244,14 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     let is_amp = style.art == Some(super::artwork::AMP);
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
     if is_amp {
-        super::artwork::paint_sprite(painter, rect, super::artwork::RACK_STRIP);
-        // Four crisp circular machined socket bolts (never stretched ovals)
-        for sx in [rect.left() + 22.0, rect.right() - 22.0] {
-            for sy in [rect.center().y - 20.0, rect.center().y + 20.0] {
-                let at = Pos2::new(sx, sy);
-                painter.circle_filled(at, 4.2, Color32::from_rgb(24, 30, 38));
-                painter.circle_filled(at, 3.3, Color32::from_rgb(138, 150, 164));
-                painter.circle_filled(at, 1.5, Color32::from_rgb(18, 24, 32));
-            }
-        }
+        // The strip runs to the window's edges like the board at the bottom: the sprite's rack
+        // ears are painted past them, where the window clips them off
+        const EARS: f32 = 44.0;
+        super::artwork::paint_sprite(
+            painter,
+            rect.expand2(vec2(EARS, 0.0)),
+            super::artwork::RACK_STRIP,
+        );
     } else {
         // One picture whatever the width (`raster::paint_box_wide`): a window that is dragged
         // wider or narrower never has a new one made

@@ -95,7 +95,7 @@ pub(crate) const STYLE: PedalStyle = PedalStyle {
 // two with a lamp and a switch. From the right: the logo with the model number, the Clip lamp,
 // and the output (its meter with the Output knob before it). What is printed by the strip itself
 // (`ui::slim_strip`: the jacks with their captions, the model number, the logo) is at its ends
-const STRIP_Y: f32 = BENCH_MARGIN + SLIM_STRIP_HEIGHT * 0.5;
+const STRIP_Y: f32 = (BENCH_MARGIN + SLIM_STRIP_HEIGHT) * 0.5;
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32 - BENCH_MARGIN;
 
 // A level meter lies down on the strip: its caption over it, the knob of its gain beside it
@@ -1711,10 +1711,8 @@ fn draw(
         // The strip is as wide as the window shows. What stands at its right end and in its
         // middle moves with that from where it stands at the default width
         let (right, middle) = (vec2(fit.shift(), 0.0), vec2(fit.shift() / 2.0, 0.0));
-        let strip = Rect::from_min_size(
-            window + vec2(BENCH_MARGIN, BENCH_MARGIN),
-            vec2(fit.strip_width() - 2.0 * BENCH_MARGIN, STRIP_HEIGHT),
-        );
+        let strip =
+            Rect::from_min_size(window, vec2(fit.strip_width(), BENCH_MARGIN + STRIP_HEIGHT));
         ui::slim_strip(ui, strip, &STYLE);
         // Four crisp data-driven recessed glass capsules aligned symmetrically to `STRIP_Y`
         let capsule_top = window.y + STRIP_Y - 30.0;
