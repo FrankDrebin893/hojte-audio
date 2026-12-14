@@ -239,13 +239,16 @@ const QUAD_RADIUS: f32 = 15.0;
 // The wah, a pedal of its own kind: the rocker's tall slot in the middle (`top` is the middle of
 // its upper end, toe at the top), Bite over Sens in a column on the left, and on the right the
 // LED under the title, the rocker's value on tape under its name and the Auto push button with
-// its lamp above and its caption under it. Toe and Heel are printed at the slot's ends
-const ROCKER_TOP: Vec2 = vec2(0.0, 80.0);
+// its lamp above and its caption under it. Toe and Heel are printed at the slot's ends. The
+// rocker stands a little right of the middle and the knobs are small, so that Bite and Sens, with
+// their scales, fit between the face's left edge and the rocker's cap and ticks
+const ROCKER_X: f32 = 4.0;
+const ROCKER_TOP: Vec2 = vec2(ROCKER_X, 80.0);
 const ROCKER_LENGTH: f32 = 116.0;
-const ROCKER_TOE: Vec2 = vec2(0.0, 50.0);
-const ROCKER_HEEL: Vec2 = vec2(0.0, 224.0);
-const WAH_KNOBS: [Vec2; 2] = [vec2(-62.0, 80.0), vec2(-62.0, 176.0)];
-const WAH_KNOB_RADIUS: f32 = 14.0;
+const ROCKER_TOE: Vec2 = vec2(ROCKER_X, 50.0);
+const ROCKER_HEEL: Vec2 = vec2(ROCKER_X, 224.0);
+const WAH_KNOBS: [Vec2; 2] = [vec2(-58.0, 80.0), vec2(-58.0, 176.0)];
+const WAH_KNOB_RADIUS: f32 = 12.0;
 const WAH_LED: Vec2 = vec2(62.0, 76.0);
 const ROCKER_CAPTION: Vec2 = vec2(62.0, 98.0);
 const ROCKER_TAPE: Vec2 = vec2(62.0, 110.0);
