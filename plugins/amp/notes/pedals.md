@@ -78,7 +78,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (nothing allocates, `no_alloc` holds it with the reading restarted while it plays). A recording's spectrum is found offline with the same bank
   (`Spectrum::of`); `MatchCurve::between` takes the difference in dB, takes the mean out (loudness does not matter), smooths 0.1/0.8/0.1,
   keeps it within 12 dB and solves the bells' gains by 60 damped steps so their sum makes it at the centres. Proof: a known EQ found within 1.5 dB
-  in every band (worst 1.0 dB), and band deltas on takes it was not found on cut to a fifth to a quarter. Match listens behind the
+  in every band (the test asserts at most 1.5 dB), and band deltas on takes it was not found on cut to at most half (the test asserts that). Match listens behind the
   cabinet, so it is meant for the EQ there (the home of the pedal); an EQ in front of the amp gets a curve for what comes out of the amp
 - The EQ's three bands (`eq.rs`, after the two cut filters above) are three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
   over 20 ms so a dial turned while playing does not click: Low a shelf at 100 Hz, Mid a bell of

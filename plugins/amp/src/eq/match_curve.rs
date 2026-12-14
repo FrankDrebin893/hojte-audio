@@ -27,22 +27,24 @@ pub const BAND_Q: f32 = 4.32;
 /// The most a band is set to, up or down, in dB: what an EQ band does at the end of its dial
 pub const MAX_DB: f32 = super::GAIN_DB;
 
-// A curve whose band is under this many dB from flat is flat there (0.01 dB, as the EQ's bands)
+/// A curve whose band is under this many dB from flat is flat there (0.01 dB, as the EQ's bands)
 const FLAT_DB: f32 = 0.01;
 
-// A band this far under the loudest of a spectrum is not believed: it is read as this much (dB)
+/// A band this far under the loudest of a spectrum is not believed: it is read as this much (dB)
 const FLOOR_DB: f32 = 50.0;
 
-// The sum of the smoothing taps over neighbouring bands: a recording is not a pink noise, and
-// a single band that sticks out should not become a notch or a spike
+/// The smoothing taps over neighbouring bands (they sum to 1): a recording is not a pink noise,
+/// and a single band that sticks out should not become a notch or a spike
 const SMOOTH: [f32; 3] = [0.1, 0.8, 0.1];
 
-// How the bells' gains are found from the curve that is asked for: a bell has a skirt that reaches
-// its neighbours, so each step corrects what the sum of all of them still misses
+/// How many times the bells' gains are corrected: a bell has a skirt that reaches its neighbours,
+/// so each step corrects what the sum of all of them still misses
 const SOLVE_STEPS: usize = 60;
+
+/// How much of each step's miss is corrected at once (under 1, so the solve settles)
 const SOLVE_DAMPING: f32 = 0.7;
 
-// Under this much total power (mean square) a spectrum is silence, and nothing is matched to it
+/// Under this much total power (mean square) a spectrum is silence, and nothing is matched to it
 const SILENCE: f64 = 1e-12;
 
 /// The centre of band `index` in Hz: 10^(1.9 + 0.1 index), 79.4 Hz up to 7.94 kHz
@@ -96,12 +98,14 @@ impl Spectrum {
     }
 }
 
-// How many band-pass stages one band of the bank has, and the Q of each. One stage has a skirt
-// that falls only 6 dB an octave, and on a sound that is as steep as a guitar's what a band hears
-// of the loud bands beside it drowns what a change in its own does (a known EQ was found a third
-// of its size). Three stages in a row fall 18 dB an octave, and their Q is chosen so that the
-// whole is as wide at -3 dB as one stage of `BAND_Q`: a third of an octave
+/// How many band-pass stages one band of the bank has. One stage has a skirt that falls only 6 dB an
+/// octave, and on a sound that is as steep as a guitar's what a band hears of the loud bands beside
+/// it drowns what a change in its own does (a known EQ was found a third of its size); three in a
+/// row fall 18 dB an octave
 const STAGES: usize = 3;
+
+/// The Q of each stage, chosen so that the three together are as wide at -3 dB as one stage of
+/// `BAND_Q`: a third of an octave
 const STAGE_Q: f32 = BAND_Q * 0.509;
 
 /// The band-pass filters of the bank: one for each band, in double precision like the EQ's
@@ -257,8 +261,10 @@ impl MatchCurve {
     /// The gain of each band when `amount` (0.0 to 1.0) of the curve is applied: a band within
     /// 0.01 dB of flat is flat
     pub fn applied(&self, amount: f32) -> [f32; BANDS] {
+        // A NaN amount (not reachable from a parameter) plays as none of the curve
+        let amount = if amount.is_finite() { amount.clamp(0.0, 1.0) } else { 0.0 };
         self.db.map(|db| {
-            let db = db * amount.clamp(0.0, 1.0);
+            let db = db * amount;
             if db.abs() < FLAT_DB {
                 0.0
             } else {
