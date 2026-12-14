@@ -48,7 +48,11 @@ passes() {
     if [ "${n:-0}" -lt 1 ]; then echo 0; return; fi
     cargo test -q "$@" > /dev/null 2>&1 && echo 1 || echo 0
 }
-gate_tests="$(passes -p amp --release --lib -- gate::tests chain::tests::test_gate chain::tests::test_the_gate)"
+# One filter at a time, so a renamed test cannot hide behind the others that still match.
+gate_tests=1
+for filter in gate::tests chain::tests::test_gate chain::tests::test_the_gate; do
+    [ "$(passes -p amp --release --lib -- "$filter")" = 1 ] || gate_tests=0
+done
 ids="$(passes -p amp --release --lib -- ids)"
 no_alloc="$(passes -p amp --release --lib -- no_alloc)"
 
