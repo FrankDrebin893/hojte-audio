@@ -1,6 +1,6 @@
 use amp::bench::{
-    apply_overrides, dump_model, parse_amp_name, read_mono_wav, render_buffer, use_speaker,
-    write_mono_wav, RenderConfig,
+    apply_overrides, dump_model, gate_gain_trace, parse_amp_name, read_mono_wav, render_buffer,
+    use_speaker, write_mono_wav, RenderConfig,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -19,7 +19,10 @@ fn print_usage() {
          \x20 --mid <f32>             Mid dial 0..1 (default 0.5)\n\
          \x20 --treble <f32>          Treble dial 0..1 (default 0.5)\n\
          \x20 --presence <f32>        Presence dial 0..1 (default 0.5)\n\
-         \x20 --master <f32>          Master dial 0..1 (default 0.5)"
+         \x20 --master <f32>          Master dial 0..1 (default 0.5)\n\
+         \x20 --gate-thresh-db <f32>  Gate in front of the amp: the level in dBFS that opens it\n\
+         \x20 --gate-release-ms <f32> Gate release time (default 100.0, with --gate-thresh-db)\n\
+         \x20 --gate-trace <out.wav>  Write the gate's gain (0..1) per sample, as a mono WAV (with --gate-thresh-db)"
     );
 }
 
@@ -41,6 +44,9 @@ fn run() -> Result<(), String> {
     let mut overrides_path: Option<PathBuf> = None;
     let mut speaker: Option<String> = None;
     let mut cfg = RenderConfig::default();
+    let mut gate_thresh_db: Option<f32> = None;
+    let mut gate_release_ms = 100.0f32;
+    let mut gate_trace: Option<PathBuf> = None;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -65,6 +71,13 @@ fn run() -> Result<(), String> {
             "--treble" => cfg.treble = parse_f32_arg(&mut args, "--treble")?,
             "--presence" => cfg.presence = parse_f32_arg(&mut args, "--presence")?,
             "--master" => cfg.master = parse_f32_arg(&mut args, "--master")?,
+            "--gate-thresh-db" => {
+                gate_thresh_db = Some(parse_f32_arg(&mut args, "--gate-thresh-db")?);
+            }
+            "--gate-release-ms" => gate_release_ms = parse_f32_arg(&mut args, "--gate-release-ms")?,
+            "--gate-trace" => {
+                gate_trace = Some(PathBuf::from(next_arg(&mut args, "--gate-trace")?));
+            }
             other => return Err(format!("unknown argument: '{other}'")),
         }
     }
@@ -94,6 +107,14 @@ fn run() -> Result<(), String> {
     let out_path = out_path.ok_or_else(|| "missing --out <path.wav>".to_owned())?;
 
     let (di, sample_rate) = read_mono_wav(&di_path)?;
+    if gate_trace.is_some() && gate_thresh_db.is_none() {
+        return Err("--gate-trace needs --gate-thresh-db".to_owned());
+    }
+    cfg.gate = gate_thresh_db.map(|threshold_db| (threshold_db, gate_release_ms));
+    if let (Some(path), Some(threshold_db)) = (&gate_trace, gate_thresh_db) {
+        let trace = gate_gain_trace(&di, sample_rate as f32, threshold_db, gate_release_ms);
+        write_mono_wav(path, &trace, sample_rate)?;
+    }
     let rendered = render_buffer(&di, sample_rate as f32, &model, &cfg)?;
     write_mono_wav(&out_path, &rendered, sample_rate)?;
     Ok(())
