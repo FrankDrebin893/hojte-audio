@@ -401,10 +401,10 @@ impl Pedals<'_> {
         );
 
         // Cabs & Out Pod
-        let switch_x = if two { cabs_out_pod.left() + 86.0 } else { cabs_out_pod.left() + 104.0 };
+        // The footswitch sits right under its header, the lamp to its left
+        let switch_x = if two { cabs_out_pod.left() + 77.5 } else { cabs_out_pod.left() + 95.5 };
         let led_x = switch_x - 36.0;
-        let cabs_vis_cx = switch_x - 8.5;
-        pod_header(ui.painter(), cabs_vis_cx, header_y, "Cabs");
+        pod_header(ui.painter(), switch_x, header_y, "Cabs");
         param_switch(
             ui,
             setter,
