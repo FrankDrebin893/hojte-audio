@@ -67,6 +67,19 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   low-pass has its poles so near the unit circle that the glide let the filter's state out as a step larger than the
   signal's own (1.7 times for the low-pass thrown on at 192 kHz); the crossfade stays under it (a test holds it at 44.1
   and 192 kHz, both ends, from Off and to Off). A cut that moves while on glides its corner like the bands
+- The EQ's Match (#625, `eq/match_curve.rs`; the DSP and its proof are the first milestone, the control on the More side the second):
+  `EqSettings::match_curve` (21 gains in dB, one bell each at the third-octave centres 79 Hz to 7.9 kHz, Q 4.32) times
+  `match_amount` (`eq_match_amt`) are 21 peaking filters (`GlidingBiquad`, f64, a pair for the channels) behind the three bands; a band within 0.01 dB of
+  flat is skipped, so a flat curve or none of it is still bit-identical to the signal. The curve is `#[persist = "eq_match_curve"]`
+  (`StoredMatch`, a fixed array of atomics: the editor sets it, the audio thread reads it each block, no lock) and is one for the project: every EQ
+  slot reads it, with its own amount. The chain listens at the amp's finished sound in front of the pedals behind the cabinet
+  (`Listener` in `AmpChain`, a bank of 21 band-passes of three stages each, 18 dB an octave: one stage fell short, a known EQ was found a
+  third of its size), only while the editor has called `SpectrumReading::start`, and leaves the sums of squares in atomics
+  (nothing allocates, `no_alloc` holds it with the reading restarted while it plays). A recording's spectrum is found offline with the same bank
+  (`Spectrum::of`); `MatchCurve::between` takes the difference in dB, takes the mean out (loudness does not matter), smooths 0.1/0.8/0.1,
+  keeps it within 12 dB and solves the bells' gains by 60 damped steps so their sum makes it at the centres. Proof: a known EQ found within 1.5 dB
+  in every band (the test asserts at most 1.5 dB), and band deltas on takes it was not found on cut to at most half (the test asserts that). Match listens behind the
+  cabinet, so it is meant for the EQ there (the home of the pedal); an EQ in front of the amp gets a curve for what comes out of the amp
 - The EQ's three bands (`eq.rs`, after the two cut filters above) are three biquads of `dsp/filters.rs` in f64, each gliding to a new setting
   over 20 ms so a dial turned while playing does not click: Low a shelf at 100 Hz, Mid a bell of
   Q 0.9 centred 200 Hz to 5 kHz on a log scale (Freq 5 is 1 kHz), High a shelf at 4 kHz, each

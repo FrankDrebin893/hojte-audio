@@ -43,6 +43,7 @@ param eq_high
 param eq_high_cut
 param eq_low
 param eq_low_cut
+param eq_match_amt
 param eq_mid
 param eq_on
 param flanger_depth
@@ -253,6 +254,7 @@ persist cabinet2
 persist chain
 persist chain-order
 persist editor-state-rig12
+persist eq_match_curve
 persist looper-preset
 persist preset
 persist preset-bank
