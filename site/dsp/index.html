@@ -75,28 +75,24 @@
     <div class="cols">
       <div>
         <h3>What it is</h3>
-        <p>A guitar amp and pedalboard in one plugin. Sixteen amps, each paired with its own cabinet,
-          and thirteen reorderable pedals. Plug your guitar into your audio interface and play.</p>
-        <ul class="points">
-          <li><b>Sixteen amps</b>: glassy cleans (Clear, Snap), neutral pedal platform (Flat), warm jazz/soul clean (Velvet), acoustic body resonance (Wood), edge-of-breakup (Glow, Spark), classic crunch (Roar, Crack), singing lead (Song), small fuzzy combo (Pocket), bright transistor-style (Solid), and four high-gain amps (Thunder, Rumble, Sharp, Edge). Each amp keeps its own six dial settings, and you can run two amps in parallel with separate cabinets using Blend</li>
-          <li><b>Thirteen pedals</b>: Gate, Wah, Fuzz, Pitch, Compressor, Overdrive, Phaser, Chorus, Flanger, Tremolo, EQ, Delay (with tempo sync), and Reverb. Drag any pedal by its name to reorder the chain</li>
-          <li><b>Inline pedal editing</b>: hover between pedals and click the plus button to open the effect picker, or remove pedals directly from the chain. Presets save the entire rig</li>
-          <li><b>Three-track looper</b>: record phrases, overdub, mute, or clear each track, with optional fixed bar lengths and a count-in. A Rec preset row lets you record with one tone and switch back to your main tone during playback. Loop audio is live-only and is not saved with your DAW project</li>
-          <li><b>Visual browser</b>: double-click an amp head or cabinet to pick models from a visual drawer</li>
-          <li><b>MIDI control</b>: use a MIDI footcontroller to switch presets in the standalone app, or map switches and expression pedals to any knob or pedal via MIDI learn in Settings (in standalone or any DAW that routes MIDI to effects)</li>
-          <li><b>Expressive wah</b>: sweep the rocker manually, map an expression pedal in your DAW, or switch to Auto mode for envelope-following sweeps</li>
-          <li><b>Seventeen built-in cabinets and custom IRs</b>: choose from five microphone voicings, or load your own WAV impulse responses from <code>Documents/Hojt Audio/Cabinets</code></li>
-          <li><b>Presets</b>: 49 factory presets organized into banks, plus user preset saving to <code>Documents/Hojt Audio/Presets</code></li>
-          <li><b>Practice tools</b>: built-in tuner, metronome, and input/output level meters</li>
-          <li><b>Standalone mode</b>: includes an Audio button to select your audio interface, buffer size, and sample rate</li>
-          <li><b>Low latency</b>: 0.1 to 0.3 ms internal latency for live monitoring</li>
-        </ul>
+        <p>A guitar amp and pedalboard in one plugin, built for both live playing and recording. It pairs sixteen original amp models with matching speaker cabinets and a reorderable chain of thirteen effects.</p>
+        <p>Everything from clean pedal platforms and acoustic-style resonance to classic crunch and modern high gain is covered. You can run two amps in parallel with separate cabinets and blend between them, or double-click any amp or cabinet to pick from the visual browser.</p>
         <p>All amp and pedal models are original designs, not copies of existing hardware.</p>
 
         <h3>Download</h3>
         <p><a class="dl-link" href="#install">Download the Guitar Amp ↓</a></p>
       </div>
-
+      <div>
+        <h3>Features</h3>
+        <ul class="points">
+          <li>Drag pedals to reorder the chain, or add and remove effects directly from the gaps between them</li>
+          <li>Built-in tuner, metronome, input/output meters, and a three-track looper with a dedicated recording tone preset</li>
+          <li>Seventeen built-in cabinets with five mic voicings, or load your own WAV impulse responses from <code>Documents/Hojt Audio/Cabinets</code></li>
+          <li>Includes 49 factory presets organized into banks, with user presets saved to <code>Documents/Hojt Audio/Presets</code></li>
+          <li>Map MIDI footcontrollers and expression pedals via MIDI learn in Settings, or use the wah in Auto mode</li>
+          <li>Runs as a DAW plugin or standalone app with low-latency live monitoring</li>
+        </ul>
+      </div>
     </div>
 
     <details>
@@ -177,10 +173,10 @@
         <h3>What it is</h3>
         <p>A synthesized drum kit with no samples. Every hit is generated in real time as you play, so there are no sample packs to install and subtle variations happen naturally on every stroke.</p>
         <ul class="points">
-          <li>Four kits: <b>Rock</b>, <b>Jazz</b>, <b>Metal</b>, and <b>Groove</b>, each with its own room character</li>
-          <li>Kick, snare, side stick, six toms, hi-hat, two crashes, ride and bell, china, splash, plus a shaker in the Groove kit</li>
-          <li>Standard General MIDI drum map for MIDI patterns and e-kits, including continuous hi-hat pedal control (CC4) and cymbal chokes</li>
-          <li>Six stereo stem outputs (kick, snare, hi-hat, toms, cymbals, room) for separate mixing in your DAW</li>
+          <li>Four kits (Rock, Jazz, Metal, and Groove), each with its own room character</li>
+          <li>Full acoustic-style kit with kick, snare, side stick, six toms, hi-hat, crashes, ride, china, splash, and shaker</li>
+          <li>Standard General MIDI drum map for patterns and e-kits, including continuous hi-hat pedal control and cymbal chokes</li>
+          <li>Multi-out stereo stems for mixing individual drum groups in your DAW</li>
           <li>Velocity shapes tone and transient character, not just volume</li>
         </ul>
 
@@ -230,12 +226,12 @@
       </figure>
       <div>
         <h3>What it is</h3>
-        <p>Shift your guitar down for drop tunings or up like a capo, up to a full octave either way, with low enough latency to play live.</p>
+        <p>Shift your guitar down for drop tunings or up like a capo, up to an octave either way, with low enough latency to play live.</p>
         <ul class="points">
-          <li>Range of -12 to +12 semitones</li>
-          <li>Fixed latency of 5, 11, 21, or 43 ms depending on Max Latency (defaults to 11 ms)</li>
+          <li>Shifts up or down by up to a full octave</li>
+          <li>Adjustable latency ceiling to balance response speed and tracking smoothness</li>
           <li>Handles full chords and sustained notes cleanly without metallic artifacts</li>
-          <li>Bit-accurate true bypass at 0 semitones</li>
+          <li>Bit-accurate bypass when set to zero shift</li>
         </ul>
 
         <h3>Listen</h3>
@@ -280,10 +276,10 @@
         <h3>What it is</h3>
         <p>A monophonic plucked string bass synthesizer with two voices: one picked and one fingerstyle.</p>
         <ul class="points">
-          <li><b>Metal</b> is picked: tight, clean sub lows paired with distorted midrange grit</li>
-          <li><b>Groove</b> is fingerstyle: warm low end with light tube drive and legato slides between overlapping notes</li>
-          <li>Switching voices recalls that voice's default knob settings</li>
-          <li>Releasing a MIDI note damps the string naturally</li>
+          <li><b>Metal</b> for a picked tone with tight sub lows and distorted midrange grit</li>
+          <li><b>Groove</b> for a warm fingerstyle tone with light drive and legato slides between overlapping notes</li>
+          <li>Switching voices recalls that voice's default settings</li>
+          <li>Releasing a note damps the string naturally</li>
         </ul>
 
         <h3>Download</h3>
@@ -326,10 +322,10 @@
         <h3>What it is</h3>
         <p>A slow ambient pad built for sustained chords behind a mix. Notes swell in, drift gently, and feed into an octave-shifted hall reverb.</p>
         <ul class="points">
-          <li>Twelve-voice polyphony with detuned saw waves, breath noise, and drifting filters</li>
+          <li>Polyphonic detuned saw voices with breath noise and drifting filters</li>
           <li>Built-in chorus and hall reverb, each toggleable with a footswitch</li>
-          <li>Supports sustain pedal (MIDI CC 64) and Hold; the mod wheel opens the filter and increases shimmer</li>
-          <li>Shimmer feeds an octave-up pitch-shifted copy of the reverb tail back into the hall</li>
+          <li>Supports sustain pedal and Hold; the mod wheel opens the filter and lifts the shimmer</li>
+          <li>Shimmer feeds an octave-up copy of the reverb tail back into the hall</li>
         </ul>
 
         <h3>Download</h3>
@@ -373,9 +369,9 @@
         <h3>What it is</h3>
         <p>Soft, glassy bell synthesizer with a built-in ping-pong delay and hall reverb. Notes ring out naturally regardless of how long you hold the key.</p>
         <ul class="points">
-          <li>Twelve-voice polyphony where lower notes ring out longer than higher ones</li>
-          <li>Notes are panned across the stereo field, with ping-pong echoes bouncing left and right</li>
-          <li>Brightness and note velocity control the glassy overtones at attack; the mod wheel (CC 1) raises Brightness live</li>
+          <li>Polyphonic bell voices where lower notes ring out longer than higher ones</li>
+          <li>Notes are spread across the stereo field, with ping-pong echoes bouncing left and right</li>
+          <li>Velocity and the mod wheel shape the glassy overtones at attack</li>
         </ul>
 
         <h3>Download</h3>
