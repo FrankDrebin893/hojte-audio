@@ -40,7 +40,7 @@ a nan stops the run with a message; nothing is left out of a median.
 |------|------|
 | `guard_tests_ok` | 1 when `python tools/amp_opt/optimize.py guard` (the tests of `tools/amp_opt/guards.txt`) passes |
 | `spread_worst_loss_db_lower` | The most any pair of amps lost of its difference in an octave band of `amp_report`'s Spectrum section (averaged over the Gain rows), against `spectrum.txt`, the section as `main` printed it. The rule of the `amp-tune` skill: it must stay under 1 dB; 0 when nobody came closer |
-| `cpu_<amp>_pct_lower` | `amp_report`'s block time of each amp playing chords at 48 kHz, in percent of a core. Wall clock, so read it with its spread; the limit is 10 % over the baseline |
+| `cpu_<amp>_pct_lower` | `amp_report`'s block time of each amp playing chords at 48 kHz, in percent of a core. Wall clock, so read it with its spread; the comparator calls it worse when it moves past twice its own noise |
 | `ids_ok`, `no_alloc_ok` | 1 when the amp's `ids` and `no_alloc` tests pass |
 | `user_cab_level_ok` | 1 when a user cabinet comes out as loud as a built-in one (`user_cab::tests::test_every_response_comes_out_at_the_level_of_the_built_in_ones`: within 0.01 dB, stricter than the 1 dB of the spec) |
 
@@ -65,3 +65,6 @@ Until then a nightly run in the cloud has no corpus: it sets `AMP_TRACK_SYNTHETI
 ## Don't try again
 
 Nothing yet.
+
+
+The card does not record which mode made it. `AMP_TRACK_SYNTHETIC=1` wins over `CORPUS_DIR`, so the nightly run must not set it once the real baseline (the line on "Checks on a real machine") has replaced the synthetic one; comparing a synthetic card with a real baseline, or the reverse, means nothing.

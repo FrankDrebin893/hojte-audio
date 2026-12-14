@@ -41,7 +41,13 @@ bench="$root/target/optimised/amp_bench"
 cargo test -q -p amp --release amp_report -- --ignored --nocapture > "$work/amp_report.log" 2>&1 ||
     { tail -n 30 "$work/amp_report.log" >&2; fail "amp_report failed"; }
 
-passes() { cargo test -q "$@" > /dev/null 2>&1 && echo 1 || echo 0; }
+# A filter that matches no test would pass for nothing: count what it matches first.
+passes() {
+    local n
+    n="$(cargo test -q "$@" --list 2> /dev/null | grep -c ': test$' || true)"
+    if [ "${n:-0}" -lt 1 ]; then echo 0; return; fi
+    cargo test -q "$@" > /dev/null 2>&1 && echo 1 || echo 0
+}
 ids="$(passes -p amp --release --lib -- ids)"
 no_alloc="$(passes -p amp --release --lib -- no_alloc)"
 user_cab="$(passes -p amp --release --lib -- user_cab::tests::test_every_response_comes_out_at_the_level_of_the_built_in_ones)"
