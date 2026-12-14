@@ -81,8 +81,7 @@ piano rolls show which notes to play. This app tells you what they are.
   as it sounds. Play back at 50–100%, loop an A–B region, and export a take as `.mid`.
 - **Metronome:** 30–240 BPM, Tap tempo, beats per bar with an accented downbeat, and a beat
   light driven by the audio clock.
-- **Also:** a MIDI log, and an optional AI Music Assistant. The assistant uses Google Gemini
-  with the user's own API key, and messages plus chord context are sent to Google.
+- **Also:** a MIDI log. The app has no AI features and sends nothing off the machine.
 - **Tech:** C# / .NET 10 / WPF, shipped as a self-contained single-file `win-x64` exe with no
   installer. It isn't code-signed yet. The minimum window size is 900x420.
 - **Design tooling limits:** Impeccable's `detect`, `live` and `generate` are web-only. On XAML,

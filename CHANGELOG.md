@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Højte Piano
+
+- The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
+
 ### Guitar Amp
 
 - The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.

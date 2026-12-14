@@ -28,7 +28,6 @@
             <RowDefinition Height="*"/>      <!-- stage: readout + keyboard, with the settings overlay -->
             <RowDefinition Height="Auto"/>   <!-- recorder -->
             <RowDefinition Height="Auto"/>   <!-- MIDI log -->
-            <RowDefinition Height="Auto"/>   <!-- AI chat -->
             <RowDefinition Height="Auto"/>   <!-- status bar -->
         </Grid.RowDefinitions>
 
@@ -59,8 +58,6 @@
                             <MenuItem Header="_Settings…" InputGestureText="Ctrl+,"
                                       Command="{Binding ToggleSettingsOverlayCommand}"/>
                             <Separator/>
-                            <MenuItem Header="_AI Music Assistant" InputGestureText="Shift+F2"
-                                      IsCheckable="True" IsChecked="{Binding IsChatPanelVisible}"/>
                             <MenuItem Header="_MIDI Log" InputGestureText="Shift+F3"
                                       IsCheckable="True" IsChecked="{Binding IsMidiLogVisible}"/>
                             <MenuItem Header="Status _Bar" InputGestureText="Shift+F1"
@@ -1185,16 +1182,8 @@
             </DockPanel>
         </Border>
 
-        <!-- ===================== AI chat =====================
-             The wrapper carries the visibility binding so it resolves against MainViewModel;
-             ChatPanel keeps its own ChatViewModel DataContext. -->
-        <Border Grid.Row="4"
-                Visibility="{Binding IsChatPanelVisible, Converter={StaticResource BoolToVisConverter}}">
-            <views:ChatPanel DataContext="{Binding Chat}"/>
-        </Border>
-
         <!-- ===================== Status bar ===================== -->
-        <Border Grid.Row="5" Background="{StaticResource Brush.Surface}" Padding="14,4"
+        <Border Grid.Row="4" Background="{StaticResource Brush.Surface}" Padding="14,4"
                 Visibility="{Binding IsStatusBarVisible, Converter={StaticResource BoolToVisConverter}}">
             <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Brush.Text.Tertiary}" FontSize="12"/>
         </Border>

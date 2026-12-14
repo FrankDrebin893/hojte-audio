@@ -27,12 +27,6 @@ public partial class App : Application
         var saved = AppSettings.Load();
         _mainViewModel.ApplySettings(saved);
 
-        // Configure chat service with saved API key
-        if (!string.IsNullOrEmpty(saved.AnthropicApiKey))
-        {
-            _mainViewModel.Chat.Configure(saved.AnthropicApiKey);
-        }
-
         _mainViewModel.AutoConnect();
 
         var window = new MainWindow { DataContext = _mainViewModel };

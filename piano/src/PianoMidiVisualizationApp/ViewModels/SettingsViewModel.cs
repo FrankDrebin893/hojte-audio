@@ -76,9 +76,6 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<VoicingOption> VoicingOptions { get; } =
         PianoVoicingInfo.All.Select(v => new VoicingOption(v, PianoVoicingInfo.DisplayName(v))).ToList();
 
-    [ObservableProperty]
-    private string _anthropicApiKey = "";
-
     // ----- Key signature -----
 
     /// <summary>
@@ -434,7 +431,6 @@ public partial class SettingsViewModel : ObservableObject
 
         Volume = settings.Volume;
         Voicing = PianoVoicingInfo.Parse(settings.Voicing);
-        AnthropicApiKey = settings.AnthropicApiKey ?? "";
 
         KeyScale = settings.ResolveKeyScale();
         KeyTonicPitchClass = settings.KeyHighlightEnabled
@@ -468,7 +464,6 @@ public partial class SettingsViewModel : ObservableObject
             SoundBanks = SoundBanks.ToList(),
             Volume = Volume,
             Voicing = Voicing.ToString(),
-            AnthropicApiKey = AnthropicApiKey,
             KeyHighlightEnabled = KeyTonicPitchClass.HasValue,
             KeyTonicPitchClass = KeyTonicPitchClass ?? 0,
             KeyScale = KeyScale.ToString(),

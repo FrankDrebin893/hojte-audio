@@ -70,7 +70,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public PianoKeyboardViewModel PianoKeyboard { get; }
     public SettingsViewModel Settings { get; }
-    public ChatViewModel Chat { get; }
     public RecorderViewModel Recorder { get; }
     public SongPracticeViewModel SongPractice { get; }
     public ChordStripViewModel ChordStrip { get; }
@@ -101,7 +100,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasChord))]
     private ChordAnalysis _analysis = ChordAnalysis.Empty;
 
-    /// <summary>The chord name alone — what gets sent to the AI.</summary>
+    /// <summary>The chord name alone.</summary>
     public string CurrentChord => Analysis.Name;
 
     public bool HasChord => !Analysis.IsEmpty;
@@ -181,10 +180,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsZenMode))]
-    private bool _isChatPanelVisible;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsZenMode))]
     private bool _isStatusBarVisible = true;
 
     [ObservableProperty]
@@ -229,7 +224,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Derived rather than stored, so it can never desync: turning any panel back on
     /// manually leaves zen mode with no extra bookkeeping.
     /// </summary>
-    public bool IsZenMode => !IsChatPanelVisible && !IsMidiLogVisible
+    public bool IsZenMode => !IsMidiLogVisible
                           && !IsStatusBarVisible
                           && !IsRecorderVisible && !IsCircleOfFifthsVisible
                           && !IsGrandStaffVisible && !IsSongPracticeVisible
@@ -250,9 +245,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         PianoKeyboard = new PianoKeyboardViewModel();
         Settings = new SettingsViewModel();
-
-        var chatService = new ChatService();
-        Chat = new ChatViewModel(chatService, GetMusicContext);
 
         Recorder = new RecorderViewModel(dispatcher, PlayNoteOn, PlayNoteOff,
                                          () => ExportTempo, status => StatusText = status, _clock);
@@ -301,8 +293,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 _audioEngine.Volume = Settings.Volume;
             else if (e.PropertyName == nameof(Settings.Voicing))
                 _audioEngine.Voicing = Settings.Voicing;
-            else if (e.PropertyName == nameof(Settings.AnthropicApiKey))
-                Chat.Configure(Settings.AnthropicApiKey);
             else if (e.PropertyName is nameof(Settings.KeyTonicPitchClass)
                                     or nameof(Settings.KeyScale))
             {
@@ -319,17 +309,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         };
 
         InitializeSetupStatus();
-    }
-
-    private MusicContext GetMusicContext()
-    {
-        return new MusicContext(
-            WithFunction(CurrentChord, Analysis.Function),
-            MidiLog.TakeLast(10).ToList(),
-            Settings.CurrentKey?.DisplayName);
-
-        static string WithFunction(string chord, string function) =>
-            string.IsNullOrEmpty(function) ? chord : $"{chord} ({function})";
     }
 
     /// <summary>Whether note names should read as flats, per the selected key signature.</summary>
@@ -616,9 +595,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ToggleMidiLog() => IsMidiLogVisible = !IsMidiLogVisible;
 
     [RelayCommand]
-    private void ToggleChatPanel() => IsChatPanelVisible = !IsChatPanelVisible;
-
-    [RelayCommand]
     private void ToggleStatusBar() => IsStatusBarVisible = !IsStatusBarVisible;
 
     [RelayCommand]
@@ -639,7 +615,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Hiding the practice view pauses the song rather than letting it play on unseen.</summary>
     partial void OnIsSongPracticeVisibleChanged(bool value) => SongPractice.IsActive = value;
 
-    private readonly record struct PanelLayout(bool Chat, bool MidiLog, bool StatusBar,
+    private readonly record struct PanelLayout(bool MidiLog, bool StatusBar,
                                                bool Recorder, bool CircleOfFifths, bool GrandStaff,
                                                bool SongPractice, bool ChordStrip);
 
@@ -651,8 +627,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (IsZenMode)
         {
             // Nothing was saved if the app started in zen — restore a sensible layout instead.
-            var restore = _preZenLayout ?? new PanelLayout(false, false, true, false, true, true, false, true);
-            IsChatPanelVisible = restore.Chat;
+            var restore = _preZenLayout ?? new PanelLayout(false, true, false, true, true, false, true);
             IsMidiLogVisible = restore.MidiLog;
             IsStatusBarVisible = restore.StatusBar;
             IsRecorderVisible = restore.Recorder;
@@ -664,10 +639,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         else
         {
             _preZenLayout = new PanelLayout(
-                IsChatPanelVisible, IsMidiLogVisible, IsStatusBarVisible,
+                IsMidiLogVisible, IsStatusBarVisible,
                 IsRecorderVisible, IsCircleOfFifthsVisible, IsGrandStaffVisible, IsSongPracticeVisible,
                 IsChordStripVisible);
-            IsChatPanelVisible = IsMidiLogVisible = IsStatusBarVisible = false;
+            IsMidiLogVisible = IsStatusBarVisible = false;
             IsRecorderVisible = IsCircleOfFifthsVisible = IsGrandStaffVisible = false;
             IsSongPracticeVisible = IsChordStripVisible = false;
             IsSettingsOverlayVisible = false;
@@ -682,7 +657,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         Settings.ApplyFrom(saved);
         IsMidiLogVisible = saved.ShowMidiLog;
-        IsChatPanelVisible = saved.ShowChatPanel;
         IsStatusBarVisible = saved.ShowStatusBar;
         IsRecorderVisible = saved.ShowRecorder;
         IsCircleOfFifthsVisible = saved.ShowCircleOfFifths;
@@ -712,7 +686,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var saved = Settings.ToAppSettings();
         saved.ShowMidiLog = IsMidiLogVisible;
-        saved.ShowChatPanel = IsChatPanelVisible;
         saved.ShowStatusBar = IsStatusBarVisible;
         saved.ShowRecorder = IsRecorderVisible;
         saved.ShowCircleOfFifths = IsCircleOfFifthsVisible;

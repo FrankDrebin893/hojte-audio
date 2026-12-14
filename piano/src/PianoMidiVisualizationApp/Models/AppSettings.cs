@@ -19,7 +19,6 @@ public class AppSettings
 
     /// <summary>The tone over the soundbank, as a <c>PianoVoicing</c> name; read it through PianoVoicingInfo.Parse.</summary>
     public string? Voicing { get; set; }
-    public string? AnthropicApiKey { get; set; }
 
     // Key highlighted on the keyboard. The scale is stored as its enum name so the file stays
     // readable; read it through ResolveKeyScale, which also handles files from before it existed.
@@ -63,7 +62,6 @@ public class AppSettings
     // an existing settings.json written before these keys existed — Deserialize runs the
     // parameterless constructor and only overwrites keys actually present in the file.
     public bool ShowMidiLog { get; set; } = false;
-    public bool ShowChatPanel { get; set; } = false;
     public bool ShowStatusBar { get; set; } = true;
     public bool ShowRecorder { get; set; } = false;
     public bool ShowCircleOfFifths { get; set; } = true;

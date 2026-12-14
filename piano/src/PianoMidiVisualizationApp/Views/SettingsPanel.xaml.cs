@@ -24,17 +24,11 @@ public partial class SettingsPanel : UserControl
             _subscribedVm = null;
         }
 
-        // Initialize PasswordBox with saved API key when DataContext is set,
-        // and hot-reload audio whenever the selected soundbank changes.
+        // Hot-reload audio whenever the selected soundbank changes.
         if (e.NewValue is MainViewModel vm)
         {
             _subscribedVm = vm;
             _subscribedVm.Settings.PropertyChanged += OnSettingsPropertyChanged;
-
-            if (!string.IsNullOrEmpty(vm.Settings.AnthropicApiKey))
-            {
-                ApiKeyBox.Password = vm.Settings.AnthropicApiKey;
-            }
         }
     }
 
@@ -54,14 +48,6 @@ public partial class SettingsPanel : UserControl
         else if (string.IsNullOrWhiteSpace(path) && _subscribedVm.IsAudioRunning)
         {
             _subscribedVm.StopAudioCommand.Execute(null);
-        }
-    }
-
-    private void ApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainViewModel vm)
-        {
-            vm.Settings.AnthropicApiKey = ApiKeyBox.Password;
         }
     }
 }

@@ -178,7 +178,7 @@
                             ToolTip="Stop audio"/>
                 </StackPanel>
 
-                <!-- Row 3: Levels & AI -->
+                <!-- Row 3: Levels -->
                 <TextBlock Grid.Row="6" Grid.Column="0" Text="Volume" Style="{StaticResource Style.SettingsLabel}"/>
                 <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Slider Width="100" Minimum="0" Maximum="1" Value="{Binding Settings.Volume}"
@@ -189,11 +189,6 @@
                             VerticalAlignment="Center" TickFrequency="0.1"
                             ToolTip="Metronome volume, relative to the master volume"
                             AutomationProperties.Name="Metronome volume"/>
-                    <TextBlock Text="Gemini key" Style="{StaticResource Style.SettingsLabel}" Margin="16,0,8,0"/>
-                    <PasswordBox x:Name="ApiKeyBox" Width="148" Height="26"
-                                 PasswordChanged="ApiKeyBox_PasswordChanged"
-                                 AutomationProperties.Name="Google Gemini API key"
-                                 ToolTip="Your Google Gemini API key, for the AI Music Assistant. Your messages, the chord you hold, the key and your progression are sent to Google."/>
                 </StackPanel>
 
                 <!-- Row 4: Voicing -->
