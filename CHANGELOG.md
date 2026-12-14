@@ -13,7 +13,7 @@ GitHub release.
 
 - The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.
 - The pedals stand straight on the window's floor: the box inside the box (the inner deck with its side cheeks) is gone.
-- The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp to the left, instead of off to one side.
+- The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp well clear to the left, instead of crowding it off to one side.
 
 ## 0.8.0
 
