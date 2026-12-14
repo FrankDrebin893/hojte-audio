@@ -1,0 +1,4 @@
+{
+ "comment": "What each tone of the private corpus's amp-ref/ (the files <take>__<tone>.wav) is, for score.py: the amp of the suite it is scored against, its group (clean, crunch or metal), and the dials the tone was made with (gain, bass, mid, treble, presence, master, in_gain_db; 0 to 1, the dial's default is 0.5; cab_off true when the reference has no cabinet). Filled on the PC that made the references (tracks/amp/README.md). A tone of amp-ref/ that is not here stops the run.",
+ "tones": {}
+}
