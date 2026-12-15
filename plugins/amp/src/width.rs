@@ -5,8 +5,8 @@
 //! which leaves its spectrum as it is but scrambles its phase, so it no longer lines up with the
 //! mid itself; a high-pass at `WIDTH_LOW_CUT_HZ` keeps the low end out of it. That spread, `S`,
 //! is added to the left and taken from the right: `L = a*mid + side + g*S`,
-//! `R = a*mid - side - g*S` (`g` is applied in front of the lines, see `process`). `S` cancels in `L + R`, so the pair folded to mono is `a*mid`, flat
-//! whatever the allpasses do: no comb, which a delayed or pitch-shifted double would make. The
+//! `R = a*mid - side - g*S` (`g` is applied in front of the lines, see `process`). `S` cancels
+//! in `L + R`, so the pair folded to mono is `a*mid`, flat whatever the allpasses do: no comb, which a delayed or pitch-shifted double would make. The
 //! side the effects made is left as it is. Nothing is delayed but the spread, so no latency.
 
 use crate::dsp::filters::{Biquad, BiquadCoeffs};

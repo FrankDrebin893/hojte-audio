@@ -233,8 +233,14 @@ The reasons behind choices that the code alone does not explain. What it does is
   muted. The strip icon is a small ring of dots; its lamp is cream while recording, dim amber playing,
   amber overdubbing and dark otherwise, and its switch is the big button's press
 - The strip now holds four icons (metronome, looper, tuner, settings) in the room three had: the
-  pitch is 160 instead of 240, so no other part of the strip moved. A plate is 500 wide, the metronome's
-  width, under the looper's icon
+  pitch is 160 instead of 240, so no other part of the strip moved (124 since #612, below). A plate is 500
+  wide, the metronome's width, under the looper's icon
+- #612 (Width): the Width knob joined the output capsule, left of Output, and the icon pitch went
+  from 160 to 124 points, the switch of one icon ending 20 points before the next. With any knob in
+  the output capsule the update line lost its room at the narrowest strip (2600): it had 4.8 points
+  to spare, and Width with its caption takes about 55. The icons are now centred between the preset
+  display and the output group's left end (`OUTPUT_LEFT`), so the update line's room runs from the
+  icons' capsule to the output capsule
 - #280, milestone 3 (the clock): with the metronome on, the first Record press waits for the next
   downbeat and the loop closes on the nearest whole bar, so a loop recorded over the click starts on
   the beat and repeats in step with it. No count-in at first (#451 added one; the player hears the click and presses when
@@ -362,7 +368,10 @@ The reasons behind choices that the code alone does not explain. What it does is
   at once are behind icons and plates (#258, #259): presets, the metronome and the settings open
   as hardware plates under the strip, one at a time; the Output knob's caption is over its meter
   (the pair is named once, as the input's is), where the pick has it over the knob, because the
-  slim strip has no room for a caption over a knob with its scale
+  slim strip has no room for a caption over a knob with its scale. Width (#612) has no meter to
+  stand its caption over, and the slim strip has no room for one over its knob either, so its
+  `WIDTH` caption stands beside the knob, on the line to its left (`WIDTH_CAPTION`): over the Output
+  meter it would name the wrong knob
 - **#272 (plus, bank and drag; picks #261 A, #262 option 1) and what the build did differently from the
   frames.** The explore's window is 650 high with the pedals in the middle; the build's is 584 high with
   the heads standing over the pedals, so the sheet (196 high) covers the lower half of the pedals and
