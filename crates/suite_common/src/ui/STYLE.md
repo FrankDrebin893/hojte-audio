@@ -44,8 +44,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   an underlined DOWNLOAD that opens the page, OFF, and a cross), drawn from an `update::UpdateCheck`; nothing when there is
   nothing to say. It is mono 10 on the tape at `TAPE_TEXT`, dimmed until hovered: no new surface, never a pop-up. Each
   editor gives it a place of its own where no control, caption or art detail is under it: on a pedal between the jack
-  captions (`UPDATE_LINE_AT`, 33 px down), on the amp's strip in the room between the settings icon and the output knob
-  (`update_line_at`). Each editor has a test that it is drawn when a newer version is known and not when off or closed
+  captions (`UPDATE_LINE_AT`, 33 px down), on the amp's strip in the room between the icons' capsule and the output capsule, which
+  starts left of the Width caption (`update_line_at`). Each editor has a test that it is drawn when a newer version is known and not when off or closed
 - `audio_lamp.rs` - `audio_lamp` and `audio_lamp_left`: the red `signal_lamp` in a cream ring (so it is not taken for a footswitch's LED, which
   is the same red) with NO AUDIO under it (24 px down, size 15 in `SILK` drawn heavier on whole pixels so it reads at 1x; the amp's strip drops the caption below a zoom of 0.7 and keeps the lamp and its hover), drawn from a `ui::AudioNotice`
   (`AudioNotice::current()` reads the fork's `nih_standalone_audio_status()` through `notice_for`, a plain function of `HostAudio`
