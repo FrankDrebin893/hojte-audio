@@ -6,13 +6,15 @@
 //! mid itself; a high-pass at `WIDTH_LOW_CUT_HZ` keeps the low end out of it. That spread, `S`,
 //! is added to the left and taken from the right: `L = a*mid + side + g*S`,
 //! `R = a*mid - side - g*S` (`g` is applied in front of the lines, see `process`). `S` cancels
-//! in `L + R`, so the pair folded to mono is `a*mid`, flat whatever the allpasses do: no comb, which a delayed or pitch-shifted double would make. The
-//! side the effects made is left as it is. Nothing is delayed but the spread, so no latency.
+//! in `L + R`, so the pair folded to mono is `a*mid`, flat whatever the allpasses do: no comb,
+//! which a delayed or pitch-shifted double would make. The side the effects made is left as it
+//! is. Nothing is delayed but the spread, so no latency.
 
 use crate::dsp::filters::{Biquad, BiquadCoeffs};
 use crate::dsp::Ramp;
 
-/// The corner of the high-pass on the spread, in Hz: below it the sound stays in the middle
+/// The corner (-3 dB) of the high-pass on the spread, in Hz: the spread fades out below it, so
+/// the low end stays in the middle
 pub const WIDTH_LOW_CUT_HZ: f32 = 250.0;
 
 /// The level of the spread against the mid at full Width (`g` at Width 10)
