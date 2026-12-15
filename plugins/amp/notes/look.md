@@ -169,7 +169,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
-  the model number and the logo, the output jack. Its knobs are `bare_param_knob_compact`s; the
+  the model number and the logo, the output jack. Under the logo, off the line, `slim_strip` prints the
+  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), which `test_support_stands_clear_of_everything_else`
+  holds clear of the rest of the window. Its knobs are `bare_param_knob_compact`s; the
   Input and Output knobs have no caption (the meter's caption names the pair, the name and value
   show as a hint), Width has its own (#612: `WIDTH_KNOB`, `WIDTH_CAPTION`, in the output capsule,
   which starts at `OUTPUT_LEFT`). The icons stand `ICON_PITCH` (124 since #612, 160 before) apart,

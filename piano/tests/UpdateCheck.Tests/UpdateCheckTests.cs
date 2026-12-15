@@ -222,8 +222,12 @@ public class RequestTests
 
 public class SupportTests
 {
-    // The View menu's support item opens the page the site's Donate key and the plugins' ♥ SUPPORT open
+    // The View menu's support item opens the page the site's Donate key and the plugins' ♥ SUPPORT open, once
     [Fact]
-    public void Support_opens_the_kofi_page() =>
-        Assert.Equal("https://ko-fi.com/hojte", UpdateCheck.SupportUrl);
+    public void Support_opens_the_kofi_page()
+    {
+        var opened = new List<string>();
+        UpdateCheck.OpenSupport(opened.Add);
+        Assert.Equal(new[] { "https://ko-fi.com/hojte" }, opened);
+    }
 }

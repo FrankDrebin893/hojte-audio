@@ -70,8 +70,8 @@ pub fn assert_support_stands_clear_in(harness: &egui_kittest::Harness) {
 }
 
 /// Nobody can look at an editor in CI, so this goes by the boxes of what egui painted: a shape
-/// inside the support print is its own, a shape that covers it all is what it is printed on (the
-/// face, its art), so is a shadow (a fill less than half opaque with no outline, like the one under
+/// inside the support print is its own, a shape that covers it all and is many times its size is
+/// what it is printed on (the face, its art: a control drawn over it is not that large), so is a shadow (a fill less than half opaque with no outline, like the one under
 /// the logo's plate), and any other shape that reaches into it touches it
 fn support_stands_clear(
     ctx: &Context,
@@ -87,6 +87,8 @@ fn support_stands_clear(
     }
     // How far everything else stays from the letters and their hit area
     const MARGIN: f32 = 2.0;
+    // How many times as wide and as high as the print what it is printed on is, at least
+    const GROUND: f32 = 4.0;
     let mut flat = Vec::new();
     shapes.iter().for_each(|clipped| collect(&clipped.shape, &mut flat));
     let support = crate::ui::support_rect(ctx).expect("the editor draws no support print");
@@ -97,7 +99,10 @@ fn support_stands_clear(
         let own = support.expand(0.5).contains_rect(bounds);
         let shadow = matches!(shape, Shape::Rect(rect)
             if rect.fill.a() < 128 && rect.stroke.is_empty());
-        let under = shadow || bounds.contains_rect(zone);
+        let ground = bounds.contains_rect(zone)
+            && bounds.width() >= GROUND * zone.width()
+            && bounds.height() >= GROUND * zone.height();
+        let under = shadow || ground;
         assert!(
             !bounds.is_positive() || own || under || !bounds.intersects(zone),
             "the support print {support:?} touches {bounds:?} ({shape:?})"

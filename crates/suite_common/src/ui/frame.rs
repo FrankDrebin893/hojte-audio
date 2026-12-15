@@ -18,6 +18,7 @@ const CORNER_RADIUS: f32 = 24.0;
 const PRINT_INSET: f32 = 30.0;
 // From the face's lower edge to the bottom of the model number and the logo
 const PRINT_BOTTOM: f32 = 24.0;
+// The size of the logo on a pedal's face (`badge`'s `size`)
 const PRINT_LOGO_SIZE: f32 = 20.0;
 // The gap between the logo and the ♥ SUPPORT over it (on a pedal) or under it (on a slim strip)
 const SUPPORT_OVER_LOGO: f32 = 6.0;
