@@ -52,7 +52,14 @@ cargo test -p amp --release slot_fingerprint_report -- --ignored --nocapture
 # Delay and reverb by themselves: echo times, decay times, density, width, cost.
 cargo test -p amp --release effects_report -- --ignored --nocapture
 
-# Time per stage of the chain, and level, peak and tightness of every factory preset.
+# Width (#612): at Width 0, 2.5, 5, 7.5 and 10 through Clear and Roar, the improvement loop's scorecard: the mono
+# fold's and the stereo pair's K-weighted level against Width 0, the left-right correlation an octave under the Low cut
+# and from 1 to 5 kHz (white noise), and the mono fold's deepest notch from 100 Hz to 8 kHz (sines); then the stage's own
+# cost alone, Off and at 10 (about 0.06 and 10.5 ns per stereo sample on the development machine)
+cargo test -p amp --release width_report -- --ignored --nocapture
+
+# Time per stage of the chain (with a `whole, W` row, Width at 10, #612), and level, peak and tightness of every
+# factory preset.
 cargo test -p amp --release stage_report -- --ignored --nocapture
 cargo test -p amp --release preset_report -- --ignored --nocapture
 

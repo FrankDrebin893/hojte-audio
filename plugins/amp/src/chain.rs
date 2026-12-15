@@ -22,6 +22,7 @@ use crate::second::{Second, Timing};
 pub use crate::settings::AmpSettings;
 use crate::slots::{EffectKind, MAX_SLOTS};
 use crate::tuner::{Tuner, TunerReading};
+use crate::width::Widener;
 use std::sync::Arc;
 
 // How fast the chain follows a dial
@@ -94,6 +95,7 @@ pub(crate) struct Dials {
     cab_mic: f32,
     cab_res: f32,
     out_level: f32,
+    width: f32,
 }
 
 impl Dials {
@@ -112,6 +114,7 @@ impl Dials {
             cab_mic: settings.cab_mic.clamp(0.0, 1.0),
             cab_res: settings.cab_res.clamp(0.0, 1.0),
             out_level: settings.out_level.max(0.0),
+            width: settings.width.clamp(0.0, 1.0),
         }
     }
 
@@ -146,6 +149,7 @@ impl Dials {
         step(&mut self.cab_mic, target.cab_mic);
         step(&mut self.cab_res, target.cab_res);
         step(&mut self.out_level, target.out_level);
+        step(&mut self.width, target.width);
     }
 }
 
@@ -199,6 +203,8 @@ pub struct AmpChain {
     cab_mix: Ramp,
     cab_fade_steps: u32,
     dc: DcBlocker,
+    // Width (#612), on the two channels in front of the Output level
+    widener: Widener,
     out_level: Ramp,
 
     dials: Dials,
@@ -280,6 +286,7 @@ impl AmpChain {
             cab_mix: Ramp::new(1.0),
             cab_fade_steps: 1,
             dc: DcBlocker::new(),
+            widener: Widener::new(),
             out_level: Ramp::new(1.0),
             dials: Dials::from_settings(&AmpSettings::default()),
             dial_target: Dials::from_settings(&AmpSettings::default()),
@@ -312,6 +319,7 @@ impl AmpChain {
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
         self.dc.set_sample_rate(sample_rate);
+        self.widener.set_sample_rate(sample_rate);
         self.dial_coeff = smoothing_coeff(DIAL_SMOOTH_MS, sample_rate / CHUNK as f32);
         self.wet_step = 1.0 / (BYPASS_FADE_MS * 0.001 * sample_rate);
         self.amp_fade_len = ((AMP_FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
@@ -690,6 +698,7 @@ impl AmpChain {
         self.second.amp_fade = self.amp_fade_len;
         self.second.cabinet_busy = 0;
         self.dc.reset();
+        self.widener.reset();
         self.amp_fade = self.amp_fade_len;
         self.order_fade = self.order_fade_len;
         self.cabinet_busy = 0;
@@ -803,6 +812,7 @@ impl AmpChain {
 
         self.in_gain.set_target(db_to_gain(self.dials.in_gain_db), CHUNK as u32);
         self.out_level.set_target(self.dials.out_level, CHUNK as u32);
+        self.widener.set_width(self.dials.width, CHUNK as u32);
 
         // The switches and the gate's settings are read here as well, not once per block,
         // so that they too take effect on the same sample whatever the block size
@@ -842,6 +852,7 @@ impl AmpChain {
             self.tuner_mute.snap();
             self.in_gain.snap();
             self.out_level.snap();
+            self.widener.snap();
             self.gate.snap();
             self.tell_drive(self.oversampled_chunk(), true);
             self.cab_mix.snap();
@@ -1157,6 +1168,16 @@ impl AmpChain {
                 voice,
             );
             effect.process_back(settings, wide_left, wide_right);
+        }
+        // Width spreads what the pedals made, in front of the Output level and the safety clip.
+        // A mono layout has nothing to spread it into, and is left as it is. While tuning, once
+        // nothing is heard, its lines are cleared, as a bypass does
+        if right.is_some() {
+            if self.tuning && self.tuner_mute.value() == 0.0 {
+                self.widener.reset();
+            } else {
+                self.widener.process(wide_left, wide_right);
+            }
         }
 
         // Down to silence while another order is waiting, and back up after

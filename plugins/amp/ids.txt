@@ -247,6 +247,7 @@ param wah_on
 param wah_pedal
 param wah_q
 param wah_sens
+param width
 persist amp-dials
 persist amp2-dials
 persist cabinet
