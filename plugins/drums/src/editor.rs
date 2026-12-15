@@ -149,7 +149,7 @@ mod tests {
     // no-audio lamp, in each state the window can be in
     #[test]
     fn test_support_stands_clear_of_everything_else() {
-        use suite_common::ui::snapshot::{assert_support_stands_clear, newer_version};
+        use suite_common::ui::snapshot::{assert_support_stands_clear, newer_version, NoHost};
         let params = crate::DrumSynthParams::default();
         let host = NoHost;
         let setter = ParamSetter::new(&host);
