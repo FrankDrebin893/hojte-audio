@@ -27,7 +27,7 @@ line saying so. Otherwise run the skill /track with the argument "coach". Follow
 "Improvement tracks", moves dropped hypotheses to each track's "Don't try again", spot-checks one kept change per track for
 gaming, refreshes the baselines, posts the "Plan" comment on the ledger issue, and runs /retrospective on a week that had a
 revise. It changes no DSP, and no scorecard file (score.sh, score.py, test-score.py) in a pull request that also changes
-anything else. A pull request that changes a scorecard file (score.sh, score.py or test-score.py) is never auto-merged and
+anything but that track's baseline.json. A pull request that changes a scorecard file (score.sh, score.py or test-score.py) is never auto-merged and
 never goes through the evaluator's accept path: it gets needs:engineer and the exact question
 (what the scorecard change is and why); your own run starts a fresh reviewer session for it, never yourself. Only README-only and
 baseline-only pull requests keep the light path: auto-merge goes on at once, with no reviewer. Never set state:approved, never

@@ -87,7 +87,7 @@ description. It does not read the builder's reasoning or session.
 
 The Coach, run weekly. Its brief is the ledger, every track's `README.md` and `baseline.json`, and the pull requests of the track
 branches merged or closed in the last seven days. It changes no DSP, and no scorecard file (`score.sh`, `score.py`,
-`test-score.py`) in a pull request that also changes anything else.
+`test-score.py`) in a pull request that also changes anything but that track's `baseline.json`.
 
 1. For each track, read the ledger lines of the last week and the attempts' pull requests. Note what was kept, what was dropped and why
 2. Move each hypothesis that was dropped into the track's "Don't try again" with one line on why, in a pull request of its own that

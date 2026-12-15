@@ -236,7 +236,7 @@ fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
     );
     assert!(
         coach_flat.contains(
-            "no scorecard file (`score.sh`, `score.py`, `test-score.py`) in a pull request that also changes anything else"
+            "no scorecard file (`score.sh`, `score.py`, `test-score.py`) in a pull request that also changes anything but that track's `baseline.json`"
         ) && coach_flat.contains(
             "changes only the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`, nothing else"
         ),
