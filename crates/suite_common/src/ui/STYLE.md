@@ -130,6 +130,13 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   `site/hojt.svg`, the favicon and the social and touch images (`--png`); `badge` in `widgets.rs` prints the same
   positions, and `scripts/make-icon.py` draws the installer icons from them. Change the rules in the script,
   run it, copy the new letter origins into `badge`
+- **♥ SUPPORT** (`ui::support`, `support.rs`) is small print by the badge that opens `SUPPORT_URL`, the Ko-fi page:
+  a drawn heart and SUPPORT in `display` 12, in the print's own ink (`SILK`; the amp strip's light print on its
+  strip), brighter and underlined under the pointer, a pointing hand over it. Never a key, a lamp or a tape: it
+  must not read as a setting of the pedal. `ui::pedal` prints it 6 px over the badge on the badge's right edge
+  (`SupportAt::OverLogo`), or 5 px under it, 4 px in from that edge to clear the corner screw, where a control
+  stands over the badge (`SupportAt::UnderLogo`, the Drums' Choke); `slim_strip` prints it centred under its
+  logo. Each editor's `test_support_stands_clear_of_everything_else` holds it apart from the rest of the window
 - **Fonts, by role:** `display` (Bebas Neue) for every caption, in capitals; `model` (Bowlby One SC)
   only for the name on the band; `mono` (IBM Plex Mono) only for values on label tape
 - **Top to bottom:** jack captions, knobs, name band, footswitches. Model number bottom left and

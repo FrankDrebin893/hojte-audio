@@ -5,8 +5,14 @@ GitHub release.
 
 ## Unreleased
 
+### Every plugin
+
+- A small ♥ SUPPORT is printed by the Højte logo on every pedal (and under it on the Guitar Amp's strip). A click opens the
+  Højte Ko-fi page in the browser, the same page as the Donate key on the site. Nothing else happens: no pop-up, no reminder
+
 ### Højte Piano
 
+- The View menu ends with *Support Højte on Ko-fi…*, which opens the Højte Ko-fi page in the browser
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
 
 ### Guitar Amp

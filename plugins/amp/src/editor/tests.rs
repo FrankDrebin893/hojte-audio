@@ -262,6 +262,29 @@ fn test_the_editor_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).snapshot("editor");
 }
 
+// The ♥ SUPPORT under the strip's logo stands clear of everything else on the window, with and
+// without the update line and the no-audio lamp
+#[test]
+#[cfg(target_os = "linux")]
+fn test_support_stands_clear_of_everything_else() {
+    use suite_common::ui::snapshot::assert_support_stands_clear_in;
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    for newer in [false, true] {
+        for audio in [None, Some(ui::AudioNotice { reason: Some("48000 Hz not offered".into()) })] {
+            AUDIO.with(|shown| *shown.borrow_mut() = audio);
+            let params = GuitarAmpParams::default();
+            if newer {
+                params.update.lock().unwrap().latest = "99.0.0".into();
+            }
+            let mut harness = harness_of(&params, &setter, None, |_| {});
+            harness.run();
+            assert_support_stands_clear_in(&harness);
+        }
+    }
+    AUDIO.with(|shown| *shown.borrow_mut() = None);
+}
+
 // The update line is drawn when a newer version is known, and only then: with the check off,
 // or the line closed for that version, the window is the one it was (pixel for pixel)
 #[test]

@@ -219,3 +219,11 @@ public class RequestTests
         Assert.False(result.Answered);
     }
 }
+
+public class SupportTests
+{
+    // The View menu's support item opens the page the site's Donate key and the plugins' ♥ SUPPORT open
+    [Fact]
+    public void Support_opens_the_kofi_page() =>
+        Assert.Equal("https://ko-fi.com/hojte", UpdateCheck.SupportUrl);
+}

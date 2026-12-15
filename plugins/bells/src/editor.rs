@@ -25,6 +25,7 @@ const STYLE: PedalStyle = PedalStyle {
     jacks: ["Stereo Out", "MIDI In"],
     band_y: 394.0,
     art: Some(ui::artwork::BELLS),
+    support: ui::SupportAt::OverLogo,
 };
 
 // The footswitches, with their horizontal positions: Delay and Sync under the Delay frame,
@@ -167,6 +168,24 @@ mod tests {
     use super::*;
     #[cfg(target_os = "linux")]
     use suite_common::ui::snapshot::{pedal_harness, NoHost};
+
+    // The ♥ SUPPORT by the logo stands clear of every control, the update line and the
+    // no-audio lamp, in each state the window can be in
+    #[test]
+    fn test_support_stands_clear_of_everything_else() {
+        use suite_common::ui::snapshot::{assert_support_stands_clear, newer_version};
+        let params = crate::GlassBellsParams::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let dummy = ui::AudioNotice { reason: Some("48000 Hz not offered".into()) };
+        for check in [UpdateCheck::resting(params.update.clone()), newer_version()] {
+            for audio in [None, Some(&dummy)] {
+                assert_support_stands_clear(WINDOW_WIDTH, WINDOW_HEIGHT, |ctx| {
+                    draw(ctx, &setter, &params, &check, audio)
+                });
+            }
+        }
+    }
 
     // The picture on the face is compiled in: a build without it is a build of other sources
     #[test]

@@ -86,6 +86,7 @@ pub(crate) const STYLE: PedalStyle = PedalStyle {
     jacks: ["In", "Stereo Out"],
     band_y: 62.0,
     art: Some(ui::artwork::AMP),
+    support: ui::SupportAt::OverLogo,
 };
 
 // The strip is slim (`SLIM_STRIP_HEIGHT`), and what is on it stands on one line, `STRIP_Y` down

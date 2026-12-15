@@ -44,6 +44,9 @@ public static class UpdateCheck
 
     public const string ReleasePageBase = "https://github.com/FrankDrebin893/hojte-audio/releases/tag/";
 
+    /// <summary>Where somebody supports Højte: the Ko-fi page the site's Donate key and the plugins' ♥ SUPPORT open too.</summary>
+    public const string SupportUrl = "https://ko-fi.com/hojte";
+
     public static readonly TimeSpan Interval = TimeSpan.FromDays(1);
 
     private static readonly Regex PianoTag = new(@"^piano-v(\d+)\.(\d+)\.(\d+)$", RegexOptions.CultureInvariant);

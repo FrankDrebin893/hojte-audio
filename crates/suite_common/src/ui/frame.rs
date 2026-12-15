@@ -7,6 +7,7 @@ use nih_plug_egui::egui::{
 use super::art::{self, Motif};
 use super::hardware;
 use super::raster;
+use super::support::support;
 use super::theme::*;
 use super::widgets::badge;
 
@@ -15,6 +16,14 @@ pub const BENCH_MARGIN: f32 = 10.0;
 const CORNER_RADIUS: f32 = 24.0;
 // Distance from the enclosure edge to the printing
 const PRINT_INSET: f32 = 30.0;
+// From the face's lower edge to the bottom of the model number and the logo
+const PRINT_BOTTOM: f32 = 24.0;
+const PRINT_LOGO_SIZE: f32 = 20.0;
+// The gap between the logo and the ♥ SUPPORT over it (on a pedal) or under it (on a slim strip)
+const SUPPORT_OVER_LOGO: f32 = 6.0;
+const SUPPORT_UNDER_LOGO: f32 = 5.0;
+const SUPPORT_UNDER_SLIM_LOGO: f32 = 6.0;
+const SUPPORT_SCREW_GAP: f32 = 4.0;
 /// Where the model number's left edge is, from the window's left edge: what a caption above it lines up with
 pub const MODEL_LEFT: f32 = BENCH_MARGIN + PRINT_INSET;
 // The darker lower edge of the box that shows below the top face
@@ -90,6 +99,17 @@ pub struct PedalStyle {
     pub band_y: f32,
     /// Picture printed on the top face under everything else: one of `artwork`'s, or `None`
     pub art: Option<&'static [u8]>,
+    /// Where the ♥ SUPPORT is printed by the logo of a pedal (a slim strip prints it under its logo)
+    pub support: SupportAt,
+}
+
+/// Where a pedal prints its ♥ SUPPORT, on the logo's right edge
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum SupportAt {
+    /// Over the logo: where it stands unless a control is in the way
+    OverLogo,
+    /// Under the logo, in the corner below it: for a face with a control close over the logo
+    UnderLogo,
 }
 
 /// What makes one mini pedal of a rig differ from the next
@@ -116,6 +136,8 @@ pub fn pedal(ctx: &Context, style: &PedalStyle, add_controls: impl FnOnce(&mut U
         let band = Band { left: top.left(), right: top.right(), angle_deg: BAND_ANGLE_DEG };
         let band_y = window.top() + style.band_y;
         print(painter, top, Some((band_y, band)), Flow::RightToLeft, style);
+        let (at, anchor) = support_at(top, style.support);
+        support(ui, at, anchor, SILK);
         add_controls(ui, origin);
     });
 }
@@ -277,6 +299,13 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     }
     let model_ink = if is_amp { Color32::from_rgb(228, 236, 244) } else { SILK };
     badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
+    // ♥ SUPPORT under the logo, where the strip has room for it
+    support(
+        ui,
+        print.logo.center_bottom() + vec2(0.0, SUPPORT_UNDER_SLIM_LOGO),
+        Align2::CENTER_TOP,
+        model_ink,
+    );
     spaced_text(
         painter,
         print.model.right_top() + vec2(0.0, 8.0),
@@ -542,7 +571,7 @@ fn print(painter: &Painter, top: Rect, band: Option<(f32, Band)>, flow: Flow, st
         name_band(painter, across, band_center_y, band.angle_deg, style);
     }
 
-    let print_bottom = top.bottom() - 24.0;
+    let print_bottom = top.bottom() - PRINT_BOTTOM;
     spaced_text(
         painter,
         Pos2::new(top.left() + PRINT_INSET, print_bottom),
@@ -562,7 +591,25 @@ fn print(painter: &Painter, top: Rect, band: Option<(f32, Band)>, flow: Flow, st
         0.16,
     );
     // 20, not 22: the badge has a letter more, and at 22 it would run into a caption beside it
-    badge(painter, Pos2::new(top.right() - PRINT_INSET, print_bottom), 20.0);
+    badge(painter, Pos2::new(top.right() - PRINT_INSET, print_bottom), PRINT_LOGO_SIZE);
+}
+
+/// Where the ♥ SUPPORT is printed on the top face `top`, and how it is anchored there: on the
+/// logo's right edge, a little over its plate or under it
+fn support_at(top: Rect, at: SupportAt) -> (Pos2, Align2) {
+    let right = top.right() - PRINT_INSET;
+    let logo_bottom = top.bottom() - PRINT_BOTTOM;
+    match at {
+        SupportAt::OverLogo => (
+            Pos2::new(right, logo_bottom - PRINT_LOGO_SIZE * 1.4 - SUPPORT_OVER_LOGO),
+            Align2::RIGHT_BOTTOM,
+        ),
+        // A little in from the logo's edge: clear of the corner screw
+        SupportAt::UnderLogo => (
+            Pos2::new(right - SUPPORT_SCREW_GAP, logo_bottom + SUPPORT_UNDER_LOGO),
+            Align2::RIGHT_TOP,
+        ),
+    }
 }
 
 /// Jack caption with an arrow for the signal direction, which `flow` says. The arrow sits
@@ -769,6 +816,7 @@ mod tests {
         jacks: ["In", "Out"],
         band_y: 62.0,
         art: None,
+        support: SupportAt::OverLogo,
     };
 
     /// How many shapes `draw` paints on a rectangle of the size of a strip
