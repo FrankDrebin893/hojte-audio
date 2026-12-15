@@ -249,7 +249,7 @@ To add a track: make the folder with those three files, then run `scripts/scorec
   line, the verdict. A number counts as better or worse only past twice the larger spread of the two. The verdict is `better`,
   `no change`, `worse: <name>` (a target got worse; exit 0) or `guard broken: <name>` (exit 1)
 - `check-scorecard-alone.sh <base> <head>` is a step of the `changes` job of `ci.yml`: a pull request that changes
-  `tracks/<track>/score.sh` and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
+  a scorecard file (`tracks/<track>/score.sh`, `score.py` or `test-score.py`; not `baseline.json` or `README.md`) and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
 - `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
 
 ### The private corpus

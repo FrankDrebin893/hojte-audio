@@ -498,8 +498,9 @@ thinks of its work, nor why it did what it did. Its brief:
 >
 > When the diff adds or changes a skill or scheduled task that opens pull requests, check that each kind of pull request it
 > opens says who reviews it and whether auto-merge goes on. A missing line is a finding. So is any path by which a pull request
-> that changes a file that decides what is scored or approved (`tracks/*/score.sh`, `approval-guard.yml`, the xtask tests that
-> pin approval rules) can reach auto-merge with no independent review (a finding, not a fifth score).
+> that changes a file that decides what is scored or approved (`tracks/*/score.sh`, `tracks/*/score.py`,
+> `tracks/*/test-score.py`, `approval-guard.yml`, the xtask tests that pin approval rules) can reach auto-merge with no
+> independent review (a finding, not a fifth score).
 >
 > Then list each finding as file, line and what is wrong, and end with one line:
 > `Verdict: accept` if all four pass, otherwise `Verdict: revise`, followed by ` (commit <head sha>)`, the head

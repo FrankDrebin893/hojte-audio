@@ -21,8 +21,10 @@ change of ids, a new parameter, a new pedal or a change of look: those go throug
 
 The files and words every entry uses:
 
-- A track's folder is `tracks/<track>/`: `README.md` (goal, numbers, guards, "Don't try again"), `score.sh`, `baseline.json`. A
-  track whose folder is missing is not run
+- A track's folder is `tracks/<track>/`: `README.md` (goal, numbers, guards, "Don't try again"), `score.sh`, `score.py`,
+  `test-score.py`, `baseline.json`. A track whose folder is missing is not run
+- A track's scorecard files are `tracks/<track>/score.sh`, `score.py` and `test-score.py` (where it has them): they decide
+  what is scored. `baseline.json` and `README.md` are not scorecard files
 - The ledger is the standing issue "Improvement tracks". Each attempt is one comment of one line:
   `date | track | hypothesis | pull request or branch | before -> after | kept or dropped`, the date as `YYYY-MM-DD`. Read the last ten with
   `gh api repos/FrankDrebin893/hojte-audio/issues/<ledger>/comments --paginate --jq '.[].body'` and keep the lines that start with a date
@@ -43,9 +45,9 @@ It does not read the track's other attempts, the evaluator's earlier tables or t
    `scripts/scorecard.sh <track> --set train --repeat 2 --out <scratchpad>/before`, on `main`, before any edit
 3. Change the code to test the hypothesis, test-first where there is a seam (`tdd`). Obey the conventions in CLAUDE.md:
    no allocation on the audio thread, ids never change (`ids` test), no new parameter, no change of look
-4. Never edit `tracks/<track>/score.sh`, and never change another track's folder. A scorecard that looks wrong is not fixed
-   here: say so in the pull request, and the coach files a scorecard fix of its own (CI refuses a pull request that changes
-   a `score.sh` and code together)
+4. Never edit the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`), and never change another track's
+   folder. A scorecard that looks wrong is not fixed here: say so in the pull request, and the coach files a scorecard fix of
+   its own (CI refuses a pull request that changes a scorecard file and code together)
 5. Run `scripts/scorecard.sh <track> --set train --repeat 2 --out <scratchpad>/after` and
    `scripts/scorecard-compare.py <scratchpad>/before/train.json <scratchpad>/after/train.json`. Run `scripts/check.sh` as `/next`
    does ("The builder", 4; the gate is chosen the same way). When the verdict is not `better`, still open the pull request
@@ -63,7 +65,7 @@ The Evaluator. Its brief is only: the track's `README.md` (its spec), the diff (
 description. It does not read the builder's reasoning or session.
 
 1. Check the pull request is a track pull request (branch `track/<track>-...`) and that it does not change
-   `tracks/<track>/score.sh`. A change to it is a `Verdict: revise` at once
+   the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`). A change to any of them is a `Verdict: revise` at once
 2. In a worktree at the pull request's head, run `scripts/scorecard.sh <track> --set all --repeat 3 --out <scratchpad>/head`.
    In a worktree at the merge base with `main`, run the same into `<scratchpad>/base`. `all` is the training and the held-out
    set together; the builder never saw the held-out one
@@ -84,15 +86,17 @@ description. It does not read the builder's reasoning or session.
 ## coach
 
 The Coach, run weekly. Its brief is the ledger, every track's `README.md` and `baseline.json`, and the pull requests of the track
-branches merged or closed in the last seven days. It changes no DSP and no `score.sh`.
+branches merged or closed in the last seven days. It changes no DSP, and no scorecard file (`score.sh`, `score.py`,
+`test-score.py`) in a pull request that also changes anything but that track's `baseline.json`.
 
 1. For each track, read the ledger lines of the last week and the attempts' pull requests. Note what was kept, what was dropped and why
 2. Move each hypothesis that was dropped into the track's "Don't try again" with one line on why, in a pull request of its own that
    changes only the `README.md` of tracks (a light path). Never close the track's issue
 3. Spot-check one kept change per track for gaming: render or read what the sound or the look did (not only the number)
    and compare it with what the scorecard said. A number that rose while the spot check says the sound did not is a finding:
-   open a pull request that changes only the scorecard (`tracks/<track>/score.sh`, nothing else, and a new `baseline.json`
-   in it), and write the finding in the plan. A pull request that changes `tracks/<track>/score.sh` is never auto-merged and never
+   open a pull request that changes only the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`, nothing
+   else, and a new `baseline.json` in it), and write the finding in the plan. A pull request that changes a scorecard file
+   (`tracks/<track>/score.sh`, `score.py` or `test-score.py`) is never auto-merged and never
    goes through `/track evaluate` or its accept path: turn on no auto-merge, set `needs:engineer` on the track's issue, and
    comment the exact question (what the gaming finding was, what the new scorecard changes and why); it merges only after a fresh
    independent reviewer session has scored it and the engineer has commented. The coach's own run starts that reviewer: a

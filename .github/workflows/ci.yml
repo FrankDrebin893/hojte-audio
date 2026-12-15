@@ -56,7 +56,7 @@ jobs:
           echo "Changed files:"; printf '%s\n' "$files"
           echo "Heavy checks needed: $code"
 
-      # A scorecard change (tracks/<track>/score.sh) comes alone, never with code outside tracks/
+      # A scorecard change (tracks/<track>/score.sh, score.py or test-score.py) comes alone, never with code outside tracks/
       - name: A scorecard change comes alone
         if: github.event_name == 'pull_request'
         run: bash scripts/check-scorecard-alone.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
