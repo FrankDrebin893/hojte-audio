@@ -112,8 +112,11 @@ branches merged or closed in the last seven days. It changes no DSP and no `scor
 
 What the scheduled "Højte tracks" task runs. At most one attempt per track and two tracks a night.
 
-1. Stop on `Pause automation`. Read the latest plan. List its tracks in its order, and drop a track that sleeps
-   (the last three ledger lines of that track are `dropped` and no plan is newer) or has no folder under `tracks/`
+1. Stop on `Pause automation`. Read the latest plan. When a track has a folder under `tracks/` on `main` and the plan names no
+   hypothesis for it (no plan yet, or the folder landed after the plan), first start a coach session (`coach`), fresh and not
+   this one, and read the plan it posts: a new track never waits for the weekly coach. List the plan's tracks in its order,
+   and drop a track that sleeps (the last three ledger lines of that track are `dropped` and no plan is newer) or has no
+   folder under `tracks/`
 2. For the first two tracks left: start a build session (`build <track>`), and when it reports a pull request, start an evaluate
    session (`evaluate <pull request>`), each fresh and not this one. This session only picks, starts and reads their reports
 3. Report each track by name with the pull request link and the verdict, and whether it needs anything from the engineer
