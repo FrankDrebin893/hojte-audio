@@ -279,7 +279,16 @@ function shapesFor(typeId, rootPc, all) {
   if (o) out.push(openShape(o));
   o = all && OPEN_MORE[rootPc] && OPEN_MORE[rootPc][typeId];
   if (o) out.push(openShape(o));
-  return out;
+  // A movable shape that lands at the nut is the open chord: show those frets once, as "Open".
+  var key = function (s) { return s.frets.join(' '); };
+  var openKeys = out.filter(function (s) { return s.open; }).map(key);
+  var seen = [];
+  return out.filter(function (s) {
+    var k = key(s);
+    if ((!s.open && openKeys.indexOf(k) !== -1) || seen.indexOf(k) !== -1) return false;
+    seen.push(k);
+    return true;
+  });
 }
 
 // Degree labels -> semitones and letter steps

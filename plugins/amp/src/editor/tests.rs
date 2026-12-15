@@ -1547,6 +1547,8 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
         ("the tuner", icon(TUNER_X + middle.x, true)),
         ("the settings", icon(SETTINGS_X + middle.x, false)),
         ("the no-audio lamp", ui::audio_lamp::rect((AUDIO_LAMP + middle).to_pos2())),
+        ("the Width caption", around(WIDTH_CAPTION + right, vec2(WIDTH_CAPTION_WIDTH / 2.0, 7.0))),
+        ("the Width knob", knob(WIDTH_KNOB + right)),
         ("the output knob", knob(OUTPUT_KNOB + right)),
         ("the output meter", meter(OUTPUT_METER + right)),
         ("the output meter's caption", caption(OUTPUT_METER + right, 62.0)),
@@ -1587,6 +1589,8 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
         "the looper",
         "the tuner",
         "the settings",
+        "the Width caption",
+        "the Width knob",
         "the output knob",
         "the output meter",
         "the clip lamp",
@@ -1603,7 +1607,7 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
         find(to).left() - find(from).right()
     };
     let (before, after) =
-        (room("the preset display", "the metronome"), room("the settings", "the output knob"));
+        (room("the preset display", "the metronome"), room("the settings", "the Width caption"));
     assert!((before - after).abs() < 0.5 && before > 40.0, "{before} {after} at {shift}");
 }
 
@@ -1631,6 +1635,7 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
     // The center line: every row of controls is on it, as the icons are
     assert_eq!(STRIP_Y, INPUT_KNOB.y);
     assert_eq!(STRIP_Y, OUTPUT_KNOB.y);
+    assert_eq!(STRIP_Y, WIDTH_KNOB.y);
 }
 
 #[test]
@@ -1656,7 +1661,7 @@ fn test_the_input_and_the_output_are_made_alike() {
 fn test_the_icons_stand_a_pitch_apart_between_the_preset_display_and_the_output() {
     // The room left is shared: as much before the icons as after them
     let before = METRONOME_X - ui::icons::ICON_REACH - PRESET_END;
-    let after = OUTPUT_KNOB.x - KNOB_REACH - (SETTINGS_X + ui::icons::ICON_REACH);
+    let after = OUTPUT_LEFT - (SETTINGS_X + ui::icons::ICON_REACH);
     assert!((before - after).abs() < 0.01 && before > 40.0, "{before} {after}");
     assert_eq!(LOOPER_X - METRONOME_X, ICON_PITCH);
     assert_eq!(TUNER_X - LOOPER_X, SETTINGS_X - TUNER_X);
@@ -3307,6 +3312,22 @@ fn amps_icon_at(params: &GuitarAmpParams) -> Pos2 {
     mix::amps_icon_rect(mix_bar, params.amp2_on.value()).center()
 }
 
+// The Width knob on the strip (#612) turns Width, and only Width: dragged up it goes up from Off
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_width_knob_on_the_strip_turns_width() {
+    let params = GuitarAmpParams::default();
+    let host = RecordHost::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, _) = bank_harness(&params, &setter);
+    let knob = WIDTH_KNOB.to_pos2();
+    drag(&mut harness, knob, knob - vec2(0.0, 60.0));
+    let sets = host.sets.lock().unwrap().clone();
+    assert!(!sets.is_empty());
+    assert!(sets.iter().all(|(param, _)| *param == params.width.as_ptr()), "{sets:?}");
+    assert!(sets.last().unwrap().1 > 0.0, "{sets:?}");
+}
+
 // The icon is the second amp's switch: a click flips `amp2_on`, both ways, and sets nothing else
 #[test]
 #[cfg(target_os = "linux")]
@@ -4600,6 +4621,31 @@ fn tape_reach(radius: f32) -> f32 {
         });
     });
     reach
+}
+
+// The Width caption (#612), as `print_label` lays it out, fits the room the strip gives it
+#[test]
+fn test_the_width_caption_fits_its_room_on_the_strip() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let mut drawn = Rect::NOTHING;
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        CentralPanel::default().show(ctx, |ui| {
+            drawn = ui::print_label(
+                ui.painter(),
+                WIDTH_CAPTION.to_pos2(),
+                "Width",
+                METER_CAPTION_SIZE,
+                Color32::WHITE,
+            );
+        });
+    });
+    assert!(drawn.width() <= WIDTH_CAPTION_WIDTH, "{drawn:?}");
+    assert!(drawn.height() <= 16.0, "{drawn:?}");
+    // And it keeps a gap to the knob's ticks
+    assert!(drawn.right() + 4.0 < WIDTH_KNOB.x - KNOB_REACH, "{drawn:?}");
 }
 
 // The icon's hit area is inside its pedal and wide enough at the zooms the window may have

@@ -34,6 +34,7 @@ mod acoustic;
 mod dial_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
+mod width;
 
 const SAMPLE_RATE: f32 = 48000.0;
 const BLOCK: usize = 64;
@@ -5975,6 +5976,21 @@ fn print_stage_times() {
         print!("{:>8.1} ns{:>6.2} %", ns, share(ns, *sample_rate));
     }
     println!("   (the second amp on beside the first)");
+    // Width at 10 (#612), the stage's own cost against `whole`
+    let wide_settings = AmpSettings { width: 1.0, ..profile_settings };
+    print!("{:<10}", "whole, W");
+    for (sample_rate, _, _) in &profile {
+        let chords = power_chords(*sample_rate, 2.0);
+        let mut chain = new_chain(*sample_rate);
+        run_stereo_blocks(&mut chain, &wide_settings, &chords, BLOCK);
+        let ns = (0..3)
+            .map(|_| block_time_stereo_us(&mut chain, &wide_settings, &chords))
+            .fold(f64::MAX, f64::min)
+            * 1000.0
+            / BLOCK as f64;
+        print!("{:>8.1} ns{:>6.2} %", ns, share(ns, *sample_rate));
+    }
+    println!("   (Width at 10)");
 }
 
 /// A guitar through `amp` at `gain` and one of the built-in cabinets

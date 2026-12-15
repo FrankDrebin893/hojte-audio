@@ -133,10 +133,12 @@ const SAVE_NOTE_S: f64 = 1.5;
 
 // The icons stand in the middle of the strip, a pitch apart: the metronome, the looper, the tuner
 // and the settings. Settings has no lamp/switch, so center by true span [metronome - 22, settings + 22].
-const ICON_PITCH: f32 = 160.0;
+// 124 since Width came onto the strip (#612; it was 160): the switch of one icon ends 20 points
+// before the next, so the update line still has its room on the narrowest strip
+const ICON_PITCH: f32 = 124.0;
 const ICONS_SPAN: f32 = 3.0 * ICON_PITCH + 2.0 * ui::icons::ICON_REACH;
 const METRONOME_X: f32 =
-    (PRESET_END + OUTPUT_KNOB.x - KNOB_REACH) / 2.0 - ICONS_SPAN / 2.0 + ui::icons::ICON_REACH;
+    (PRESET_END + OUTPUT_LEFT) / 2.0 - ICONS_SPAN / 2.0 + ui::icons::ICON_REACH;
 const LOOPER_X: f32 = METRONOME_X + ICON_PITCH;
 const TUNER_X: f32 = LOOPER_X + ICON_PITCH;
 const SETTINGS_X: f32 = TUNER_X + ICON_PITCH;
@@ -178,7 +180,17 @@ const LAMP_CAPTION_SIZE: f32 = 13.0;
 const OUTPUT_METER: Vec2 =
     vec2(CLIP_LAMP.x - CLIP_LAMP_REACH - 2.5 * STRIP_GAP - METER_REACH, METER_Y);
 const OUTPUT_KNOB: Vec2 = vec2(OUTPUT_METER.x - METER_REACH - STRIP_GAP - KNOB_REACH, STRIP_Y);
-const OUTPUT_CAPSULE_LEFT: f32 = OUTPUT_KNOB.x - KNOB_REACH - 14.0;
+// Width (#612), left of the Output knob in the same capsule, its caption left of it on the line
+const WIDTH_KNOB: Vec2 = vec2(OUTPUT_KNOB.x - 2.0 * KNOB_REACH - STRIP_GAP, STRIP_Y);
+/// The room the Width caption takes on the line: five capitals of `METER_CAPTION_SIZE`, which
+/// print 34 points wide (`test_the_width_caption_fits_its_room_on_the_strip`)
+const WIDTH_CAPTION_WIDTH: f32 = 40.0;
+/// The middle of the Width caption, a little way left of the knob's ticks
+const WIDTH_CAPTION: Vec2 =
+    vec2(WIDTH_KNOB.x - KNOB_REACH - 8.0 - WIDTH_CAPTION_WIDTH / 2.0, STRIP_Y);
+/// Where the output group starts: the left end of the Width caption
+const OUTPUT_LEFT: f32 = WIDTH_CAPTION.x - WIDTH_CAPTION_WIDTH / 2.0;
+const OUTPUT_CAPSULE_LEFT: f32 = OUTPUT_LEFT - 14.0;
 const OUTPUT_CAPSULE_RIGHT: f32 = CLIP_LAMP.x + CLIP_LAMP_REACH + 16.0;
 
 // The plates open under the strip: the presets' under the display, the metronome's and the
@@ -1819,6 +1831,22 @@ fn draw(
             &params.out_level,
             origin + OUTPUT_KNOB + right,
             STRIP_KNOB_RADIUS,
+            cool_white,
+        );
+        // Width, its caption left of it: the meter's caption names the Output knob, not this one
+        ui::bare_param_knob_compact(
+            ui,
+            setter,
+            &params.width,
+            origin + WIDTH_KNOB + right,
+            STRIP_KNOB_RADIUS,
+            cool_white,
+        );
+        print_label(
+            ui.painter(),
+            origin + WIDTH_CAPTION + right,
+            "Width",
+            METER_CAPTION_SIZE,
             cool_white,
         );
         signal_lamp(ui.painter(), origin + CLIP_LAMP + right, clipping);

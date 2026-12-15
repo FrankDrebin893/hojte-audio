@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'site/resources/guitar-chords/data.js'), 'utf8');
-const A = new Function(src + '\nreturn { OPEN_PC, TYPES, FAMILIES, shapesFor, degreesOf, chordFromHash };')();
+const A = new Function(src + '\nreturn { OPEN_PC, OPEN_SHAPES, OPEN_MORE, TYPES, FAMILIES, shapesFor, degreesOf, chordFromHash };')();
 
 let shapes = 0;
 const errors = [];
@@ -48,6 +48,25 @@ function playable(shape) {
   }
   return null;
 }
+
+// No card shows the same frets twice, in either voicing set (a movable shape at the nut is the open chord, kept as "Open")
+A.TYPES.forEach((t) => {
+  for (let root = 0; root < 12; root++) {
+    [false, true].forEach((all) => {
+      const seen = new Map();
+      const list = A.shapesFor(t.id, root, all);
+      const opens = [A.OPEN_SHAPES[root] && A.OPEN_SHAPES[root][t.id], all && A.OPEN_MORE[root] && A.OPEN_MORE[root][t.id]].filter(Boolean);
+      opens.forEach((o) => {
+        if (!list.some((sh) => sh.open && sh.frets.map((f) => f === null ? 'x' : f).join(' ') === o[0])) fail(t.id + ' root ' + root + ': open shape ' + o[0] + ' is missing');
+      });
+      list.forEach((sh) => {
+        const k = sh.frets.map((f) => f === null ? 'x' : f).join(' ');
+        if (seen.has(k)) fail(t.id + ' root ' + root + (all ? ' (all voicings)' : ' (essential)') + ': ' + k + ' shown twice, as ' + seen.get(k) + ' and ' + sh.label);
+        else seen.set(k, sh.label);
+      });
+    });
+  }
+});
 
 A.TYPES.forEach((t) => {
   const degs = A.degreesOf(t);

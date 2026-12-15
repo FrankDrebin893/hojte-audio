@@ -447,6 +447,40 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
     }
 }
 
+/// Width (#612) turned up and down, Off and on, in stereo and in a mono layout, with the delay
+/// behind the amp or in front of it and the tuner switched on and off, at 44.1 and 192 kHz
+#[test]
+fn test_width_allocates_nothing() {
+    use crate::chain::AmpSettings;
+    use crate::delay::DelaySettings;
+    use crate::order::{ChainOrder, Pedal, Zone};
+    for sample_rate in [44_100.0, 192_000.0] {
+        let mut chain = AmpChain::new();
+        chain.set_sample_rate(sample_rate);
+        let mut left = vec![0.0f32; host::BLOCKS[0]];
+        let mut right = vec![0.0f32; host::BLOCKS[0]];
+        host::assert_allocates_nothing("Width", || {
+            for block in 0..600 {
+                let len = host::BLOCKS[block % host::BLOCKS.len()];
+                for i in 0..len {
+                    left[i] = (i as f32 * 0.0144).sin() * 0.5;
+                    right[i] = left[i];
+                }
+                let zone = if block % 100 < 50 { Zone::Back } else { Zone::Front };
+                let settings = AmpSettings {
+                    width: if block % 9 == 0 { 0.0 } else { (block % 40) as f32 / 40.0 },
+                    delay: DelaySettings { on: true, ..DelaySettings::default() },
+                    tuner_on: block % 150 > 130,
+                    layout: ChainOrder::default().moved(Pedal::Delay, zone, 0).into(),
+                    ..AmpSettings::default()
+                };
+                chain.process(&settings, &mut left[..len], Some(&mut right[..len]));
+                chain.process(&settings, &mut left[..len], None);
+            }
+        });
+    }
+}
+
 /// The drive pedal, the wah and the pitch shifter on both sides of the amp (#268), moved from
 /// one side to the other while they play, with their switches and dials moving, at the rates
 /// that oversample 4 and 2 times
