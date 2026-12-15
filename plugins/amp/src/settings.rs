@@ -92,6 +92,10 @@ pub struct AmpSettings {
     /// Linear gain
     pub out_level: f32,
 
+    /// Width (#612), 0.0 to 1.0: the finished sound spread into stereo in front of the Output
+    /// level, Off under `width::WIDTH_OFF`
+    pub width: f32,
+
     /// The tuner listens to the input and the amp is silent meanwhile. Bypass still passes
     /// the input on
     pub tuner_on: bool,
@@ -146,6 +150,7 @@ impl Default for AmpSettings {
             delay: DelaySettings::default(),
             reverb: ReverbSettings::default(),
             out_level: 1.0,
+            width: 0.0,
             tuner_on: false,
             layout: Layout::default(),
             slots: [BlockSettings::None; MAX_SLOTS],

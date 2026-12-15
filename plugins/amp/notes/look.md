@@ -167,10 +167,14 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   with the jack sockets and their captions, the model number and the logo, no name band and no
   screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
-  middle the metronome, tuner and settings icons; from the right the output (knob, meter with
-  its caption, Clip lamp), the model number and the logo, the output jack. Its knobs are
-  `bare_param_knob`s with no caption (the meter's caption names the pair, the name and value
-  show as a hint). **On is not on it:** the `bypass` parameter and `make_bypass()` stay for the
+  middle the metronome, tuner and settings icons; from the right the output (the Width knob with
+  its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
+  the model number and the logo, the output jack. Its knobs are `bare_param_knob_compact`s; the
+  Input and Output knobs have no caption (the meter's caption names the pair, the name and value
+  show as a hint), Width has its own (#612: `WIDTH_KNOB`, `WIDTH_CAPTION`, in the output capsule,
+  which starts at `OUTPUT_LEFT`). The icons stand `ICON_PITCH` (124 since #612, 160 before) apart,
+  centred between the preset display and `OUTPUT_LEFT`, so the update line keeps its room on the
+  narrowest strip. **On is not on it:** the `bypass` parameter and `make_bypass()` stay for the
   host, nothing in the editor sets it (a rules test holds that). Tests hold that nothing on the
   strip overlaps, that all of it is on the face, and that the plates open under it. The input
   gain moved here from the Gate pedal, which is a pair of knobs now

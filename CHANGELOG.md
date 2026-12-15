@@ -13,7 +13,15 @@ GitHub release.
 
 - The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.
 - The pedals stand straight on the window's floor: the box inside the box (the inner deck with its side cheeks) is gone.
+- The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.
+- A new Width dial (Off, then 0.1 to 10) on the strip, left of Output, spreads the finished sound into a wide stereo image, as if two takes were panned left and right. The low end stays in the middle: the spread starts around 250 Hz and fades in above it. The level stays put (at Width 10 the pair is at most about 0.5 dB louder; through the Clear and Roar amps it measured 0.4 and 0.3 dB), and folded to mono the sound is the one it was, 1 dB quieter at most, with no hollow notches. Off, where every saved sound and factory preset stands, it changes nothing. The metronome, looper, tuner and settings icons stand a little closer together to make room.
 - The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp well clear to the left, instead of crowding it off to one side.
+
+### Resources
+
+- The Guitar Chord Atlas shows each shape once per card. Where a movable shape lands at the nut it is the open chord, so E, Em,
+  A, Am and the other chords on an open root no longer show the same frets twice (once as a 6th- or 5th-string root, once as
+  Open); the one left is labelled Open. `scripts/check-guitar-chords.js` now fails a card that lists the same frets twice
 
 ## 0.8.0
 

@@ -58,7 +58,7 @@ Signal flow:
    wet to an untouched dry signal, smooth their own settings, ring out when switched off and
    cost nothing once idle. What each gives out is rounded off under full scale (`soft_limit`,
    left alone below 0.7)
-5. Output level, safety clip
+5. Width (#612, `width.rs`: Off skips it, a mono layout never runs it), Output level, safety clip
 
 How it behaves:
 

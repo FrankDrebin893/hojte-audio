@@ -317,7 +317,7 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 83] {
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 84] {
     use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
@@ -412,6 +412,8 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 83] {
         ("wah_q", Knob(&params.wah_q)),
         ("wah_mode", Wah(&params.wah_mode)),
         ("wah_sens", Knob(&params.wah_sens)),
+        // Width (#612): part of the sound. A file from before names none, and loads Off
+        ("width", Knob(&params.width)),
     ]
 }
 
@@ -914,6 +916,26 @@ pub(crate) mod tests {
         let written = controls(&params).len() + 4;
         assert_eq!(text.lines().filter(|line| line.contains(" = ")).count(), written);
         assert_eq!(UserPreset::parse(&params, &text), saved);
+    }
+
+    #[test]
+    fn test_width_is_held_by_a_preset_file_and_a_file_from_before_loads_it_off() {
+        // #612: a file from before names no Width, and plays narrow, as it did
+        let params = GuitarAmpParams::default();
+        let saved = UserPreset::parse(&params, SAVED);
+        assert_eq!(saved.value(&params, "width"), 0.0);
+        // A sound saved wide reads back wide (a dial is written 0 to 1, as `gain` is)
+        let wide = UserPreset::parse(&params, &format!("{SAVED}width = 0.75\n"));
+        assert!((wide.value(&params, "width") - 0.75).abs() < 1e-6);
+        let text = wide.to_text(&params);
+        assert!(text.lines().any(|line| line == "width = 0.75"), "{text}");
+        assert_eq!(UserPreset::parse(&params, &text), wide);
+        // Loading it sets the parameter
+        let host = Host::default();
+        wide.load(&params, &ParamSetter::new(&host));
+        let set = host.set.lock().unwrap();
+        assert!(set.iter().any(|(param, normalized)| *param == params.width.as_ptr()
+            && (*normalized - 0.75).abs() < 1e-6));
     }
 
     #[test]

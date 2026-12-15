@@ -48,6 +48,7 @@ mod tuner;
 mod user_cab;
 mod user_presets;
 mod wah;
+mod width;
 pub use amp::model::Amp;
 use cab::MicType;
 use cab_stage::CabLoader;
@@ -629,6 +630,11 @@ pub struct GuitarAmpParams {
     /// other parameter, so none moves
     #[id = "eq_match_amt"]
     pub eq_match_amt: FloatParam,
+
+    /// Width (#612): the finished sound spread into stereo, Off at 0.0 (`width::Widener`). After
+    /// every other parameter, so none moves. Part of a sound: presets hold it
+    #[id = "width"]
+    pub width: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -949,6 +955,7 @@ impl Default for GuitarAmpParams {
             trem_sync: BoolParam::new("Tremolo Sync", false),
             trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
             eq_match_amt: dial_param("EQ Match Amount", defaults.eq.match_amount),
+            width: cut_param("Width", defaults.width),
         }
     }
 }
@@ -1144,6 +1151,7 @@ impl GuitarAmpParams {
                 tail_high_cut: self.reverb_high_cut.value(),
             },
             out_level: self.out_level.value(),
+            width: self.width.value(),
             tuner_on: self.tuner_on.value(),
             slots: self.slot_settings(&layout, tempo_bpm),
             layout,
@@ -1184,7 +1192,7 @@ fn dial_param(name: &str, default: f32) -> FloatParam {
         }))
 }
 
-/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`)
+/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`). Width's too
 fn cut_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_value_to_string(Arc::new(|value| {
@@ -2571,7 +2579,10 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // The EQ's Match amount (#625) is the very last of all
+        // Width (#612) is the very last of all
+        assert_eq!(ids[ids.len() - 1], "width");
+        ids.truncate(ids.len() - 1);
+        // The EQ's Match amount (#625) comes before it
         assert_eq!(ids[ids.len() - 1], "eq_match_amt");
         ids.truncate(ids.len() - 1);
         // The Tremolo's Sync (#604) comes before it, after the Reverb's More side
@@ -2827,6 +2838,39 @@ mod tests {
             assert_eq!(params.amp2_on.value(), two, "{saved:?}");
             assert_eq!(params.settings(None).second.on, two, "{saved:?}");
         }
+    }
+
+    // #612: Width is saved in a project under its id, the plugin's half of a load keeps it, and
+    // it plays; a project from before names none and opens Off, shown as Off
+    #[test]
+    fn test_a_project_keeps_its_width_and_one_from_before_opens_with_width_off() {
+        use nih_plug::wrapper::state::ParamValue;
+        let open = |saved: Option<f32>| {
+            let mut state = PluginState {
+                version: "0.8.0".to_owned(),
+                params: saved
+                    .into_iter()
+                    .map(|width| ("width".to_owned(), ParamValue::F32(width)))
+                    .collect(),
+                fields: Default::default(),
+            };
+            GuitarAmpPlugin::filter_state(&mut state);
+            let defaults = GuitarAmpParams::default();
+            let (_, ptr, _) =
+                defaults.param_map().into_iter().find(|(id, _, _)| id == "width").unwrap();
+            assert!(ptr == defaults.width.as_ptr());
+            let width = match state.params.get("width") {
+                Some(ParamValue::F32(width)) => *width,
+                _ => defaults.width.value(),
+            };
+            GuitarAmpParams { width: cut_param("Width", width), ..GuitarAmpParams::default() }
+        };
+        let params = open(Some(0.6));
+        assert_eq!(params.settings(None).width, 0.6);
+        let params = open(None);
+        assert_eq!(params.settings(None).width, 0.0);
+        assert_eq!(params.width.to_string(), "Off");
+        assert_eq!(params.width.normalized_value_to_string(0.75, true), "7.5");
     }
 
     #[test]
