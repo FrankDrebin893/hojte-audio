@@ -91,6 +91,12 @@ alone plugins/amp/src/lib.rs scripts/check.sh || fail "code without a scorecard 
 alone tracks/amp/README.md plugins/amp/src/lib.rs || fail "a track's README with code was refused"
 alone tracks/amp/score.sh plugins/amp/src/lib.rs && fail "a scorecard and code were allowed"
 alone tracks/amp/score.sh scripts/scorecard.sh && fail "a scorecard and a script were allowed"
+alone tracks/amp/score.py plugins/amp/src/lib.rs && fail "a score.py and code were allowed"
+alone tracks/amp/test-score.py plugins/amp/src/lib.rs && fail "a test-score.py and code were allowed"
+alone tracks/amp/score.py tracks/amp/test-score.py tracks/amp/baseline.json tracks/amp/README.md \
+    || fail "a score.py and test-score.py with their own files were refused"
+alone tracks/amp/score.py CHANGELOG.md || fail "a score.py with markdown was refused"
+alone tracks/amp/baseline.json plugins/amp/src/lib.rs || fail "a track's baseline with code was refused"
 
 # The same on a real diff
 repo="$tmp/repo"
@@ -110,5 +116,16 @@ git -C "$repo" commit -qam score
 echo b > "$repo/src/lib.rs"
 git -C "$repo" commit -qam code
 if (cd "$repo" && bash "$root/scripts/check-scorecard-alone.sh" "$base" HEAD > /dev/null 2>&1); then fail "a diff of both was allowed"; fi
+# A score.py and code on a real diff, with no score.sh in it
+echo a > "$repo/tracks/amp/score.py"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m py
+base="$(git -C "$repo" rev-parse HEAD)"
+echo b > "$repo/tracks/amp/score.py"
+echo c > "$repo/src/lib.rs"
+git -C "$repo" commit -qam "py and code"
+if (cd "$repo" && bash "$root/scripts/check-scorecard-alone.sh" "$base" HEAD > /dev/null 2>&1); then
+    fail "a diff of a score.py and code was allowed"
+fi
 
 echo "scripts/test-scorecard.sh: all good"

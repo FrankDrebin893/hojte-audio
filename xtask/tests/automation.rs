@@ -183,6 +183,11 @@ fn test_merge_paths_and_pc_work_rules_are_pinned() {
         "the reviewer lost its merge-path check"
     );
     assert!(
+        reviewer.contains("(`tracks/*/score.sh`, `tracks/*/score.py`,")
+            && reviewer.contains("`tracks/*/test-score.py`, `approval-guard.yml`"),
+        "the reviewer's files that decide what is scored lost `score.py` or `test-score.py`"
+    );
+    assert!(
         next.contains("call `list_devices` once")
             && next.contains("on \"Checks on a real machine\""),
         "`/next` lost its device check before PC work"
@@ -208,7 +213,8 @@ fn test_merge_paths_and_pc_work_rules_are_pinned() {
     );
 }
 
-/// `/track` never approves, stops on `Pause automation`, forbids the builder to edit `score.sh`, and `/next` leaves
+/// `/track` never approves, stops on `Pause automation`, forbids the builder to edit a scorecard file (`score.sh`,
+/// `score.py`, `test-score.py`), sends the evaluator to revise on one and keeps the coach's off auto-merge, and `/next` leaves
 /// `track/` pull requests to the evaluator
 #[test]
 fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
@@ -221,20 +227,43 @@ fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
         ..text.find("## nightly").expect("no nightly entry")];
     let coach_flat = coach.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        coach_flat.contains("changes `tracks/<track>/score.sh` is never auto-merged")
+        coach_flat.contains(
+            "changes a scorecard file (`tracks/<track>/score.sh`, `score.py` or `test-score.py`) is never auto-merged"
+        )
             && coach_flat.contains("never goes through `/track evaluate`")
             && coach_flat.contains("`needs:engineer`"),
-        "the coach lost its rule that a `score.sh` pull request is never auto-merged"
+        "the coach lost its rule that a scorecard-file pull request is never auto-merged"
     );
     assert!(
-        read_flat("docs/agents/track-tasks.md").contains("changes score.sh is never auto-merged"),
-        "the coach prompt lost its `score.sh` rule"
+        coach_flat.contains(
+            "no scorecard file (`score.sh`, `score.py`, `test-score.py`) in a pull request that also changes anything else"
+        ) && coach_flat.contains(
+            "changes only the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`, nothing else"
+        ),
+        "the coach's intro or its scorecard fix lost `score.py` or `test-score.py`"
+    );
+    assert!(
+        read_flat("docs/agents/track-tasks.md").contains(
+            "changes a scorecard file (score.sh, score.py or test-score.py) is never auto-merged"
+        ),
+        "the coach prompt lost its scorecard-file rule"
     );
     let build = &text[text.find("## build <track>").expect("no build entry")
         ..text.find("## evaluate <pull request>").expect("no evaluate entry")];
+    let squash = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        build.contains("Never edit `tracks/<track>/score.sh`"),
-        "the builder's brief lost its ban on editing `score.sh`"
+        squash(build).contains(
+            "Never edit the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`)"
+        ),
+        "the builder's brief lost its ban on editing a scorecard file"
+    );
+    let evaluate = &text[text.find("## evaluate <pull request>").expect("no evaluate entry")
+        ..text.find("## coach").expect("no coach entry")];
+    assert!(
+        squash(evaluate).contains(
+            "the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`). A change to any of them is a `Verdict: revise` at once"
+        ),
+        "the evaluator lost its revise on a changed scorecard file"
     );
     let flat = read_flat(".claude/skills/next/SKILL.md");
     assert!(
