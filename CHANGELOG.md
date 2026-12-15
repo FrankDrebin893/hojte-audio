@@ -15,6 +15,12 @@ GitHub release.
 - The pedals stand straight on the window's floor: the box inside the box (the inner deck with its side cheeks) is gone.
 - The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.
 
+### Resources
+
+- The Guitar Chord Atlas shows each shape once per card. Where a movable shape lands at the nut it is the open chord, so E, Em,
+  A, Am and the other chords on an open root no longer show the same frets twice (once as a 6th- or 5th-string root, once as
+  Open); the one left is labelled Open. `scripts/check-guitar-chords.js` now fails a card that lists the same frets twice
+
 ## 0.8.0
 
 ### Guitar Amp
