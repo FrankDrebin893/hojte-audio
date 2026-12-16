@@ -342,3 +342,22 @@ fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
         assert!(read("docs/agents/track-tasks.md").contains(prompt), "no prompt for {prompt}");
     }
 }
+
+/// `/next`'s builder is told before it builds that a scorecard change comes alone (retro #659): the gate track's first
+/// pull request put the scorecard and the bench code together, and `scripts/check-scorecard-alone.sh` refused it
+#[test]
+fn test_the_builder_brings_a_scorecard_change_alone() {
+    let text = read(".claude/skills/next/SKILL.md");
+    let builder = &text[text.find("## The builder").expect("no builder section")
+        ..text.find("## The reviewer").expect("no reviewer section")];
+    let flat = builder.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "`scripts/check-scorecard-alone.sh`",
+        "`tracks/<track>/score.sh`",
+        "comes in a pull request with no code outside `tracks/`",
+        "its own pull request",
+        "says in its description which one it follows",
+    ] {
+        assert!(flat.contains(phrase), "the builder's scorecard line lost {phrase:?}");
+    }
+}

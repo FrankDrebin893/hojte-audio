@@ -2588,7 +2588,7 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // Width (#612) is the very last of all
+        // Width (#612) comes after the EQ's Match amount (#625)
         assert_eq!(ids[ids.len() - 1], "width");
         ids.truncate(ids.len() - 1);
         // The EQ's Match amount (#625) comes before it
@@ -2614,7 +2614,7 @@ mod tests {
         ids.truncate(ids.len() - 2);
         assert_eq!(ids[ids.len() - 1], "drive_voicing");
         ids.truncate(ids.len() - 1);
-        // The slots' More values (#480) are the very last of all: slot1_m1 to slot16_m3
+        // The slots' More values (#480) are at the end of their block: slot1_m1 to slot16_m3
         let more = slots::MAX_SLOTS * slots::MORE_KNOBS;
         let expected: Vec<String> = (1..=slots::MAX_SLOTS)
             .flat_map(|slot| (1..=slots::MORE_KNOBS).map(move |m| format!("slot{slot}_m{m}")))

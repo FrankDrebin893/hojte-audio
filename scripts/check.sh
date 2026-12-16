@@ -223,8 +223,18 @@ amp_notes() {
             bad=1
         fi
     done < <(grep -o '`notes/[A-Za-z0-9_.-]*\.md`' "$router" | tr -d '`' | sort -u)
+    # A claim of where an id sits ("the very last id") goes stale with the next id (retro 659): the order is held by
+    # the order test in lib.rs and ids.txt, so the notes and the code never say it. A copy without src/ checks the notes.
+    local claim='very last|last of all|the last (id|ids|param|parameter|parameters)([^[:alnum:]_]|$)|among the last' hit
+    local where=("$dir"/notes/*.md)
+    [[ -d "$dir/src" ]] && where+=("$dir/src")
+    while IFS= read -r hit; do
+        echo "scripts/check.sh: $hit" >&2
+        echo "  a position claim goes stale with the next id: point to the order test in lib.rs" >&2
+        bad=1
+    done < <(grep -rniE --include='*.md' --include='*.rs' "$claim" "${where[@]}" || true)
     ((bad == 0)) || exit 1
-    echo "== The amp's router and its topic files agree"
+    echo "== The amp's router and its topic files agree, and claim no id's position"
 }
 
 # What a run did not do here, for the last line of `full`: site_data and site_browser append to it where they skip.
