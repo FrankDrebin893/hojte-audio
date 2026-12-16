@@ -68,6 +68,20 @@ A.TYPES.forEach((t) => {
   }
 });
 
+// A beginner starts with the open shape: when a card has one, it comes first, and no open shape follows a movable one
+A.TYPES.forEach((t) => {
+  for (let root = 0; root < 12; root++) {
+    [false, true].forEach((all) => {
+      const list = A.shapesFor(t.id, root, all);
+      if (!list.some((sh) => sh.open)) return;
+      const where = t.id + ' root ' + root + (all ? ' (all voicings)' : ' (essential)');
+      if (!list[0].open) fail(where + ': the first shape is ' + list[0].label + ', not the open one');
+      const firstMovable = list.findIndex((sh) => !sh.open);
+      if (firstMovable !== -1 && list.slice(firstMovable).some((sh) => sh.open)) fail(where + ': an open shape comes after a movable one');
+    });
+  }
+});
+
 A.TYPES.forEach((t) => {
   const degs = A.degreesOf(t);
   // The natural 5th may be left out of a chord of four tones or more, and the 9th out of a 13th

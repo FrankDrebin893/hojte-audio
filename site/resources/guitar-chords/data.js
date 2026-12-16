@@ -272,13 +272,15 @@ function openShape(spec) {
   return { kind: 'O', label: KIND_LABEL.O, frets: frets, fingers: parseList(spec[1]), barre: parseBarre(spec[2]), rootString: rs, open: true };
 }
 // all = false: the essential shapes only; true: the extra voicings after them
+// The open shapes come first (where a beginner starts), then the movable ones.
 function shapesFor(typeId, rootPc, all) {
-  var out = (SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); });
-  if (all) out = out.concat((MORE_SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
+  var out = [];
   var o = OPEN_SHAPES[rootPc] && OPEN_SHAPES[rootPc][typeId];
   if (o) out.push(openShape(o));
   o = all && OPEN_MORE[rootPc] && OPEN_MORE[rootPc][typeId];
   if (o) out.push(openShape(o));
+  out = out.concat((SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
+  if (all) out = out.concat((MORE_SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
   // A movable shape that lands at the nut is the open chord: show those frets once, as "Open".
   var key = function (s) { return s.frets.join(' '); };
   var openKeys = out.filter(function (s) { return s.open; }).map(key);

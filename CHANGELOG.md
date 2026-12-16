@@ -22,6 +22,10 @@ GitHub release.
 - The Guitar Chord Atlas shows each shape once per card. Where a movable shape lands at the nut it is the open chord, so E, Em,
   A, Am and the other chords on an open root no longer show the same frets twice (once as a 6th- or 5th-string root, once as
   Open); the one left is labelled Open. `scripts/check-guitar-chords.js` now fails a card that lists the same frets twice
+- The Guitar Chord Atlas puts the open shape first on every card that has one (C, D, E, G and A), captioned Open and
+  **Start here**, ahead of the barre and other movable shapes: C major now opens with `x 3 2 0 1 0`, G with `3 2 0 0 0 3`.
+  Cards with no open shape do not change. A line under the legend says what Open and "6th-string root" and the other
+  captions mean. Chord Progressions draws the same chords as before
 
 ## 0.8.0
 
