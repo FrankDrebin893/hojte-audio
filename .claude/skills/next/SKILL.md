@@ -188,7 +188,12 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      `main` the same way: `Base is main`, each `Test (<os>)` and `Format and clippy` must say `success`, never `skipped`;
      until they have run, wait as for a merge (step 6), with no auto-merge.
      With none open, the base `main` and those checks run on it, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
-     `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
+     `gh pr merge <pr> --auto --squash`), then read it back (`gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq .auto_merge`):
+     `null` means it is not on, whatever the call said. GitHub refuses auto-merge on a pull request that is already `clean`
+     (every required check passed, none pending), so that refusal is never left as is: when `mergeable_state` is `behind`
+     or `main` has moved since the head's run, `update-branch` (above; the verdict carries over) and turn it on while that run
+     goes; otherwise re-run the head's `Test` run (`gh api -X POST repos/FrankDrebin893/hojte-audio/actions/runs/<id>/rerun`)
+     and turn it on while it runs. Only a non-`null` `auto_merge` is reported as "auto-merge on". Then tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
      gets `needs:engineer` and a comment saying exactly what. A try on a real machine is not such a thing: it is a
