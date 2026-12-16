@@ -361,3 +361,33 @@ fn test_the_builder_brings_a_scorecard_change_alone() {
         assert!(flat.contains(phrase), "the builder's scorecard line lost {phrase:?}");
     }
 }
+
+/// `/next`'s builder greps a replaced value over the whole tree, not a list of folders (retro #676: the per-kind grep
+/// missed the `ci.yml` comment naming only `score.sh`), and assigns nobody nor removes the platform's assignee
+#[test]
+fn test_the_builder_greps_the_whole_tree_and_assigns_nobody() {
+    let text = read(".claude/skills/next/SKILL.md");
+    let builder = &text[text.find("## The builder").expect("no builder section")
+        ..text.find("## The reviewer").expect("no reviewer section")];
+    let flat = builder.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "git grep -n -I -F '<old value>'",
+        "`.github/`",
+        "each old member where it stands alone",
+        "names the old values grepped",
+        "`git grep -n -w '<name>'` over the whole tree",
+        "do not remove an assignee",
+    ] {
+        assert!(flat.contains(phrase), "the builder lost {phrase:?}");
+    }
+    for old in
+        ["`grep` for the old number in", "`grep` its name across `src/`, `notes/` and the tests"]
+    {
+        assert!(!flat.contains(old), "the builder's per-kind grep is back: {old:?}");
+    }
+    let flat_all = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat_all.contains("The brief adds no instruction that contradicts \"The builder\""),
+        "step 3 lost its rule that the brief does not contradict the builder"
+    );
+}
