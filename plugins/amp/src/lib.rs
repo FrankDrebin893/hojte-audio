@@ -520,7 +520,7 @@ pub struct GuitarAmpParams {
     #[nested(id_prefix = "slot16", group = "Slot 16")]
     pub slot16: SlotParams,
 
-    // The looper's length and its click (#450), and its count-in (#451). After the slots, at the very end, so every
+    // The looper's length and its click (#450), and its count-in (#451). They went in at the end, so every
     // parameter before them keeps its place for a host that shows them in order. Not part of a
     // sound, so presets leave them alone like the looper's level
     /// How many bars of the click a loop is, or Free
