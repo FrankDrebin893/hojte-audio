@@ -47,8 +47,8 @@ a nan stops the run with a message; nothing is left out of a median.
 The sound reports of a pull request (`scripts/sound-reports.sh`) are diffed as in every sound pull request. When a kept change moves the
 Spectrum section on purpose, the same pull request (or the coach's baseline one) refreshes `spectrum.txt` from `amp_report`.
 
-`python3 -I tracks/amp/test-score.py` tests the aggregation, the case lists and the guards' parsing on made-up numbers (not yet a step of
-`check.sh`: a scorecard change comes alone, so wiring it in is a pull request of its own). A run needs python with numpy, takes the
+`python3 -I tracks/amp/test-score.py` tests the aggregation, the case lists and the guards' parsing on made-up numbers (a step of
+`check.sh` and CI, through `scripts/test-tracks.sh`). A run needs python with numpy, takes the
 time of `amp_report` and the guard tests (a quarter of an hour warm) plus about a second a case.
 
 ## Baseline

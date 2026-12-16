@@ -34,8 +34,8 @@ Guards (may not get worse):
 | `chord_e_m5_artifacts_lower`, `chord_am_m5_..`, `chord_e_m12_..`, `chord_am_m12_..` | `quality_report`'s ringing-string E and Am chords at -5 and -12 semitones (the made-up-notes artifacts, dB) |
 | `ids_ok`, `no_alloc_ok` | 1 when the `ids` and `no_alloc` tests of `plugins/pitch_shifter` pass, else 0 |
 
-`score.py` holds the parsing, tested by `python3 -I tracks/pitch/test-score.py` on made-up logs (not yet a step of `check.sh`: a
-scorecard change comes alone, so wiring it in is a pull request of its own). A run costs about ten minutes plus a few per take, and needs
+`score.py` holds the parsing, tested by `python3 -I tracks/pitch/test-score.py` on made-up logs (a step of `check.sh` and CI,
+through `scripts/test-tracks.sh`). A run costs about ten minutes plus a few per take, and needs
 python with numpy, scipy and soundfile.
 
 ## Baseline

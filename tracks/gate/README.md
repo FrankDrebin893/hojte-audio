@@ -51,8 +51,8 @@ comes from the detector, not from a higher threshold.
 | `ids_ok`, `no_alloc_ok` | 1 when the amp's `ids` and `no_alloc` tests pass |
 | `gate_cpu_ns_per_sample_lower` | `gate_cpu_report` (`gate.rs`): nanoseconds a sample at 48 kHz, the best of seven runs. Wall clock, so read it with its spread; the comparator calls it worse past twice its own noise |
 
-`python3 -I tracks/gate/test-score.py` tests the finding of gaps and onsets, each measure and the aggregation on made-up signals (not yet a
-step of `check.sh`: a scorecard change comes alone, so wiring it in is a pull request of its own). A run needs python with numpy and a Rust
+`python3 -I tracks/gate/test-score.py` tests the finding of gaps and onsets, each measure and the aggregation on made-up signals (a step of
+`check.sh` and CI, through `scripts/test-tracks.sh`). A run needs python with numpy and a Rust
 toolchain; about half a minute warm.
 
 ## Baseline

@@ -37,8 +37,7 @@ Two more guards are reviewed in the diff, not scored: the renders of `scripts/si
 and the copy must not change. A fix stays inside `DESIGN.md` (the page's look and voice). The page's sound and pictures (`site/audio/`,
 `site/img/`) change only in a release commit, so a fix to a picture's weight is noted below for the next release and is not made here.
 
-`python3 -I tracks/site/test-score.py` tests the measures on made-up reports (not yet a step of `check.sh`: a scorecard change comes alone, so
-wiring it in is a pull request of its own). `SITE_REPORTS_DIR=<dir> score.sh` keeps the reports and `score.py table <dir>/*.json` prints the table below.
+`python3 -I tracks/site/test-score.py` tests the measures on made-up reports (a step of `check.sh` and CI, through `scripts/test-tracks.sh`). `SITE_REPORTS_DIR=<dir> score.sh` keeps the reports and `score.py table <dir>/*.json` prints the table below.
 
 ## Baseline
 
