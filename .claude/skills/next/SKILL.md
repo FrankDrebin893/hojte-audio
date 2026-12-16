@@ -94,7 +94,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    a clean session or sub-agent). Its brief is "The builder" below, with the issue number,
    title and `kind:*` label filled in, the sub-session's worktree path (for "Commands in the worktree"),
    and the link to the issue: never a summary of the spec
-   from here, the sub-session reads the issue itself.
+   from here, the sub-session reads the issue itself. The brief adds no instruction that contradicts "The builder"
+   (to assign the pull request, to review its own work).
    **Space first**, before this and before every session of step 5 that will build or run tests: free what is
    done, then check the disk.
    - Delete `<worktree>/target` (the directory only, never the worktree or the branch) of every worktree whose
@@ -264,7 +265,8 @@ What every sub-session is asked to do, for issue `<n>`:
   in the step's start line (`== cargo test --workspace --locked (expected ...)`): plan the calls from it.
   Never end your turn while a gate is pending: an ended turn is an ended run. The only end of a build session is the
   hand-back that carries the pull request link (or a Progress comment, step 7)
-- Do not assign the pull request, or the issue, to anyone
+- Do not assign the pull request, or the issue, to anyone, and do not remove an assignee the platform set when the
+  pull request was opened
 - The gate is chosen at the start, not found out at the limit. Run `scripts/check.sh target` (it prints whether `target/` is cold or warm; `scripts/check.sh space` is the disk check)
   or `ls target/debug/deps`. Cold target and the change confined to some crates:
   the gate is `scripts/check.sh quick` plus `cargo test -p <touched crates>` (and `-p suite_common` when it changed),
@@ -278,7 +280,8 @@ What every sub-session is asked to do, for issue `<n>`:
 - Run `scripts/check.sh quick` after every edit batch and before any `cargo test` that takes minutes: a clippy error
   found after a 300 s test run costs the run
 - A change that alters text or shapes an editor draws (a name, a label, a plate) fails that editor's snapshot tests in
-  the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, look at the
+  the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, with no
+  test-name filter (a filter such as `looks_as_it_did` misses the pictures other tests draw, 19 of them in the amp), look at the
   changed images that show the new text, and only then start the full gate, so the gate runs once. A change to a shared
   editor piece (`suite_common::ui`): first render one plugin's editor alone (`cargo test -p <plugin> --lib editor` with
   `UPDATE_SNAPSHOTS=1`, and look at the image) and fix what is off; only when that one is right regenerate the other
@@ -305,11 +308,19 @@ What every sub-session is asked to do, for issue `<n>`:
 - A change to DSP that smooths or glides something: write its click or step test first, before the filter code, measuring the
   smoothing against the signal's own largest step at 44.1 and 192 kHz, both ends of the dial. A spec's "glide" is a proposal
   until it passes that test; when it fails, change the design, and name the deviation and the numbers in the pull request
+- A change to a track's scorecard (`tracks/<track>/score.sh`, and any other file `scripts/check-scorecard-alone.sh` lists)
+  comes in a pull request with no code outside `tracks/`. Code the scorecard needs (a bench flag, a hook) goes first, in
+  its own pull request; the scorecard's pull request says in its description which one it follows. CI refuses the two
+  together, and the review says revise
 - A change to what a table drives (a new parameter, a new More knob, a new kind): before the first test run, `grep` the
   plugin's tests for a count the change moves (`more_count()`, `blocks().len()`, a literal next to them) and make each take its
   value from the table (`MORE_KNOBS`, `EffectKind::ALL`, the list's own length) instead
-- A change that alters a number a doc names (a plate size, a count): `grep` for the old number in `DESIGN.md`,
-  `plugins/amp/notes/`, `ui/STYLE.md` and `scripts/README.md`, and update it in the same pull request
+- A change that replaces a value some text names (a number, a name, a path or path pattern, a list of files, a
+  wording): for each old value run `git grep -n -I -F '<old value>'` over the whole tree before the commit (`.github/`,
+  `scripts/`, `docs/`, `.claude/`, `xtask/`, `tracks/` and every `*.md` included, not a list of folders), and for a list
+  that grew, grep each old member where it stands alone (`score.sh` without `score.py`). Fix each hit in the same pass,
+  or name it in the pull request as left on purpose (a released section of `CHANGELOG.md`, a line a sibling issue owns).
+  The pull request names the old values grepped, so the reviewer can run the same greps
 - A change that moves a size or layout constant (`WINDOW_WIDTH`, a plate or stepper height, a count): before the first
   test run, work out the values that follow from it (sums, heights, window width minus the margins: old and new), `grep -nE
   '<old>|<old derived>' <plugin>/src` over the plugin's tests and code, and change every hit in one pass with `Edit`; then
@@ -339,7 +350,7 @@ What every sub-session is asked to do, for issue `<n>`:
 - Never a full build under the floor (8 GB free with a cold `target/`, 2 GB with a warm one). A builder that cannot reach
   it after cleaning its own `target/` writes the Progress comment ("space: N GB free, gate owed, CI is the proof"), runs
   `scripts/check.sh quick` only, and hands back: no `timeout 115` runs squeezed under the limit
-- Before the first `scripts/check.sh`: run `scripts/check.sh deps` if CI's packages or `cpio` are missing,
+- Before the first `cargo` command, a `cargo test` too: run `scripts/check.sh deps` if CI's packages or `cpio` are missing,
   and `CLAUDE_CODE_REMOTE=true bash .claude/hooks/session-start.sh` if `rustup toolchain list` lacks the
   pinned version (the hook does nothing without that variable)
 - Dependencies and toolchain: after adding or changing a dependency in any `Cargo.toml`, run `cargo update -p <package>
@@ -420,7 +431,7 @@ What every sub-session is asked to do, for issue `<n>`:
    - `CHANGELOG.md` under `Unreleased` says what a player will notice. Write each number in it from the report's output
      at the end of the work, never from the aim, as a range with its exceptions named (the worst amp and the best), and
      compare the description's table and the changelog line by line before the pull request is opened
-   - A constant or field whose value or law changed: `grep` its name across `src/`, `notes/` and the tests, and re-read each
+   - A constant or field whose value or law changed: `git grep -n -w '<name>'` over the whole tree, and re-read each
      comment that names it against the formula. Each constant has its own `///` (never one block over several, never a
      plain `//`). A fix to one comment is followed by the same check on its siblings, in the same pass
    - `/page`: the page and the changelog checked against the branch, ending with

@@ -48,8 +48,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
 - **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (3) More values after its
-  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`, the very last
-  parameters of `GuitarAmpParams`, named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
+  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`,
+  parameters of `GuitarAmpParams` named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
   the sound it had before). `SlotValues::more` carries them through `Memory`, `StoredChain` and a preset's slot line
   (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, so a line without More is the line of before; a
   line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`, the one list of
