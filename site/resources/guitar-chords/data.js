@@ -291,6 +291,25 @@ function shapesFor(typeId, rootPc, all) {
   });
 }
 
+// A beginner shape: an open shape, or a movable one in root position (no "in bass" inversion)
+// with no barre over more than 3 strings and every fretted note on fret 5 or lower (the window
+// a diagram draws from the nut).
+function isBeginnerShape(shape) {
+  if (shape.open) return true;
+  if (shape.bass) return false;
+  if (shape.barre && shape.barre.to - shape.barre.from >= 3) return false;
+  return shape.frets.every(function (f) { return f === null || f <= 5; });
+}
+// The easiest shape of a chord: the first open one among all voicings, else the first beginner
+// shape in their order, else the first essential shape (what the atlas shows first).
+function beginnerShape(typeId, rootPc) {
+  var all = shapesFor(typeId, rootPc, true);
+  var open = all.filter(function (s) { return s.open; })[0];
+  if (open) return open;
+  var easy = all.filter(function (s) { return !s.open && isBeginnerShape(s); })[0];
+  return easy || shapesFor(typeId, rootPc, false)[0];
+}
+
 // Degree labels -> semitones and letter steps
 var DEG_BASE = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 9: 14, 11: 17, 13: 21 };
 function parseDeg(lbl) {

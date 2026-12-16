@@ -205,6 +205,18 @@ async function chordsProgressions() {
     eq(await page.locator('#keys button').nth(2).getAttribute('aria-pressed'), 'true', 'the pressed key');
   });
 
+  await step(P, 'beginner shapes: Sad in C draws F as x x 3 2 1 1, the key line follows the row', async () => {
+    const page = await fresh('#k=C&m=maj&t=90&b=1&p=vi,IV,I,V');
+    eq(await names(page), ['Am', 'F', 'C', 'G'], 'Sad in C major');
+    eq(await page.locator('#row .step').nth(1).locator('svg').getAttribute('aria-label'), '4th-string root: muted muted 3 2 1 1', 'the F diagram');
+    check(await page.locator('#easyKeys').isVisible(), '#easyKeys is not shown with a row');
+    eq(await page.locator('#easyKeys').textContent(), 'Easiest keys for this progression: C, D, F, G, A', 'the key line');
+    check(/A mood keeps your key/.test(await page.locator('#moods + .hint').textContent()), 'the mood hint does not say a mood keeps the key');
+    const empty = await fresh('#k=C&m=maj');
+    check(await empty.locator('#easyKeys').isHidden(), '#easyKeys is shown on an empty row');
+    eq(await empty.locator('#preview svg').getAttribute('aria-label'), 'Open: muted 3 2 0 1 0', 'the preview of C on an empty row');
+  });
+
   await step(P, 'share link: the row, key, mode, tempo and bars round trip', async () => {
     const a = await fresh('#k=C&m=maj');
     await a.locator('#keys button').nth(7).click();
