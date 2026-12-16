@@ -771,11 +771,9 @@ body.studio-stage .bottom a {
 
   @keyframes rack-reveal {
     from {
-      opacity: 0.35;
       transform: translateY(18px);
     }
     to {
-      opacity: 1;
       transform: none;
     }
   }
