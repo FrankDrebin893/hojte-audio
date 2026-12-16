@@ -17,6 +17,7 @@
 pub use self::harness::{pedal_harness, Harness, SnapshotOptions};
 use nih_plug::context::PluginApi;
 use nih_plug::prelude::*;
+use nih_plug_egui::egui::Context;
 
 /// A host that is never asked for anything: no input reaches the knobs
 pub struct NoHost;
@@ -43,6 +44,70 @@ pub fn newer_version() -> crate::update::UpdateCheck {
     crate::update::UpdateCheck::resting(std::sync::Arc::new(std::sync::Mutex::new(
         crate::update::UpdateSettings { latest: "99.0.0".into(), ..Default::default() },
     )))
+}
+
+/// Hold the editor that `draw` paints in a window of `width` by `height` to its ♥ SUPPORT
+/// (`ui::support`): drawn, on the window, and clear of everything else on it by a margin
+pub fn assert_support_stands_clear(width: u32, height: u32, draw: impl Fn(&Context)) {
+    use nih_plug_egui::egui::{Pos2, RawInput, Rect, Vec2};
+    let ctx = Context::default();
+    crate::ui::install(&ctx);
+    let window = Rect::from_min_size(Pos2::ZERO, Vec2::new(width as f32, height as f32));
+    let mut shapes = Vec::new();
+    // The fonts take effect from the second frame on
+    for _ in 0..3 {
+        let input = RawInput { screen_rect: Some(window), ..RawInput::default() };
+        shapes = ctx.run(input, &draw).shapes;
+    }
+    support_stands_clear(&ctx, window, &shapes);
+}
+
+/// `assert_support_stands_clear` on the last frame a harness ran, for an editor whose window is
+/// drawn only through one
+#[cfg(target_os = "linux")]
+pub fn assert_support_stands_clear_in(harness: &egui_kittest::Harness) {
+    support_stands_clear(&harness.ctx, harness.ctx.screen_rect(), &harness.output().shapes);
+}
+
+/// Nobody can look at an editor in CI, so this goes by the boxes of what egui painted: a shape
+/// inside the support print is its own, a shape that covers it all and is many times its size is
+/// what it is printed on (the face, its art: a control drawn over it is not that large), so is a shadow (a fill less than half opaque with no outline, like the one under
+/// the logo's plate), and any other shape that reaches into it touches it
+fn support_stands_clear(
+    ctx: &Context,
+    window: nih_plug_egui::egui::Rect,
+    shapes: &[nih_plug_egui::egui::epaint::ClippedShape],
+) {
+    use nih_plug_egui::egui::epaint::Shape;
+    fn collect(shape: &Shape, out: &mut Vec<Shape>) {
+        match shape {
+            Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+            shape => out.push(shape.clone()),
+        }
+    }
+    // How far everything else stays from the letters and their hit area
+    const MARGIN: f32 = 2.0;
+    // How many times as wide and as high as the print what it is printed on is, at least
+    const GROUND: f32 = 4.0;
+    let mut flat = Vec::new();
+    shapes.iter().for_each(|clipped| collect(&clipped.shape, &mut flat));
+    let support = crate::ui::support_rect(ctx).expect("the editor draws no support print");
+    assert!(window.contains_rect(support), "the support print {support:?} is off the window");
+    let zone = support.expand(MARGIN);
+    for shape in &flat {
+        let bounds = shape.visual_bounding_rect();
+        let own = support.expand(0.5).contains_rect(bounds);
+        let shadow = matches!(shape, Shape::Rect(rect)
+            if rect.fill.a() < 128 && rect.stroke.is_empty());
+        let ground = bounds.contains_rect(zone)
+            && bounds.width() >= GROUND * zone.width()
+            && bounds.height() >= GROUND * zone.height();
+        let under = shadow || ground;
+        assert!(
+            !bounds.is_positive() || own || under || !bounds.intersects(zone),
+            "the support print {support:?} touches {bounds:?} ({shape:?})"
+        );
+    }
 }
 
 #[cfg(target_os = "linux")]

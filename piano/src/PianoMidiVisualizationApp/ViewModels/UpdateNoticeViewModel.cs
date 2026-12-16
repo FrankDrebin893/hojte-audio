@@ -54,6 +54,10 @@ public partial class UpdateNoticeViewModel : ObservableObject
         if (Available is { } info) _openUrl(info.DownloadUrl);
     }
 
+    /// <summary>The View menu's "Support Højte on Ko-fi…" (<see cref="UpdateCheck.OpenSupport"/>).</summary>
+    [RelayCommand]
+    private void OpenSupport() => UpdateCheck.OpenSupport(_openUrl);
+
     [RelayCommand]
     private void TurnOff() => CheckEnabled = false;
 

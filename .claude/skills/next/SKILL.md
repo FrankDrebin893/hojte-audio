@@ -278,7 +278,8 @@ What every sub-session is asked to do, for issue `<n>`:
 - Run `scripts/check.sh quick` after every edit batch and before any `cargo test` that takes minutes: a clippy error
   found after a 300 s test run costs the run
 - A change that alters text or shapes an editor draws (a name, a label, a plate) fails that editor's snapshot tests in
-  the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, look at the
+  the full gate. After `check.sh quick` passes, run `UPDATE_SNAPSHOTS=1 cargo test -p <plugin> --lib` once, with no
+  test-name filter (a filter such as `looks_as_it_did` misses the pictures other tests draw, 19 of them in the amp), look at the
   changed images that show the new text, and only then start the full gate, so the gate runs once. A change to a shared
   editor piece (`suite_common::ui`): first render one plugin's editor alone (`cargo test -p <plugin> --lib editor` with
   `UPDATE_SNAPSHOTS=1`, and look at the image) and fix what is off; only when that one is right regenerate the other
@@ -339,7 +340,7 @@ What every sub-session is asked to do, for issue `<n>`:
 - Never a full build under the floor (8 GB free with a cold `target/`, 2 GB with a warm one). A builder that cannot reach
   it after cleaning its own `target/` writes the Progress comment ("space: N GB free, gate owed, CI is the proof"), runs
   `scripts/check.sh quick` only, and hands back: no `timeout 115` runs squeezed under the limit
-- Before the first `scripts/check.sh`: run `scripts/check.sh deps` if CI's packages or `cpio` are missing,
+- Before the first `cargo` command, a `cargo test` too: run `scripts/check.sh deps` if CI's packages or `cpio` are missing,
   and `CLAUDE_CODE_REMOTE=true bash .claude/hooks/session-start.sh` if `rustup toolchain list` lacks the
   pinned version (the hook does nothing without that variable)
 - Dependencies and toolchain: after adding or changing a dependency in any `Cargo.toml`, run `cargo update -p <package>
