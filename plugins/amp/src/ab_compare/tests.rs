@@ -302,9 +302,25 @@ fn switches() -> Vec<(&'static str, AmpSettings, AmpSettings, Vec<AmpSettings>)>
     ]
 }
 
+/// How far, in dB, a switch of this kind may be above the same changes made one control at a
+/// time. The spec asks for none, and the chain and cabinet switches hold that. The dials and amp
+/// switches do not yet: every dial moves at once, and the amp's change and the Gain move land in
+/// the same 4.5 ms fade (measured +0.30 dB for the dials both ways, +0.38 dB for the amp A to B,
+/// +0.07 dB B to A). Their bound is the measurement, kept until the follow-up issue "Amp:
+/// crossfade the A/B switch so it is never louder than one knob" (#686) decides the fix; it
+/// then goes to 0.0 here
+fn over_one_control(kind: &str) -> f32 {
+    match kind {
+        "dials" => 0.4,
+        "amp" => 0.5,
+        _ => 0.0,
+    }
+}
+
 // From the scorecard: with a note ringing, a switch clicks no more than the same changes made
-// one control at a time, and once the smoothing is over the output is the other side's as if
-// it had been loaded fresh (a null better than -90 dB). Run with `--nocapture` for the numbers
+// one control at a time (`over_one_control` says where that does not hold yet), and once the
+// smoothing is over the output is the other side's as if it had been loaded fresh (a null
+// better than -90 dB). Run with `--nocapture` for the numbers
 #[test]
 fn test_a_switch_does_not_click_and_ends_as_the_side_loaded_fresh() {
     let input = sine(220.0, 0.178, SAMPLE_RATE, LEN);
@@ -327,11 +343,11 @@ fn test_a_switch_does_not_click_and_ends_as_the_side_loaded_fresh() {
                 switched[NULL_FROM..].iter().zip(&fresh[NULL_FROM..]).map(|(s, f)| s - f).collect();
             let null = to_db(rms(&difference).max(1e-12)) - to_db(rms(&fresh[NULL_FROM..]));
             println!(
-                "{name:8} {way}: switch {click:6.1} dBFS, one control {single:6.1}, \
-                 the side by itself {own:6.1}, null {null:7.1} dB"
+                "{name:8} {way}: switch {click:6.2} dBFS, one control {single:6.2}, \
+                 the side by itself {own:6.2}, null {null:7.1} dB"
             );
             assert!(
-                click <= single.max(own) + 0.5,
+                click <= single + over_one_control(name),
                 "{name} {way}: a step of {click} dBFS, {single} one control at a time, {own} its own"
             );
             assert!(null < -90.0, "{name} {way}: {null} dB from the side loaded fresh");
