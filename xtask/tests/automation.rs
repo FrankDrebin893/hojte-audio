@@ -170,9 +170,12 @@ fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
     // A retarget starts no run: Accept gets a fresh one on base `main` and waits for the required
     // checks to have run, not skipped, before auto-merge; never by close-and-reopen or an empty commit
     let before_merge = &accept[..merge];
-    for phrase in
-        ["update-branch", "base.ref] | @tsv", "never `skipped`", "never push an empty commit"]
-    {
+    for phrase in [
+        "update-branch",
+        "`Base is main` with `success`",
+        "never `skipped`",
+        "never push an empty commit",
+    ] {
         assert!(
             before_merge[base..].contains(phrase),
             "Accept lost `{phrase}` between reading the base and turning on auto-merge"
