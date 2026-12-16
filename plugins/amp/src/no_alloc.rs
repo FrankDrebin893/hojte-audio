@@ -932,3 +932,73 @@ fn test_a_synced_delay_and_tremolo_on_slots_allocate_nothing() {
         }
     }
 }
+
+/// The A/B switch (#610): the switch runs on the editor thread, between the audio's blocks. The
+/// plugin plays on with each side, the other side's line and second cabinet taken in by `process`
+/// as they come, and the chain is given the two sides' settings in turn (another amp, other dials,
+/// another line with blocks fading in and out, another second cabinet), as a switch gives them
+#[test]
+fn test_switching_sides_allocates_nothing() {
+    use crate::ab_compare::AbCompare;
+    use crate::chain::AmpSettings;
+    use crate::comp::CompSettings;
+    use crate::layout::Layout;
+    use crate::second::SecondSettings;
+    use crate::slots::Chain;
+    use crate::Amp;
+    use nih_plug::prelude::ParamSetter;
+    use suite_common::ui::snapshot::NoHost;
+
+    let mut plugin = GuitarAmpPlugin::default();
+    let params = plugin.params.clone();
+    let host_context = NoHost;
+    let setter = ParamSetter::new(&host_context);
+    let mut ab = AbCompare::default();
+    host::assert_process_allocates_nothing("Guitar Amp on A", &mut plugin, 40, &[]);
+    for round in 0..6 {
+        // On B the player builds another line and picks another second cabinet; on A it is back
+        if round == 0 {
+            ab.switch(&params, &setter);
+            params.chain.put(Chain::from_ids(["amps=2", "comp@1", "gate@13", "amp", "delay@14"]));
+            params.cabinet_second.set_choice("speaker:4x12-heavy");
+        } else {
+            ab.switch(&params, &setter);
+        }
+        host::assert_process_allocates_nothing(
+            &format!("Guitar Amp after switch {round}"),
+            &mut plugin,
+            40,
+            &[],
+        );
+    }
+
+    let a = AmpSettings { amp: Amp::Roar, ..AmpSettings::default() };
+    let b = AmpSettings {
+        amp: Amp::Thunder,
+        gain: 0.8,
+        treble: 0.7,
+        drive_on: true,
+        comp: CompSettings { on: true, ..CompSettings::default() },
+        layout: Layout::of(&Chain::from_ids(["amps=2", "comp@1", "drive@2", "amp", "delay@7"])),
+        second: SecondSettings { on: true, speaker: Some(3), ..SecondSettings::default() },
+        ..a
+    };
+    let mut chain = AmpChain::new();
+    chain.set_sample_rate(host::SAMPLE_RATE);
+    let mut left = vec![0.0f32; host::BLOCKS[0]];
+    let mut right = vec![0.0f32; host::BLOCKS[0]];
+    host::assert_allocates_nothing("Switching sides", || {
+        for block in 0..400 {
+            let len = host::BLOCKS[block % host::BLOCKS.len()];
+            for i in 0..len {
+                left[i] = (i as f32 * 0.0144).sin() * 0.5;
+                right[i] = left[i];
+            }
+            // A side for a stretch, then the switch every few blocks, faster than the fades
+            let settings =
+                if (block / 20 % 2 == 0) == (block % 3 != 0 || block < 200) { &a } else { &b };
+            chain.process(settings, &mut left[..len], Some(&mut right[..len]));
+            chain.process(settings, &mut left[..len], None);
+        }
+    });
+}
