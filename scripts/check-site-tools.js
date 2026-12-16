@@ -314,9 +314,40 @@ async function loadedOnly(label, dir) {
   });
 }
 
+// ---------- the Guitar Chord Atlas ----------
+async function guitarChordAtlas() {
+  const G = 'guitar chord atlas';
+  await loadedOnly(G, 'guitar-chords');
+  const url = pathToFileURL(path.join(siteDir, 'guitar-chords', 'index.html')).href;
+  const caps = (page) => page.locator('#chord-maj figure.dg figcaption').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+
+  await step(G, 'C major in All voicings: the open shape first, captioned Open and Start here, once', async () => {
+    const page = await newPage(url + '#c=0.maj');
+    await page.evaluate(() => { localStorage.setItem('gca-voicings', 'all'); });
+    await page.reload();
+    eq(await page.locator('#voicingTog button[aria-pressed="true"]').textContent(), 'All voicings', 'the voicing set');
+    const c = await caps(page);
+    eq(c[0], 'Open Start here', 'the first caption on C major');
+    eq(await page.locator('#chord-maj .start-here').count(), 1, '"Start here" on C major');
+    eq(await page.locator('#chord-maj figure.dg').first().locator('svg text.tab').textContent(), 'x 3 2 0 1 0', 'the first diagram of C major');
+  });
+
+  await step(G, 'F major has no open shape and no "Start here"', async () => {
+    const page = await newPage(url + '#c=5.maj');
+    eq(await page.locator('#chord-maj .start-here').count(), 0, '"Start here" on F major');
+    check((await page.locator('#chord-maj figure.dg').count()) > 0, 'F major has no diagrams');
+  });
+
+  await step(G, 'Chord Progressions: C major is still drawn as x 3 2 0 1 0', async () => {
+    const page = await newPage(progUrl + '#k=C&m=maj&t=120&b=1&p=I');
+    eq(await count(page), 1, 'chords in the row');
+    eq(await page.locator('#row .step figure.dg svg text.tab').first().textContent(), 'x 3 2 0 1 0', 'the diagram of C major');
+  });
+}
+
 const sections = [
   ['chord progressions', chordsProgressions, 'chord-progressions'],
-  ['guitar chord atlas', () => loadedOnly('guitar chord atlas', 'guitar-chords'), 'guitar-chords'],
+  ['guitar chord atlas', guitarChordAtlas, 'guitar-chords'],
   ['piano chord atlas', () => loadedOnly('piano chord atlas', 'piano-chords'), 'piano-chords']
 ];
 

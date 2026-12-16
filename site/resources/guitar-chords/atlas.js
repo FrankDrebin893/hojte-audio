@@ -154,7 +154,17 @@
         var use = document.createElement('p'); use.className = 'use'; use.textContent = t.use;
         card.appendChild(use);
         var dg = document.createElement('div'); dg.className = 'diagrams';
-        shapesFor(t.id, root.pc, state.voicings === 'all').forEach(function (s) { dg.appendChild(diagram(s, pcInfo, state.show)); });
+        var marked = false;
+        shapesFor(t.id, root.pc, state.voicings === 'all').forEach(function (s) {
+          var fig = diagram(s, pcInfo, state.show);
+          // The first open shape is where a beginner starts: a second caption line says so
+          if (s.open && !marked) {
+            marked = true;
+            var sh = document.createElement('span'); sh.className = 'start-here'; sh.textContent = 'Start here';
+            fig.querySelector('figcaption').appendChild(sh);
+          }
+          dg.appendChild(fig);
+        });
         card.appendChild(dg);
         grid.appendChild(card);
       });

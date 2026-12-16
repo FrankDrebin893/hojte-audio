@@ -131,10 +131,33 @@ impl Markers {
     }
 }
 
+/// The whole sound as it stands (every dial, the chain with its blocks, both cabinets) and which
+/// preset the strip names for it: what the looper's recording preset puts back and what a side of
+/// the A/B switch holds (`ab_compare`)
+#[derive(Clone, Debug, PartialEq)]
+pub struct RigSnapshot {
+    pub sound: UserPreset,
+    pub markers: Markers,
+}
+
+impl RigSnapshot {
+    /// The rig as it stands now, unsaved knob edits included
+    pub fn capture(params: &GuitarAmpParams) -> Self {
+        Self { sound: UserPreset::capture(params), markers: Markers::of(params) }
+    }
+
+    /// Puts the sound back as one edit for the host, and the strip's bank and preset. Returns
+    /// whether the cabinet changed, which then has to be read in the background
+    pub fn restore(&self, params: &GuitarAmpParams, setter: &ParamSetter) -> bool {
+        let changed = self.sound.load(params, setter);
+        self.markers.put(params);
+        changed
+    }
+}
+
 /// The rig as the player had it before Record switched to the recording preset
 pub struct SavedJam {
-    sound: UserPreset,
-    markers: Markers,
+    rig: RigSnapshot,
     dials: Vec<AmpDials>,
     dials_second: Vec<AmpDials>,
     /// What the strip named right after the recording preset was loaded: a change from it is the
@@ -149,11 +172,10 @@ pub struct SavedJam {
 impl SavedJam {
     /// The rig as it stands now, unsaved knob edits included
     pub fn capture(params: &GuitarAmpParams) -> Self {
-        let markers = Markers::of(params);
+        let rig = RigSnapshot::capture(params);
         Self {
-            sound: UserPreset::capture(params),
-            set: markers.clone(),
-            markers,
+            set: rig.markers.clone(),
+            rig,
             dials: params.dial_memory.map(Clone::clone),
             dials_second: params.dial_memory_second.map(Clone::clone),
             seen: false,
@@ -165,10 +187,9 @@ impl SavedJam {
     /// and the strip's bank and preset. Returns whether the cabinet changed, which then has to be
     /// read in the background
     pub fn restore(&self, params: &GuitarAmpParams, setter: &ParamSetter) -> bool {
-        let changed = self.sound.load(params, setter);
+        let changed = self.rig.restore(params, setter);
         params.dial_memory.set(self.dials.clone());
         params.dial_memory_second.set(self.dials_second.clone());
-        self.markers.put(params);
         changed
     }
 }
