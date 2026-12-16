@@ -26,7 +26,12 @@ GitHub release.
 - The Guitar Chord Atlas puts the open shape first on every card that has one (C, D, E, G and A), captioned Open and
   **Start here**, ahead of the barre and other movable shapes: C major now opens with `x 3 2 0 1 0`, G with `3 2 0 0 0 3`.
   Cards with no open shape do not change. A line under the legend says what Open and "6th-string root" and the other
-  captions mean. Chord Progressions draws the same chords as before
+  captions mean.
+- Chord Progressions draws and plays each chord in the easiest shape the Guitar Chord Atlas has: an open chord, or a shape inside
+  the first five frets with no barre over more than three strings. Sad in C major now gives F as `x x 3 2 1 1` instead of the
+  six-string barre, Bdim is `x 2 3 4 3 x`, Bm in D, G and A is `x 2 4 4 3 x`, and Gm is the open `3 1 0 0 x x`. A line under the
+  key tabs names the keys where every chord of the row has such a shape (Sad in Major: C, D, F, G, A), and the mood hint says that
+  a mood keeps your key and mode
 
 ## 0.8.0
 
