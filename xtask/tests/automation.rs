@@ -175,6 +175,8 @@ fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
         "`Base is main` with `success`",
         "never `skipped`",
         "never push an empty commit",
+        "refuses for a conflict, the pull request goes back to the builder to rebase",
+        "The verdict carries over to a new head made only by `update-branch`",
     ] {
         assert!(
             before_merge[base..].contains(phrase),

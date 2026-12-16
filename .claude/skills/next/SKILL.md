@@ -181,7 +181,10 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      Its job `Base is main` with `success` means the run's base was `main`. `failure`, no such job, or no run means it was
      not: `gh api -X PUT repos/FrankDrebin893/hojte-audio/pulls/<pr>/update-branch`, which merges `main` into the branch and
      so starts a run on base `main` (after the parent's merge the branch is always behind); when it refuses as not behind,
-     report it like a question. Never close and reopen, never push an empty commit. Then read the jobs of the run on base
+     report it like a question; when it refuses for a conflict, the pull request goes back to the builder to rebase on
+     `main`, and a fresh reviewer looks at the new head. The verdict carries over to a new head made only by `update-branch`
+     (a merge of `main` with no conflict and no change by the builder); any other new head needs a fresh reviewer.
+     Never close and reopen, never push an empty commit. Then read the jobs of the run on base
      `main` the same way: `Base is main`, each `Test (<os>)` and `Format and clippy` must say `success`, never `skipped`;
      until they have run, wait as for a merge (step 6), with no auto-merge.
      With none open, the base `main` and those checks run on it, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
