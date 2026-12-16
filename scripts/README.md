@@ -255,8 +255,9 @@ To add a track: make the folder with those three files, then run `scripts/scorec
 - `test-tracks.sh` runs every track's own tests, `python3 -I tracks/<track>/test-score.py` (a glob, so a new track needs no
   edit), names each track and exits 1 when one fails; it is a step of `check.sh` and of CI's Linux `Test` job. A track whose
   Python imports `numpy`, `scipy` or `soundfile` where it is missing is skipped with a line (`skipped natural: missing scipy
-  soundfile`), and `check.sh` names it on its last line; CI installs the three (`python3-numpy`, `python3-scipy`,
-  `python3-soundfile` from apt) and, with `CI` set, a missing one fails. `test-scorecard.sh` shellchecks and tests it on made-up tracks
+  soundfile`), and `check.sh` names it on its last line; the three (`python3-numpy`, `python3-scipy`,
+  `python3-soundfile`) are in the one list of Linux packages every job of `ci.yml` installs, so `check.sh` asks for them on
+  Debian-like Linux (`scripts/check.sh deps`) and the cloud start hook installs them, and with `CI` set a missing one fails. `test-scorecard.sh` shellchecks and tests it on made-up tracks
 
 ### The private corpus
 

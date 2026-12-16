@@ -88,12 +88,15 @@ jobs:
       - uses: actions/checkout@v4
 
       # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
-      # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card
+      # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card.
+      # python3-numpy, -scipy, -soundfile: what the tracks' tests import (scripts/test-tracks.sh), from apt so the
+      # system python3 that `python3 -I` runs sees them. Every job installs this one list, which scripts/check.sh
+      # reads (xtask/tests/check_mirrors_ci.rs)
       - name: Install Linux packages
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers python3-numpy python3-scipy python3-soundfile
 
       - uses: dtolnay/rust-toolchain@stable
         if: needs.changes.outputs.code == 'true'
@@ -211,12 +214,9 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-scorecard.sh
 
-      # Every tracks/*/test-score.py (scripts/test-tracks.sh). The Python packages a track's tests import come from
-      # apt, so the system python3 that `python3 -I` runs sees them (a pip install there is refused or lands in the
-      # user's site, which -I ignores); with CI set, a missing one fails instead of skipping
-      - name: Install the tracks' Python packages
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
-        run: sudo apt-get install -y python3-numpy python3-scipy python3-soundfile
+      # Every tracks/*/test-score.py (scripts/test-tracks.sh). The Python packages a track's tests import are in the
+      # Linux packages above (a pip install is refused or lands in the user's site, which -I ignores); with CI set, a
+      # missing one fails instead of skipping
       - name: Test the tracks' scorecards
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-tracks.sh
@@ -237,7 +237,7 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers python3-numpy python3-scipy python3-soundfile
 
       # Pinned to a minor release (1.100 installs its newest patch, 1.100.1 today; the action has no
       # ref for a patch release), so a new Rust release with new lints does not fail every pull request.
