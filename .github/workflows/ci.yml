@@ -61,10 +61,17 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/check-scorecard-alone.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
-      # A pull request's base is main: one merged into another branch never reaches main. The alarm, not
-      # the gate (an unprotected branch still takes the merge); `/next` reads the base before auto-merge
+  # A pull request's base is main: one merged into another branch never reaches main. The alarm, not
+  # the gate (an unprotected branch still takes the merge); `/next` reads the base before auto-merge.
+  # A job of its own that no job `needs`: in `changes` a wrong base would skip `Test` and `Format and
+  # clippy`, and a skipped required check counts as passed, so a pull request retargeted to main (an
+  # event that starts no run) could auto-merge untested. Not a required check
+  base:
+    name: Base is main
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
       - name: A pull request goes to main
-        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: '[ "$BASE_REF" = main ] || { echo "::error::This pull request goes to $BASE_REF, not main: retarget it to main (a stacked pull request waits for its parent)"; exit 1; }'

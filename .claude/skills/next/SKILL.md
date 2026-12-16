@@ -57,7 +57,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      one is closed as completed with a comment naming that pull request, ending in the footer below. Merged here means on
      `main`: `gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq '[.merged, .base.ref] | @tsv'` prints `true main`.
      A pull request merged into another branch (a stack's parent branch) is "not on `main`", is not counted, and its
-     issue stays open
+     issue stays open; when that branch has since reached `main` itself, the issue is reported (pull request, branch, what
+     is left to build) for somebody to close, never silently skipped
    - **Sweep, finished retro:** a retro issue (`from:retro`) whose proposals are all built would stay buildable every
      night through its `state:*` label with nothing to build. An open `from:retro` issue that has a merged pull request
      naming it (`Part of` or `Closes`) and no open one, or whose latest Progress comment says there is nothing to build,
@@ -172,7 +173,16 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      Revise first. Then read the base: `gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq .base.ref`. Anything but
      `main` is retargeted (`gh api -X PATCH repos/FrankDrebin893/hojte-audio/pulls/<pr> -f base=main`) or, when it cannot be
      yet (its parent pull request has not merged), gets no auto-merge and is handled as a stacked pull request (below).
-     With none open and the base `main`, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
+     A retarget starts no CI run, and a run on the old base tested against that branch, not `main`. So read the latest
+     `Test` run of the head: `gh api "repos/FrankDrebin893/hojte-audio/actions/runs?head_sha=<head sha>&event=pull_request" --jq
+     '.workflow_runs[] | select(.name == "Test") | [.id, .status, .conclusion, .pull_requests[0].base.ref] | @tsv'`, the first
+     line. Its base not `main` (or no run): `gh api -X PUT repos/FrankDrebin893/hojte-audio/pulls/<pr>/update-branch`, which
+     merges `main` into the branch and so starts a run on base `main` (after the parent's merge the branch is always behind);
+     when it refuses as not behind, report it like a question. Never close and reopen, never push an empty commit. Then
+     read that run's jobs (`gh api repos/FrankDrebin893/hojte-audio/actions/runs/<id>/jobs --jq '.jobs[] | [.name,
+     .conclusion] | @tsv'`): each `Test (<os>)` and `Format and clippy` must say `success`, never `skipped`; until they have
+     run, wait as for a merge (step 6), with no auto-merge.
+     With none open, the base `main` and those checks run on it, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
@@ -184,7 +194,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    - **A stacked pull request** (its base another pull request's branch) is the exception, only when the spec says its
      milestone cannot wait for the earlier one's merge. Its body says `Waits for #<parent pull request>` in words, it gets
      no auto-merge while its base is not `main`, and it is retargeted to `main` the moment the parent merges (GitHub does
-     it when the parent's branch is deleted on merge, which is therefore never skipped)
+     it when the parent's branch is deleted on merge, which is therefore never skipped). After the retarget, by GitHub or
+     by hand, it gets auto-merge only through Accept, once its required checks have run (not skipped) on base `main`
 6. **Go on.** Back to step 1 at once; the pull request merges when CI passes, and Auto-fix in
    its sub-session mends a failure (one it cannot mend is reported like a question). One run
    works through a whole parent: it does not end after one issue.

@@ -167,6 +167,34 @@ fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
     let base = accept.find("base.ref").expect("Accept does not read the base");
     let merge = accept.find("set_auto_merge").expect("Accept names no auto-merge call");
     assert!(base < merge, "Accept turns on auto-merge before it reads the base");
+    // A retarget starts no run: Accept gets a fresh one on base `main` and waits for the required
+    // checks to have run, not skipped, before auto-merge; never by close-and-reopen or an empty commit
+    let before_merge = &accept[..merge];
+    for phrase in
+        ["update-branch", "base.ref] | @tsv", "never `skipped`", "never push an empty commit"]
+    {
+        assert!(
+            before_merge[base..].contains(phrase),
+            "Accept lost `{phrase}` between reading the base and turning on auto-merge"
+        );
+    }
+    // The base check is a job of its own that no required job needs, so a wrong base never
+    // skips `Test` or `Format and clippy`; and no `edited` event reruns CI on a title or body edit
+    let ci = read(".github/workflows/ci.yml");
+    let ci_jobs = jobs(&ci);
+    let base_job = ci_jobs
+        .iter()
+        .find(|job| job.contains("A pull request goes to main"))
+        .expect("ci.yml lost the step `A pull request goes to main`");
+    assert!(base_job.starts_with("  base:\n"), "the base check left its own job `base`");
+    for job in &ci_jobs {
+        assert!(
+            !job.lines().any(|l| l.trim().starts_with("needs:") && l.contains("base")),
+            "a job of ci.yml needs `base`: a wrong base would skip it, and a skipped required check passes"
+        );
+    }
+    let on = &ci[..ci.find("\njobs:\n").unwrap()];
+    assert!(!on.contains("edited"), "ci.yml runs on `edited`: a title or body edit would rerun CI");
     for marker in [
         "- **Blocked on a merge is not done.**",
         "- **Sweep, merged sub-issue:**",

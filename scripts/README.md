@@ -52,8 +52,8 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 
 What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule depends on):
 
-- `ci.yml` - the tests; its `changes` job also fails a pull request whose base is not `main` (`A pull request goes to
-  main`: one merged into another branch never reaches `main`); `release.yml` - the plugins, on `vX.Y.Z`
+- `ci.yml` - the tests; its job `Base is main`, which no other job needs, fails a pull request whose base is not `main`
+  (one merged into another branch never reaches `main`); `release.yml` - the plugins, on `vX.Y.Z`
 - `piano.yml` - builds the piano viz when `piano/` changes, releases it on `piano-vX.Y.Z`
 - `pages.yml` - publishes `site/`; `approval-guard.yml` - takes `state:approved` off anyone but the owner
 - `sound.yml` - what a plugin's reports say changed against `main`
