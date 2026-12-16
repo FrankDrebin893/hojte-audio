@@ -33,8 +33,8 @@ less exact than it is), `bass_cpu_pct_lower` (one note, from `bass_report`) and 
 `kit_report`; both wall-clock, so read them with their spread), `bass_ids_ok`, `bass_no_alloc_ok`, `drums_ids_ok`, `drums_no_alloc_ok` (1 when the
 `ids` and `no_alloc` tests pass) and `bass_report_ok`, `drums_report_ok` (1 when the sound report ran; the script stops if it did not).
 
-`python3 -I tracks/natural/test-score.py` tests the measures on made-up signals (not yet a step of `check.sh`: a scorecard change comes alone, so
-wiring it in is a pull request of its own). A run takes about two minutes and needs python with numpy, scipy and soundfile.
+`python3 -I tracks/natural/test-score.py` tests the measures on made-up signals (a step of `check.sh` and CI, through `scripts/test-tracks.sh`,
+which skips it with a line where numpy, scipy or soundfile is missing). A run takes about two minutes and needs python with numpy, scipy and soundfile.
 
 ## The bands, and what is not known
 

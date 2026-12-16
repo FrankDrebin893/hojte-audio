@@ -211,6 +211,16 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-scorecard.sh
 
+      # Every tracks/*/test-score.py (scripts/test-tracks.sh). The Python packages a track's tests import come from
+      # apt, so the system python3 that `python3 -I` runs sees them (a pip install there is refused or lands in the
+      # user's site, which -I ignores); with CI set, a missing one fails instead of skipping
+      - name: Install the tracks' Python packages
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: sudo apt-get install -y python3-numpy python3-scipy python3-soundfile
+      - name: Test the tracks' scorecards
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-tracks.sh
+
       # The private corpus tools (scripts/corpus.py), on small made-up audio
       - name: Test the corpus tools
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'

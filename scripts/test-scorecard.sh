@@ -15,7 +15,8 @@ fail() {
 }
 
 if command -v shellcheck > /dev/null; then
-    shellcheck "$root/scripts/scorecard.sh" "$root/scripts/check-scorecard-alone.sh" "$root/scripts/test-scorecard.sh"
+    shellcheck "$root/scripts/scorecard.sh" "$root/scripts/check-scorecard-alone.sh" "$root/scripts/test-scorecard.sh" \
+        "$root/scripts/test-tracks.sh"
 else
     echo "shellcheck is not installed: skipped (CI runs it)"
 fi
@@ -127,5 +128,33 @@ git -C "$repo" commit -qam "py and code"
 if (cd "$repo" && bash "$root/scripts/check-scorecard-alone.sh" "$base" HEAD > /dev/null 2>&1); then
     fail "a diff of a score.py and code was allowed"
 fi
+
+# scripts/test-tracks.sh on made-up tracks: a passing one, a new one picked up by the glob, a failing one, and one
+# that needs a package that is not installed (skipped here, a failure where CI is set)
+tt="$tmp/tt"
+mkdir -p "$tt/good" "$tt/new"
+echo 'print("ok")' > "$tt/good/test-score.py"
+cp "$tt/good/test-score.py" "$tt/new/test-score.py"
+tracks_out() { TRACKS_DIR="$tt" CI="" bash "$root/scripts/test-tracks.sh" 2>&1; }
+out="$(tracks_out)" || fail "test-tracks.sh failed on passing tracks: $out"
+grep -qx "passed good" <<< "$out" || fail "test-tracks.sh did not name the passing track: $out"
+grep -qx "passed new" <<< "$out" || fail "test-tracks.sh did not pick up the new track: $out"
+mkdir -p "$tt/needs"
+printf 'import json\nimport hojt_no_such_package_654\n' > "$tt/needs/score.py"
+echo 'import score' > "$tt/needs/test-score.py"
+(
+    # Make the made-up package one of the optional ones on a copy of the script, so the skip path runs anywhere
+    sed 's/^optional=(numpy scipy soundfile)$/optional=(hojt_no_such_package_654)/' "$root/scripts/test-tracks.sh" > "$tmp/test-tracks.sh"
+    grep -q '^optional=(hojt_no_such_package_654)$' "$tmp/test-tracks.sh" || fail "the optional list of test-tracks.sh moved"
+    out="$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" 2>&1)" || fail "a missing optional package failed outside CI: $out"
+    grep -qx "skipped needs: missing hojt_no_such_package_654" <<< "$out" || fail "the skip was not named: $out"
+    [[ "$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" --skips)" == "tracks/needs/test-score.py" ]] || fail "--skips"
+    if TRACKS_DIR="$tt" CI=true bash "$tmp/test-tracks.sh" > /dev/null 2>&1; then fail "a missing package passed in CI"; fi
+)
+rm -rf "$tt/needs"
+mkdir -p "$tt/bad"
+echo 'raise SystemExit(1)' > "$tt/bad/test-score.py"
+if out="$(tracks_out)"; then fail "a failing track passed: $out"; fi
+grep -q "FAILED bad" <<< "$out" || fail "the failing track was not named: $out"
 
 echo "scripts/test-scorecard.sh: all good"

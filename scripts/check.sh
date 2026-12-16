@@ -269,6 +269,16 @@ site_browser() {
     step node scripts/check-site-tools.js
 }
 
+# Every track's scorecard tests (scripts/test-tracks.sh). A track it skips here for a missing Python package (CI
+# installs them) is named on the last line, like the page's checks above.
+tracks_tests() {
+    local t
+    for t in $(bash scripts/test-tracks.sh --skips); do
+        skipped_steps+=("$t")
+    done
+    step bash scripts/test-tracks.sh
+}
+
 # Formats the workspace with the toolchain CI checks it with (issue 518). Unlike `quick`, which only checks, this
 # rewrites files.
 fmt() {
@@ -485,6 +495,7 @@ full() {
     step bash scripts/test-snapshot-diff.sh
     step bash scripts/test-edit-hook.sh
     step bash scripts/test-scorecard.sh
+    tracks_tests
     step python3 -I scripts/test-corpus.py
     echo "== All of CI's steps pass$(skipped_note)"
 }

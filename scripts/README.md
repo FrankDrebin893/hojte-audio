@@ -239,7 +239,7 @@ part of Højte DSP and keep making it better"). Its files are in `tracks/<track>
   when it is lower, any other when it is higher. Guards are the numbers that may not get worse (CPU, loudness, a test's 0 or 1);
 - `baseline.json` - the same object, as scored on `main` when the track was last kept.
 
-The tracks so far: `pitch` (the pitch shifter, `tracks/pitch/README.md`; its `score.sh` needs `CORPUS_DIR`, the private corpus); `natural` (the bass and the drums on synthetic lines and grooves, `tracks/natural/README.md`; no corpus, about two minutes); `amp` (the amps' tone against reference tones on takes they were not tuned on, `tracks/amp/README.md`; its `score.sh` needs `CORPUS_DIR`, or `AMP_TRACK_SYNTHETIC=1` for made-up takes that prove only the plumbing; about a quarter of an hour a run); `site` (the page's speed and accessibility, measured with Lighthouse, `tracks/site/README.md`; no corpus, needs Node and Chromium, about ten minutes a scorecard run); `gate` (the amp's gate: hiss taken out of the gaps against attack, tail and chatter kept, on rhythm and solo takes through Thunder, `tracks/gate/README.md`; its `score.sh` needs `CORPUS_DIR`, or `GATE_TRACK_SYNTHETIC=1` for made-up takes that prove only the plumbing; about a minute a run; `python3 -I tracks/gate/test-score.py` tests it, not yet a step of `check.sh`); `look` (the editors' overlaps, clipped text, faint text and small hit targets, counted by `suite_common::ui::audit`; `tracks/look/README.md`; Linux only, no corpus; `python3 -I tracks/look/test-score.py` tests its parsing, not yet a step of `check.sh`).
+The tracks so far: `pitch` (the pitch shifter, `tracks/pitch/README.md`; its `score.sh` needs `CORPUS_DIR`, the private corpus); `natural` (the bass and the drums on synthetic lines and grooves, `tracks/natural/README.md`; no corpus, about two minutes); `amp` (the amps' tone against reference tones on takes they were not tuned on, `tracks/amp/README.md`; its `score.sh` needs `CORPUS_DIR`, or `AMP_TRACK_SYNTHETIC=1` for made-up takes that prove only the plumbing; about a quarter of an hour a run); `site` (the page's speed and accessibility, measured with Lighthouse, `tracks/site/README.md`; no corpus, needs Node and Chromium, about ten minutes a scorecard run); `gate` (the amp's gate: hiss taken out of the gaps against attack, tail and chatter kept, on rhythm and solo takes through Thunder, `tracks/gate/README.md`; its `score.sh` needs `CORPUS_DIR`, or `GATE_TRACK_SYNTHETIC=1` for made-up takes that prove only the plumbing; about a minute a run; `python3 -I tracks/gate/test-score.py` tests it); `look` (the editors' overlaps, clipped text, faint text and small hit targets, counted by `suite_common::ui::audit`; `tracks/look/README.md`; Linux only, no corpus; `python3 -I tracks/look/test-score.py` tests its parsing).
 
 To add a track: make the folder with those three files, then run `scripts/scorecard.sh <track> --set train --repeat 3`.
 
@@ -252,6 +252,11 @@ To add a track: make the folder with those three files, then run `scripts/scorec
 - `check-scorecard-alone.sh <base> <head>` is a step of the `changes` job of `ci.yml`: a pull request that changes
   a scorecard file (`tracks/<track>/score.sh`, `score.py` or `test-score.py`; not `baseline.json` or `README.md`) and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
 - `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
+- `test-tracks.sh` runs every track's own tests, `python3 -I tracks/<track>/test-score.py` (a glob, so a new track needs no
+  edit), names each track and exits 1 when one fails; it is a step of `check.sh` and of CI's Linux `Test` job. A track whose
+  Python imports `numpy`, `scipy` or `soundfile` where it is missing is skipped with a line (`skipped natural: missing scipy
+  soundfile`), and `check.sh` names it on its last line; CI installs the three (`python3-numpy`, `python3-scipy`,
+  `python3-soundfile` from apt) and, with `CI` set, a missing one fails. `test-scorecard.sh` shellchecks and tests it on made-up tracks
 
 ### The private corpus
 
