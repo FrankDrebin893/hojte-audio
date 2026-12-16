@@ -130,7 +130,8 @@ if (cd "$repo" && bash "$root/scripts/check-scorecard-alone.sh" "$base" HEAD > /
 fi
 
 # scripts/test-tracks.sh on made-up tracks: a passing one, a new one picked up by the glob, a failing one, and one
-# that needs a package that is not installed (skipped here, a failure where CI is set)
+# that needs a package that is not installed and one whose package is present but raises on import (both skipped
+# here, a failure where CI is set)
 tt="$tmp/tt"
 mkdir -p "$tt/good" "$tt/new"
 echo 'print("ok")' > "$tt/good/test-score.py"
@@ -144,14 +145,26 @@ printf 'import json\nimport hojt_no_such_package_654\n' > "$tt/needs/score.py"
 echo 'import score' > "$tt/needs/test-score.py"
 (
     # Make the made-up package one of the optional ones on a copy of the script, so the skip path runs anywhere
-    sed 's/^optional=(numpy scipy soundfile)$/optional=(hojt_no_such_package_654)/' "$root/scripts/test-tracks.sh" > "$tmp/test-tracks.sh"
-    grep -q '^optional=(hojt_no_such_package_654)$' "$tmp/test-tracks.sh" || fail "the optional list of test-tracks.sh moved"
+    sed 's/^optional=(numpy scipy soundfile)$/optional=(hojt_no_such_package_654 hojt_broken_654)/' \
+        "$root/scripts/test-tracks.sh" > "$tmp/test-tracks.sh"
+    grep -q '^optional=(hojt_no_such_package_654 hojt_broken_654)$' "$tmp/test-tracks.sh" \
+        || fail "the optional list of test-tracks.sh moved"
     out="$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" 2>&1)" || fail "a missing optional package failed outside CI: $out"
     grep -qx "skipped needs: missing hojt_no_such_package_654" <<< "$out" || fail "the skip was not named: $out"
     [[ "$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" --skips)" == "tracks/needs/test-score.py" ]] || fail "--skips"
     if TRACKS_DIR="$tt" CI=true bash "$tmp/test-tracks.sh" > /dev/null 2>&1; then fail "a missing package passed in CI"; fi
+    # A package that is present (a folder next to the track's files, so it is found) but raises on import
+    rm -rf "$tt/needs"
+    mkdir -p "$tt/broken/hojt_broken_654"
+    echo 'raise ImportError("built against another numpy")' > "$tt/broken/hojt_broken_654/__init__.py"
+    printf 'import hojt_broken_654\n' > "$tt/broken/score.py"
+    echo 'import score' > "$tt/broken/test-score.py"
+    out="$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" 2>&1)" || fail "a package that raises on import failed outside CI: $out"
+    grep -qx "skipped broken: missing hojt_broken_654" <<< "$out" || fail "the skip of a broken package was not named: $out"
+    [[ "$(TRACKS_DIR="$tt" CI="" bash "$tmp/test-tracks.sh" --skips)" == "tracks/broken/test-score.py" ]] || fail "--skips broken"
+    if TRACKS_DIR="$tt" CI=true bash "$tmp/test-tracks.sh" > /dev/null 2>&1; then fail "a broken package passed in CI"; fi
 )
-rm -rf "$tt/needs"
+rm -rf "$tt/needs" "$tt/broken"
 mkdir -p "$tt/bad"
 echo 'raise SystemExit(1)' > "$tt/bad/test-score.py"
 if out="$(tracks_out)"; then fail "a failing track passed: $out"; fi

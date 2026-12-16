@@ -2,9 +2,11 @@
 # Runs every track's scorecard tests, `python3 -I tracks/<track>/test-score.py`, names each track it ran and exits 1
 # if any fails. The tracks are found by a glob, so a new track is picked up with no edit here.
 #
-# A track whose Python files import, at their top, one of the packages in `optional` that is not installed is
-# skipped with a line, `skipped natural: missing scipy soundfile`: not a pass, not a failure. Where CI is set it
-# fails instead: ci.yml installs them before this step, so a skip there would hide a test that did not run.
+# A track whose Python files import, at their top, one of the packages in `optional` that cannot be imported (not
+# installed, or installed but raising on import, as apt's scipy does against /usr/local's numpy in a cloud session)
+# is skipped with a line, `skipped natural: missing scipy soundfile`: not a pass, not a failure. Whether a package
+# can be imported is found by importing it, not by whether it is present. Where CI is set it fails instead: ci.yml
+# installs them before this step, so a skip there would hide a test that did not run.
 #
 #   scripts/test-tracks.sh           run them all
 #   scripts/test-tracks.sh --skips   only print the tests that would be skipped here, one per line (check.sh names
@@ -20,11 +22,13 @@ mode=run
 # The packages beyond the standard library a track's tests may need: the ones ci.yml installs before this step
 optional=(numpy scipy soundfile)
 
-# The packages of `optional` that the Python files of a track ($1) import at their top and that are not installed,
-# space-separated. Fails when a file does not parse
+# The packages of `optional` that the Python files of a track ($1) import at their top and that cannot be imported
+# (each is imported, with the track's folder first on the path, as its test-score.py sees it), space-separated.
+# Fails when a file does not parse
 missing() {
     python3 -I -B -c '
-import ast, importlib.util, pathlib, sys
+import ast, importlib, pathlib, sys
+sys.path.insert(0, sys.argv[1])
 names = set()
 for f in sorted(pathlib.Path(sys.argv[1]).glob("*.py")):
     for node in ast.parse(f.read_text(), str(f)).body:
@@ -32,7 +36,13 @@ for f in sorted(pathlib.Path(sys.argv[1]).glob("*.py")):
             names.update(a.name.split(".")[0] for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             names.add(node.module.split(".")[0])
-print(" ".join(m for m in sys.argv[2:] if m in names and importlib.util.find_spec(m) is None))
+def broken(m):
+    try:
+        importlib.import_module(m)
+    except Exception:
+        return True
+    return False
+print(" ".join(m for m in sys.argv[2:] if m in names and broken(m)))
 ' "$1" "${optional[@]}"
 }
 
