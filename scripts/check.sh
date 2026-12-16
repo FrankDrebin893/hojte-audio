@@ -16,7 +16,8 @@
 #   scripts/check.sh space      only the disk-space check a full run starts with: prints the free space and every worktree's
 #                               target/ size, stops under 8 GB (cold target/) or 2 GB (warm); CHECK_MIN_FREE_GB overrides
 #   scripts/seed-target.sh copy <worktree>   (a separate script) starts a cold target/ from a copy of the machine's seed
-#   scripts/check.sh notes      only that every plugins/amp/notes/*.md is linked from the amp's router and every link exists
+#   scripts/check.sh notes      only that every plugins/amp/notes/*.md is linked from the amp's router and every link exists,
+#                               and that no note or amp source claims where an id sits ("the last two ids")
 #   scripts/check.sh modes      only that every tracked scripts/*.sh is executable in git's index
 #   scripts/check.sh --verbose  (before any mode) the full output of every step, also under an agent: where
 #                               CLAUDECODE=1 and CI is not set, a step prints one line (passed, seconds, its log
@@ -223,8 +224,19 @@ amp_notes() {
             bad=1
         fi
     done < <(grep -o '`notes/[A-Za-z0-9_.-]*\.md`' "$router" | tr -d '`' | sort -u)
+    # A claim of where an id sits ("the very last id") goes stale with the next id (retro 659): the order is held by
+    # the order test in lib.rs and ids.txt, so the notes and the code never say it. A copy without src/ checks the notes.
+    local claim='very last|last of all|the last( [a-z]+)? (id|ids|param|parameter|parameters)([^[:alnum:]_]|$)|among the last|last in .?GuitarAmpParams'
+    local hit
+    local where=("$dir"/notes/*.md)
+    [[ -d "$dir/src" ]] && where+=("$dir/src")
+    while IFS= read -r hit; do
+        echo "scripts/check.sh: $hit" >&2
+        echo "  a position claim goes stale with the next id: point to the order test in lib.rs" >&2
+        bad=1
+    done < <(grep -rniE --include='*.md' --include='*.rs' "$claim" "${where[@]}" || true)
     ((bad == 0)) || exit 1
-    echo "== The amp's router and its topic files agree"
+    echo "== The amp's router and its topic files agree, and claim no id's position"
 }
 
 # What a run did not do here, for the last line of `full`: site_data and site_browser append to it where they skip.

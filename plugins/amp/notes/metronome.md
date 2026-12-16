@@ -42,5 +42,6 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   stepper is not drawn there (`standalone::host()` is `Some`). Tests: `Mixed` equals the old amp-then-click
   path, `Separate` leaves the main equal to the amp alone and the aux equal to the click alone,
   the fallback equals Mixed, and the `no_alloc` tests run with the test host's aux buffers
-  (`suite_common::host` now hands a plugin the aux outputs its layout names). The parameter is
-  last in `GuitarAmpParams` so every parameter before it keeps its place in a host's list
+  (`suite_common::host` now hands a plugin the aux outputs its layout names). The parameter went
+  in at the end, as every new id does, so every parameter before it keeps its place in a host's list
+  (the order test in `lib.rs` holds the order)

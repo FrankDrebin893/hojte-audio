@@ -42,6 +42,7 @@ pub mod ring;
 pub mod sheet;
 #[cfg(feature = "snapshot")]
 pub mod snapshot;
+pub mod support;
 pub mod theme;
 pub mod update_line;
 pub mod widgets;
@@ -58,7 +59,7 @@ pub use audio_lamp::{
 pub use frame::{
     coupler, enclosure, jack_socket, lifted, mini_pedal, patch_cable, pedal, rig, rig_layer,
     slim_print, slim_strip, strip, strip_plate, title_grip, MiniStyle, Ornament, PedalStyle,
-    SlimPrint, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_JACK_X, SLIM_JACK_Y, SLIM_KNOBS,
+    SlimPrint, SupportAt, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_JACK_X, SLIM_JACK_Y, SLIM_KNOBS,
     SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH, STRIP_BAND_WIDTH,
 };
 pub use icons::{
@@ -73,6 +74,7 @@ pub use sheet::{
     aside, center_label, cross_button, dashed_frame, dashed_rule, floating, left_label, miniature,
     plus_button, pointer_over, sheet, BRASS, PLUS_RADIUS,
 };
+pub use support::{support, support_rect};
 pub use theme::install;
 pub use update_line::{update_line, UPDATE_LINE_HEIGHT};
 pub use widgets::{

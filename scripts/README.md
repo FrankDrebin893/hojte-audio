@@ -121,7 +121,9 @@ that are missing. A hook (`.claude/settings.json`) runs `scripts/check.sh quick`
 `git commit` and stops a commit that fails it. A step added to `ci.yml` is added to `scripts/check.sh` too, which
 `xtask/tests/check_mirrors_ci.rs` holds.
 `check.sh notes` (part of `quick` and a step of CI's lint job) holds that every `plugins/amp/notes/*.md` is linked from
-the amp's router, `plugins/amp/CLAUDE.md`, and every `notes/` link there exists (`scripts/test-check-notes.sh` tests its
+the amp's router, `plugins/amp/CLAUDE.md`, that every `notes/` link there exists, and that no note and no file of
+`plugins/amp/src` claims where an id sits ("the very last id", "the last two ids", "last in `GuitarAmpParams`": the order
+test in `lib.rs` and `ids.txt` hold the order, and such a claim goes stale with the next id) (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
 `check.sh quick` also runs the page's two Node checks (`check.sh` skips them with a line where Node is missing; a step of CI's lint job too, which runs them
 unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from

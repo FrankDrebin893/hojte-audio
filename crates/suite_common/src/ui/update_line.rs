@@ -21,8 +21,12 @@ const TEXT_SIZE: f32 = 10.0;
 const PAD_X: f32 = 9.0;
 const GAP: f32 = 9.0;
 const CROSS: f32 = 3.5;
-/// How much of `TAPE_TEXT` the parts that are not hovered keep: the lowest that still reads at
-/// 4.5:1 on the tape (WCAG's body text), so the hovered part stays the brightest
+/// How much of `TAPE_TEXT` the parts that are not hovered keep, so the hovered part stays the
+/// brightest. It is the lowest step at which the look scorecard's audit reads the print at 4.5:1
+/// on the tape (WCAG's body text); the audit multiplies the premultiplied channels by alpha a
+/// second time, so it reads every translucent print fainter than it is drawn (a scorecard
+/// question, not settled here). As egui draws it, 0.72 reads at about 8.7:1, above WCAG's
+/// enhanced 7:1, where the old 0.62 read at about 6.7:1
 const DIM: f32 = 0.72;
 /// How far a part's hit rectangle reaches past what is drawn: half the gap to each side, and up
 /// and down
@@ -184,15 +188,17 @@ mod tests {
             (a.max(b) + 0.05) / (a.min(b) + 0.05)
         };
         let back = [TAPE.r(), TAPE.g(), TAPE.b()].map(f32::from);
-        // As the audit reads a translucent print: its channels mixed over the ground by its alpha
-        let read = |c: Color32| {
+        // As egui draws a translucent print: `Color32` is premultiplied, so its channels already
+        // carry the alpha and only the ground is scaled, by what the print lets through
+        let drawn = |c: Color32| {
             let a = c.a() as f32 / 255.0;
             let rgb = [c.r(), c.g(), c.b()].map(f32::from);
-            [0, 1, 2].map(|i| rgb[i] * a + back[i] * (1.0 - a))
+            [0, 1, 2].map(|i| rgb[i] + back[i] * (1.0 - a))
         };
         let (dim, hot) =
-            (contrast_ratio(read(tone(false)), back), contrast_ratio(read(tone(true)), back));
-        assert!(dim >= 4.5, "{dim}");
+            (contrast_ratio(drawn(tone(false)), back), contrast_ratio(drawn(tone(true)), back));
+        // WCAG's enhanced contrast (1.4.6), which the old 0.62 missed at about 6.7:1
+        assert!(dim >= 7.0, "{dim}");
         assert!(hot > dim);
     }
 }

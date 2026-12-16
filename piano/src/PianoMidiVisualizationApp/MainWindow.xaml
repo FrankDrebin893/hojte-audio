@@ -95,6 +95,9 @@
                                     </Style>
                                 </MenuItem.Style>
                             </MenuItem>
+                            <Separator/>
+                            <!-- Last and on its own, so it never reads as a setting: opens the Ko-fi page in the browser. -->
+                            <MenuItem Header="Su_pport Højte on Ko-fi…" Command="{Binding UpdateNotice.OpenSupportCommand}"/>
                         </MenuItem>
                     </Menu>
                 </StackPanel>
