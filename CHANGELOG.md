@@ -9,6 +9,10 @@ GitHub release.
 
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
 
+### All plugins
+
+- The update line ("IS OUT", DOWNLOAD, OFF) prints a little brighter on its tape, so it reads at 4.5:1 or better, and the hovered part is still the brightest. Its close cross takes a click across 24 points instead of 16, growing towards the end of the tape; what is drawn does not move.
+
 ### Guitar Amp
 
 - The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.

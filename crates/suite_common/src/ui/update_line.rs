@@ -21,7 +21,15 @@ const TEXT_SIZE: f32 = 10.0;
 const PAD_X: f32 = 9.0;
 const GAP: f32 = 9.0;
 const CROSS: f32 = 3.5;
-const DIM: f32 = 0.62;
+/// How much of `TAPE_TEXT` the parts that are not hovered keep: the lowest that still reads at
+/// 4.5:1 on the tape (WCAG's body text), so the hovered part stays the brightest
+const DIM: f32 = 0.72;
+/// How far a part's hit rectangle reaches past what is drawn: half the gap to each side, and up
+/// and down
+const REACH: f32 = GAP / 2.0;
+const REACH_Y: f32 = 3.0;
+/// The least width of a hit rectangle, WCAG 2.2's 24 points (2.5.8, as the audit counts it)
+const MIN_HIT: f32 = 24.0;
 
 /// What the line is made of, from the left
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +59,17 @@ pub fn parts(center: Pos2, text_widths: [f32; 3]) -> (Rect, [(Part, Rect); 4]) {
     (tape, out)
 }
 
+/// The rectangle that takes a click on `part`, drawn at `rect`. The cross is narrow, so its
+/// rectangle grows to the right, onto the tape's end and past it, until it is as wide as a
+/// finger (`MIN_HIT`); its left edge stays where OFF's ends, so they never overlap
+pub fn hit(part: Part, rect: Rect) -> Rect {
+    let mut hit = rect.expand2(vec2(REACH, REACH_Y));
+    if part == Part::Close {
+        hit.max.x = hit.max.x.max(hit.min.x + MIN_HIT);
+    }
+    hit
+}
+
 fn tone(hot: bool) -> Color32 {
     if hot {
         TAPE_TEXT
@@ -72,8 +91,7 @@ pub fn update_line(ui: &Ui, center: Pos2, check: &UpdateCheck) -> Option<Rect> {
     let mut galleys = galleys.into_iter();
     for (part, rect) in spots {
         let response = (part != Part::Message).then(|| {
-            let hit = rect.expand2(vec2(GAP / 2.0, 3.0));
-            ui.interact(hit, Id::new(("update-line", part as u8)), Sense::click())
+            ui.interact(hit(part, rect), Id::new(("update-line", part as u8)), Sense::click())
         });
         let hot = response.as_ref().is_some_and(|r| r.hovered());
         if hot {
@@ -128,5 +146,53 @@ mod tests {
         for (_, rect) in spots {
             assert!(tape.contains_rect(rect));
         }
+    }
+
+    #[test]
+    fn every_hit_rectangle_is_big_enough_to_hit_and_none_overlaps() {
+        let (_, spots) = parts(Pos2::new(200.0, 40.0), [80.0, 52.0, 20.0]);
+        let hits: Vec<Rect> = spots[1..].iter().map(|&(part, rect)| hit(part, rect)).collect();
+        for rect in &hits {
+            assert!(rect.width() >= MIN_HIT, "{rect:?}");
+            assert!(rect.height() >= MIN_HIT, "{rect:?}");
+        }
+        for pair in hits.windows(2) {
+            assert!(pair[0].intersect(pair[1]).area() <= 0.0, "{pair:?}");
+        }
+        // The cross's rectangle keeps its left edge: it grew to the right only
+        let close = spots[3].1;
+        assert_eq!(hits[2].left(), close.left() - REACH);
+    }
+
+    #[test]
+    fn the_dim_text_reads_on_the_tape_and_the_hovered_is_brighter() {
+        use super::super::theme::TAPE;
+        // WCAG's contrast ratio of two sRGB colours
+        let luminance = |c: [f32; 3]| {
+            let lin = |v: f32| {
+                let v = v / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+        };
+        let contrast_ratio = |a: [f32; 3], b: [f32; 3]| {
+            let (a, b) = (luminance(a), luminance(b));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        };
+        let back = [TAPE.r(), TAPE.g(), TAPE.b()].map(f32::from);
+        // As the audit reads a translucent print: its channels mixed over the ground by its alpha
+        let read = |c: Color32| {
+            let a = c.a() as f32 / 255.0;
+            let rgb = [c.r(), c.g(), c.b()].map(f32::from);
+            [0, 1, 2].map(|i| rgb[i] * a + back[i] * (1.0 - a))
+        };
+        let (dim, hot) =
+            (contrast_ratio(read(tone(false)), back), contrast_ratio(read(tone(true)), back));
+        assert!(dim >= 4.5, "{dim}");
+        assert!(hot > dim);
     }
 }
