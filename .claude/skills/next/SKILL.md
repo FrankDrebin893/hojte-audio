@@ -306,6 +306,10 @@ What every sub-session is asked to do, for issue `<n>`:
 - A change to DSP that smooths or glides something: write its click or step test first, before the filter code, measuring the
   smoothing against the signal's own largest step at 44.1 and 192 kHz, both ends of the dial. A spec's "glide" is a proposal
   until it passes that test; when it fails, change the design, and name the deviation and the numbers in the pull request
+- A change to a track's scorecard (`tracks/<track>/score.sh`, and any other file `scripts/check-scorecard-alone.sh` lists)
+  comes in a pull request with no code outside `tracks/`. Code the scorecard needs (a bench flag, a hook) goes first, in
+  its own pull request; the scorecard's pull request says in its description which one it follows. CI refuses the two
+  together, and the review says revise
 - A change to what a table drives (a new parameter, a new More knob, a new kind): before the first test run, `grep` the
   plugin's tests for a count the change moves (`more_count()`, `blocks().len()`, a literal next to them) and make each take its
   value from the table (`MORE_KNOBS`, `EffectKind::ALL`, the list's own length) instead
