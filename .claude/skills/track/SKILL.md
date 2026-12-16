@@ -52,7 +52,8 @@ It does not read the track's other attempts, the evaluator's earlier tables or t
    `scripts/scorecard-compare.py <scratchpad>/before/train.json <scratchpad>/after/train.json`. Run `scripts/check.sh` as `/next`
    does ("The builder", 4; the gate is chosen the same way). When the verdict is not `better`, still open the pull request
    only if the hypothesis taught something; otherwise push nothing, and append a ledger line ending `dropped`
-6. Open the pull request with `gh api -X POST repos/FrankDrebin893/hojte-audio/pulls`, following
+6. Open the pull request with base `main` (`gh api -X POST repos/FrankDrebin893/hojte-audio/pulls -f base=main`), never
+   stacked on another branch, following
    `.github/pull_request_template.md`, with the title above, `Part of #<track issue>` (never `Closes`), the hypothesis in one
    line, and the comparison table that `scorecard-compare.py` printed, pasted whole. End the description with the
    attribution lines the session was given. Turn on no auto-merge: that is the evaluator's act

@@ -158,6 +158,40 @@ fn test_next_reads_the_verdict_before_it_turns_on_auto_merge() {
     assert!(verdict < merge, "Accept turns on auto-merge before it reads the verdict");
 }
 
+/// A pull request lands on `main`: Accept reads the base before auto-merge, a merge counts only on
+/// `main` (the merge event and both sweeps), and the builder and `/track` open with base `main`
+#[test]
+fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let accept = &next[next.find("- **Accept**").expect("no Accept step")..];
+    let base = accept.find("base.ref").expect("Accept does not read the base");
+    let merge = accept.find("set_auto_merge").expect("Accept names no auto-merge call");
+    assert!(base < merge, "Accept turns on auto-merge before it reads the base");
+    for marker in [
+        "- **Blocked on a merge is not done.**",
+        "- **Sweep, merged sub-issue:**",
+        "- **Sweep, finished retro:**",
+    ] {
+        let start = next.find(marker).unwrap_or_else(|| panic!("no {marker}"));
+        let rest = &next[start + marker.len()..];
+        let item = &rest[..rest.find(" - **").unwrap_or(rest.len())];
+        assert!(
+            item.contains("merge-base --is-ancestor") || item.contains("base.ref"),
+            "{marker} counts a merge without checking it is on `main`"
+        );
+    }
+    let builder = &next[next.find("## The builder").expect("no builder section")..];
+    assert!(
+        builder.contains("with base `main`"),
+        "the builder lost opening its pull request with base `main`"
+    );
+    let track = read_flat(".claude/skills/track/SKILL.md");
+    assert!(
+        track.contains("with base `main`"),
+        "`/track` lost opening its pull request with base `main`"
+    );
+}
+
 /// A report that takes minutes is run with `scripts/run-report.sh`, and a new smoothing's click
 /// test comes before the filter code
 #[test]

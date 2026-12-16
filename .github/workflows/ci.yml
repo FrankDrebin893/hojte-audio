@@ -61,6 +61,14 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/check-scorecard-alone.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
+      # A pull request's base is main: one merged into another branch never reaches main. The alarm, not
+      # the gate (an unprotected branch still takes the merge); `/next` reads the base before auto-merge
+      - name: A pull request goes to main
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: '[ "$BASE_REF" = main ] || { echo "::error::This pull request goes to $BASE_REF, not main: retarget it to main (a stacked pull request waits for its parent)"; exit 1; }'
+
   test:
     name: Test (${{ matrix.os }})
     needs: changes
