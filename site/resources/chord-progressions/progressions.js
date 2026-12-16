@@ -51,8 +51,7 @@
   function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0]; }
   // The atlas's own first choice: an open shape when the key has one, else its first movable shape
   function shapeOf(chord) {
-    var l = shapesFor(chord.typeId, chord.rootPc, false);
-    return l[l.length - 1].open ? l[l.length - 1] : l[0];
+    return shapesFor(chord.typeId, chord.rootPc, false)[0];
   }
   function figure(chord) {
     var degs = degreesOf(typeOf(chord.typeId)), pcInfo = {};
