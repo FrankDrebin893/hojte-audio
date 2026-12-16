@@ -47,6 +47,7 @@
     <div class="line" role="group" aria-label="Key">
       <span class="label">Key</span>
       <div class="tabs" id="keys"></div>
+      <span class="hint" id="easyKeys" aria-live="polite" hidden></span>
     </div>
     <div class="line" role="group" aria-label="Mode">
       <span class="label">Mode</span>
@@ -55,7 +56,7 @@
     <div class="line" role="group" aria-label="Mood">
       <span class="label">Mood</span>
       <div class="tabs" id="moods"></div>
-      <span class="hint">Presets, not analysis</span>
+      <span class="hint">Presets, not analysis. A mood keeps your key and mode: Sad in a major key starts on its minor vi chord; choose Minor for a minor key.</span>
     </div>
   </section>
 
@@ -122,7 +123,7 @@
     <p class="hint">Guitar Amp doesn't import audio files, so use the browser loop as a backing guide. Exported WAV files render one pass of the loop with a short tail, and MIDI files export the notes, tempo, and bar length without the click for your DAW.</p>
   </section>
 
-  <p class="about">Choose a key and mode, then click chords to build a progression up to 16 bars. Chords can be reordered, duplicated, removed, or held for 1 to 4 bars. The seven diatonic chords are labeled by Roman numeral and name, with common next choices highlighted and grouped by function (tonic, subdominant, dominant). Each chord shows its voicing from the Guitar Chord Atlas with a direct link. Your progression, key, mode, tempo, and bar length live in the URL hash for easy sharing, while playback and WAV/MIDI rendering happen locally in your browser. Preferences for key, mode, tempo, click, and loop are saved in local browser storage.</p>
+  <p class="about">Choose a key and mode, then click chords to build a progression up to 16 bars. Chords can be reordered, duplicated, removed, or held for 1 to 4 bars. The seven diatonic chords are labeled by Roman numeral and name, with common next choices highlighted and grouped by function (tonic, subdominant, dominant). Each chord shows the easiest voicing in the Guitar Chord Atlas (an open chord, or a shape inside the first five frets without a full barre), with a direct link to the rest. Your progression, key, mode, tempo, and bar length live in the URL hash for easy sharing, while playback and WAV/MIDI rendering happen locally in your browser. Preferences for key, mode, tempo, click, and loop are saved in local browser storage.</p>
 </main>
 
 <footer class="bottom">

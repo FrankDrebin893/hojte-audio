@@ -272,13 +272,15 @@ function openShape(spec) {
   return { kind: 'O', label: KIND_LABEL.O, frets: frets, fingers: parseList(spec[1]), barre: parseBarre(spec[2]), rootString: rs, open: true };
 }
 // all = false: the essential shapes only; true: the extra voicings after them
+// The open shapes come first (where a beginner starts), then the movable ones.
 function shapesFor(typeId, rootPc, all) {
-  var out = (SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); });
-  if (all) out = out.concat((MORE_SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
+  var out = [];
   var o = OPEN_SHAPES[rootPc] && OPEN_SHAPES[rootPc][typeId];
   if (o) out.push(openShape(o));
   o = all && OPEN_MORE[rootPc] && OPEN_MORE[rootPc][typeId];
   if (o) out.push(openShape(o));
+  out = out.concat((SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
+  if (all) out = out.concat((MORE_SHAPES[typeId] || []).map(function (s) { return placeShape(s, rootPc); }));
   // A movable shape that lands at the nut is the open chord: show those frets once, as "Open".
   var key = function (s) { return s.frets.join(' '); };
   var openKeys = out.filter(function (s) { return s.open; }).map(key);
@@ -289,6 +291,25 @@ function shapesFor(typeId, rootPc, all) {
     seen.push(k);
     return true;
   });
+}
+
+// A beginner shape: an open shape, or a movable one in root position (no "in bass" inversion)
+// with no barre over more than 3 strings and every fretted note on fret 5 or lower (the window
+// a diagram draws from the nut).
+function isBeginnerShape(shape) {
+  if (shape.open) return true;
+  if (shape.bass) return false;
+  if (shape.barre && shape.barre.to - shape.barre.from >= 3) return false;
+  return shape.frets.every(function (f) { return f === null || f <= 5; });
+}
+// The easiest shape of a chord: the first open one among all voicings, else the first beginner
+// shape in their order, else the first essential shape (what the atlas shows first).
+function beginnerShape(typeId, rootPc) {
+  var all = shapesFor(typeId, rootPc, true);
+  var open = all.filter(function (s) { return s.open; })[0];
+  if (open) return open;
+  var easy = all.filter(function (s) { return !s.open && isBeginnerShape(s); })[0];
+  return easy || shapesFor(typeId, rootPc, false)[0];
 }
 
 // Degree labels -> semitones and letter steps
