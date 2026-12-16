@@ -54,12 +54,17 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      footer below. An open issue keeps its label, except the two leftovers below. Never add
      `state:approved`
    - **Sweep, merged sub-issue:** an open sub-issue (`Parent: #<p>`) that has a merged pull request naming it and no open
-     one is closed as completed with a comment naming that pull request, ending in the footer below
+     one is closed as completed with a comment naming that pull request, ending in the footer below. Merged here means on
+     `main`: `gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq '[.merged, .base.ref] | @tsv'` prints `true main`.
+     A pull request merged into another branch (a stack's parent branch) is "not on `main`", is not counted, and its
+     issue stays open; when that branch has since reached `main` itself, the issue is reported (pull request, branch, what
+     is left to build) for somebody to close, never silently skipped
    - **Sweep, finished retro:** a retro issue (`from:retro`) whose proposals are all built would stay buildable every
      night through its `state:*` label with nothing to build. An open `from:retro` issue that has a merged pull request
      naming it (`Part of` or `Closes`) and no open one, or whose latest Progress comment says there is nothing to build,
      is closed as completed with a comment naming the merged pull requests that did the work, ending in the footer
-     below. A retro with a proposal still unbuilt stays open. Never add `state:approved` back
+     below. A merged pull request counts only when its `.base.ref` is `main`, as in the sweep above. A retro with a
+     proposal still unbuilt stays open. Never add `state:approved` back
    - **Sweep, finished explore:** an open `state:building` issue whose work is done is closed with
      a one-line comment, so what waits on it (`Waits for #<n>`) can start. That is (a) an explore
      issue the engineer has answered with a pick: first post a "Pick recorded" comment that says
@@ -165,7 +170,24 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    - **Accept**: first read the pull request description or the reviewer's last comment and find `Verdict: accept` for
      the current head commit. A builder's "ready" or "done" is not a verdict: with no such line, start the reviewer and
      never turn on auto-merge. A finding listed beside `Verdict: accept`, blocking or not, is open: handle it as under
-     Revise first. With none open, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
+     Revise first. Then read the base: `gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq .base.ref`. Anything but
+     `main` is retargeted (`gh api -X PATCH repos/FrankDrebin893/hojte-audio/pulls/<pr> -f base=main`) or, when it cannot be
+     yet (its parent pull request has not merged), gets no auto-merge and is handled as a stacked pull request (below).
+     A retarget starts no CI run, and a run on the old base tested against that branch, not `main`. A run's
+     `pull_requests` field shows the pull request's base now, not the run's, so the run's base is read from the run itself.
+     Read the latest `Test` run of the head: `gh api "repos/FrankDrebin893/hojte-audio/actions/runs?head_sha=<head sha>&event=pull_request"
+     --jq '.workflow_runs[] | select(.name == "Test") | [.id, .status, .conclusion] | @tsv'`, the first line, and that run's
+     jobs (`gh api repos/FrankDrebin893/hojte-audio/actions/runs/<id>/jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`).
+     Its job `Base is main` with `success` means the run's base was `main`. `failure`, no such job, or no run means it was
+     not: `gh api -X PUT repos/FrankDrebin893/hojte-audio/pulls/<pr>/update-branch`, which merges `main` into the branch and
+     so starts a run on base `main` (after the parent's merge the branch is always behind); when it refuses as not behind,
+     report it like a question; when it refuses for a conflict, the pull request goes back to the builder to rebase on
+     `main`, and a fresh reviewer looks at the new head. The verdict carries over to a new head made only by `update-branch`
+     (a merge of `main` with no conflict and no change by the builder); any other new head needs a fresh reviewer.
+     Never close and reopen, never push an empty commit. Then read the jobs of the run on base
+     `main` the same way: `Base is main`, each `Test (<os>)` and `Format and clippy` must say `success`, never `skipped`;
+     until they have run, wait as for a merge (step 6), with no auto-merge.
+     With none open, the base `main` and those checks run on it, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`) and tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
@@ -174,6 +196,12 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      closes with its last pull request; only a probe whose result decides what is built next is asked on the issue.
      Nor is a listen: it is a line
      in the pull request and the report, never a label and never a "Check" issue, and it never holds the next milestone
+   - **A stacked pull request** (its base another pull request's branch) is the exception, only when the spec says its
+     milestone cannot wait for the earlier one's merge. Its body says `Waits for #<parent pull request>` in words, it gets
+     no auto-merge while its base is not `main`, and it is retargeted to `main` the moment the parent merges (GitHub does
+     it when the parent's branch is deleted on merge, which is therefore never skipped). After the retarget, by GitHub or
+     by hand, it gets auto-merge only through Accept, once its required checks have run (not skipped) on base `main`, read from the run itself (its job `Base is main`
+     says `success`)
 6. **Go on.** Back to step 1 at once; the pull request merges when CI passes, and Auto-fix in
    its sub-session mends a failure (one it cannot mend is reported like a question). One run
    works through a whole parent: it does not end after one issue.
@@ -182,7 +210,10 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      (opened by this run) has not merged, or by the rule below that its files overlap an open
      pull request, **wait for that merge**: subscribe to the pull request's activity
      (`subscribe_pr_activity`, or CI completion notifications) and end the turn; the merge
-     event wakes the run. On the merge, `Closes #<n>` has closed the issue (a `Part of` pull
+     event wakes the run. A merge counts only on `main`: `.merged` is true, `.base.ref` is `main`, and its
+     `merge_commit_sha` is on `main` (`git fetch origin main`, then `git merge-base --is-ancestor <sha> origin/main` exits
+     0). One merged into another branch is reported as "not on `main`", and what waits on it keeps waiting.
+     On the merge, `Closes #<n>` has closed the issue (a `Part of` pull
      request leaves it open: the sweep in step 1 closes it once its last milestone is in); go
      back to step 1 and take the one that was waiting. Never poll, never merge by hand. A red
      check that Auto-fix cannot mend, or no merge after 3 hours, is reported like a question
@@ -393,7 +424,9 @@ What every sub-session is asked to do, for issue `<n>`:
    - Commit. The review and the retrospective are not yours: the orchestrator starts them in
      sessions of their own once the pull request is open (see "The orchestrator", 5). Do not
      review your own work or start a reviewer
-5. **Pull request** with the template, never naming a person: no "Rasmus" or any other name
+5. **Pull request** with base `main` (`-f base=main` in the `pulls` call, `"base":"main"` in a tool's), never stacked on
+   another pull request's branch: a milestone is built from a `main` that has the earlier one merged, so a stack is not needed
+   (the one exception is "A stacked pull request" in the orchestrator, 5). With the template, never naming a person: no "Rasmus" or any other name
    in the title, description or comments. Say "somebody" or that something "needs to be
    manually reviewed" (for a sound change: the renders to listen to). Names are for chat only.
    The template's gate line `scripts/check.sh passes` is ticked only when the final `== All of CI's steps pass` was

@@ -22,12 +22,22 @@ GitHub release.
 - The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.
 - A new Width dial (Off, then 0.1 to 10) on the strip, left of Output, spreads the finished sound into a wide stereo image, as if two takes were panned left and right. The low end stays in the middle: the spread starts around 250 Hz and fades in above it. The level stays put (at Width 10 the pair is at most about 0.5 dB louder; through the Clear and Roar amps it measured 0.4 and 0.3 dB), and folded to mono the sound is the one it was, 1 dB quieter at most, with no hollow notches. Off, where every saved sound and factory preset stands, it changes nothing. The metronome, looper, tuner and settings icons stand a little closer together to make room.
 - The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp well clear to the left, instead of crowding it off to one side.
+- An A/B switch beside the preset display compares two sounds without saving a preset for each try. A and B each hold the whole sound: every dial, the chain with its pedals and their More sides, both amps and both cabinets. The first click on B changes nothing you hear, since B starts as a copy of A. After that, edits go to the side you are on, and clicking the other side plays it as you left it. Copy puts the side you are on over the other one. Both sides are saved with the project, and no preset file is ever written unless you press Save. A switch is one undo step in hosts that group edits. The switch hides while the tuner is on, and does nothing while the looper's recording preset is playing. In this build A, B and Copy are three plain buttons; their final look comes in a later build.
 
 ### Resources
 
 - The Guitar Chord Atlas shows each shape once per card. Where a movable shape lands at the nut it is the open chord, so E, Em,
   A, Am and the other chords on an open root no longer show the same frets twice (once as a 6th- or 5th-string root, once as
   Open); the one left is labelled Open. `scripts/check-guitar-chords.js` now fails a card that lists the same frets twice
+- The Guitar Chord Atlas puts the open shape first on every card that has one (C, D, E, G and A), captioned Open and
+  **Start here**, ahead of the barre and other movable shapes: C major now opens with `x 3 2 0 1 0`, G with `3 2 0 0 0 3`.
+  Cards with no open shape do not change. A line under the legend says what Open and "6th-string root" and the other
+  captions mean.
+- Chord Progressions draws and plays each chord in the easiest shape the Guitar Chord Atlas has: an open chord, or a shape inside
+  the first five frets with no barre over more than three strings. Sad in C major now gives F as `x x 3 2 1 1` instead of the
+  six-string barre, Bdim is `x 2 3 4 3 x`, Bm in D, G and A is `x 2 4 4 3 x`, and Gm is the open `3 1 0 0 x x`. A line under the
+  key tabs names the keys where every chord of the row has such a shape (Sad in Major: C, D, F, G, A), and the mood hint says that
+  a mood keeps your key and mode
 
 ## 0.8.0
 

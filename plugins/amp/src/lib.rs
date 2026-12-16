@@ -2,6 +2,7 @@ use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use std::sync::Arc;
 
+mod ab_compare;
 mod amp;
 mod bank;
 pub mod bench;
@@ -198,6 +199,13 @@ pub struct GuitarAmpParams {
     /// The audio thread reads it with the dials; `eq_match_amt` says how much of it is applied
     #[persist = "eq_match_curve"]
     pub eq_match_curve: eq::match_curve::StoredMatch,
+
+    /// The A/B switch (#610): which side plays and the other side's sound with the strip's
+    /// bank and preset for it, as text (`ab_compare::AbCompare`). Not a parameter: a snapshot
+    /// of the sound never is, so a host cannot automate the switch. The audio thread never
+    /// reads it
+    #[persist = "ab-compare"]
+    pub ab_compare: std::sync::Mutex<String>,
 
     #[id = "bypass"]
     pub bypass: BoolParam,
@@ -683,6 +691,7 @@ impl Default for GuitarAmpParams {
             looper_jam: std::sync::Mutex::new(None),
             legacy_order,
             eq_match_curve: eq::match_curve::StoredMatch::new(),
+            ab_compare: std::sync::Mutex::new(String::new()),
             dial_memory: DialMemory::new([
                 defaults.gain,
                 defaults.bass,

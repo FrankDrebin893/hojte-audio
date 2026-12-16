@@ -109,6 +109,11 @@ button:focus-visible,
 .setup .line .label {
   width: 56px;
 }
+/* A hint that wraps under its tabs starts where the tabs start, not under the label */
+.setup .line .hint {
+  flex: 1 1 100%;
+  padding-left: calc(56px + 12px);
+}
 
 /* The row: a step sequencer, one cell a chord */
 .seq {
@@ -492,6 +497,9 @@ button:focus-visible,
   }
   .setup .line .label {
     width: 100%;
+  }
+  .setup .line .hint {
+    padding-left: 0;
   }
   .setup .tabs {
     flex: 1 1 100%;

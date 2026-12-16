@@ -49,10 +49,16 @@
 
   // ---------- shapes ----------
   function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0]; }
-  // The atlas's own first choice: an open shape when the key has one, else its first movable shape
+  // The easiest shape the atlas has: open, else inside the first five frets with no full barre
   function shapeOf(chord) {
-    var l = shapesFor(chord.typeId, chord.rootPc, false);
-    return l[l.length - 1].open ? l[l.length - 1] : l[0];
+    return beginnerShape(chord.typeId, chord.rootPc);
+  }
+  // The keys of this mode in which every chord of the row has a beginner shape
+  function easyKeys() {
+    return Theory.KEYS.filter(function (k) {
+      var cs = Theory.diatonic(k.pc, state.modeId);
+      return state.row.every(function (d) { return isBeginnerShape(shapeOf(cs[d - 1])); });
+    }).map(function (k) { return Theory.keyName(k.pc, state.modeId); });
   }
   function figure(chord) {
     var degs = degreesOf(typeOf(chord.typeId)), pcInfo = {};
@@ -371,6 +377,12 @@
       b.disabled = !Theory.fitsRow(Math.max(1, state.row.length), i + 1);
       setOn(b, state.perChord === i + 1);
     });
+    var easyEl = document.getElementById('easyKeys');
+    easyEl.hidden = !state.row.length;
+    if (state.row.length) {
+      var ek = easyKeys();
+      easyEl.textContent = ek.length ? 'Easiest keys for this progression: ' + ek.join(', ') : 'Every key needs a barre or a high shape for this progression';
+    } else easyEl.textContent = '';
     document.getElementById('keyname').textContent = Theory.keyName(state.keyPc, state.modeId) + ' ' + modeName().toLowerCase();
     var list = drawNext(), lit = list.map(function (n) { return n.degree; });
     palBtns.forEach(function (b, i) {

@@ -5,7 +5,7 @@
 // its mode and has every function, the mood presets stay inside their mode and the row limit,
 // the share fragment round-trips and a broken one falls back, the MIDI file matches known bytes, the WAV header and the
 // look-ahead scheduling (audio.js) hold, and every chord the page can name
-// has a guitar shape in the chosen key. Exits non-zero and says which one fails.
+// has a guitar shape in the chosen key, drawn in its easiest (beginner) shape. Exits non-zero and says which one fails.
 //   node scripts/check-progressions.js
 'use strict';
 const fs = require('fs');
@@ -14,7 +14,7 @@ const path = require('path');
 const site = path.join(__dirname, '..', 'site', 'resources');
 const T = require(path.join(site, 'chord-progressions', 'theory.js'));
 const A = new Function(
-  fs.readFileSync(path.join(site, 'guitar-chords', 'data.js'), 'utf8') + '\nreturn { TYPES, shapesFor };'
+  fs.readFileSync(path.join(site, 'guitar-chords', 'data.js'), 'utf8') + '\nreturn { TYPES, OPEN_PC, shapesFor, beginnerShape: typeof beginnerShape === \'function\' ? beginnerShape : null, isBeginnerShape: typeof isBeginnerShape === \'function\' ? isBeginnerShape : null };'
 )();
 
 const errors = [];
@@ -91,6 +91,49 @@ T.MODES.forEach((mode) => {
   });
 });
 
+// beginner shapes: the easiest shape of the atlas for each chord the page can name
+const fretsOf = (s) => s.frets.map((f) => (f === null ? 'x' : String(f))).join(' ');
+(function () {
+  check(!!A.beginnerShape && !!A.isBeginnerShape, 'beginner: data.js has no beginnerShape or isBeginnerShape');
+  if (!A.beginnerShape || !A.isBeginnerShape) return;
+  T.MODES.forEach((mode) => {
+    for (let key = 0; key < 12; key++) {
+      T.diatonic(key, mode.id).forEach((c) => {
+        const w = 'beginner: ' + mode.id + ' in key ' + key + ' ' + c.name;
+        const all = A.shapesFor(c.typeId, c.rootPc, true);
+        const got = A.beginnerShape(c.typeId, c.rootPc);
+        check(!!got && Array.isArray(got.frets), w + ': no shape returned');
+        if (!got) return;
+        if (all.some((s) => s.open)) check(!!got.open, w + ': the atlas has an open shape but ' + fretsOf(got) + ' is returned');
+        if (all.some(A.isBeginnerShape)) check(A.isBeginnerShape(got), w + ': a beginner shape exists but ' + fretsOf(got) + ' is not one');
+        const t = typeOf(c.typeId);
+        const want = [...new Set(t.iv.map((x) => (c.rootPc + x) % 12))].sort((a, b) => a - b).join();
+        const pcs = [...new Set(got.frets.map((f, i) => (f === null ? null : (A.OPEN_PC[i] + f) % 12)).filter((x) => x !== null))].sort((a, b) => a - b).join();
+        check(pcs === want, w + ': ' + fretsOf(got) + ' sounds pitch classes ' + pcs + ', not the triad ' + want);
+      });
+    }
+  });
+  const named = (keyPc, modeId, name) => {
+    const c = T.diatonic(keyPc, modeId).find((x) => x.name === name);
+    return c ? fretsOf(A.beginnerShape(c.typeId, c.rootPc)) : 'no chord ' + name;
+  };
+  check(named(0, 'maj', 'F') === 'x x 3 2 1 1', 'beginner: F in C major is ' + named(0, 'maj', 'F') + ', not x x 3 2 1 1');
+  check(named(0, 'maj', 'Bdim') === 'x 2 3 4 3 x', 'beginner: Bdim in C major is ' + named(0, 'maj', 'Bdim') + ', not x 2 3 4 3 x');
+  check(named(2, 'maj', 'Bm') === 'x 2 4 4 3 x', 'beginner: Bm in D major is ' + named(2, 'maj', 'Bm') + ', not x 2 4 4 3 x');
+  check(named(5, 'maj', 'Gm') === '3 1 0 0 x x', 'beginner: Gm in F major is ' + named(5, 'maj', 'Gm') + ', not 3 1 0 0 x x');
+  const cs = T.diatonic(0, 'maj');
+  T.moodRow('maj', 'sad').forEach((d) => {
+    const c = cs[d - 1], s = A.beginnerShape(c.typeId, c.rootPc);
+    check(A.isBeginnerShape(s), 'beginner: ' + c.name + ' of Sad in C major is ' + fretsOf(s) + ', not a beginner shape');
+  });
+  // the limits: an inversion, a barre over four strings or a fret above 5 is not a beginner shape
+  check(!A.isBeginnerShape({ frets: [1, 3, 3, 2, 1, 1], barre: { fret: 1, from: 0, to: 5 } }), 'beginner: the six-string barre F passes');
+  check(A.isBeginnerShape({ frets: [null, null, 3, 2, 1, 1], barre: { fret: 1, from: 4, to: 5 } }), 'beginner: x x 3 2 1 1 does not pass');
+  check(!A.isBeginnerShape({ frets: [null, 4, 6, 6, 5, null], barre: null }), 'beginner: a shape up to fret 6 passes');
+  check(!A.isBeginnerShape({ frets: [null, 3, 2, 0, 1, 0], barre: null, bass: '3rd' }), 'beginner: an inversion passes');
+  check(A.isBeginnerShape({ frets: [null, 3, 2, 0, 1, 0], barre: null, open: true }), 'beginner: an open shape does not pass');
+})();
+
 // the share fragment
 (function () {
   const s = { keyPc: 6, modeId: 'min', tempo: 133, perChord: 2, row: [1, 6, 3, 7] };
@@ -153,10 +196,11 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 // MIDI: every row the page can make has a track whose length field is its real length, and whose
 // notes balance (each on has its off).
 (function () {
+  if (!A.beginnerShape) return; // already reported above
   for (const mode of T.MODES) for (const per of [1, 2, 3, 4]) {
     const row = T.moodRow(mode.id, 'sad').slice(0, Math.floor(16 / per));
     const cs = T.diatonic(9, mode.id);
-    const shapes = row.map((d) => { const l = A.shapesFor(cs[d - 1].typeId, cs[d - 1].rootPc, false); return l[l.length - 1].open ? l[l.length - 1] : l[0]; });
+    const shapes = row.map((d) => A.beginnerShape(cs[d - 1].typeId, cs[d - 1].rootPc));
     const m = P.midiFile(P.plan(shapes, per, 100));
     const len = (m[18] << 24) | (m[19] << 16) | (m[20] << 8) | m[21];
     check(m.length === 22 + len, 'midi: ' + mode.id + ' x' + per + ': track length field is wrong');
@@ -220,4 +264,4 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 })();
 
 if (errors.length) { console.error(errors.join('\n')); console.error(errors.length + ' problem(s)'); process.exit(1); }
-console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the share link, the MIDI and WAV files, the scheduling), all fine');
+console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the beginner shapes, the share link, the MIDI and WAV files, the scheduling), all fine');
