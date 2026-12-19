@@ -9,7 +9,7 @@
 #   scripts/check.sh full       every step, whatever the diff
 #   scripts/check.sh scope      prints light, skills or full: what the run above would do
 #   scripts/check.sh scope-line prints the `== Scope: ...` line a run starts with (full says because of which file)
-#   scripts/check.sh quick      the package check, the script modes, format and clippy only
+#   scripts/check.sh quick      the package check, the script modes, the long-line check, format and clippy only
 #   scripts/check.sh fmt        formats the workspace (cargo fmt --all) with the toolchain CI pins; rewrites files, quick only checks
 #   scripts/check.sh deps       installs the Linux packages CI installs that are missing (sudo apt-get, no sudo
 #                               as root); quick and the full run only name them when they are missing
@@ -19,6 +19,8 @@
 #   scripts/check.sh notes      only that every plugins/amp/notes/*.md is linked from the amp's router and every link exists,
 #                               and that no note or amp source claims where an id sits ("the last two ids")
 #   scripts/check.sh modes      only that every tracked scripts/*.sh is executable in git's index
+#   scripts/check.sh long-lines [base]  only that no comment line added in a *.rs file since the merge base of base
+#                               (default origin/main) is over 100 characters; part of quick, scripts/test-check-long-lines.sh
 #   scripts/check.sh --verbose  (before any mode) the full output of every step, also under an agent: where
 #                               CLAUDECODE=1 and CI is not set, a step prints one line (passed, seconds, its log
 #                               in target/check-logs) and, when it fails, the failing lines and the log's tail
@@ -239,6 +241,64 @@ amp_notes() {
     echo "== The amp's router and its topic files agree, and claim no id's position"
 }
 
+# A comment line added in this change is at most 100 characters (retro 677: rustfmt.toml does not wrap comments, so a
+# 151-character line went through two reviews). Only lines added against the base count: the merge base of $1 (a sha or
+# ref, as CI passes it) or of ${CHECK_BASE:-origin/main}; committed, uncommitted and untracked *.rs files all count. A
+# line counts when it holds a comment: trimmed it starts with //, or it holds a // with an even number of " before it.
+# Characters, not bytes: UTF-8 continuation bytes are dropped before the count, so Git Bash on Windows counts the same.
+long_lines() {
+    local ref="${1:-${CHECK_BASE:-origin/main}}" base hits f
+    base="$(git merge-base "$ref" HEAD 2> /dev/null)" ||
+        base="$(git rev-parse --verify --quiet "$ref^{commit}" 2> /dev/null)" || base=""
+    if [[ -z "$base" ]]; then
+        echo "== No base to compare with: skipping the long-line check"
+        return 0
+    fi
+    hits="$({
+        git diff -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" -- '*.rs'
+        while IFS= read -r f; do
+            [[ -f "$f" ]] || continue
+            printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$f"
+            sed 's/^/+/' "$f"
+        done < <(git ls-files --others --exclude-standard -- '*.rs')
+    } | LC_ALL=C awk '
+        /^\+\+\+ / { file = substr($0, 7); next }
+        /^@@ / { split($3, a, ","); line = substr(a[1], 2) + 0; next }
+        /^\+/ {
+            s = substr($0, 2)
+            sub(/\r$/, "", s)
+            n = s
+            gsub(/[\200-\277]/, "", n)
+            len = length(n)
+            if (len > 100 && is_comment(s)) printf "%s:%d: %d characters\n", file, line, len
+            line++
+        }
+        function is_comment(s,    t, i, q, c) {
+            t = s
+            sub(/^[ \t]+/, "", t)
+            if (substr(t, 1, 2) == "//") return 1
+            gsub(/\\\\/, "", s)
+            gsub(/\\"/, "", s)
+            q = 0
+            for (i = 1; i < length(s); i++) {
+                c = substr(s, i, 1)
+                if (c == "\"") q++
+                else if (c == "/" && substr(s, i + 1, 1) == "/" && q % 2 == 0) return 1
+            }
+            return 0
+        }
+    ')"
+    if [[ -n "$hits" ]]; then
+        {
+            echo "scripts/check.sh: comment lines over 100 characters added since ${base:0:12}:"
+            while IFS= read -r f; do echo "  $f"; done <<< "$hits"
+            echo "  wrap the comment at 100 characters (\`rustfmt.toml\` does not wrap comments)"
+        } >&2
+        exit 1
+    fi
+    echo "== No added comment line is over 100 characters"
+}
+
 # What a run did not do here, for the last line of `full`: site_data and site_browser append to it where they skip.
 skipped_steps=()
 
@@ -306,6 +366,7 @@ quick() {
     check_linux_packages
     script_modes
     amp_notes
+    long_lines
     site_data
     site_browser
     tc="$(lint_toolchain)"
@@ -497,6 +558,7 @@ full() {
     step bash scripts/test-seed-target.sh
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
+    step bash scripts/test-check-long-lines.sh
     step bash scripts/test-check-site-tools.sh
     step bash scripts/test-check-quiet.sh
     step bash scripts/test-check-fmt.sh
@@ -602,6 +664,7 @@ scope-line) scope_line "${2:-}" ;;
 quick) gate quick ;;
 modes) script_modes ;;
 notes) amp_notes ;;
+long-lines) long_lines "${2:-}" ;;
 space) check_disk_space list ;;
 target) check_target_dir ;;
 deps) deps ;;
@@ -624,7 +687,7 @@ gate-step) # one step on its own inside `gate`, what scripts/test-check-quiet.sh
     gate step "$@"
     ;;
 *)
-    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|space|deps|hook|edit-hook|fmt]" >&2
+    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|long-lines [base]|space|deps|hook|edit-hook|fmt]" >&2
     exit 64
     ;;
 esac

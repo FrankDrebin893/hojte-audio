@@ -430,7 +430,13 @@ What every sub-session is asked to do, for issue `<n>`:
    - The standalone window looked at, if an editor changed
    - `CHANGELOG.md` under `Unreleased` says what a player will notice. Write each number in it from the report's output
      at the end of the work, never from the aim, as a range with its exceptions named (the worst amp and the best), and
-     compare the description's table and the changelog line by line before the pull request is opened
+     compare the description's table and the changelog line by line before the pull request is opened.
+     Then, for each line of the changelog, of the notes (`plugins/*/notes/`, `DESIGN.md`, `STYLE.md`) and of the
+     description that states a number, a range or an edge ("every amp", "below 250 Hz", "0.3 to 0.5 dB"), name the
+     measurement behind each end and each edge: the report, its setting and what it ran through. An end or edge with none
+     is rewritten as a bound the code holds plus what was measured ("at most about 0.5 dB by the gain law; measured
+     +0.41 and +0.28 dB through Clear and Roar"). The description lists each such line with its measurement under
+     **Claims**. A line reworded in a fix round is checked again the same way before the fix is pushed
    - A constant or field whose value or law changed: `git grep -n -w '<name>'` over the whole tree, and re-read each
      comment that names it against the formula. Each constant has its own `///` (never one block over several, never a
      plain `//`). A fix to one comment is followed by the same check on its siblings, in the same pass

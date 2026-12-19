@@ -3,7 +3,7 @@
 What each script in this folder does, and the detail behind the rules in `CLAUDE.md`.
 
 - `install.ps1` - Builds the VST3 bundles from this checkout and installs them on Windows (see Install)
-- `check.sh` - What CI runs, run before a push (see Testing); `quick` is the script modes, format and clippy
+- `check.sh` - What CI runs, run before a push (see Testing); `quick` is the script modes, the long-line check, format and clippy
 - `make-art.py` - Makes the pedals' artwork in `crates/suite_common/assets/art/`
 - `make_badge.py` - Draws the Højte badge: `site/hojt.svg`, `site/favicon.svg` and, with `--png`, the social image,
   the apple touch icon and `favicon-32.png` (headless Chrome), from Bebas Neue's outlines and the spacing rules
@@ -125,6 +125,13 @@ the amp's router, `plugins/amp/CLAUDE.md`, that every `notes/` link there exists
 `plugins/amp/src` claims where an id sits ("the very last id", "the last two ids", "last in `GuitarAmpParams`": the order
 test in `lib.rs` and `ids.txt` hold the order, and such a claim goes stale with the next id) (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
+`check.sh long-lines [base]` (part of `quick`, so of the commit hook, and the step `Long comment lines` of CI's lint job, which
+passes the pull request's base) fails when a comment line added in a `*.rs` file is over 100 characters, naming each
+`file:line` and its length: `rustfmt.toml` does not wrap comments. It reads the lines added since the merge base of the base
+given, or of `${CHECK_BASE:-origin/main}` (committed, uncommitted and untracked files); a line counts when it starts with
+`//` or holds a `//` with an even number of `"` before it, and its length is in characters, not bytes. Code lines are
+rustfmt's and long lines already on `main` pass until somebody edits them; with no base it prints a line and passes
+(`scripts/test-check-long-lines.sh` tests its cases in a scratch repository and is a step of `check.sh` and CI).
 `check.sh quick` also runs the page's two Node checks (`check.sh` skips them with a line where Node is missing; a step of CI's lint job too, which runs them
 unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
 `site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
