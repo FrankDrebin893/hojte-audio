@@ -164,7 +164,7 @@ function fingering(typeId){
   $('invs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.inv = +b.dataset.inv; store.set('inv', state.inv); render(); });
 
   function keyboardSVG(keys, range, hands, label){
-    const W = 22, H = 92, BW = 13, BH = 58;
+    const W = 22, H = 92, BW = 13, BH = 58, TW = 17;
     const map = new Map(keys.map(k => [k.abs, k]));
     const whites = [], blacks = [];
     let wi = 0;
@@ -182,7 +182,13 @@ function fingering(typeId){
       s += `<rect class="b${p ? ' r-' + p.role : ''}" x="${k.x}" y="0" width="${BW}" height="${BH}" rx="1.5"/>`;
     }
     for (const k of whites) { const p = map.get(k.a); if (p) s += `<text class="lab r-${p.role}" x="${k.x + W / 2}" y="${H - 9}" font-size="10">${p.name}</text>`; }
-    for (const k of blacks) { const p = map.get(k.a); if (p) s += `<text class="lab bl r-${p.role}" x="${k.x + BW / 2}" y="${BH - 7}" font-size="8">${p.name}</text>`; }
+    // A black key is too narrow for its name, so the name hangs under it on a tag of the key's
+    // colour, at the white keys' size (#706).
+    for (const k of blacks) {
+      const p = map.get(k.a);
+      if (p) s += `<rect class="tag r-${p.role}" x="${k.x + BW / 2 - TW / 2}" y="${BH + 2}" width="${TW}" height="13" rx="2"/>`
+        + `<text class="lab r-${p.role}" x="${k.x + BW / 2}" y="${BH + 12}" font-size="10">${p.name}</text>`;
+    }
     if (hands) {
       for (const k of whites.concat(blacks)) {
         const p = map.get(k.a);
