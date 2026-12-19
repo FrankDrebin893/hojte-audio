@@ -131,11 +131,6 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `Documents/Hojt Audio/Presets` (or `HOJT_PRESETS_DIR`), and the banks they are kept in,
   which are the factory presets, that folder itself and the folders the player made in it:
   read, written, listed and stepped through
-- `src/ab_compare.rs` - The A/B switch (#610): `AbSide`, `AbCompare` (the side that plays and the other
-  side's `RigSnapshot`), switch, Copy and the `ab-compare` text; its tests, the click and null
-  measurements among them, in `src/ab_compare/tests.rs`. `RigSnapshot` (the sound and the strip's markers)
-  is in `src/looper_preset.rs`, which the looper's `SavedJam` wraps. The buttons are
-  `src/editor/ab_compare.rs`, their harness tests `src/editor/tests/ab_compare.rs`
 - `src/second.rs` - The second amp (#177): `Second` (its preamp, tone stack, power amp and
   cabinet, its dial smoothing, its switch and amp-switch fades), `SecondSettings`, `Timing` and
   `BLEND_LAW`. `chain.rs` runs it and mixes it in

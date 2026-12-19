@@ -15,9 +15,6 @@ static FOLDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 // The faults of the pictures, counted for the look track (`tests/audit.rs`)
 #[cfg(target_os = "linux")]
 mod audit;
-// The A/B switch's buttons (#610)
-#[cfg(target_os = "linux")]
-mod ab_compare;
 
 // The picture on the face is compiled in: a build without it is a build of other sources
 #[test]
@@ -1568,9 +1565,6 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
             "the preset display",
             around(vec2(PRESET_X, STRIP_Y), vec2(PRESET_WIDTH / 2.0, LED_HEIGHT / 2.0)),
         ),
-        ("the A button", super::ab_compare::ab_column_rect(super::ab_compare::AB_A_X, 13.0)),
-        ("the B button", super::ab_compare::ab_column_rect(super::ab_compare::AB_B_X, 13.0)),
-        ("the Copy button", super::ab_compare::ab_column_rect(super::ab_compare::AB_COPY_X, 18.0)),
         ("the metronome", icon(METRONOME_X + middle.x, true)),
         ("the looper", icon(LOOPER_X + middle.x, true)),
         ("the tuner", icon(TUNER_X + middle.x, true)),
@@ -1614,9 +1608,6 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
         "the input meter",
         "the Input knob",
         "the preset display",
-        "the A button",
-        "the B button",
-        "the Copy button",
         "the metronome",
         "the looper",
         "the tuner",
@@ -1641,9 +1632,6 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
     let (before, after) =
         (room("the preset display", "the metronome"), room("the settings", "the Width caption"));
     assert!((before - after).abs() < 0.5 && before > 40.0, "{before} {after} at {shift}");
-    // The A/B switch (#610) stands in the room before the icons and leaves some of it
-    let left = room("the Copy button", "the metronome");
-    assert!(left > 40.0, "{left} from the A/B switch to the icons at {shift}");
 }
 
 #[test]
