@@ -132,8 +132,7 @@ impl Markers {
 }
 
 /// The whole sound as it stands (every dial, the chain with its blocks, both cabinets) and which
-/// preset the strip names for it: what the looper's recording preset puts back and what a side of
-/// the A/B switch holds (`ab_compare`)
+/// preset the strip names for it: what the looper's recording preset puts back (`SavedJam`)
 #[derive(Clone, Debug, PartialEq)]
 pub struct RigSnapshot {
     pub sound: UserPreset,

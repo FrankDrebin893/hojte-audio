@@ -36,7 +36,6 @@ use crate::user_cab;
 use crate::user_presets::{self, Bank};
 use crate::wah::WahMode;
 use crate::{GuitarAmpParams, GuitarAmpPlugin, Task};
-use ab_compare::AB_END;
 use suite_common::update::UpdateCheck;
 
 /// The width of the line's design layer for the chain a project had before it could be built:
@@ -125,8 +124,7 @@ const PRESET_WIDTH: f32 = led_width(PRESET_CHARS);
 const PRESET_CAPSULE_LEFT: f32 = INPUT_CAPSULE_RIGHT + 14.0;
 const PRESET_X: f32 = PRESET_CAPSULE_LEFT + 14.0 + PRESET_WIDTH / 2.0;
 const PRESET_END: f32 = PRESET_X + PRESET_WIDTH / 2.0;
-// The A/B switch (#610) stands right of the display in its capsule (`ab_compare.rs`)
-const PRESET_CAPSULE_RIGHT: f32 = AB_END + 14.0;
+const PRESET_CAPSULE_RIGHT: f32 = PRESET_END + 14.0;
 // The longest name of a player's preset the display shows, with room for the edited mark
 const USER_NAME_CHARS: usize = 15;
 // The bank's name in front of it, cut to this many letters
@@ -135,9 +133,7 @@ const BANK_SHOWN_CHARS: usize = 9;
 const SAVE_NOTE_S: f64 = 1.5;
 
 // The icons stand in the middle of the strip, a pitch apart: the metronome, the looper, the tuner
-// and the settings. They are centred from the preset display, not from the A/B switch beside it
-// (#610), whose plain form stands in the room before them: the update line keeps its room on the
-// narrowest strip, which had a few points to spare. Settings has no lamp/switch, so center by true span [metronome - 22, settings + 22].
+// and the settings. Settings has no lamp/switch, so center by true span [metronome - 22, settings + 22].
 // 124 since Width came onto the strip (#612; it was 160): the switch of one icon ends 20 points
 // before the next, so the update line still has its room on the narrowest strip
 const ICON_PITCH: f32 = 124.0;
@@ -1805,7 +1801,6 @@ fn draw(
             ui.ctx().request_repaint();
         } else {
             presets.display(ui, origin, view, now, host);
-            presets.ab_buttons(ui, origin, view);
         }
 
         // The input: its meter under its caption, and the gain beside it
@@ -2064,7 +2059,6 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-mod ab_compare;
 mod drawer;
 mod learn;
 mod looper;
