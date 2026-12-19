@@ -42,6 +42,9 @@ GitHub release.
   six-string barre, Bdim is `x 2 3 4 3 x`, Bm in D, G and A is `x 2 4 4 3 x`, and Gm is the open `3 1 0 0 x x`. A line under the
   key tabs names the keys where every chord of the row has such a shape (Sad in Major: C, D, F, G, A), and the mood hint says that
   a mood keeps your key and mode
+- The Piano Chord Atlas writes the name of a black key just under it, on a small tag in the key's colour and at the same
+  size as the names on the white keys, so E♭ on C minor or G♯ on C aug reads clearly on a desktop and a phone instead of
+  being squeezed into the bottom of the narrow key
 
 ## 0.8.0
 
