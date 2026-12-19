@@ -5,19 +5,19 @@ GitHub release.
 
 ## Unreleased
 
+## 0.9.0
+
 ### Every plugin
 
 - A small ♥ SUPPORT is printed by the Højte logo on every pedal (and under it on the Guitar Amp's strip). A click opens the
   Højte Ko-fi page in the browser, the same page as the Donate key on the site. Nothing else happens: no pop-up, no reminder
+- The update line ("IS OUT", DOWNLOAD, OFF) prints a little brighter on its tape, so it reads at 4.5:1 or better, and the hovered part is still the brightest. Its close cross takes a click across 24 points instead of 16, growing towards the end of the tape; what is drawn does not move.
 
 ### Højte Piano
 
 - The View menu ends with *Support Højte on Ko-fi…*, which opens the Højte Ko-fi page in the browser
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
-
-### All plugins
-
-- The update line ("IS OUT", DOWNLOAD, OFF) prints a little brighter on its tape, so it reads at 4.5:1 or better, and the hovered part is still the brightest. Its close cross takes a click across 24 points instead of 16, growing towards the end of the tape; what is drawn does not move.
+- Choosing WASAPI after ASIO now plays through the output picked in the Audio panel (it used to fall back to the default output, so Bluetooth headphones stayed silent). An output that cannot be found shows the "Couldn't start" message. WASAPI asks for a 20 ms buffer instead of 50 ms, and a new **Exclusive** box (off by default) asks for 10 ms and takes the device for the piano viz alone
 
 ### Guitar Amp
 
