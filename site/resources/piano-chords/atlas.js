@@ -186,8 +186,8 @@ function fingering(typeId){
     // colour, at the white keys' size (#706).
     for (const k of blacks) {
       const p = map.get(k.a);
-      if (p) s += `<rect class="tag r-${p.role}" x="${k.x + BW / 2 - TW / 2}" y="${BH + 2}" width="${TW}" height="13" rx="2"/>`
-        + `<text class="lab r-${p.role}" x="${k.x + BW / 2}" y="${BH + 12}" font-size="10">${p.name}</text>`;
+      if (p) s += `<rect class="tag r-${p.role}" x="${k.x + BW / 2 - TW / 2}" y="${BH + 1}" width="${TW}" height="12" rx="2"/>`
+        + `<text class="lab r-${p.role}" x="${k.x + BW / 2}" y="${BH + 11}" font-size="10">${p.name}</text>`;
     }
     if (hands) {
       for (const k of whites.concat(blacks)) {
