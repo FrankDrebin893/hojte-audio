@@ -61,6 +61,12 @@ cargo test -p amp --release width_report -- --ignored --nocapture
 # Time per stage of the chain (with a `whole, W` row, Width at 10, #612), and level, peak and tightness of every
 # factory preset.
 cargo test -p amp --release stage_report -- --ignored --nocapture
+# The whole-chain rows vary between runs with nothing changed, more than a 5 % CPU rule can be read from (measured:
+# three runs at bf81938 in a cloud session; `whole` 631 to 710 ns at 192 kHz, 12 %; `whole, 2` 930 to 1213 ns at 48 kHz,
+# 30 %, and 692 to 992 ns at 192 kHz, 43 %; `whole, W` 474 to 705 ns at 192 kHz, 49 %; `whole` and `whole, W` at 48 and
+# 96 kHz within 2 %). The stages timed alone stayed within 4.3 % (every row over 10 ns; 192 kHz `drive` the widest). A rule on
+# one stage's cost is read from that stage timed alone, as `width_report` times Width, never from the difference of two
+# `stage_report` rows.
 cargo test -p amp --release preset_report -- --ignored --nocapture
 
 # How every preset's gate treats ringing notes, quiet playing, palm mutes and hiss.
