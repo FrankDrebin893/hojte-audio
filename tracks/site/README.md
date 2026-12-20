@@ -83,4 +83,4 @@ What it says, so the first work is not guessed:
 
 ## Don't try again
 
-Nothing yet.
+- The piano page's console error (`errors-in-console`): dropped 2026-12-20. Three runs of `train` on `main`, at both widths, gave `best_practices` 100 and an `errors-in-console` score of 1 on `piano/` every time; there is no error to reproduce, and the 99 in `baseline.json` was the page's noise, not a fault.
