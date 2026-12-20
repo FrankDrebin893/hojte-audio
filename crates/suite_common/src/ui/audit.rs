@@ -635,9 +635,9 @@ mod tests {
 
     #[test]
     fn test_a_light_translucent_text_is_not_dimmed_twice() {
-        // `Color32` holds premultiplied channels (egui premultiplies in linear light: white at 50 % is
-        // grey 186), so over black it reads 11.1:1; scaling the channels by alpha again would read it
-        // at 3.2:1
+        // `Color32` holds premultiplied channels (egui premultiplies in linear light: white at
+        // 50 % is grey 186), so over black it reads 11.1:1; scaling the channels by alpha
+        // again would read it at 3.2:1
         let mut capture = flat(50, 50, [0, 0, 0]);
         let color = Color32::from_rgba_unmultiplied(255, 255, 255, 128);
         capture.texts =
