@@ -27,6 +27,7 @@ GitHub release.
 - The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.
 - A new Width dial (Off, then 0.1 to 10) on the strip, left of Output, spreads the finished sound into a wide stereo image, as if two takes were panned left and right. The low end stays in the middle: the spread starts around 250 Hz and fades in above it. The level stays put (at Width 10 the pair is at most about 0.5 dB louder; through the Clear and Roar amps it measured 0.4 and 0.3 dB), and folded to mono the sound is the one it was, 1 dB quieter at most, with no hollow notches. Off, where every saved sound and factory preset stands, it changes nothing. The metronome, looper, tuner and settings icons stand a little closer together to make room.
 - The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp well clear to the left, instead of crowding it off to one side.
+- The rig moves from cold slate to a brushed scarlet top rack, a bright warm light-grey studio wall framed by honey-oak acoustic slats, a thicker oiled-walnut amp shelf, a warm matte charcoal pedalboard deck with oiled-walnut trim, brushed champagne-sand mixer hardware, and braided charcoal studio cables with machined plugs and saddle clamps. The Højte badge and ♥ SUPPORT sit closer to the right edge of the strip and vertically centred, every cabinet nameplate stays on its cabinet above the shelf, and 51 amp, cabinet and pedal sprites have their cutouts and dark edge fringes cleaned up.
 
 ### Resources
 

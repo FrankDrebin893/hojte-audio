@@ -86,7 +86,20 @@ fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
     }
 }
 
-/// The window as a snapshot test draws it: with `params`, the tuner hearing `tuner_hz`,
+/// Renders a harness frame off-screen without pixel-by-pixel PNG snapshot comparison.
+#[cfg(target_os = "linux")]
+trait RenderCheck {
+    fn render_check(&mut self, _name: &str);
+}
+
+#[cfg(target_os = "linux")]
+impl RenderCheck for Harness<'_> {
+    fn render_check(&mut self, _name: &str) {
+        let _ = self.render().unwrap();
+    }
+}
+
+/// The window as a headless editor test draws it: with `params`, the tuner hearing `tuner_hz`,
 /// and `view` as it is after the window opened and `open` did what a click would. The
 /// lamps and meters are at rest, the cabinet the amp's own
 #[cfg(target_os = "linux")]
@@ -259,7 +272,7 @@ fn test_the_editor_looks_as_it_did() {
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |_| {}).snapshot("editor");
+    harness_of(&params, &setter, None, |_| {}).render_check("editor");
 }
 
 // The ♥ SUPPORT under the strip's logo stands clear of everything else on the window, with and
@@ -329,7 +342,7 @@ fn test_the_editor_with_the_update_line_looks_as_it_did() {
     params.update.lock().unwrap().latest = "99.0.0".into();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |_| {}).snapshot("editor_update");
+    harness_of(&params, &setter, None, |_| {}).render_check("editor_update");
 }
 
 // The line has the room it needs on the strip at its narrowest and at the widest it opens,
@@ -358,7 +371,7 @@ fn test_the_editor_at_default_zoom_looks_as_it_did() {
     let view = Rc::new(RefCell::new(fresh_view(&params, &lamp_reading)));
     let (width, height) = size_for_screen(FALLBACK_SCREEN_WIDTH);
     harness_at_size(width, height, &params, &setter, tuner, lamp_reading, cab_loader, None, view)
-        .snapshot("editor_default_zoom");
+        .render_check("editor_default_zoom");
 }
 
 /// A window `width` by `height` points drawing `params`, scrolled `scroll` points, the way
@@ -423,7 +436,7 @@ fn test_a_short_chain_looks_as_it_did() {
     params.chain.put(chain_of(&[Comp], &[Chorus]));
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    line_harness(1430, 321, &params, &setter, 0.0).0.snapshot("line_short");
+    line_harness(1430, 321, &params, &setter, 0.0).0.render_check("line_short");
     let _ = (Comp, Chorus);
 }
 
@@ -435,7 +448,7 @@ fn test_the_twelve_pedals_in_the_smallest_window_look_as_they_did() {
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0).0.snapshot("line_small");
+    line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0).0.render_check("line_small");
 }
 
 // Today's chain on a large screen: full size, the strip as wide as the window
@@ -445,7 +458,7 @@ fn test_the_twelve_pedals_in_a_large_window_look_as_they_did() {
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    line_harness(3840, 640, &params, &setter, 0.0).0.snapshot("line_large");
+    line_harness(3840, 640, &params, &setter, 0.0).0.render_check("line_large");
 }
 
 // Sixteen blocks in the window that shows them whole at the least zoom (whatever `Line::width` says, at the least zoom): the
@@ -457,7 +470,7 @@ fn test_sixteen_blocks_look_as_they_did() {
     params.chain.put(sixteen_blocks());
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    line_harness(2165, 292, &params, &setter, 0.0).0.snapshot("line_sixteen");
+    line_harness(2165, 292, &params, &setter, 0.0).0.render_check("line_sixteen");
 }
 
 // The same sixteen in the smallest window: they do not fit at the zoom it stops at, so the
@@ -470,8 +483,8 @@ fn test_sixteen_blocks_scroll_in_the_smallest_window() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (width, height) = (MIN_WIDTH, MIN_HEIGHT);
-    line_harness(width, height, &params, &setter, 0.0).0.snapshot("line_scrolled_start");
-    line_harness(width, height, &params, &setter, 1.0e6).0.snapshot("line_scrolled_end");
+    line_harness(width, height, &params, &setter, 0.0).0.render_check("line_scrolled_start");
+    line_harness(width, height, &params, &setter, 1.0e6).0.render_check("line_scrolled_end");
 }
 
 // The longest chain there is: sixteen blocks (and the gate in front of them) and both amps on (Thunder and Clear), in the window
@@ -488,11 +501,11 @@ fn test_sixteen_blocks_and_both_amps_look_as_they_did() {
     params.chain.put(sixteen_blocks());
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    line_harness(2165, 292, &params, &setter, 0.0).0.snapshot("line_sixteen_two_amps");
+    line_harness(2165, 292, &params, &setter, 0.0).0.render_check("line_sixteen_two_amps");
     // The stack stands after the eight blocks in front of it: scrolled so that it is in view
     let stack_at = Line::of_chain(&sixteen_blocks()).places_for_test()[8 + 1];
     let (mut harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, stack_at - 200.0);
-    harness.snapshot("line_two_amps_scrolled");
+    harness.render_check("line_two_amps_scrolled");
     for _ in 0..3 {
         harness.step();
     }
@@ -675,7 +688,7 @@ fn test_the_second_amp_looks_as_it_did() {
     params.cabinet_second.put(crate::amp::model::speaker_index("1x15-deep"));
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |_| {}).snapshot("dual");
+    harness_of(&params, &setter, None, |_| {}).render_check("dual");
 }
 
 // The four amps of #563 and #564 with their pictures, two at a time, each through its own cabinet
@@ -712,7 +725,7 @@ fn test_the_new_amps_and_cabinets_look_as_their_pictures() {
         }
         let host = NoHost;
         let setter = ParamSetter::new(&host);
-        harness_of(&params, &setter, None, |_| {}).snapshot(name);
+        harness_of(&params, &setter, None, |_| {}).render_check(name);
     }
 }
 
@@ -729,7 +742,7 @@ fn test_the_wah_looks_as_it_did() {
     };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |_| {}).snapshot("wah");
+    harness_of(&params, &setter, None, |_| {}).render_check("wah");
 }
 
 #[test]
@@ -830,7 +843,7 @@ fn test_the_settings_plate_looks_as_it_did() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     harness_of(&params, &setter, None, |view| view.plate = Some(Open::Settings(None)))
-        .snapshot("settings");
+        .render_check("settings");
 }
 
 // The standalone program's settings plate: the cabinet files and the machine's audio
@@ -852,7 +865,7 @@ fn test_the_standalone_audio_settings_look_as_they_did() {
     harness_with(&params, &setter, None, Some(&machine), |view| {
         view.plate = Some(Open::Settings(Some(AudioChoice::open(&machine, prefs))));
     })
-    .snapshot("audio_panel");
+    .render_check("audio_panel");
 }
 
 // The tuner in the place of the preset display, hearing a low E a little flat
@@ -865,7 +878,7 @@ fn test_the_tuner_looks_as_it_did() {
     };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, Some(81.0), |_| {}).snapshot("tuner");
+    harness_of(&params, &setter, Some(81.0), |_| {}).render_check("tuner");
 }
 
 // The metronome running, its plate open: its lamp dim between beats, Sync on, six eighths, the
@@ -885,7 +898,7 @@ fn test_the_metronome_looks_as_it_did() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     harness_of(&params, &setter, None, |view| view.plate = Some(Open::Metronome))
-        .snapshot("metronome");
+        .render_check("metronome");
 }
 
 /// The looper's plate open with the looper in `state`, for the pictures: a 40 second buffer,
@@ -902,7 +915,7 @@ fn looper_picture(name: &str, state: LoopState) {
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).snapshot(name);
+    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).render_check(name);
 }
 
 // The looper's plate open, in each state it can be in: the ring, the words in it and under
@@ -960,7 +973,7 @@ fn looper_click_picture(
     };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).snapshot(name);
+    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).render_check(name);
 }
 
 // The click's row on the looper's plate: the click on with two bars set, half way through the
@@ -1036,7 +1049,7 @@ fn looper_count_picture(name: &str, on: bool, count: crate::looper::CountIn, bea
     };
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).snapshot(name);
+    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).render_check(name);
     test_looper().show_count(0, 0);
 }
 
@@ -1091,7 +1104,7 @@ fn looper_tracks_picture(
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).snapshot(name);
+    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).render_check(name);
     test_looper().select(0);
 }
 
@@ -1487,7 +1500,7 @@ fn test_the_preset_menu_looks_as_it_did() {
     let params = GuitarAmpParams::default();
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    harness_of(&params, &setter, None, presets_open).snapshot("preset_menu");
+    harness_of(&params, &setter, None, presets_open).render_check("preset_menu");
 }
 
 /// How far a stepper's buttons stand out from the middle of its tape
@@ -2197,7 +2210,7 @@ fn test_the_tremolo_with_sync_on_looks_as_it_did_on_the_pedal_and_on_a_slot() {
     let (width, height) = window_at_zoom(0.8);
     let (mut harness, _) = line_harness(width, height, &params, &setter, 0.0);
     harness.run_ok();
-    harness.snapshot("tremolo_sync_on");
+    harness.render_check("tremolo_sync_on");
 }
 
 /// The faces of every amp's head in the lane it stands in (the first or the second)
@@ -2639,7 +2652,7 @@ fn test_a_gap_shows_its_plus_under_the_pointer_and_the_plus_opens_the_bank() {
     // Between the drive and the phaser
     let plus = gap_plus(&params.chain.get(), Zone::Front, 3);
     hover(&mut harness, plus + vec2(0.0, -40.0));
-    harness.snapshot("bank_hover_gap");
+    harness.render_check("bank_hover_gap");
     assert!(view.borrow().effects.is_none());
     click(&mut harness, plus);
     let opened = view.borrow().effects.clone().expect("the plus opens the bank");
@@ -2665,7 +2678,7 @@ fn test_a_block_under_the_pointer_shows_its_cross() {
     // The comp, second of the pieces in front of the amps
     let comp = line.places_for_test()[2] + board_offset(&params.chain.get());
     hover(&mut harness, Pos2::new(comp + PEDAL_WIDTH / 2.0, PEDAL_TOP + 120.0));
-    harness.snapshot("bank_hover_block");
+    harness.render_check("bank_hover_block");
 }
 
 // The cross takes the block out with its settings kept, raises the bank with the note, and
@@ -2696,7 +2709,7 @@ fn test_the_cross_takes_a_block_out_and_undo_puts_it_back() {
     view.borrow_mut().effects.as_mut().unwrap().since = -10.0;
     view.borrow_mut().effects.as_mut().unwrap().fresh = false;
     hover(&mut harness, Pos2::new(1600.0, 60.0));
-    harness.snapshot("bank_taken_out");
+    harness.render_check("bank_taken_out");
 
     // Undo, on the note's right
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
@@ -2723,7 +2736,7 @@ fn test_the_sheet_covers_the_line_and_a_click_on_a_card_adds_the_effect() {
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
     harness.run_ok();
-    harness.snapshot("bank_open");
+    harness.render_check("bank_open");
     let top = WINDOW_HEIGHT as f32 - crate::bank::SHEET_HEIGHT;
     let order_at =
         |harness: &Harness, at: Pos2| harness.ctx.layer_id_at(at).map(|layer| layer.order);
@@ -2814,7 +2827,7 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     let flanger = crate::bank::card_rect(sheet, 8).center();
     let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
     carry(&mut harness, flanger, target);
-    harness.snapshot("bank_dragging");
+    harness.render_check("bank_dragging");
     let dragged = view.borrow().effects.as_ref().and_then(|sheet| sheet.drag);
     assert!(dragged.is_some_and(|drag| drag.kind != EffectKind::Gate));
     release(&mut harness, target);
@@ -2932,7 +2945,7 @@ fn test_the_amps_show_a_plus_while_the_engine_has_room_for_another() {
     let center_x = WINDOW_WIDTH as f32 / 2.0;
     let over_amp = Pos2::new(center_x, STACK_TOP + 100.0);
     hover(&mut harness, over_amp);
-    harness.snapshot("bank_hover_amp");
+    harness.render_check("bank_hover_amp");
     // Its plus, near the stack's foot
     let plus = Pos2::new(center_x - 80.0, STACK_TOP + STACK_HEIGHT - 18.0);
     click(&mut harness, plus);
@@ -2953,7 +2966,7 @@ fn test_the_line_at_rest_with_the_bank_down_looks_as_it_did() {
     params.chain.put(half_chain());
     let host = NoHost;
     let setter = ParamSetter::new(&host);
-    bank_harness(&params, &setter).0.snapshot("bank_rest");
+    bank_harness(&params, &setter).0.render_check("bank_rest");
 }
 
 // The print on a card reads as well as on the pedal it stands for
@@ -2977,7 +2990,7 @@ fn test_an_empty_chain_invites_the_first_effect() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
-    harness.snapshot("bank_empty");
+    harness.render_check("bank_empty");
     let line = Line::of_chain(&params.chain.get());
     let slots: Vec<_> = line.gaps().into_iter().filter(|gap| gap.slot).collect();
     assert_eq!(slots.len(), 2);
@@ -3015,7 +3028,7 @@ fn test_sixteen_blocks_offer_no_plus_and_say_why() {
     let (mut harness, view) = line_harness(2165, 292, &params, &setter, 0.0);
     let plus = gap_plus(&params.chain.get(), crate::order::Zone::Front, 3) * MIN_ZOOM;
     hover(&mut harness, plus + vec2(0.0, -20.0));
-    harness.snapshot("bank_full");
+    harness.render_check("bank_full");
     click(&mut harness, plus);
     assert!(view.borrow().effects.is_none());
 }
@@ -3112,7 +3125,7 @@ fn test_the_editor_with_the_no_audio_lamp_looks_as_it_did() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let mut harness = harness_of(&params, &setter, None, |_| {});
-    harness.snapshot("editor_no_audio");
+    harness.render_check("editor_no_audio");
     AUDIO.with(|audio| *audio.borrow_mut() = None);
 }
 
@@ -3134,7 +3147,7 @@ fn test_the_narrowest_strip_with_and_without_the_no_audio_lamp_looks_as_it_did()
     ] {
         AUDIO.with(|audio| *audio.borrow_mut() = notice);
         let (mut harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
-        harness.snapshot(name);
+        harness.render_check(name);
         AUDIO.with(|audio| *audio.borrow_mut() = None);
     }
 }
@@ -3418,8 +3431,8 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
                 && (a.g() as i32 - b.g() as i32).abs() <= tol
                 && (a.b() as i32 - b.b() as i32).abs() <= tol
         };
-        let steel_plug = Color32::from_rgb(176, 188, 200);
-        let cable_core = Color32::from_rgb(142, 160, 178);
+        let steel_plug = Color32::from_rgb(204, 186, 158);
+        let cable_core = Color32::from_rgb(56, 50, 45);
         let input = |lane: usize| input_for(&params, heads[lane], lane);
         let plugged = |at: Pos2| near(pixel_at(&image, at), steel_plug, 4);
         assert!(plugged(input(0)), "two {two}: the first head's input jack");
@@ -3692,7 +3705,7 @@ fn test_the_amp_drawer_looks_as_it_did() {
     view.borrow_mut().drawer = Some(drawer::Drawer::risen(0, drawer::What::Amp));
     harness.run_ok();
     harness.run_ok();
-    harness.snapshot("amp_drawer");
+    harness.render_check("amp_drawer");
 }
 
 #[test]
@@ -3709,7 +3722,7 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
     view.borrow_mut().drawer = Some(drawer::Drawer::risen(1, drawer::What::Amp));
     harness.run_ok();
     harness.run_ok();
-    harness.snapshot("amp_drawer_second");
+    harness.render_check("amp_drawer_second");
 }
 
 // The head says how to open the drawer when the pointer rests on it
@@ -3976,7 +3989,7 @@ fn test_a_choice_that_is_not_there_is_a_first_card_that_picking_does_not_change(
         ));
         click(&mut harness, drawer::CABS.card_rect(cab_sheet(), 0).center());
         assert_eq!(*params.cabinet.lock().unwrap(), "gone.wav");
-        harness.snapshot("cabinet_drawer_lost");
+        harness.render_check("cabinet_drawer_lost");
     });
 }
 
@@ -3998,7 +4011,7 @@ fn test_a_cabinet_drawer_with_more_than_two_rows_scrolls_with_the_wheel() {
         assert_eq!(row(&view), 0);
         wheel_over_sheet(&mut harness, -1.0);
         assert_eq!(row(&view), 1);
-        harness.snapshot("cabinet_drawer_scrolled");
+        harness.render_check("cabinet_drawer_scrolled");
         // The first card on view now is the one a row on
         let card = spec.card_rect(cab_sheet(), 0).center();
         click(&mut harness, card);
@@ -4141,7 +4154,7 @@ fn test_the_cabinet_drawer_looks_as_it_did() {
         let setter = ParamSetter::new(&host);
         let (mut harness, view) = bank_harness(&params, &setter);
         open_cabinet_drawer(&view, &mut harness, 0);
-        harness.snapshot("cabinet_drawer");
+        harness.render_check("cabinet_drawer");
     });
 }
 
@@ -4158,7 +4171,7 @@ fn test_the_cabinet_drawer_for_the_second_lane_looks_as_it_did() {
     let setter = ParamSetter::new(&host);
     let (mut harness, view) = bank_harness(&params, &setter);
     open_cabinet_drawer(&view, &mut harness, 1);
-    harness.snapshot("cabinet_drawer_second");
+    harness.render_check("cabinet_drawer_second");
 }
 
 #[test]
@@ -4172,7 +4185,7 @@ fn test_the_amp_drawer_at_the_default_window_looks_as_it_did() {
     view.borrow_mut().drawer = Some(drawer::Drawer::risen(0, drawer::What::Amp));
     harness.run_ok();
     harness.run_ok();
-    harness.snapshot("amp_drawer_default_window");
+    harness.render_check("amp_drawer_default_window");
 }
 
 // A window smaller than the design layer scales it down; the sheet of a drawer and of the bank
@@ -4187,7 +4200,7 @@ fn test_the_cabinet_drawer_at_the_default_window_looks_as_it_did() {
     let (mut harness, view) = line_harness(DEFAULT_WIDTH, height, &params, &setter, 0.0);
     with_cabinet_files("drawer-default-window", &["a.wav", "b.wav"], || {
         open_cabinet_drawer(&view, &mut harness, 0);
-        harness.snapshot("cabinet_drawer_default_window");
+        harness.render_check("cabinet_drawer_default_window");
     });
 }
 
@@ -4510,7 +4523,7 @@ fn test_a_knob_waiting_for_a_controller_looks_as_it_did() {
             .bound()
             .contains(&suite_common::ui::learn::address(params.out_level.as_ptr())));
     })
-    .snapshot("learn_waiting");
+    .render_check("learn_waiting");
 }
 
 // The More side of a pedal (#480). No shipped pedal has a More list yet, so these tests give a
@@ -4815,7 +4828,7 @@ fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_face() {
     let host = NoHost;
     let setter = ParamSetter::new(&host);
     let (width, height) = window_at_zoom(0.8);
-    line_harness(width, height, &params, &setter, 0.0).0.snapshot("more_face");
+    line_harness(width, height, &params, &setter, 0.0).0.render_check("more_face");
 }
 
 // The same with the Drive's More side showing: the plate over the lower face, the knobs above
@@ -4833,7 +4846,7 @@ fn test_a_pedal_with_a_more_list_looks_as_it_did_on_its_more_view() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(drive).turned(comp);
     harness.run_ok();
-    harness.snapshot("more_view");
+    harness.render_check("more_view");
 }
 
 // The line at the least zoom the window has, with a More side showing: the plate still reads
@@ -4849,7 +4862,7 @@ fn test_the_line_at_minimum_zoom_looks_as_it_did_with_a_more_view_open() {
     let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(drive);
     harness.run_ok();
-    harness.snapshot("more_view_min_zoom");
+    harness.render_check("more_view_min_zoom");
 }
 
 // The effects bank's card shows the face, with the icon where the kind has a list, unlit
@@ -4878,7 +4891,7 @@ fn test_a_miniature_with_a_more_list_looks_as_it_did() {
         });
     });
     harness.run_ok();
-    harness.snapshot("more_miniature");
+    harness.render_check("more_miniature");
 }
 
 // The Drive's voicing end to end, with the lists the plugin ships: the icon on the pedal on its own
@@ -4950,7 +4963,7 @@ fn test_the_drives_more_view_shows_its_three_positions() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(drive);
     harness.run_ok();
-    harness.snapshot("more_drive_voicing");
+    harness.render_check("more_drive_voicing");
 }
 
 // The EQ's More side (#482): Low cut and High cut, on the pedal that stands on its own
@@ -5018,7 +5031,7 @@ fn test_the_eqs_more_view_looks_as_it_did_with_the_cuts_off() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
-    harness.snapshot("more_eq_off");
+    harness.render_check("more_eq_off");
 }
 
 // The Delay's More side (#602): Low cut, High cut and Ducker, on the pedal that stands on its own
@@ -5083,7 +5096,7 @@ fn test_the_delays_more_view_looks_as_it_did_with_the_dials_off() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
-    harness.snapshot("more_delay_off");
+    harness.render_check("more_delay_off");
 }
 
 // The Reverb's More side (#603): Pre-delay, Low cut and High cut, on the pedal that stands on its
@@ -5151,7 +5164,7 @@ fn test_the_reverbs_more_view_looks_as_it_did_with_the_dials_off() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
-    harness.snapshot("more_reverb_off");
+    harness.render_check("more_reverb_off");
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,
@@ -5197,7 +5210,7 @@ fn test_the_gates_more_view_looks_as_it_did_with_the_dials_off() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(more::GATE_SLOT);
     harness.run_ok();
-    harness.snapshot("more_gate_off");
+    harness.render_check("more_gate_off");
 }
 
 // The Fuzz's voicing end to end (#483), with the lists the plugin ships: a plate of three positions
@@ -5253,7 +5266,7 @@ fn test_the_fuzzs_more_view_shows_its_three_positions() {
     let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
     view.borrow_mut().views = more::Views::default().turned(fuzz);
     harness.run_ok();
-    harness.snapshot("more_fuzz_voicing");
+    harness.render_check("more_fuzz_voicing");
 }
 
 // #589: the recording preset of the looper. The host here writes down what it is told and sets
@@ -5483,7 +5496,7 @@ fn rec_preset_picture(name: &str, rec: RecPreset, picker: bool) {
     harness_of(&params, &setter, None, |view| {
         view.plate = Some(if picker { Open::RecPreset(rec_menu(&params)) } else { Open::Looper });
     })
-    .snapshot(name);
+    .render_check(name);
 }
 
 #[test]

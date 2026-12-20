@@ -69,8 +69,8 @@ pub(crate) const LANE_CAB_WIDTH: f32 = 294.0;
 pub(crate) const LANE_CAB_HEIGHT: f32 = 294.0;
 pub(crate) const LANE_CAB_GAP: f32 = 32.0;
 pub(crate) const AMP_PAIR_GAP: f32 = 56.0;
-pub(crate) const SHELF_HEIGHT: f32 = 16.0;
-pub(crate) const SHELF_GAP: f32 = 26.0;
+pub(crate) const SHELF_HEIGHT: f32 = 24.0;
+pub(crate) const SHELF_GAP: f32 = 18.0;
 pub(crate) const MIX_BAR_WIDTH: f32 = 1340.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 142.0;
 pub(crate) const PEDAL_TOP: f32 =
@@ -223,10 +223,10 @@ const LANE_JACK_X: f32 = 28.0;
 const LANE_DIAL_FIRST_X: f32 = 86.0;
 const LANE_DIAL_SPACING: f32 = 62.0;
 const LANE_DIAL_RADIUS: f32 = 15.0;
-// A cabinet's nameplate, centred across the cabinet and this far up from its foot: the choice's
-// name between two step buttons, matched to the head's panel
+// A cabinet's nameplate, centred across the visible cabinet and this far up from its foot
+// (matching where the baked `OWN` badge sits, always clear of the shelf below)
 const CAB_PLATE_WIDTH: f32 = 80.0;
-const CAB_PLATE_FOOT: f32 = 38.0;
+const CAB_PLATE_FOOT: f32 = 34.0;
 const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
 const CAB_NAME_CHARS: usize = 10;
 const JACK_RADIUS: f32 = 8.0;
@@ -859,7 +859,7 @@ impl Pedals<'_> {
         let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
         let start_x = center_x - total_w / 2.0;
 
-        // Brushed-pewter & smoked-ash shelf drawn behind/under the flush-seated enclosures
+        // Solid oiled-walnut floating studio shelf drawn behind/under the flush-seated enclosures
         let shelf_top = top_y + LANE_HEIGHT;
         let shelf_bottom = shelf_top + SHELF_HEIGHT;
         let shelf_w = (total_w + 104.0).max(MIX_BAR_WIDTH + 96.0);
@@ -869,28 +869,111 @@ impl Pedals<'_> {
         );
         {
             let p = ui.painter();
-            p.rect_filled(shelf.translate(vec2(0.0, 6.0)), 3.0, Color32::from_black_alpha(135));
-            p.rect_filled(
-                Rect::from_min_max(shelf.min, Pos2::new(shelf.right(), shelf.top() + 2.5)),
-                2.0,
-                Color32::from_rgb(154, 166, 178),
-            );
-            p.line_segment(
-                [shelf.left_top() + vec2(2.0, 0.5), shelf.right_top() + vec2(-2.0, 0.5)],
-                nih_plug_egui::egui::Stroke::new(1.0_f32, Color32::from_rgb(206, 216, 226)),
-            );
+            // Layered soft architectural cast shadow onto the bright plaster wall below
+            for (dy, spread, alpha) in
+                [(13.0, 2.0, 22), (9.0, 1.0, 38), (6.0, 0.0, 62), (3.0, -1.0, 95)]
+            {
+                p.rect_filled(
+                    shelf.expand2(vec2(spread, 0.0)).translate(vec2(0.0, dy)),
+                    3.5,
+                    Color32::from_black_alpha(alpha),
+                );
+            }
+            // Subtle dark underside recess shadow strip (gives the floating shelf physical depth)
             p.rect_filled(
                 Rect::from_min_max(
-                    Pos2::new(shelf.left(), shelf.top() + 2.5),
-                    Pos2::new(shelf.right(), shelf.bottom() - 3.5),
+                    Pos2::new(shelf.left() + 8.0, shelf.bottom() - 2.0),
+                    Pos2::new(shelf.right() - 8.0, shelf.bottom() + 2.5),
                 ),
-                1.0,
-                Color32::from_rgb(62, 56, 51),
+                1.5,
+                Color32::from_rgba_unmultiplied(28, 16, 10, 175),
             );
+            // Main solid-walnut slab base
+            p.rect_filled(shelf, 2.5, Color32::from_rgb(108, 66, 36));
+
+            // 1. Lit upper tabletop surface (top 5pt — where the amp & cab sit)
+            let top_plane =
+                Rect::from_min_max(shelf.min, Pos2::new(shelf.right(), shelf.top() + 5.0));
+            p.rect_filled(top_plane, 2.0, Color32::from_rgb(164, 114, 70));
+            // Rear wall contact shadow along the very back edge of the top surface
+            p.line_segment(
+                [shelf.left_top() + vec2(2.0, 0.5), shelf.right_top() + vec2(-2.0, 0.5)],
+                nih_plug_egui::egui::Stroke::new(
+                    1.0_f32,
+                    Color32::from_rgba_unmultiplied(68, 40, 22, 160),
+                ),
+            );
+            // Warm sunlit chamfer catchlight along the front upper lip
+            p.line_segment(
+                [shelf.left_top() + vec2(2.0, 4.8), shelf.right_top() + vec2(-2.0, 4.8)],
+                nih_plug_egui::egui::Stroke::new(1.2_f32, Color32::from_rgb(212, 162, 112)),
+            );
+
+            // 2. Vertical milled-hardwood front face with gentle top-to-bottom curvature shading
+            let face_bands = [
+                (5.5, 9.0, Color32::from_rgb(138, 86, 48)),
+                (9.0, 13.5, Color32::from_rgb(122, 74, 40)),
+                (13.5, 18.0, Color32::from_rgb(104, 62, 33)),
+                (18.0, 21.0, Color32::from_rgb(84, 48, 25)),
+            ];
+            for (y0, y1, col) in face_bands {
+                p.rect_filled(
+                    Rect::from_min_max(
+                        Pos2::new(shelf.left() + 1.0, shelf.top() + y0),
+                        Pos2::new(shelf.right() - 1.0, shelf.top() + y1),
+                    ),
+                    0.0,
+                    col,
+                );
+            }
+
+            // Subtle organic horizontal walnut grain fibers across the front face
+            let grain_strokes: &[(f32, f32, f32, Color32)] = &[
+                (7.2, 0.02, 0.38, Color32::from_rgba_unmultiplied(186, 128, 76, 52)),
+                (7.8, 0.44, 0.88, Color32::from_rgba_unmultiplied(72, 38, 18, 56)),
+                (10.4, 0.08, 0.54, Color32::from_rgba_unmultiplied(64, 34, 16, 68)),
+                (11.2, 0.58, 0.96, Color32::from_rgba_unmultiplied(178, 122, 72, 46)),
+                (13.2, 0.01, 0.42, Color32::from_rgba_unmultiplied(168, 112, 64, 42)),
+                (14.5, 0.24, 0.78, Color32::from_rgba_unmultiplied(58, 30, 14, 72)),
+                (16.6, 0.05, 0.62, Color32::from_rgba_unmultiplied(154, 100, 56, 38)),
+                (17.4, 0.50, 0.98, Color32::from_rgba_unmultiplied(54, 28, 13, 68)),
+            ];
+            for &(dy, f0, f1, col) in grain_strokes {
+                let x0 = shelf.left() + shelf.width() * f0;
+                let x1 = shelf.left() + shelf.width() * f1;
+                p.line_segment(
+                    [Pos2::new(x0, shelf.top() + dy), Pos2::new(x1, shelf.top() + dy)],
+                    nih_plug_egui::egui::Stroke::new(1.0_f32, col),
+                );
+            }
+
+            // Subtle darker end-grain bevel at left and right ends of the timber slab
+            for ex in [shelf.left() + 1.0, shelf.right() - 5.0] {
+                p.rect_filled(
+                    Rect::from_min_max(
+                        Pos2::new(ex, shelf.top() + 5.0),
+                        Pos2::new(ex + 4.0, shelf.bottom() - 3.0),
+                    ),
+                    0.5,
+                    Color32::from_rgba_unmultiplied(46, 24, 12, 70),
+                );
+            }
+
+            // 3. Lower chamfered underside lip
             p.rect_filled(
-                Rect::from_min_max(Pos2::new(shelf.left(), shelf.bottom() - 3.5), shelf.max),
+                Rect::from_min_max(Pos2::new(shelf.left(), shelf.bottom() - 3.0), shelf.max),
                 2.0,
-                Color32::from_rgb(98, 108, 120),
+                Color32::from_rgb(62, 34, 18),
+            );
+            // Crisp dark-espresso outline framing the entire slab cleanly against the light wall
+            p.rect_stroke(
+                shelf,
+                2.5,
+                nih_plug_egui::egui::Stroke::new(
+                    1.0_f32,
+                    Color32::from_rgba_unmultiplied(48, 26, 14, 150),
+                ),
+                StrokeKind::Inside,
             );
         }
 
@@ -1097,10 +1180,10 @@ impl Pedals<'_> {
         };
         if style.baked_own && shown == "OWN" {
             let plaque = Rect::from_center_size(
-                Pos2::new(cab.center().x, cab.bottom() - 22.0),
-                vec2(84.0, 22.0),
+                Pos2::new(vis_cab.center().x, vis_cab.bottom() - 16.0),
+                vec2(84.0, 20.0),
             );
-            let button = Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT)
+            let button = Pos2::new(vis_cab.center().x, vis_cab.bottom() - CAB_PLATE_FOOT)
                 + vec2(ui::nameplate_opener_reach(CAB_PLATE_WIDTH), 0.0);
             let reach_hit = Rect::from_center_size(button, vec2(24.0, 24.0));
             for (tag, area) in [("plaque", plaque), ("reach", reach_hit)] {
@@ -1116,7 +1199,7 @@ impl Pedals<'_> {
             }
         } else if nameplate_opener_sized(
             ui,
-            Pos2::new(cab.center().x, cab.bottom() - CAB_PLATE_FOOT),
+            Pos2::new(vis_cab.center().x, vis_cab.bottom() - CAB_PLATE_FOOT),
             CAB_PLATE_WIDTH,
             22.0,
             look.head.panel,
@@ -1730,12 +1813,12 @@ fn draw(
         let strip =
             Rect::from_min_size(window, vec2(fit.strip_width(), BENCH_MARGIN + STRIP_HEIGHT));
         ui::slim_strip(ui, strip, &STYLE);
-        // Four crisp data-driven recessed glass capsules aligned symmetrically to `STRIP_Y`
+        // Four recessed dark-wine glass capsules aligned symmetrically to `STRIP_Y`
         let capsule_top = window.y + STRIP_Y - 30.0;
         let capsule_bot = window.y + STRIP_Y + 30.0;
-        let capsule_fill = Color32::from_rgba_unmultiplied(10, 16, 24, 155);
+        let capsule_fill = Color32::from_rgba_unmultiplied(26, 8, 11, 165);
         let capsule_stroke =
-            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(154, 174, 196, 78));
+            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(234, 212, 184, 82));
         for (cl, cr) in [
             (window.x + INPUT_CAPSULE_LEFT, window.x + INPUT_CAPSULE_RIGHT),
             (window.x + PRESET_CAPSULE_LEFT, window.x + PRESET_CAPSULE_RIGHT),
@@ -1748,7 +1831,7 @@ fn draw(
             p.rect_stroke(cap, 6.0, capsule_stroke, StrokeKind::Inside);
             p.line_segment(
                 [cap.left_top() + vec2(6.0, 1.5), cap.right_top() + vec2(-6.0, 1.5)],
-                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(214, 228, 244, 24)),
+                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 234, 208, 30)),
             );
         }
         if update_line_fits(fit.shift(), shared.audio.is_some()) {
@@ -1805,7 +1888,7 @@ fn draw(
 
         // The input: its meter under its caption, and the gain beside it
         // The output: the knob, the meter under its caption, and the clip lamp
-        let cool_white = Color32::from_rgb(228, 236, 244);
+        let warm_ivory = Color32::from_rgb(242, 233, 218);
         for (place, level, caption) in
             [(INPUT_METER, input_db, "Input"), (OUTPUT_METER + right, output_db, "Output")]
         {
@@ -1815,7 +1898,7 @@ fn draw(
                 origin + vec2(place.x, METER_CAPTION_Y),
                 caption,
                 METER_CAPTION_SIZE,
-                cool_white,
+                warm_ivory,
             );
         }
         ui::bare_param_knob_compact(
@@ -1824,7 +1907,7 @@ fn draw(
             &params.in_gain,
             origin + INPUT_KNOB,
             STRIP_KNOB_RADIUS,
-            cool_white,
+            warm_ivory,
         );
         ui::bare_param_knob_compact(
             ui,
@@ -1832,7 +1915,7 @@ fn draw(
             &params.out_level,
             origin + OUTPUT_KNOB + right,
             STRIP_KNOB_RADIUS,
-            cool_white,
+            warm_ivory,
         );
         // Width, its caption left of it: the meter's caption names the Output knob, not this one
         ui::bare_param_knob_compact(
@@ -1841,14 +1924,14 @@ fn draw(
             &params.width,
             origin + WIDTH_KNOB + right,
             STRIP_KNOB_RADIUS,
-            cool_white,
+            warm_ivory,
         );
         print_label(
             ui.painter(),
             origin + WIDTH_CAPTION + right,
             "Width",
             METER_CAPTION_SIZE,
-            cool_white,
+            warm_ivory,
         );
         signal_lamp(ui.painter(), origin + CLIP_LAMP + right, clipping);
         print_label(
@@ -1856,7 +1939,7 @@ fn draw(
             origin + CLIP_LAMP + CLIP_CAPTION + right,
             "Clip",
             METER_CAPTION_SIZE,
-            cool_white,
+            warm_ivory,
         );
 
         // The icons, in the middle. The metronome's opens its plate and its switch starts it; the
