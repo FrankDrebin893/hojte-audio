@@ -272,11 +272,11 @@ fn test_merge_paths_and_pc_work_rules_are_pinned() {
     );
     let track = read_flat(".claude/skills/track/SKILL.md");
     assert!(
-        track.contains("The coach's own run starts that reviewer")
+        track.contains("fresh independent reviewer session (never the coach's)")
             && track.contains(
-                "`baseline.json`-only coach pull request keeps the light path: auto-merge goes on"
+                "`baseline.json`-only coach pull request keeps the light path: auto-merge at once"
             ),
-        "`/track` lost who starts the `score.sh` reviewer or the light path's merge rule"
+        "`/track` lost who reviews a `score.sh` change or the light path's merge rule"
     );
 }
 
@@ -294,12 +294,10 @@ fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
         ..text.find("## nightly").expect("no nightly entry")];
     let coach_flat = coach.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        coach_flat.contains(
-            "changes a scorecard file (`tracks/<track>/score.sh`, `score.py` or `test-score.py`) is never auto-merged"
-        )
+        coach_flat.contains("the coach always turns on auto-merge on its own pull requests")
             && coach_flat.contains("never goes through `/track evaluate`")
-            && coach_flat.contains("`needs:engineer`"),
-        "the coach lost its rule that a scorecard-file pull request is never auto-merged"
+            && coach_flat.contains("fresh independent reviewer session"),
+        "the coach lost its rule to always auto-merge, or its reviewer for a scorecard-file change"
     );
     assert!(
         coach_flat.contains(
@@ -310,10 +308,11 @@ fn test_track_never_approves_and_the_builder_may_not_edit_the_scorecard() {
         "the coach's intro or its scorecard fix lost `score.py` or `test-score.py`"
     );
     assert!(
-        read_flat("docs/agents/track-tasks.md").contains(
-            "changes a scorecard file (score.sh, score.py or test-score.py) is never auto-merged"
-        ),
-        "the coach prompt lost its scorecard-file rule"
+        read_flat("docs/agents/track-tasks.md")
+            .contains("always turn on auto-merge on every pull request the coach opens")
+            && read_flat("docs/agents/track-tasks.md")
+                .contains("never goes through the evaluator's accept path"),
+        "the coach prompt lost its auto-merge rule or its scorecard-file reviewer"
     );
     let build = &text[text.find("## build <track>").expect("no build entry")
         ..text.find("## evaluate <pull request>").expect("no evaluate entry")];
