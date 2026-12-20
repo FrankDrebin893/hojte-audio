@@ -5,19 +5,19 @@ GitHub release.
 
 ## Unreleased
 
+## 0.9.0
+
 ### Every plugin
 
 - A small ♥ SUPPORT is printed by the Højte logo on every pedal (and under it on the Guitar Amp's strip). A click opens the
   Højte Ko-fi page in the browser, the same page as the Donate key on the site. Nothing else happens: no pop-up, no reminder
+- The update line ("IS OUT", DOWNLOAD, OFF) prints a little brighter on its tape, so it reads at 4.5:1 or better, and the hovered part is still the brightest. Its close cross takes a click across 24 points instead of 16, growing towards the end of the tape; what is drawn does not move.
 
 ### Højte Piano
 
 - The View menu ends with *Support Højte on Ko-fi…*, which opens the Højte Ko-fi page in the browser
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
-
-### All plugins
-
-- The update line ("IS OUT", DOWNLOAD, OFF) prints a little brighter on its tape, so it reads at 4.5:1 or better, and the hovered part is still the brightest. Its close cross takes a click across 24 points instead of 16, growing towards the end of the tape; what is drawn does not move.
+- Choosing WASAPI after ASIO now plays through the output picked in the Audio panel (it used to fall back to the default output, so Bluetooth headphones stayed silent). An output that cannot be found shows the "Couldn't start" message. WASAPI asks for a 20 ms buffer instead of 50 ms, and a new **Exclusive** box (off by default) asks for 10 ms and takes the device for the piano viz alone
 
 ### Guitar Amp
 
@@ -27,7 +27,6 @@ GitHub release.
 - The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.
 - A new Width dial (Off, then 0.1 to 10) on the strip, left of Output, spreads the finished sound into a wide stereo image, as if two takes were panned left and right. The low end stays in the middle: the spread starts around 250 Hz and fades in above it. The level stays put (at Width 10 the pair is at most about 0.5 dB louder; through the Clear and Roar amps it measured 0.4 and 0.3 dB), and folded to mono the sound is the one it was, 1 dB quieter at most, with no hollow notches. Off, where every saved sound and factory preset stands, it changes nothing. The metronome, looper, tuner and settings icons stand a little closer together to make room.
 - The Cabs footswitch on the mixer strip sits right under its CABS label, with its lamp well clear to the left, instead of crowding it off to one side.
-- An A/B switch beside the preset display compares two sounds without saving a preset for each try. A and B each hold the whole sound: every dial, the chain with its pedals and their More sides, both amps and both cabinets. The first click on B changes nothing you hear, since B starts as a copy of A. After that, edits go to the side you are on, and clicking the other side plays it as you left it. Copy puts the side you are on over the other one. Both sides are saved with the project, and no preset file is ever written unless you press Save. A switch is one undo step in hosts that group edits. The switch hides while the tuner is on, and does nothing while the looper's recording preset is playing. In this build A, B and Copy are three plain buttons; their final look comes in a later build.
 
 ### Resources
 

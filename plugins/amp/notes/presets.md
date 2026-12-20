@@ -71,18 +71,4 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (empty after a factory preset, and after the bank changed); renaming, moving from one bank to
   another, copying and deleting is done in the folder, which the foot's Folder button opens
   (hovered it says where) — the folder of the bank showing
-- The A/B switch (#610, `ab_compare.rs`, the buttons in `editor/ab_compare.rs`): two sides of the
-  whole sound. The live sound is always the side the player is on, so only the other side is stored,
-  as a `RigSnapshot` (`UserPreset::capture` and the strip's markers: preset, user file, bank; the
-  pair the looper's `SavedJam` wraps). A switch captures the live sound, loads the stored one with
-  `UserPreset::load` (one edit, `presets::set_together`; a cabinet that changes is read in the
-  background) and keeps the captured one; the first switch has nothing stored and loads nothing, so
-  B starts as a copy of A. Copy stores a capture of the live sound as the other side. A preset loaded
-  on a side is an edit to that side; no preset file is written. Each amp's remembered dials are not
-  part of a side (they stay shared, as across presets). The state is `#[persist = "ab-compare"]` text
-  (never a parameter): `ab_side = A|B`, and with a side stored `ab_preset`, `ab_user`, `ab_bank` and
-  that side's `.preset` text, which `UserPreset::parse` reads skipping the `ab_` lines. Read forgivingly:
-  an empty or damaged text (no side, an unknown side, B with nothing stored) is on A with nothing
-  stored. The buttons go with the preset display (the tuner takes both places) and do nothing while
-  the looper's recording preset is on the rig (`looper_jam` held)
 - The looper's recording preset (#589) is a choice of one of these presets kept as `looper-preset` and loaded and put back by the editor around a recording: see `notes/looper.md`, Rec preset

@@ -362,6 +362,31 @@ fn test_the_builder_brings_a_scorecard_change_alone() {
     }
 }
 
+/// A claim names its measurement (retro #677: a range or edge written wider than what was
+/// measured, twice in one pull request), and `/spec` evaluates its own formula at the control's
+/// ends before posting (the Width spec's formula broke its own bounds)
+#[test]
+fn test_claims_name_their_measurement_and_a_spec_formula_is_checked_at_its_ends() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let builder = &next[next.find("## The builder").expect("no builder section")
+        ..next.find("## The reviewer").expect("no reviewer section")];
+    for phrase in [
+        "name the measurement behind each end and each edge",
+        "**Claims**",
+        "checked again the same way",
+        "Write each number in it from the report's output",
+    ] {
+        assert!(builder.contains(phrase), "the builder lost {phrase:?}");
+    }
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    for phrase in [
+        "evaluate it with the spec's own constants at each end",
+        "never left for the builder to re-derive",
+    ] {
+        assert!(spec.contains(phrase), "`/spec` lost its formula check {phrase:?}");
+    }
+}
+
 /// `/next`'s builder greps a replaced value over the whole tree, not a list of folders (retro #676: the per-kind grep
 /// missed the `ci.yml` comment naming only `score.sh`), and assigns nobody nor removes the platform's assignee
 #[test]
@@ -389,5 +414,39 @@ fn test_the_builder_greps_the_whole_tree_and_assigns_nobody() {
     assert!(
         flat_all.contains("The brief adds no instruction that contradicts \"The builder\""),
         "step 3 lost its rule that the brief does not contradict the builder"
+    );
+}
+
+/// A build's renders that the pull request cannot hold (the site's shots are not committed) go to
+/// `/mnt/project-files/design/<issue>-build/` and the description lists them; `/spec` asks for
+/// "listed in the pull request", never "posted on" it (retro on the chord progressions build)
+#[test]
+fn test_a_builds_renders_go_to_the_build_folder_and_are_listed() {
+    for path in [".claude/skills/design/SKILL.md", ".claude/skills/next/SKILL.md"] {
+        let flat = read_flat(path);
+        assert!(
+            flat.contains("/mnt/project-files/design/<issue>-build/"),
+            "{path} lost <issue>-build/"
+        );
+    }
+    let design = read_flat(".claude/skills/design/SKILL.md");
+    assert!(design.contains("before-<page>-<width>.png"), "/design lost the render names");
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("listed in the pull request"),
+        "/spec lost \"listed in the pull request\""
+    );
+    assert!(
+        !spec.contains("Done when includes the renders"),
+        "/spec asks for renders \"posted on\" the pull request again"
+    );
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    assert!(
+        next.contains("never from a copy of its expression"),
+        "the builder's list lost the rule that a page check calls the page's own function"
+    );
+    assert!(
+        next.contains("re-states the page's expression instead of calling it"),
+        "the reviewer's rubric lost the finding for a re-stated page expression"
     );
 }

@@ -164,9 +164,14 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-check-notes.sh
 
+      # The long-line check's cases, in a scratch repository
+      - name: Test the long-line check
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-check-long-lines.sh
+
       # The browser check's skip path (no Node package: skipped; CI set: fails)
       - name: Test the site browser check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: bash scripts/test-check-site-tools.sh
 
       # The quiet mode of scripts/check.sh under an agent (one line a step, the tail of a failure), with stub steps
@@ -232,6 +237,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the long-line check reads the lines added since the base
 
       - name: Install Linux packages
         if: needs.changes.outputs.code == 'true'
@@ -252,6 +259,11 @@ jobs:
       - name: Script modes
         if: needs.changes.outputs.code == 'true'
         run: bash scripts/check.sh modes
+
+      # A comment line added in a *.rs file is at most 100 characters (rustfmt does not wrap comments)
+      - name: Long comment lines
+        if: needs.changes.outputs.code == 'true'
+        run: bash scripts/check.sh long-lines "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       # Markdown only, so it runs for every change, code or not
       - name: Amp notes

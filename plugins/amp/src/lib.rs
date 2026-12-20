@@ -2,7 +2,6 @@ use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 use std::sync::Arc;
 
-mod ab_compare;
 mod amp;
 mod bank;
 pub mod bench;
@@ -199,13 +198,6 @@ pub struct GuitarAmpParams {
     /// The audio thread reads it with the dials; `eq_match_amt` says how much of it is applied
     #[persist = "eq_match_curve"]
     pub eq_match_curve: eq::match_curve::StoredMatch,
-
-    /// The A/B switch (#610): which side plays and the other side's sound with the strip's
-    /// bank and preset for it, as text (`ab_compare::AbCompare`). Not a parameter: a snapshot
-    /// of the sound never is, so a host cannot automate the switch. The audio thread never
-    /// reads it
-    #[persist = "ab-compare"]
-    pub ab_compare: std::sync::Mutex<String>,
 
     #[id = "bypass"]
     pub bypass: BoolParam,
@@ -691,7 +683,6 @@ impl Default for GuitarAmpParams {
             looper_jam: std::sync::Mutex::new(None),
             legacy_order,
             eq_match_curve: eq::match_curve::StoredMatch::new(),
-            ab_compare: std::sync::Mutex::new(String::new()),
             dial_memory: DialMemory::new([
                 defaults.gain,
                 defaults.bass,
@@ -2880,6 +2871,84 @@ mod tests {
         assert_eq!(params.settings(None).width, 0.0);
         assert_eq!(params.width.to_string(), "Off");
         assert_eq!(params.width.normalized_value_to_string(0.75, true), "7.5");
+    }
+
+    // #702: the A/B switch (#610) came and went between releases, so a development build's project
+    // may hold its `ab-compare` field. Loaded into this build, the field is skipped, and every
+    // parameter and every other persisted field lands as saved. A host's load is the wrapper's:
+    // `filter_state`, each saved value into the parameter of its id, then `deserialize_fields`
+    #[test]
+    fn test_a_project_saved_with_the_ab_switch_still_opens() {
+        use crate::slots::Chain;
+        use nih_plug::prelude::ParamPtr;
+        use nih_plug::wrapper::state::ParamValue;
+        use std::sync::atomic::Ordering;
+
+        // A rig of its own: an amp, dials away from the defaults, two amps, a line with blocks off
+        // their own slots, both cabinets and a preset, a file and a bank on the strip
+        let saved = GuitarAmpParams {
+            amp: EnumParam::new("Amp", Amp::Thunder),
+            gain: FloatParam::new("Gain", 0.81, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            delay_mix: FloatParam::new(
+                "Delay Mix",
+                0.37,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            ),
+            amp2_on: BoolParam::new("Amp 2", true),
+            ..GuitarAmpParams::default()
+        };
+        saved.chain.put(Chain::from_ids([
+            "amps=2", "comp@1", "gate@13", "amp", "chorus@3", "delay@7", "delay@14",
+        ]));
+        "custom.wav".clone_into(&mut saved.cabinet.lock().unwrap());
+        saved.cabinet_second.set_choice("speaker:4x12-heavy");
+        saved.preset.store(2, Ordering::Relaxed);
+        "My tone.preset".clone_into(&mut saved.user_preset.lock().unwrap());
+        "/Mine".clone_into(&mut saved.preset_bank.lock().unwrap());
+
+        // The parameters as the wrapper saves them: each under its id, in its own kind of value.
+        // SAFETY: `saved` outlives the pointers
+        let values: std::collections::BTreeMap<String, ParamValue> = saved
+            .param_map()
+            .into_iter()
+            .map(|(id, ptr, _)| {
+                let plain = unsafe { ptr.unmodulated_plain_value() };
+                let value = match ptr {
+                    ParamPtr::FloatParam(_) => ParamValue::F32(plain),
+                    ParamPtr::IntParam(_) | ParamPtr::EnumParam(_) => ParamValue::I32(plain as i32),
+                    ParamPtr::BoolParam(_) => ParamValue::Bool(plain > 0.5),
+                };
+                (id, value)
+            })
+            .collect();
+        let fields = saved.serialize_fields();
+        assert!(!fields.contains_key("ab-compare"), "this build saves no A/B field");
+        // A project saved on B, its field as the switch wrote it (the lines its round-trip test held)
+        let mut with_ab = fields.clone();
+        with_ab.insert(
+            "ab-compare".to_owned(),
+            "ab_side = B\nab_preset = 2\nab_user = My tone.preset\nab_bank = /Mine\n\
+             gain = 0.3\nchain = amps=2 comp@1 gate@13 amp chorus@3 delay@7 delay@14\n\
+             cabinet = custom.wav\ncabinet2 = speaker:4x12-heavy\n"
+                .to_owned(),
+        );
+        let mut state =
+            PluginState { version: "0.8.0".to_owned(), params: values.clone(), fields: with_ab };
+
+        GuitarAmpPlugin::filter_state(&mut state);
+        let opened = GuitarAmpParams::default();
+        let ids: Vec<String> = opened.param_map().into_iter().map(|(id, _, _)| id).collect();
+        // Every parameter but the tuner (never opened on, see `filter_state`) is kept as saved,
+        // under an id this build has
+        let mut kept = values;
+        kept.remove(TUNER_ID);
+        assert_eq!(format!("{:?}", state.params), format!("{kept:?}"));
+        assert!(kept.keys().all(|id| ids.contains(id)));
+        // The persisted fields: the A/B one is skipped and every other lands as saved
+        opened.deserialize_fields(&state.fields);
+        assert_eq!(opened.serialize_fields(), fields);
+        assert_eq!(*opened.preset_bank.lock().unwrap(), "/Mine");
+        assert_eq!(opened.preset.load(Ordering::Relaxed), 2);
     }
 
     #[test]

@@ -51,6 +51,11 @@ in CLAUDE.md.
    8 dB of its mids: `test_ir_has_the_shape_of_a_guitar_speaker`"). A target a guard test refuses is changed in the
    spec, or the test change is named in the spec as part of the work and asked under **Questions**.
    Never left for the builder to find by running tests.
+   When the spec gives a formula with constants and bounds (a level, a mono fold, a correlation), evaluate it with the
+   spec's own constants at each end of the control (Off or 0, and full) and at its middle, and write the results into
+   **What changes** ("at 10: +0.47 dB, inside the 0.5 dB bound"). Check that each term matches the prose (a part the
+   prose says is left alone is not scaled by the formula) and that each result keeps the spec's own bounds. A value that
+   breaks them is fixed in the spec or asked under **Questions**, never left for the builder to re-derive.
    Name a code location by its symbol or test name (`CAB_NAME_CHARS`, the test over `SPEAKERS` in `model.rs`), never by a line number: the spec is built days later on a `main` that has moved.
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
    - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any
@@ -65,7 +70,7 @@ in CLAUDE.md.
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a
      change to the look of the site, the piano viz or an editor: the surface's source of truth
      and references (`/design`), and whether it needs an explore step (a new section, layout or
-     component does; a spacing or colour fix does not). Done when includes the renders and the
+     component does; a spacing or colour fix does not). Done when says the renders are listed in the pull request (by file name) and the
      design reviewer's accept
    - **Proof**: the tests to add and the reports to compare before and after. A cloud session cannot open a standalone editor, so a spec whose reproduction is "run the standalone" names the editor's `egui_kittest` harness test (`suite_common::ui::snapshot`) instead
      A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that

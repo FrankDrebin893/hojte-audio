@@ -7,3 +7,6 @@
 ^LICENSE$
 ^piano/LICENSE$
 \.md$
+^scripts/check-guitar-chords\.js$
+^scripts/check-progressions\.js$
+^scripts/check-site-tools\.js$

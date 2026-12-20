@@ -248,7 +248,6 @@ param wah_pedal
 param wah_q
 param wah_sens
 param width
-persist ab-compare
 persist amp-dials
 persist amp2-dials
 persist cabinet

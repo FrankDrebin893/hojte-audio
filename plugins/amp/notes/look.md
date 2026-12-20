@@ -166,11 +166,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
   with the jack sockets and their captions, the model number and the logo, no name band and no
   screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
-  (jack, meter with its caption over it, the Input gain beside it), the preset display with the A/B
-  switch right of it in its capsule (#610, `editor/ab_compare.rs`: A, B and Copy as `chrome_button`s,
-  each with a `silk_label` caption over it, a `rig_led` between for A and B lit on the side that
-  plays; a plain form until the look explore's pick, standing in the room before the icons, which
-  stay centred from the display so the update line keeps its room on the narrowest strip); in the
+  (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
   the model number and the logo, the output jack. Under the logo, off the line, `slim_strip` prints the
