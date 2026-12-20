@@ -3418,8 +3418,8 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
                 && (a.g() as i32 - b.g() as i32).abs() <= tol
                 && (a.b() as i32 - b.b() as i32).abs() <= tol
         };
-        let steel_plug = Color32::from_rgb(176, 188, 200);
-        let cable_core = Color32::from_rgb(142, 160, 178);
+        let steel_plug = Color32::from_rgb(204, 186, 158);
+        let cable_core = Color32::from_rgb(56, 50, 45);
         let input = |lane: usize| input_for(&params, heads[lane], lane);
         let plugged = |at: Pos2| near(pixel_at(&image, at), steel_plug, 4);
         assert!(plugged(input(0)), "two {two}: the first head's input jack");

@@ -301,18 +301,35 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
             );
         }
     }
-    let model_ink = if is_amp { Color32::from_rgb(228, 236, 244) } else { SILK };
-    badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
+    let model_ink = if is_amp { Color32::from_rgb(242, 233, 218) } else { SILK };
+    // The amp has no right-end jack, so tuck the brand + ♥ SUPPORT lockup toward the right edge
+    // and vertically centre the combined stack (badge + gap + support) in the strip
+    let (logo, model, support_gap) = if is_amp {
+        const AMP_LOGO_RIGHT_INSET: f32 = 48.0;
+        const AMP_MODEL_GAP: f32 = 42.0;
+        const AMP_SUPPORT_GAP: f32 = 5.0;
+        const SUPPORT_TEXT_H: f32 = 14.4;
+        let lockup_h = print.logo.height() + AMP_SUPPORT_GAP + SUPPORT_TEXT_H;
+        let logo_top = rect.center().y - lockup_h * 0.5;
+        let logo_right = rect.right() - AMP_LOGO_RIGHT_INSET;
+        let logo = Rect::from_min_max(
+            Pos2::new(logo_right - print.logo.width(), logo_top),
+            Pos2::new(logo_right, logo_top + print.logo.height()),
+        );
+        let model = Rect::from_min_max(
+            Pos2::new(logo.left() - AMP_MODEL_GAP - SLIM_MODEL_WIDTH, rect.center().y - 14.0),
+            Pos2::new(logo.left() - AMP_MODEL_GAP, rect.center().y + 14.0),
+        );
+        (logo, model, AMP_SUPPORT_GAP)
+    } else {
+        (print.logo, print.model, SUPPORT_UNDER_SLIM_LOGO)
+    };
+    badge(painter, logo.right_bottom(), SLIM_LOGO_SIZE);
     // ♥ SUPPORT under the logo, where the strip has room for it
-    support(
-        ui,
-        print.logo.center_bottom() + vec2(0.0, SUPPORT_UNDER_SLIM_LOGO),
-        Align2::CENTER_TOP,
-        model_ink,
-    );
+    support(ui, logo.center_bottom() + vec2(0.0, support_gap), Align2::CENTER_TOP, model_ink);
     spaced_text(
         painter,
-        print.model.right_top() + vec2(0.0, 8.0),
+        model.right_top() + vec2(0.0, 8.0),
         Align2::RIGHT_CENTER,
         "MODEL",
         display(13.0),
@@ -321,7 +338,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     );
     spaced_text(
         painter,
-        print.model.right_bottom() - vec2(0.0, 8.0),
+        model.right_bottom() - vec2(0.0, 8.0),
         Align2::RIGHT_CENTER,
         style.model,
         display(17.0),

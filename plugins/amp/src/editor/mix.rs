@@ -16,10 +16,10 @@ const KNOB_RADIUS: f32 = 15.0;
 const FADER_LENGTH: f32 = 124.0;
 const MIC_STEPPER_WIDTH: f32 = 66.0;
 
-const COOL_WHITE: Color32 = Color32::from_rgb(228, 236, 244);
-const COOL_SUBTLE: Color32 = Color32::from_rgb(174, 190, 208);
-const POD_FILL: Color32 = Color32::from_rgb(20, 29, 40);
-const PILL_FILL: Color32 = Color32::from_rgb(12, 18, 26);
+const WARM_IVORY: Color32 = Color32::from_rgb(242, 233, 218);
+const WARM_SUBTLE: Color32 = Color32::from_rgb(206, 190, 168);
+const POD_FILL: Color32 = Color32::from_rgb(35, 25, 21);
+const PILL_FILL: Color32 = Color32::from_rgb(21, 14, 12);
 
 /// Bottom edge of the modular pods (where the `OUT` collar sits).
 pub(crate) fn pod_bottom(mix_bar: Rect) -> f32 {
@@ -83,12 +83,12 @@ fn paint_pod(painter: &Painter, rect: Rect) {
     painter.rect_stroke(
         rect,
         POD_CORNER,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(154, 172, 192, 76)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(214, 190, 158, 86)),
         StrokeKind::Inside,
     );
     painter.line_segment(
         [rect.left_top() + vec2(POD_CORNER, 1.5), rect.right_top() + vec2(-POD_CORNER, 1.5)],
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(214, 228, 242, 34)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(244, 228, 202, 40)),
     );
     for (sx, sy) in [
         (rect.left() + 8.0, rect.top() + 8.0),
@@ -97,30 +97,30 @@ fn paint_pod(painter: &Painter, rect: Rect) {
         (rect.right() - 8.0, rect.bottom() - 8.0),
     ] {
         let at = Pos2::new(sx, sy);
-        painter.circle_filled(at, 2.5, Color32::from_rgb(108, 120, 134));
-        painter.circle_filled(at, 1.1, Color32::from_rgb(28, 36, 46));
+        painter.circle_filled(at, 2.5, Color32::from_rgb(156, 138, 114));
+        painter.circle_filled(at, 1.1, Color32::from_rgb(40, 28, 22));
     }
 }
 
 fn paint_rail_bolts(painter: &Painter, gap_center_x: f32, plate: Rect) {
     for dy in [-32.0, 32.0] {
         let at = Pos2::new(gap_center_x, plate.center().y + dy);
-        painter.circle_filled(at, 3.6, Color32::from_rgb(30, 38, 48));
-        painter.circle_filled(at, 2.7, Color32::from_rgb(156, 168, 180));
-        painter.circle_filled(at, 1.1, Color32::from_rgb(24, 30, 38));
+        painter.circle_filled(at, 3.6, Color32::from_rgb(46, 34, 26));
+        painter.circle_filled(at, 2.7, Color32::from_rgb(198, 178, 148));
+        painter.circle_filled(at, 1.1, Color32::from_rgb(36, 26, 20));
     }
 }
 
 fn paint_edge_collar(painter: &Painter, port: Pos2) {
     let collar = Rect::from_center_size(port, vec2(16.0, 6.0));
-    painter.rect_filled(collar, 2.0, Color32::from_rgb(138, 150, 164));
+    painter.rect_filled(collar, 2.0, Color32::from_rgb(176, 156, 130));
     painter.rect_stroke(
         collar,
         2.0,
-        Stroke::new(1.0_f32, Color32::from_rgb(206, 218, 230)),
+        Stroke::new(1.0_f32, Color32::from_rgb(232, 216, 192)),
         StrokeKind::Inside,
     );
-    painter.circle_filled(port, 2.0, Color32::from_rgb(18, 24, 32));
+    painter.circle_filled(port, 2.0, Color32::from_rgb(28, 20, 16));
 }
 
 fn pod_header(painter: &Painter, center_x: f32, header_y: f32, text: &str) {
@@ -130,24 +130,24 @@ fn pod_header(painter: &Painter, center_x: f32, header_y: f32, text: &str) {
         Align2::CENTER_CENTER,
         &text.to_uppercase(),
         ui::theme::display(HEADER_SIZE),
-        COOL_WHITE,
+        WARM_IVORY,
         0.16,
     );
 }
 
 fn value_pill(painter: &Painter, center: Pos2, text: &str, min_w: f32) {
     let galley =
-        ui::theme::layout(painter, &text.to_uppercase(), ui::theme::mono(11.0), COOL_WHITE, 0.08);
+        ui::theme::layout(painter, &text.to_uppercase(), ui::theme::mono(11.0), WARM_IVORY, 0.08);
     let pill_w = (galley.size().x + 14.0).max(min_w);
     let pill = Rect::from_center_size(center, vec2(pill_w, 19.0));
     painter.rect_filled(pill, 4.0, PILL_FILL);
     painter.rect_stroke(
         pill,
         4.0,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(136, 156, 178, 85)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(198, 176, 146, 92)),
         StrokeKind::Inside,
     );
-    painter.galley(pill.center() - galley.size() * 0.5, galley, COOL_WHITE);
+    painter.galley(pill.center() - galley.size() * 0.5, galley, WARM_IVORY);
 }
 
 fn console_knob<P: Param>(
@@ -167,7 +167,7 @@ fn console_knob<P: Param>(
         param,
         Pos2::new(center_x, cy),
         KNOB_RADIUS,
-        COOL_WHITE,
+        WARM_IVORY,
     );
     let norm = param.unmodulated_normalized_value();
     let value = param.normalized_value_to_string(norm, true);
@@ -176,7 +176,7 @@ fn console_knob<P: Param>(
 
 fn paint_amp_glyph(painter: &Painter, rect: Rect, lit: bool) {
     let scale = rect.width() / 38.0;
-    let ink = if lit { COOL_WHITE } else { COOL_WHITE.gamma_multiply(0.45) };
+    let ink = if lit { WARM_IVORY } else { WARM_IVORY.gamma_multiply(0.45) };
     painter.rect_stroke(rect, 3.5 * scale, Stroke::new(1.8 * scale, ink), StrokeKind::Inside);
     let inner = rect.shrink(4.5 * scale);
     for dot in 0..3 {
@@ -263,9 +263,9 @@ impl Pedals<'_> {
         {
             let p = ui.painter();
             let stroke_color = if hovered {
-                Color32::from_rgba_unmultiplied(214, 228, 242, 170)
+                Color32::from_rgba_unmultiplied(244, 228, 202, 180)
             } else {
-                Color32::from_rgba_unmultiplied(154, 174, 196, 110)
+                Color32::from_rgba_unmultiplied(210, 188, 158, 118)
             };
             p.rect_filled(glyph_rect, 6.0, PILL_FILL);
             p.rect_stroke(glyph_rect, 6.0, Stroke::new(1.0_f32, stroke_color), StrokeKind::Inside);
@@ -282,7 +282,7 @@ impl Pedals<'_> {
                 );
             }
             if let Some(ar) = action_rect {
-                p.rect_filled(ar, 6.0, Color32::from_rgba_unmultiplied(16, 24, 34, 210));
+                p.rect_filled(ar, 6.0, Color32::from_rgba_unmultiplied(28, 19, 16, 220));
                 p.rect_stroke(ar, 6.0, Stroke::new(1.0_f32, stroke_color), StrokeKind::Inside);
                 ui::theme::spaced_text(
                     p,
@@ -290,7 +290,7 @@ impl Pedals<'_> {
                     Align2::CENTER_CENTER,
                     "+ ADD AMP 2",
                     ui::theme::display(12.5),
-                    COOL_WHITE,
+                    WARM_IVORY,
                     0.12,
                 );
             }
@@ -304,14 +304,14 @@ impl Pedals<'_> {
                 ui.painter(),
                 "AMP 1",
                 ui::theme::display(12.5),
-                COOL_WHITE,
+                WARM_IVORY,
                 0.14,
             );
             let l2 = ui::theme::layout(
                 ui.painter(),
                 "AMP 2",
                 ui::theme::display(12.5),
-                COOL_WHITE,
+                WARM_IVORY,
                 0.14,
             );
             let pill_w = 44.0;
@@ -338,7 +338,7 @@ impl Pedals<'_> {
                 Align2::CENTER_CENTER,
                 "AMP 1",
                 ui::theme::display(12.5),
-                COOL_WHITE,
+                WARM_IVORY,
                 0.14,
             );
             ui::crossfader_horizontal(
@@ -347,7 +347,7 @@ impl Pedals<'_> {
                 &params.amp_blend,
                 Pos2::new(fader_left_x, ctrl_y),
                 FADER_LENGTH,
-                COOL_WHITE,
+                WARM_IVORY,
             );
             ui::theme::spaced_text(
                 ui.painter(),
@@ -355,7 +355,7 @@ impl Pedals<'_> {
                 Align2::CENTER_CENTER,
                 "AMP 2",
                 ui::theme::display(12.5),
-                COOL_WHITE,
+                WARM_IVORY,
                 0.14,
             );
             let blend = params.amp_blend.unmodulated_normalized_value();
@@ -396,7 +396,7 @@ impl Pedals<'_> {
             Align2::CENTER_CENTER,
             mic_desc,
             ui::theme::mono(10.0),
-            COOL_SUBTLE.gamma_multiply(0.8),
+            WARM_SUBTLE.gamma_multiply(0.85),
             0.12,
         );
 

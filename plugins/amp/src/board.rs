@@ -648,19 +648,19 @@ fn paint_floorboard_deck(
     let top = board_window.y + PEDAL_TOP - 20.0;
     let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 20.0;
 
-    // Brushed-silver pre/post divider bar centered between Pre-Amp and Post-Cab sections
+    // Brushed champagne-brass pre/post divider bar centered between Pre-Amp and Post-Cab sections
     let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
     let bar = Rect::from_min_max(
         Pos2::new(div_x - 2.5, top + 18.0),
         Pos2::new(div_x + 2.5, bottom - 18.0),
     );
-    painter.rect_filled(bar, 2.0, Color32::from_rgb(162, 174, 186));
+    painter.rect_filled(bar, 2.0, Color32::from_rgb(192, 172, 142));
     painter.line_segment(
         [bar.left_top() + vec2(1.0, 2.0), bar.left_bottom() + vec2(1.0, -2.0)],
-        Stroke::new(1.0_f32, Color32::from_rgb(218, 228, 238)),
+        Stroke::new(1.0_f32, Color32::from_rgb(236, 222, 198)),
     );
     for ry in [bar.top() + 5.0, bar.bottom() - 5.0] {
-        painter.circle_filled(Pos2::new(div_x, ry), 2.0, Color32::from_rgb(36, 44, 54));
+        painter.circle_filled(Pos2::new(div_x, ry), 2.0, Color32::from_rgb(44, 32, 24));
     }
 }
 
@@ -699,103 +699,197 @@ fn swept_polyline(points: &[Pos2], radius: f32) -> Vec<Pos2> {
     out
 }
 
+fn draw_braid_ticks(painter: &Painter, pts: &[Pos2], spacing: f32, half_w: f32, color: Color32) {
+    let mut carry = 0.0_f32;
+    let mut parity = false;
+    for seg in pts.windows(2) {
+        let (a, b) = (seg[0], seg[1]);
+        let d = b - a;
+        let len = d.length();
+        if len < 0.5 {
+            continue;
+        }
+        let dir = d / len;
+        let perp = vec2(-dir.y, dir.x);
+        let mut t = spacing - carry;
+        while t < len {
+            let c = a + dir * t;
+            let slant = if parity { dir * 1.1 } else { -dir * 1.1 };
+            painter.line_segment(
+                [c - perp * half_w - slant, c + perp * half_w + slant],
+                Stroke::new(1.0_f32, color),
+            );
+            parity = !parity;
+            t += spacing;
+        }
+        carry = (carry + len) % spacing;
+    }
+}
+
 fn draw_swept_braided_cable(painter: &Painter, points: &[Pos2]) {
-    let pts = swept_polyline(points, 10.0);
-    let shadow: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, 2.5)).collect();
+    // Generous 20pt minimum bend radius like tidy, properly dressed studio instrument cable
+    let pts = swept_polyline(points, 20.0);
+    // Feathered two-layer drop shadow (cable sits slightly off the wall & bench)
+    let shadow_far: Vec<Pos2> = pts.iter().map(|&p| p + vec2(1.0, 3.5)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
-        shadow,
-        Stroke::new(7.0_f32, Color32::from_black_alpha(140)),
+        shadow_far,
+        Stroke::new(9.0_f32, Color32::from_black_alpha(52)),
     ));
+    let shadow_near: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.5, 2.2)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        shadow_near,
+        Stroke::new(6.8_f32, Color32::from_black_alpha(115)),
+    ));
+    // Matte dark-charcoal studio cable outer jacket
     painter.add(nih_plug_egui::egui::Shape::line(
         pts.clone(),
-        Stroke::new(4.4_f32, Color32::from_rgb(78, 94, 112)),
+        Stroke::new(5.6_f32, Color32::from_rgb(24, 21, 19)),
     ));
+    // Inner cylindrical charcoal-espresso braided core
     painter.add(nih_plug_egui::egui::Shape::line(
         pts.clone(),
-        Stroke::new(2.1_f32, Color32::from_rgb(142, 160, 178)),
+        Stroke::new(3.4_f32, Color32::from_rgb(56, 50, 45)),
     ));
-    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.9)).collect();
+    // Subtle woven cloth-braid crosshatch texture along the jacket
+    draw_braid_ticks(painter, &pts, 6.0, 1.5, Color32::from_rgba_unmultiplied(120, 108, 94, 48));
+    // Soft diffused overhead specular sheen along top edge of cylinder
+    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -1.1)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
         sheen,
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(218, 232, 246, 130)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(240, 228, 210, 56)),
     ));
 }
 
 fn draw_mic_return_cable(painter: &Painter, points: &[Pos2]) {
-    let pts = swept_polyline(points, 10.0);
-    let shadow: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, 2.0)).collect();
+    // Slightly slimmer balanced studio mic/line cable (same tidy dark-charcoal studio loom)
+    let pts = swept_polyline(points, 16.0);
+    let shadow_far: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.8, 3.0)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
-        shadow,
-        Stroke::new(5.8_f32, Color32::from_black_alpha(130)),
+        shadow_far,
+        Stroke::new(7.4_f32, Color32::from_black_alpha(48)),
+    ));
+    let shadow_near: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.4, 1.8)).collect();
+    painter.add(nih_plug_egui::egui::Shape::line(
+        shadow_near,
+        Stroke::new(5.6_f32, Color32::from_black_alpha(105)),
     ));
     painter.add(nih_plug_egui::egui::Shape::line(
         pts.clone(),
-        Stroke::new(3.6_f32, Color32::from_rgb(68, 86, 106)),
+        Stroke::new(4.6_f32, Color32::from_rgb(24, 21, 19)),
     ));
     painter.add(nih_plug_egui::egui::Shape::line(
         pts.clone(),
-        Stroke::new(1.6_f32, Color32::from_rgb(124, 146, 168)),
+        Stroke::new(2.6_f32, Color32::from_rgb(52, 47, 43)),
     ));
-    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.8)).collect();
+    draw_braid_ticks(painter, &pts, 5.5, 1.2, Color32::from_rgba_unmultiplied(116, 104, 92, 42));
+    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.9)).collect();
     painter.add(nih_plug_egui::egui::Shape::line(
         sheen,
-        Stroke::new(0.9_f32, Color32::from_rgba_unmultiplied(210, 226, 244, 120)),
+        Stroke::new(0.9_f32, Color32::from_rgba_unmultiplied(238, 226, 208, 48)),
     ));
 }
 
 fn draw_steel_plug(painter: &Painter, at: Pos2, dx: f32, dy: f32) {
-    let boot_c = at + vec2(dx * 6.5, dy * 6.5);
-    let boot_sz = if dx.abs() > dy.abs() { vec2(9.0, 6.5) } else { vec2(6.5, 9.0) };
+    let horiz = dx.abs() > dy.abs();
+    // Rubber strain-relief boot tapering into the cable
+    let strain_c = at + vec2(dx * 15.5, dy * 15.5);
+    let strain_sz = if horiz { vec2(7.5, 6.2) } else { vec2(6.2, 7.5) };
     painter.rect_filled(
-        Rect::from_center_size(boot_c, boot_sz),
+        Rect::from_center_size(strain_c + vec2(0.0, 2.0), strain_sz),
         2.0,
-        Color32::from_rgb(24, 28, 34),
+        Color32::from_black_alpha(85),
     );
-    painter.circle_filled(at, 4.8, Color32::from_rgb(176, 188, 200));
-    painter.circle_stroke(at, 4.8, Stroke::new(1.2_f32, Color32::from_rgb(28, 34, 42)));
+    painter.rect_filled(
+        Rect::from_center_size(strain_c, strain_sz),
+        2.0,
+        Color32::from_rgb(30, 26, 24),
+    );
+    // Pro black-anodized Neutrik-style connector barrel with satin-brass collar ring
+    let barrel_c = at + vec2(dx * 8.0, dy * 8.0);
+    let barrel_sz = if horiz { vec2(10.5, 8.2) } else { vec2(8.2, 10.5) };
+    painter.rect_filled(
+        Rect::from_center_size(barrel_c + vec2(0.0, 2.2), barrel_sz),
+        2.2,
+        Color32::from_black_alpha(110),
+    );
+    let barrel = Rect::from_center_size(barrel_c, barrel_sz);
+    painter.rect_filled(barrel, 2.2, Color32::from_rgb(34, 30, 28));
+    painter.rect_stroke(
+        barrel,
+        2.2,
+        Stroke::new(0.9_f32, Color32::from_rgb(86, 78, 70)),
+        StrokeKind::Inside,
+    );
+    // Satin-brass identification collar ring near the plug head
+    let ring_c = at + vec2(dx * 4.8, dy * 4.8);
+    let ring_sz = if horiz { vec2(2.4, 8.2) } else { vec2(8.2, 2.4) };
+    painter.rect_filled(
+        Rect::from_center_size(ring_c, ring_sz),
+        0.5,
+        Color32::from_rgb(196, 174, 138),
+    );
+    // Right-angle satin-brass plug cap seated cleanly on the jack
+    painter.circle_filled(at + vec2(0.0, 1.8), 5.2, Color32::from_black_alpha(105));
+    painter.circle_filled(at, 5.0, Color32::from_rgb(204, 186, 158));
+    painter.circle_stroke(at, 5.0, Stroke::new(1.2_f32, Color32::from_rgb(36, 28, 22)));
+    painter.circle_filled(
+        at + vec2(-0.8, -0.8),
+        2.0,
+        Color32::from_rgba_unmultiplied(246, 236, 214, 140),
+    );
 }
 
 fn draw_speaker_bridge(painter: &Painter, from: Pos2, to: Pos2) {
-    let shadow = [from + vec2(0.0, 2.5), to + vec2(0.0, 2.5)];
-    painter.line_segment(shadow, Stroke::new(9.0_f32, Color32::from_black_alpha(145)));
-    painter.line_segment([from, to], Stroke::new(6.6_f32, Color32::from_rgb(20, 25, 32)));
-    painter.line_segment([from, to], Stroke::new(2.0_f32, Color32::from_rgb(168, 182, 196)));
-    // Machined horizontal steel plugs seated flush against head & cabinet
+    // Heavy-gauge matte-black speaker jumper cable with machined brass/black pro plugs
+    let shadow = [from + vec2(0.0, 2.8), to + vec2(0.0, 2.8)];
+    painter.line_segment(shadow, Stroke::new(9.5_f32, Color32::from_black_alpha(110)));
+    painter.line_segment([from, to], Stroke::new(6.8_f32, Color32::from_rgb(22, 19, 17)));
+    painter.line_segment([from, to], Stroke::new(3.6_f32, Color32::from_rgb(54, 48, 43)));
+    painter.line_segment(
+        [from + vec2(0.0, -1.2), to + vec2(0.0, -1.2)],
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(235, 222, 202, 55)),
+    );
+    // Machined horizontal connector barrels seated flush against head & cabinet
     for (x, dir) in [(from.x, 1.0), (to.x, -1.0)] {
-        let barrel = Rect::from_center_size(Pos2::new(x + dir * 4.5, from.y), vec2(9.0, 8.0));
-        painter.rect_filled(barrel, 2.0, Color32::from_rgb(156, 168, 182));
+        let barrel = Rect::from_center_size(Pos2::new(x + dir * 5.0, from.y), vec2(10.0, 8.6));
+        painter.rect_filled(barrel, 2.0, Color32::from_rgb(36, 31, 28));
         painter.rect_stroke(
             barrel,
             2.0,
-            Stroke::new(1.0_f32, Color32::from_rgb(24, 30, 38)),
+            Stroke::new(1.0_f32, Color32::from_rgb(176, 156, 126)),
             StrokeKind::Inside,
         );
+        let collar = Rect::from_center_size(Pos2::new(x + dir * 2.0, from.y), vec2(2.4, 8.4));
+        painter.rect_filled(collar, 0.5, Color32::from_rgb(196, 174, 138));
     }
 }
 
 fn draw_shelf_grommet(painter: &Painter, x: f32, shelf_top: f32, shelf_bottom: f32) {
-    for y in [shelf_top + 1.0, shelf_bottom - 1.0] {
-        let flange = Rect::from_center_size(Pos2::new(x, y), vec2(12.0, 3.5));
-        painter.rect_filled(flange, 1.5, Color32::from_rgb(148, 160, 174));
+    for y in [shelf_top + 1.2, shelf_bottom - 1.2] {
+        let flange = Rect::from_center_size(Pos2::new(x, y), vec2(13.0, 3.8));
+        painter.rect_filled(flange, 1.5, Color32::from_rgb(52, 44, 38));
         painter.rect_stroke(
             flange,
             1.5,
-            Stroke::new(0.8_f32, Color32::from_rgb(24, 30, 38)),
+            Stroke::new(0.9_f32, Color32::from_rgb(186, 166, 134)),
             StrokeKind::Inside,
         );
     }
 }
 
 fn draw_cable_clip(painter: &Painter, at: Pos2) {
-    let clip = Rect::from_center_size(at, vec2(8.0, 9.0));
-    painter.rect_filled(clip, 2.0, Color32::from_rgb(30, 38, 48));
+    // Tidy pro studio P-clip saddle clamp with brass mounting screw
+    let clip = Rect::from_center_size(at, vec2(10.0, 11.0));
+    painter.rect_filled(clip.translate(vec2(0.5, 1.8)), 2.5, Color32::from_black_alpha(90));
+    painter.rect_filled(clip, 2.5, Color32::from_rgb(32, 28, 25));
     painter.rect_stroke(
         clip,
-        2.0,
-        Stroke::new(1.0_f32, Color32::from_rgb(140, 156, 174)),
+        2.5,
+        Stroke::new(1.0_f32, Color32::from_rgb(138, 122, 102)),
         StrokeKind::Inside,
     );
-    painter.circle_filled(at, 1.4, Color32::from_rgb(186, 198, 210));
+    painter.circle_filled(at, 1.8, Color32::from_rgb(204, 184, 148));
+    painter.circle_filled(at, 0.7, Color32::from_rgb(44, 34, 26));
 }
 
 /// Zero-crossing 4-stage architectural routing behind shelf & modular pod rail.
@@ -860,10 +954,10 @@ fn rear_cables(
             );
             split
         };
-        // Machined steel T-junction / Y-splitter collar
-        painter.circle_filled(junction, 6.0, Color32::from_rgb(28, 36, 46));
-        painter.circle_filled(junction, 3.8, Color32::from_rgb(176, 188, 200));
-        painter.circle_filled(junction, 1.5, Color32::from_rgb(20, 26, 34));
+        // Machined champagne-brass T-junction / Y-splitter collar
+        painter.circle_filled(junction, 6.0, Color32::from_rgb(40, 28, 22));
+        painter.circle_filled(junction, 3.8, Color32::from_rgb(204, 186, 158));
+        painter.circle_filled(junction, 1.5, Color32::from_rgb(28, 20, 16));
     }
 
     // 3. Cab(s) -> Shelf Grommet -> Open Mic Corridor -> Top-Edge XLR Ports
