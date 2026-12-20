@@ -2,7 +2,7 @@
  "target": {
   "overlaps_lower": 2.0,
   "clipped_lower": 3.0,
-  "faint_lower": 144.0,
+  "faint_lower": 136.0,
   "small_lower": 26.0
  },
  "guards": {

@@ -272,10 +272,11 @@ pub fn text_contrast(capture: &Capture, run: &TextRun) -> Option<f32> {
     // A text in the colour of its ground leaves nothing once its own colour is left out: then it is that colour, 1:1
     let back = backdrop(&capture.pixels, capture.width, capture.height, seen, ink)
         .or_else(|| backdrop(&capture.pixels, capture.width, capture.height, seen, None))?;
+    // `Color32` is premultiplied: its channels already carry the alpha, so only the backdrop is scaled
     let front = [run.color.r(), run.color.g(), run.color.b()]
         .iter()
         .zip(back)
-        .map(|(&c, b)| c as f32 * alpha + b * (1.0 - alpha))
+        .map(|(&c, b)| c as f32 + b * (1.0 - alpha))
         .collect::<Vec<_>>();
     Some(contrast_ratio([front[0], front[1], front[2]], back))
 }
@@ -629,6 +630,19 @@ mod tests {
         let ratio = text_contrast(&capture, &capture.texts[0]).unwrap();
         assert!((ratio - 2.85).abs() < 0.05, "{ratio}");
         assert_eq!(faint_texts(&capture), 1);
+    }
+
+    #[test]
+    fn test_a_light_translucent_text_is_not_dimmed_twice() {
+        // `Color32` holds premultiplied channels (egui premultiplies in linear light: white at 50 % is grey 186), so
+        // over black it reads 11.1:1; scaling the channels by alpha again would read it at 3.2:1
+        let mut capture = flat(50, 50, [0, 0, 0]);
+        let color = Color32::from_rgba_unmultiplied(255, 255, 255, 128);
+        capture.texts =
+            vec![run("t", rect(5.0, 5.0, 20.0, 10.0), rect(0.0, 0.0, 50.0, 50.0), color, 12.0)];
+        let ratio = text_contrast(&capture, &capture.texts[0]).unwrap();
+        assert!((ratio - 11.06).abs() < 0.1, "{ratio}");
+        assert_eq!(faint_texts(&capture), 0);
     }
 
     #[test]
