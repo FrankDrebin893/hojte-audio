@@ -32,6 +32,9 @@ const SIGNAL_LAMP_SCALE: f32 = 0.68;
 // The display of a stepper: a strip of label tape with a push button at each end
 const STEPPER_TEXT_SIZE: f32 = 13.0;
 const STEPPER_TAPE_HEIGHT: f32 = 22.0;
+/// How far a tape's hit rectangle reaches above and below what is drawn, so it is 24 high
+/// (WCAG 2.2, 2.5.8)
+const TAPE_HIT_GROW: f32 = 1.0;
 const STEPPER_BUTTON_RADIUS: f32 = 11.0;
 const STEPPER_BUTTON_GAP: f32 = 9.0;
 
@@ -976,8 +979,13 @@ fn stepper_parts(
 ) -> Option<Pick> {
     let tape = Rect::from_center_size(center, vec2(width, STEPPER_TAPE_HEIGHT));
     let reach = width / 2.0 + STEPPER_BUTTON_GAP + STEPPER_BUTTON_RADIUS;
-    let tape_clicked =
-        ui.interact(tape, Id::new(("stepper", id_source, "tape")), Sense::click()).clicked();
+    let tape_clicked = ui
+        .interact(
+            tape.expand2(vec2(0.0, TAPE_HIT_GROW)),
+            Id::new(("stepper", id_source, "tape")),
+            Sense::click(),
+        )
+        .clicked();
 
     let step = step_buttons(ui, center, reach, id_source)
         .map(Pick::Step)
@@ -1288,7 +1296,7 @@ pub fn drop_panel_with(
                         vec2(column.width, DROP_ROW_HEIGHT),
                     );
                     let response = ui.interact(
-                        tape,
+                        tape.expand2(vec2(0.0, TAPE_HIT_GROW)),
                         Id::new(("drop-row", id_source, index, at)),
                         Sense::click(),
                     );
