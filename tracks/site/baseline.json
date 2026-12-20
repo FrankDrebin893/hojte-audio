@@ -1,12 +1,12 @@
 {
  "target": {
-  "a11y_failures_lower": 4.0,
-  "accessibility": 98.0,
-  "best_practices": 99.0,
-  "lcp_ms_lower": 4734.14,
-  "performance": 88.71,
+  "a11y_failures_lower": 0.0,
+  "accessibility": 100.0,
+  "best_practices": 100.0,
+  "lcp_ms_lower": 4636.76,
+  "performance": 89.33,
   "seo": 100.0,
-  "total_bytes_lower": 3800627.83
+  "total_bytes_lower": 3772083.67
  },
  "guards": {
   "links_ok": 1.0
