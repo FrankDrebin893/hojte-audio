@@ -533,6 +533,7 @@ full() {
         echo "== Only light paths changed against origin/main: the same as CI, no Rust tests (scripts/check.sh full forces them)"
         quick
         step bash scripts/page-check.sh links
+        step bash scripts/test-check-site-tools.sh
         [[ "$kind" == skills ]] && step cargo test -p xtask --locked
         echo "== All of CI's steps for this change pass$(skipped_note)"
         return 0
