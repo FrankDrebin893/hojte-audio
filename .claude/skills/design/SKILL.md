@@ -113,5 +113,9 @@ Its detector and live mode read HTML and CSS only, so on XAML (`piano/`) and `eg
 - The renders it was checked on: for the site, the before and after shots of the pages it
   touched; once a surface has snapshot tests, the updated snapshot images in the diff are the
   before and after.
+- When the pull request cannot hold the renders (the site's shots are not committed, and `site/img/` changes only in a
+  release commit), they go to `/mnt/project-files/design/<issue>-build/` and the description lists each file by name:
+  `before-<page>-<width>.png` and `after-<page>-<width>.png`, from `scripts/site-shots.sh`. An editor's snapshot images in
+  the diff still count as its before and after.
 - The pick it was built against, and the reviewer's scorecard and verdict.
 - For the site, end with `/page` as for any session that changed the page.

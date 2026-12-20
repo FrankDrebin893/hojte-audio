@@ -299,6 +299,9 @@ What every sub-session is asked to do, for issue `<n>`:
 - Editor tests find a position with the layout's own functions (`board_offset`, `knob_places`, `plate_rect`), never a
   constant copied from a render. A test that needs the size of a drawn thing asks the code that draws it (the tape under a
   knob: `suite_common::ui::knob_caption_reach`)
+- A page check script (`scripts/check-*.js`) gets a choice the page makes from the function the page uses (`shapesFor`,
+  `beginnerShape` from `data.js`), never from a copy of its expression. If the page's choice is not exported, export it from
+  the data file rather than copy it
 - A `#[cfg(target_os = ...)]` item, such as a helper only a Linux test uses, is gated like its siblings. When CI fails, read
   the Windows `Test` job first: it is the only check that sees an ungated Linux-only item
 - "DSP not changed" is proved by `git diff --stat origin/main -- plugins/<plugin>/src ':!plugins/<plugin>/src/editor'`
@@ -382,7 +385,10 @@ What every sub-session is asked to do, for issue `<n>`:
    `plugins/amp/notes/` its index names for each source file you will edit: read it before the first edit). A design explore's renders are read from
    `/mnt/project-files/design/<issue>-explore/` (the sheets are `sheet-A.png`, `sheet-B.png`, `sheet-C.png`; `A-one.png` and so
    on are the full renders): Read the png. `git show origin/<branch>:<path> > <scratchpad>/x.png` of a render branch is only
-   for a render that is not there.
+   for a render that is not there. A build's renders that the pull request cannot hold (the site's shots are not committed)
+   go to `/mnt/project-files/design/<issue>-build/`, named `before-<page>-<width>.png` and `after-<page>-<width>.png`, and the
+   description lists each file by name; the reviewer reads them from there. Where `/mnt/project-files/` is not mounted (a local
+   run), the description names the local path used
 2. **Start.** If the issue is active (the test in "The orchestrator", 1), another session is on
    it, so stop. A "Progress" comment alone is a hand-off, not a claim: read it and carry on. For a whole issue `scripts/move-issue.sh
    <n> building`; for one milestone of several (below, 5) leave the state alone. Branch `<kind>/<n>-<short-slug>` (kind from
@@ -542,6 +548,7 @@ thinks of its work, nor why it did what it did. Its brief:
 >    spec says how else it is checked (a report, a listen, a look)
 >    A changelog or description claim passes only if it was measured at every setting it states (a claim "at any
 >    Gain" needs several Gain positions); a claim measured at one setting is a finding
+>    A page check script that re-states the page's expression instead of calling it is a finding
 > 4. **Stays in scope**: nothing the spec did not ask for, and no doc left stale that names a changed
 >    value (a finding, not a fifth score). A line a sibling issue owns that the builder changed is a finding; a
 >    stale doc is not, if the spec's "Left to others" gives it to a sibling. A constant has one doc comment, and no two doc

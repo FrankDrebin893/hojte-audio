@@ -171,7 +171,7 @@ jobs:
 
       # The browser check's skip path (no Node package: skipped; CI set: fails)
       - name: Test the site browser check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: runner.os == 'Linux'
         run: bash scripts/test-check-site-tools.sh
 
       # The quiet mode of scripts/check.sh under an agent (one line a step, the tail of a failure), with stub steps
