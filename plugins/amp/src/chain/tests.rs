@@ -32,6 +32,7 @@ use std::time::Instant;
 
 mod acoustic;
 mod dial_reach;
+mod drive_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
 mod width;
@@ -2507,6 +2508,19 @@ fn test_drive_dial_jumps_do_not_click() {
         // takes, the amp is louder than it is once it has settled
         let limit = if high.drive_level > low.drive_level { 1.8 } else { 1.3 };
         assert!(ratio < limit, "Step {} times its own for {:?}", ratio, high);
+    }
+    // And across `HEAVY_FROM` and the middle of Tone (#681): 5 to 10, and Tone from 5 to its ends
+    let middle = with_drive(Amp::Clear, 0.3, 0.5, 0.5, 0.3);
+    for high in [
+        AmpSettings { drive_gain: 1.0, ..middle },
+        AmpSettings { drive_gain: 0.8, drive_tone: 0.9, ..middle },
+        AmpSettings { drive_tone: 0.0, ..middle },
+    ] {
+        for (before, after) in [(&middle, &high), (&high, &middle)] {
+            let output = run_change(before, after, &input, 150 * BLOCK);
+            let ratio = step_ratio(&output[..], 150 * BLOCK);
+            assert!(ratio < 1.3, "Step {ratio} times its own for {before:?} to {after:?}");
+        }
     }
 }
 

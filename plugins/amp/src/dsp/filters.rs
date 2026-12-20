@@ -256,6 +256,16 @@ impl OnePoleLp {
         self.state = 0.0;
     }
 
+    /// The smoothing coefficient `set` worked out (0.0 to 1.0)
+    pub fn coeff(&self) -> f32 {
+        self.coeff
+    }
+
+    /// Takes a coefficient worked out elsewhere (so it can glide)
+    pub fn set_coeff(&mut self, coeff: f32) {
+        self.coeff = coeff;
+    }
+
     pub fn process(&mut self, input: f32) -> f32 {
         self.state += self.coeff * (input - self.state) + ANTI_DENORMAL;
         self.state
@@ -284,6 +294,16 @@ impl OnePoleHp {
 
     pub fn reset(&mut self) {
         self.lowpass.reset();
+    }
+
+    /// The coefficient of the low-pass the input is taken from (`OnePoleLp::coeff`)
+    pub fn coeff(&self) -> f32 {
+        self.lowpass.coeff()
+    }
+
+    /// Takes a coefficient worked out elsewhere, so the corner can glide
+    pub fn set_coeff(&mut self, coeff: f32) {
+        self.lowpass.set_coeff(coeff);
     }
 
     /// Takes up what `other` holds back of its input, to go on from where it stands
