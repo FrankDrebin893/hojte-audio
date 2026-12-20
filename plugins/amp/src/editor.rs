@@ -226,7 +226,7 @@ const LANE_DIAL_RADIUS: f32 = 15.0;
 // A cabinet's nameplate, centred across the visible cabinet and this far up from its foot
 // (matching where the baked `OWN` badge sits, always clear of the shelf below)
 const CAB_PLATE_WIDTH: f32 = 80.0;
-const CAB_PLATE_FOOT: f32 = 28.0;
+const CAB_PLATE_FOOT: f32 = 34.0;
 const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
 const CAB_NAME_CHARS: usize = 10;
 const JACK_RADIUS: f32 = 8.0;
@@ -1180,8 +1180,8 @@ impl Pedals<'_> {
         };
         if style.baked_own && shown == "OWN" {
             let plaque = Rect::from_center_size(
-                Pos2::new(vis_cab.center().x, vis_cab.bottom() - CAB_PLATE_FOOT),
-                vec2(84.0, 22.0),
+                Pos2::new(vis_cab.center().x, vis_cab.bottom() - 16.0),
+                vec2(84.0, 20.0),
             );
             let button = Pos2::new(vis_cab.center().x, vis_cab.bottom() - CAB_PLATE_FOOT)
                 + vec2(ui::nameplate_opener_reach(CAB_PLATE_WIDTH), 0.0);
@@ -1813,7 +1813,7 @@ fn draw(
         let strip =
             Rect::from_min_size(window, vec2(fit.strip_width(), BENCH_MARGIN + STRIP_HEIGHT));
         ui::slim_strip(ui, strip, &STYLE);
-        // Four crisp data-driven recessed dark-wine glass capsules aligned symmetrically to `STRIP_Y`
+        // Four recessed dark-wine glass capsules aligned symmetrically to `STRIP_Y`
         let capsule_top = window.y + STRIP_Y - 30.0;
         let capsule_bot = window.y + STRIP_Y + 30.0;
         let capsule_fill = Color32::from_rgba_unmultiplied(26, 8, 11, 165);

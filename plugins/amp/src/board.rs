@@ -833,8 +833,8 @@ fn draw_steel_plug(painter: &Painter, at: Pos2, dx: f32, dy: f32) {
     painter.circle_filled(at, 5.0, Color32::from_rgb(204, 186, 158));
     painter.circle_stroke(at, 5.0, Stroke::new(1.2_f32, Color32::from_rgb(36, 28, 22)));
     painter.circle_filled(
-        at + vec2(-0.8, -0.8),
-        2.0,
+        at + vec2(-1.8, -1.8),
+        1.3,
         Color32::from_rgba_unmultiplied(246, 236, 214, 140),
     );
 }
