@@ -182,9 +182,10 @@ stop when they are missing, they never install on their own).
 `scripts/pin-nih-plug.sh <rev>` moves the pin of the nih-plug fork: it replaces the old rev in `Cargo.toml`,
 `Cargo.lock` and the commit `CLAUDE.md` names, and prints what it changed (`plugins/README.md`, "A change in the
 nih-plug fork"). `scripts/test-pin-nih-plug.sh` tests it on a copy and is a step of `check.sh` and CI.
-A branch that changes only light paths (the page, markdown, `.claude/`, the licences and the issue forms, listed once in
+A branch that changes only light paths (the page and its Node checks `scripts/check-guitar-chords.js`, `check-progressions.js`
+and `check-site-tools.js`, markdown, `.claude/`, the licences and the issue forms, listed once in
 `scripts/light-paths.txt`, which the `changes` job of `ci.yml` reads too) gets from `scripts/check.sh` what CI gives it:
-`quick`, `scripts/page-check.sh links`, and `cargo test -p xtask` when a skill changed. `scripts/check.sh full` forces every
+`quick`, `scripts/page-check.sh links`, `scripts/test-check-site-tools.sh`, and `cargo test -p xtask` when a skill changed. `scripts/check.sh full` forces every
 step; `scripts/check.sh scope` prints `light`, `skills` or `full`. Rust files under `xtask/tests/` also give `skills`
 (listed in `scripts/xtask-test-paths.txt`, which only `check.sh` reads: CI's `Test` still runs in full for any `.rs` file,
 and `xtask/src/**` stays `full`). Every run's first line is `== Scope: <scope>`, and for `full` `because <first file that is

@@ -29,6 +29,25 @@ grep -q 'site-sources/' "$ci" && fail "ci.yml holds a list of light paths of its
 grep -q 'site-sources/' "$root/scripts/check.sh" && fail "check.sh holds a list of light paths of its own"
 [[ -s "$root/scripts/light-paths.txt" ]] || fail "scripts/light-paths.txt is missing or empty"
 
+# A light script must run in CI for every change: each `^scripts/...` line of the list names a script whose CI step has no
+# `outputs.code` condition (else a light diff would lose its only run), and the skip-path test of the browser check is unconditional too
+while IFS= read -r pat; do
+    script="${pat#^}"
+    script="${script%\$}"
+    script="${script//\\/}"
+    [[ "$script" == scripts/* ]] || continue
+    found=0
+    while IFS= read -r -d $'\x01' block; do
+        [[ "$block" == *"$script"* ]] || continue
+        found=1
+        [[ "$block" != *"outputs.code"* ]] || fail "the CI step that runs $script has an outputs.code condition, but $script is a light path"
+    done < <(awk '/^      - name:/ { printf "\001" } { print } END { printf "\001" }' "$ci")
+    [[ "$found" == 1 ]] || fail "no CI step runs $script, which is a light path"
+done < <(grep '^\^scripts/' "$root/scripts/light-paths.txt")
+site_tools_step="$(grep -A3 'name: Test the site browser check' "$ci")"
+[[ "$site_tools_step" != *"outputs.code"* ]] || fail "the skip-path test of check-site-tools.js has an outputs.code condition"
+sed -n '/^full() {/,/^    check_target_dir/p' "$root/scripts/check.sh" | grep -q 'test-check-site-tools.sh' || fail "check.sh full() light branch does not run test-check-site-tools.sh"
+
 # A repo with the script and the list, and a base commit that stands for origin/main
 repo="$tmp/repo"
 mkdir -p "$repo/scripts" "$repo/.github/workflows" "$repo/site" "$repo/src" "$repo/.claude/skills/x" "$repo/xtask/tests" "$repo/xtask/src"
@@ -92,6 +111,22 @@ echo b > "$repo/CHANGELOG.md"
 mkdir -p "$repo/piano"
 echo b > "$repo/piano/x.cs"
 expect full "a C# file beside markdown"
+reset
+
+# The page's Node checks are light, alone and beside a page file; scripts/check.sh and other scripts stay code
+for f in check-guitar-chords.js check-progressions.js check-site-tools.js; do
+    mkdir -p "$repo/site"
+    echo b > "$repo/scripts/$f"
+    expect light "scripts/$f alone"
+    echo b > "$repo/site/index.html"
+    expect light "scripts/$f beside a page file"
+    reset
+done
+echo "# b" >> "$repo/scripts/check.sh"
+expect full "scripts/check.sh alone"
+reset
+echo b > "$repo/scripts/other.sh"
+expect full "another script"
 reset
 
 # xtask's own test files count as skills scope (only the local gate shrinks), xtask's source and other .rs files do not

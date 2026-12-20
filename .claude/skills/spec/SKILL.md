@@ -70,7 +70,7 @@ in CLAUDE.md.
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a
      change to the look of the site, the piano viz or an editor: the surface's source of truth
      and references (`/design`), and whether it needs an explore step (a new section, layout or
-     component does; a spacing or colour fix does not). Done when includes the renders and the
+     component does; a spacing or colour fix does not). Done when says the renders are listed in the pull request (by file name) and the
      design reviewer's accept
    - **Proof**: the tests to add and the reports to compare before and after. A cloud session cannot open a standalone editor, so a spec whose reproduction is "run the standalone" names the editor's `egui_kittest` harness test (`suite_common::ui::snapshot`) instead
      A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that

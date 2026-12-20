@@ -416,3 +416,37 @@ fn test_the_builder_greps_the_whole_tree_and_assigns_nobody() {
         "step 3 lost its rule that the brief does not contradict the builder"
     );
 }
+
+/// A build's renders that the pull request cannot hold (the site's shots are not committed) go to
+/// `/mnt/project-files/design/<issue>-build/` and the description lists them; `/spec` asks for
+/// "listed in the pull request", never "posted on" it (retro on the chord progressions build)
+#[test]
+fn test_a_builds_renders_go_to_the_build_folder_and_are_listed() {
+    for path in [".claude/skills/design/SKILL.md", ".claude/skills/next/SKILL.md"] {
+        let flat = read_flat(path);
+        assert!(
+            flat.contains("/mnt/project-files/design/<issue>-build/"),
+            "{path} lost <issue>-build/"
+        );
+    }
+    let design = read_flat(".claude/skills/design/SKILL.md");
+    assert!(design.contains("before-<page>-<width>.png"), "/design lost the render names");
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("listed in the pull request"),
+        "/spec lost \"listed in the pull request\""
+    );
+    assert!(
+        !spec.contains("Done when includes the renders"),
+        "/spec asks for renders \"posted on\" the pull request again"
+    );
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    assert!(
+        next.contains("never from a copy of its expression"),
+        "the builder's list lost the rule that a page check calls the page's own function"
+    );
+    assert!(
+        next.contains("re-states the page's expression instead of calling it"),
+        "the reviewer's rubric lost the finding for a re-stated page expression"
+    );
+}
