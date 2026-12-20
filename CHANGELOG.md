@@ -21,6 +21,7 @@ GitHub release.
 
 ### Guitar Amp
 
+- A pedal's title handle (the part you drag to move a pedal) ends one point higher, so it no longer shares a strip of one point with the top of the upper knob's click square. Nothing drawn moves.
 - The strip across the top now runs to the edges of the window, as the board at the bottom does, instead of sitting inset with rack ears on the wall.
 - The pedals stand straight on the window's floor: the box inside the box (the inner deck with its side cheeks) is gone.
 - The Wah's Bite and Sens dials, with their scales, now sit inside the pedal; their scales ran past its left edge.

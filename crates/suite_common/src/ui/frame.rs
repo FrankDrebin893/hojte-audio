@@ -45,7 +45,10 @@ const MINI_TITLE_Y: f32 = 30.0;
 const MINI_TITLE_SIZE: f32 = 24.0;
 // The part of a mini pedal's top face that it is moved by: its title, between the screws
 const GRIP_TOP: f32 = 12.0;
-const GRIP_BOTTOM: f32 = 48.0;
+/// One point short of the 48 it was, so that the grip ends where the upper knob's hit square
+/// begins (the title is drawn 18 to 42 down the face, and the knob's square starts 47 down):
+/// the two no longer share a point's width
+const GRIP_BOTTOM: f32 = 47.0;
 const GRIP_INSET: f32 = 6.0;
 
 /// On a mini pedal with two knobs one above the other, from the centre of its top edge: the
