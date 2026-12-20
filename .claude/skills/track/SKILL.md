@@ -97,14 +97,13 @@ branches merged or closed in the last seven days. It changes no DSP, and no scor
    and compare it with what the scorecard said. A number that rose while the spot check says the sound did not is a finding:
    open a pull request that changes only the scorecard files (`tracks/<track>/score.sh`, `score.py`, `test-score.py`, nothing
    else, and a new `baseline.json` in it), and write the finding in the plan. A pull request that changes a scorecard file
-   (`tracks/<track>/score.sh`, `score.py` or `test-score.py`) is never auto-merged and never
-   goes through `/track evaluate` or its accept path: turn on no auto-merge, set `needs:engineer` on the track's issue, and
-   comment the exact question (what the gaming finding was, what the new scorecard changes and why); it merges only after a fresh
-   independent reviewer session has scored it and the engineer has commented. The coach's own run starts that reviewer: a
-   session with a fresh context, never the coach's, given the pull request, the finding and `tracks/<track>/README.md` as the
-   spec, scoring it with the rubric of `/next` ("The reviewer"). After `Verdict: accept` and the engineer's comment, the engineer
-   turns on auto-merge. A `README.md`-only or `baseline.json`-only coach pull request keeps the light path: auto-merge goes on
-   at once and CI is the only gate, with no reviewer, since neither changes how anything is scored
+   (`tracks/<track>/score.sh`, `score.py` or `test-score.py`) never goes through `/track evaluate` or its accept path. The engineer's
+   standing rule: the coach always turns on auto-merge on its own pull requests, a scorecard change included, and does not wait for
+   or ask for an engineer's comment first. A scorecard change still gets a fresh independent reviewer session (never the coach's),
+   given the pull request, the finding and `tracks/<track>/README.md` as the spec, scoring it with the rubric of `/next`
+   ("The reviewer"); turn on auto-merge when the verdict is `accept`, and a `revise` is fixed and reviewed again before it goes on.
+   Say in the plan what the finding was and what the scorecard now measures, as information, not as a question. A
+   `README.md`-only or `baseline.json`-only coach pull request keeps the light path: auto-merge at once, CI the only gate, no reviewer
 4. Refresh each track's `baseline.json` from `main`: `scripts/scorecard.sh <track> --set all --repeat 3`, in a pull request that
    touches only `baseline.json`
 5. Post the plan as a comment on the ledger issue that starts `## Plan <date>`: per track one to three ranked hypotheses, what to
