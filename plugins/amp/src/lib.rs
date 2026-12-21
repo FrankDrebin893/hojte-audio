@@ -1937,6 +1937,8 @@ mod tests {
             // Record 3 to 40, play, overdub 80 to 120, play, stop 160, resume 180, press at
             // 200 overdubs, clear at 240, record again from 260
             160 | 180 => control.stop(),
+            // Undo the overdub, put it back, and Undo while the overdub of 200 runs (#611)
+            130 | 135 | 205 | 210 => control.undo_track(0),
             240 => control.clear(),
             260 | 300 => control.press(),
             _ => {}
