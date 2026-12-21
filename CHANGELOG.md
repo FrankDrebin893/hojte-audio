@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Resources
+
+- Chord Progressions, on a phone: a slim strip at the bottom of the screen holds Play and Stop and the "Bar n of m, beat b" readout while the progression is on screen and the deck's own footswitch is not. Both footswitches start and stop the same loop. On a wide screen nothing changes
+
 ## 0.9.0
 
 ### Every plugin

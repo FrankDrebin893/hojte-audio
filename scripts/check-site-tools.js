@@ -274,6 +274,46 @@ async function chordsProgressions() {
     eq(await page.locator('#row .step.now').count(), 0, 'chords still marked after Stop');
   });
 
+  await step(P, 'phone dock: Play and Stop are in reach of the row, and agree with the deck', async () => {
+    const page = await fresh('#k=G&m=maj&t=90&b=1&p=vi,IV,I,V');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => document.getElementById('row-h').scrollIntoView());
+    await page.waitForFunction(() => !document.getElementById('dock').hidden && Math.abs(document.getElementById('row-h').getBoundingClientRect().top) < 2);
+    const dock = page.locator('#dockPlay');
+    const inView = async (sel) => page.evaluate((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+    }, sel);
+    check(await inView('#dockPlay'), 'the dock button is not inside the screen');
+    check(await inView('#row .step'), 'the first bar is not inside the screen with the dock');
+    check((await dock.boundingBox()).height >= 44, 'the dock button is under 44 px');
+    const both = async (want, what) => {
+      eq(await dock.getAttribute('aria-pressed'), want, 'the dock ' + what);
+      eq(await page.locator('#play').getAttribute('aria-pressed'), want, 'the deck ' + what);
+    };
+    await both('false', 'before Play');
+    await dock.click();
+    await both('true', 'after Play from the dock');
+    await page.waitForFunction(() => /^Bar \d+ of 4, beat \d/.test(document.getElementById('dockWhere').textContent));
+    await page.waitForSelector('#row .step.now');
+    await dock.click();
+    await both('false', 'after Stop from the dock');
+    eq(await page.locator('#row .step.now').count(), 0, 'chords still marked after Stop');
+    await page.evaluate(() => document.getElementById('play').click());
+    await both('true', 'after Play from the deck');
+    await dock.click();
+    await both('false', 'after Stop from the dock, started on the deck');
+    await page.evaluate(() => document.getElementById('dockPlay').click());
+    await page.evaluate(() => document.getElementById('play').click());
+    await both('false', 'after Stop from the deck, started on the dock');
+    const empty = await fresh('#k=C&m=maj');
+    check(await empty.locator('#dockPlay').isDisabled(), 'the dock button is on for an empty row');
+    const wide = await fresh('#k=G&m=maj&t=90&b=1&p=vi,IV,I,V');
+    await wide.evaluate(() => document.getElementById('row-h').scrollIntoView());
+    await wide.waitForTimeout(200);
+    check(await wide.locator('#dock').isHidden(), 'the dock is shown on a wide screen');
+  });
+
   await step(P, 'downloads: WAV and MIDI have the right name and header', async () => {
     const page = await fresh('#k=A&m=min&t=96&b=1&p=i,iv,v,i');
     const get = async (sel) => {

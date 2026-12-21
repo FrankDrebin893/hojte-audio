@@ -470,7 +470,48 @@ button:focus-visible,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* On a phone: Play, Stop and the bar, stuck to the bottom while the row is on screen and the deck is not */
+.dock {
+  display: none;
+}
 @media (max-width: 640px) {
+  .dock:not([hidden]) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    padding: 8px var(--space-s) calc(8px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .dock .fs {
+    width: 44px;
+    height: 44px;
+  }
+  .dock .fs::after {
+    margin-left: 3px;
+    border-left-width: 13px;
+    border-block-width: 8px;
+  }
+  .dock .fs[aria-pressed="true"]::after {
+    width: 11px;
+    height: 15px;
+    margin: 0;
+    border: 0;
+  }
+  .dock .where {
+    font-family: var(--mono);
+    font-size: var(--step--1);
+    color: var(--led-on);
+  }
+  /* The strip covers the bottom of the page: give it the same room, so no control sits under it */
+  body.has-dock main {
+    padding-bottom: calc(61px + env(safe-area-inset-bottom));
+  }
   .fs {
     width: 56px;
     height: 56px;
