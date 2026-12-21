@@ -869,7 +869,7 @@ impl Pedals<'_> {
         );
         {
             let p = ui.painter();
-            // Layered soft architectural cast shadow onto the bright plaster wall below
+            // Layered soft architectural cast shadow onto the warm plaster wall below
             for (dy, spread, alpha) in
                 [(13.0, 2.0, 22), (9.0, 1.0, 38), (6.0, 0.0, 62), (3.0, -1.0, 95)]
             {
@@ -965,7 +965,7 @@ impl Pedals<'_> {
                 2.0,
                 Color32::from_rgb(62, 34, 18),
             );
-            // Crisp dark-espresso outline framing the entire slab cleanly against the light wall
+            // Crisp dark-espresso outline framing the entire slab cleanly against the studio wall
             p.rect_stroke(
                 shelf,
                 2.5,
