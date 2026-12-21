@@ -78,6 +78,11 @@ cargo test -p amp --release preset_gate_report -- --ignored --nocapture
 # band differences, loudness and the 220 Hz harmonics.
 cargo test -p amp --release drive_report -- --ignored --nocapture
 
+# How far each dial of the drive pedal reaches (#681) in front of every amp at Gain 3 and 7, each voicing: Drive 0 to 10,
+# Tone 2 to 8, Level 5 to 10 (the largest octave band change with the level taken out), distortion of a held 220 Hz note,
+# crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
+cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

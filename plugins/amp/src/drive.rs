@@ -7,13 +7,62 @@ use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
 use nih_plug::prelude::Enum;
 
-// Only what is above this corner is amplified and clipped: the low end stays out of the
-// clipping and passes underneath it, clean. Soft's corner; the others have their own
+// Only what is above this corner is amplified and clipped: up to Drive 6 (`HEAVY_FROM`) the
+// low end stays out of the clipping and passes underneath it, clean; above it the corner
+// glides down to the voicing's `heavy_body_hz`. Soft's corner; the others have their own
 // (`VoicingTuning::body_hz`)
 const BODY_HZ: f32 = 720.0;
 
 // Gain of the clipped path in dB with Drive at 0 and at 10
 const DRIVE_DB: [f32; 2] = [12.0, 42.0];
+
+/// Where on the Drive dial (0.0 to 1.0) the heavy half starts (#681): under it the pedal is
+/// the pedal it was, to the bit
+const HEAVY_FROM: f32 = 0.6;
+
+/// The corner of the low-pass that takes the lows out of the clean signal added back to the
+/// clipped one at Drive 10: what is below it is not added back (the clipping makes the low end
+/// there), what is above it is, so the top of the pedal's sound is as it was
+const DRY_LOWS_HZ: f32 = 300.0;
+
+/// How far Tone tilts what goes into the clipping around `TILT_PIVOT_HZ` at either end of the
+/// dial, the whole difference between low and high in dB: Tone 5 is flat
+const TONE_TILT_DB: f32 = 12.0;
+
+/// Where the tilt in front of the clipping turns
+const TILT_PIVOT_HZ: f32 = 1000.0;
+
+/// What is added to the lows going into the clipping at Drive 10, as a multiple of what is
+/// below `LIFT_HZ` (0.0 at the start of the heavy half): a distortion that makes its harmonics
+/// out of everything leaves less of the low end of a loud, dense signal, and this puts it back
+const HEAVY_LOW_LIFT: f32 = 1.0;
+
+/// The corner of what `HEAVY_LOW_LIFT` adds
+const LIFT_HZ: f32 = 160.0;
+
+/// Where on the Drive dial the heavy half stands: 0.0 up to `HEAVY_FROM`, 1.0 at Drive 10
+fn heavy_amount(drive: f32) -> f32 {
+    ((drive - HEAVY_FROM) / (1.0 - HEAVY_FROM)).clamp(0.0, 1.0)
+}
+
+/// What the lows and the highs of the tilt are multiplied by at `tilt` (-1.0 at Tone 0, 1.0 at Tone
+/// 10): the lows rise and the top falls by half of `TONE_TILT_DB` each at Tone 0, the other way at
+/// Tone 10, in dB in proportion to `tilt`
+fn tilt_gains(tilt: f32) -> (f32, f32) {
+    let boost = db_to_gain(0.5 * TONE_TILT_DB * tilt.abs());
+    let cut = 1.0 / boost;
+    if tilt > 0.0 {
+        (cut, boost)
+    } else {
+        (boost, cut)
+    }
+}
+
+/// The coefficient of a one-pole with its corner at `hz`
+fn pole_coeff(hz: f32, sample_rate: f32) -> f32 {
+    let hz = hz.min(0.45 * sample_rate);
+    (1.0 - (-std::f64::consts::TAU * hz as f64 / sample_rate as f64).exp()) as f32
+}
 
 /// How the pedal clips (#481)
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -59,6 +108,12 @@ pub struct VoicingTuning {
     /// halves of the wave clip unevenly. What the clipper makes of the bias alone is taken
     /// off its output again, so no offset is added to the sound
     pub bias: f32,
+    /// The corner of the high-pass at Drive 10 (#681): the corner glides to it from `body_hz`
+    /// across the heavy half of the dial, so the low end goes into the clipping
+    pub heavy_body_hz: f32,
+    /// What is taken off the output in dB across the heavy half of the dial (0.0 at its start,
+    /// 1.0 at Drive 10), on top of `trim_db`, so Level at 5 stays as loud
+    pub heavy_trim_db: &'static [f32],
 }
 
 impl VoicingTuning {
@@ -82,6 +137,8 @@ pub const DRIVE_VOICINGS: [VoicingTuning; 3] = [
         body_hz: BODY_HZ,
         tone_scale: 1.0,
         bias: 0.0,
+        heavy_body_hz: 40.0,
+        heavy_trim_db: &[0.0, 0.0],
     },
     VoicingTuning {
         shape: Shape::Knee { knee: 0.34, ceiling: 0.46 },
@@ -89,6 +146,8 @@ pub const DRIVE_VOICINGS: [VoicingTuning; 3] = [
         body_hz: 1250.0,
         tone_scale: 1.0,
         bias: 0.0,
+        heavy_body_hz: 60.0,
+        heavy_trim_db: &[0.0, 0.0],
     },
     VoicingTuning {
         shape: Shape::Bend { up: 0.25, down: 0.75 },
@@ -96,6 +155,8 @@ pub const DRIVE_VOICINGS: [VoicingTuning; 3] = [
         body_hz: 200.0,
         tone_scale: 0.5,
         bias: 0.3,
+        heavy_body_hz: 30.0,
+        heavy_trim_db: &[0.0, 0.08, 0.22, 0.24, 0.0],
     },
 ];
 
@@ -147,9 +208,11 @@ const LEVEL_DB: [f32; 2] = [-20.0, 20.0];
 // Crossfade to and from the untouched signal when the pedal is switched
 const FADE_MS: f32 = 10.0;
 
-/// Overdrive pedal, in front of the amp here (`BackDrive` is the one behind the cabinet, #268): mid-focused, with the low end kept out of the
-/// clipping. With little Drive and a lot of Level it tightens and pushes a high gain amp;
-/// with more Drive it is an overdrive of its own. Runs at the oversampled rate
+/// Overdrive pedal, in front of the amp here (`BackDrive` is the one behind the cabinet, #268):
+/// mid-focused, with the low end kept out of the clipping up to Drive 6 (`HEAVY_FROM`; above it
+/// the low end goes in). With little Drive and a lot of Level it tightens and pushes a high gain
+/// amp; with more Drive it is an overdrive of its own, and above 6 a distortion. Runs at the
+/// oversampled rate
 pub struct Drive {
     sample_rate: f32,
     // One high-pass in front of the clipping for each voicing, each with its own corner; the
@@ -183,6 +246,26 @@ pub struct Drive {
     // Share of the pedal in its output: 0.0 switched off, 1.0 on
     mix: Ramp,
     fade_steps: u32,
+    // The heavy half of the Drive dial (#681): how far into it the dial stands, 0.0 to 1.0
+    // (at 0.0, and with the tilt at 0.0, the pedal is the pedal it was, to the bit)
+    heavy: Ramp,
+    // Where in the heavy half the dial stands, for the trims
+    heavy_position: f32,
+    // The corner of each voicing's high-pass as a coefficient at Drive 6 and at Drive 10
+    body_coeffs: [[f32; 2]; 3],
+    // The tilt of Tone in front of the clipping, -1.0 to 1.0, and its low-pass
+    tilt: Ramp,
+    tilt_state: f32,
+    tilt_coeff: f32,
+    // The `tilt` the gains below were worked out for, and the gains (`tilt_gains`)
+    tilt_seen: f32,
+    tilt_gain: (f32, f32),
+    // The low-pass the heavy half's lift of the lows is taken from
+    lift_state: f32,
+    lift_coeff: f32,
+    // The low-pass of the clean signal whose share is taken out of what is added back
+    dry_state: f32,
+    dry_coeff: f32,
 }
 
 /// Where in `DRIVE_VOICINGS` the clipper of a voicing that bends stands in `Drive::bends`
@@ -233,6 +316,18 @@ impl Drive {
             level: Ramp::new(1.0),
             mix: Ramp::new(0.0),
             fade_steps: 1,
+            heavy: Ramp::new(0.0),
+            heavy_position: 0.0,
+            body_coeffs: [[1.0; 2]; 3],
+            tilt: Ramp::new(0.0),
+            tilt_state: 0.0,
+            tilt_coeff: 1.0,
+            tilt_seen: 0.0,
+            tilt_gain: (1.0, 1.0),
+            lift_state: 0.0,
+            lift_coeff: 1.0,
+            dry_state: 0.0,
+            dry_coeff: 1.0,
         }
     }
 
@@ -242,6 +337,14 @@ impl Drive {
         for (body, tuning) in self.bodies.iter_mut().zip(&DRIVE_VOICINGS) {
             body.set(tuning.body_hz, sample_rate);
         }
+        for (coeffs, (body, tuning)) in
+            self.body_coeffs.iter_mut().zip(self.bodies.iter().zip(&DRIVE_VOICINGS))
+        {
+            *coeffs = [body.coeff(), pole_coeff(tuning.heavy_body_hz, sample_rate)];
+        }
+        self.tilt_coeff = pole_coeff(TILT_PIVOT_HZ, sample_rate);
+        self.lift_coeff = pole_coeff(LIFT_HZ, sample_rate);
+        self.dry_coeff = pole_coeff(DRY_LOWS_HZ, sample_rate);
         self.fade_steps = ((FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
     }
 
@@ -255,6 +358,9 @@ impl Drive {
         self.last_driven = 0.0;
         self.settle_voicing();
         self.tone_state = [0.0; 2];
+        self.tilt_state = 0.0;
+        self.lift_state = 0.0;
+        self.dry_state = 0.0;
     }
 
     /// The voicing asked for is the one that clips, with nothing fading
@@ -272,7 +378,9 @@ impl Drive {
     fn retarget_voicing_gain(&mut self, steps: u32) {
         let soft = curve(DriveVoicing::Soft.tuning().trim_db, self.drive_position);
         let own = curve(self.to.tuning().trim_db, self.drive_position);
-        let gain = db_to_gain(own - soft);
+        let soft_heavy = curve(DriveVoicing::Soft.tuning().heavy_trim_db, self.heavy_position);
+        let own_heavy = curve(self.to.tuning().heavy_trim_db, self.heavy_position);
+        let gain = db_to_gain(own - soft + (own_heavy - soft_heavy));
         self.voicing_gain.set_target(gain, steps);
     }
 
@@ -359,8 +467,13 @@ impl Drive {
     pub fn set(&mut self, drive: f32, tone: f32, level: f32, voicing: DriveVoicing, steps: u32) {
         self.tone_hz = TONE_SECTION_RATIO * TONE_HZ[0] * (TONE_HZ[1] / TONE_HZ[0]).powf(tone);
         // Soft's trim is in the Level; the other voicings differ from it by `voicing_gain`
-        let level_db =
-            lerp(LEVEL_DB[0], LEVEL_DB[1], level) + curve(DRIVE_VOICINGS[0].trim_db, drive);
+        let amount = heavy_amount(drive);
+        self.heavy_position = amount;
+        let level_db = lerp(LEVEL_DB[0], LEVEL_DB[1], level)
+            + curve(DRIVE_VOICINGS[0].trim_db, drive)
+            + curve(DRIVE_VOICINGS[0].heavy_trim_db, amount);
+        self.heavy.set_target(amount, steps);
+        self.tilt.set_target((tone - 0.5) * 2.0, steps);
         self.gain.set_target(db_to_gain(lerp(DRIVE_DB[0], DRIVE_DB[1], drive)), steps);
         self.level.set_target(db_to_gain(level_db), steps);
         self.drive_position = drive;
@@ -391,6 +504,8 @@ impl Drive {
         self.gain.snap();
         self.tone_coeff.snap();
         self.level.snap();
+        self.heavy.snap();
+        self.tilt.snap();
         // A voicing that is fading stays at it: it is a switch, with a fade of its own
         if !self.fading {
             self.voicing_gain.snap();
@@ -408,6 +523,10 @@ impl Drive {
         }
         if !self.fading && self.wanted != self.to {
             self.begin_change();
+        }
+        if self.heavy_active() {
+            self.process_heavy(block);
+            return;
         }
         if !self.fading && self.to == DriveVoicing::Hard {
             self.process_hard(block);
@@ -455,6 +574,77 @@ impl Drive {
         }
     }
 
+    /// Whether the heavy half of the Drive dial or the tilt of Tone is in play (or moving to
+    /// or from rest): the pedal then takes `process_heavy`, and otherwise it is the pedal it was
+    fn heavy_active(&self) -> bool {
+        self.heavy.value() != 0.0
+            || self.heavy.target() != 0.0
+            || self.tilt.value() != 0.0
+            || self.tilt.target() != 0.0
+    }
+
+    /// The pedal with the heavy half of Drive and the tilt of Tone, one sample at a time: the
+    /// body corner glides down, the clean signal goes out of the sum, a second stage clips in
+    /// front of the voicing's own
+    fn process_heavy(&mut self, block: &mut [f32]) {
+        for sample in block {
+            let dry = *sample;
+            let amount = self.heavy.next();
+            let tilt = self.tilt.next();
+            let gain = self.gain.next();
+            self.tilt_state += self.tilt_coeff * (dry - self.tilt_state) + ANTI_DENORMAL;
+            if tilt != self.tilt_seen {
+                self.tilt_seen = tilt;
+                self.tilt_gain = tilt_gains(tilt);
+            }
+            let tilted = if tilt == 0.0 { dry } else { self.tilted(dry) };
+            self.lift_state += self.lift_coeff * (tilted - self.lift_state) + ANTI_DENORMAL;
+            let tilted = tilted + HEAVY_LOW_LIFT * amount * self.lift_state;
+            let clipped = self.clip_heavy(tilted, gain, amount) * self.voicing_gain.next();
+            self.dry_state += self.dry_coeff * (dry - self.dry_state) + ANTI_DENORMAL;
+            let added_back = dry - amount * self.dry_state;
+            *sample = self.finish_with(dry, added_back + clipped);
+        }
+    }
+
+    /// `dry` with its lows and highs about `TILT_PIVOT_HZ` turned against each other by the tilt
+    /// of `tilt_gain` (-1.0 to 1.0, which is `TONE_TILT_DB` apart at the ends); the low-pass
+    /// state is up to date
+    fn tilted(&self, dry: f32) -> f32 {
+        let low = self.tilt_state;
+        let high = dry - low;
+        self.tilt_gain.0 * low + self.tilt_gain.1 * high
+    }
+
+    /// The body high-pass of voicing `index`, its corner `amount` of the way down the heavy
+    /// half
+    fn body_heavy(&mut self, index: usize, input: f32, amount: f32) -> f32 {
+        let [from, to] = self.body_coeffs[index];
+        self.bodies[index].set_coeff(from + amount * (to - from));
+        self.bodies[index].process(input)
+    }
+
+    fn clip_heavy(&mut self, tilted: f32, gain: f32, amount: f32) -> f32 {
+        let driven = self.body_heavy(self.to as usize, tilted, amount) * gain;
+        self.last_driven = driven;
+        if !self.fading {
+            return self.clip_one(self.to, driven);
+        }
+        let leaving = self.body_heavy(self.from as usize, tilted, amount) * gain;
+        let share = self.crossfade.next();
+        let before = self.clip_one(self.from, leaving);
+        let after = self.clip_one(self.to, driven);
+        if share >= 1.0 {
+            self.fading = false;
+            self.from = self.to;
+            if self.wanted != self.to {
+                self.begin_change();
+            }
+            return after;
+        }
+        before + share * (after - before)
+    }
+
     /// Where the voicing that clips keeps its high-pass, and its bias and what the bias alone makes of its clipper
     fn own(&self) -> (usize, f32, f32) {
         (self.to as usize, self.to.tuning().bias, self.responses[self.to as usize])
@@ -493,8 +683,13 @@ impl Drive {
 
     /// Everything behind the clipping, for one sample
     fn finish(&mut self, dry: f32, clipped: f32) -> f32 {
+        self.finish_with(dry, dry + clipped)
+    }
+
+    #[inline(always)]
+    fn finish_with(&mut self, dry: f32, summed: f32) -> f32 {
         let coeff = self.tone_coeff.next();
-        self.tone_state[0] += coeff * (dry + clipped - self.tone_state[0]) + ANTI_DENORMAL;
+        self.tone_state[0] += coeff * (summed - self.tone_state[0]) + ANTI_DENORMAL;
         self.tone_state[1] += coeff * (self.tone_state[0] - self.tone_state[1]) + ANTI_DENORMAL;
         let wet = self.tone_state[1] * self.level.next();
 
@@ -836,7 +1031,9 @@ pub mod tests {
             let input = sine(freq_hz, 0.001, SAMPLE_RATE, LEN);
             to_db(rms(&run(drive, 0.5, 0.5, &input)[LEN / 2..]) / rms(&input))
         };
-        for drive in [0.0, 0.2, 0.5, 1.0] {
+        // Up to `HEAVY_FROM`: above it the low end goes into the clipping (#681, see
+        // `test_the_heavy_half_lets_the_low_end_in`)
+        for drive in [0.0, 0.2, 0.5, HEAVY_FROM] {
             let (lows, mids) = (gain(drive, 80.0), gain(drive, 1000.0));
             assert!(
                 lows < mids - 8.0,
@@ -875,7 +1072,14 @@ pub mod tests {
         let low = |tone: f32| {
             to_db(rms(&run(0.0, tone, 0.5, &sine(100.0, 0.001, SAMPLE_RATE, LEN))[LEN / 2..]))
         };
-        assert!((low(0.0) - low(1.0)).abs() < 0.5);
+        // Tone's low-pass leaves the low end alone; what moves it is the tilt in front of the
+        // clipping (#681), which at Drive 0 reaches the low end only through the clipped path
+        // (the clean signal is not tilted), and by less than the tilt itself
+        let (dark, bright) = (low(0.0), low(1.0));
+        assert!(
+            dark > bright && dark - bright < 0.5 * TONE_TILT_DB,
+            "{dark:.1} dB, {bright:.1} dB"
+        );
     }
 
     #[test]
@@ -972,6 +1176,130 @@ pub mod tests {
         assert_eq!(DriveVoicing::default(), DriveVoicing::Soft);
     }
 
+    /// A hash of what the pedal puts out for a short riff, in blocks of 64: the same hashes as on
+    /// `main` before #681 (`GOLDEN`)
+    fn fingerprint(voicing: DriveVoicing, drive: f32) -> u64 {
+        let mut output = at_rms_db(&power_chords(SAMPLE_RATE, 0.5), PEDAL_DI_DB);
+        let mut pedal = new_voiced_drive(SAMPLE_RATE, drive, 0.5, 0.5, voicing);
+        for block in output.chunks_mut(64) {
+            pedal.process(block);
+        }
+        output.iter().fold(0xcbf2_9ce4_8422_2325u64, |hash, sample| {
+            (hash ^ u64::from(sample.to_bits())).wrapping_mul(0x0100_0000_01b3)
+        })
+    }
+
+    /// The pedal at Drive 0 to 6 with Tone 5 is the pedal that was, to the bit (#681): what it puts
+    /// out for a riff hashes as it did on `main` before the heavy half and the tilt, in every
+    /// voicing. (Tone 5 is the normalized 0.5, exactly)
+    #[test]
+    fn test_under_drive_6_with_tone_5_the_pedal_is_as_it_was() {
+        const DRIVES: [f32; 5] = [0.0, 0.25, 0.5, 0.55, HEAVY_FROM];
+        const GOLDEN: [[u64; 5]; 3] = [
+            [
+                0xcd39b92b8d7536ef,
+                0x776337a12a569c5b,
+                0x4564ff77fcd20f63,
+                0xae021923fa5ddef4,
+                0x7eb5d24039f2dd39,
+            ],
+            [
+                0x9b5fe51e0c4da446,
+                0x9750e0db14492486,
+                0x5bf797f1e41bd114,
+                0x63f80f92dc7e282a,
+                0x6b2ca5f900dc2fbe,
+            ],
+            [
+                0x7acdb476250527d1,
+                0xfed987688cea8e6e,
+                0x13a2c73069ae6553,
+                0xc27c1f1f2907b2e5,
+                0x11f0c59413cf87ce,
+            ],
+        ];
+        for (voicing, golden) in VOICINGS.into_iter().zip(GOLDEN) {
+            for (drive, hash) in DRIVES.into_iter().zip(golden) {
+                assert!(!new_voiced_drive(SAMPLE_RATE, drive, 0.5, 0.5, voicing).heavy_active());
+                assert_eq!(fingerprint(voicing, drive), hash, "{voicing:?} at Drive {drive}");
+            }
+        }
+        // Past it, or with Tone away from 5, the pedal is the new one
+        assert!(new_voiced_drive(SAMPLE_RATE, 0.7, 0.5, 0.5, DriveVoicing::Soft).heavy_active());
+        assert!(new_voiced_drive(SAMPLE_RATE, 0.2, 0.4, 0.5, DriveVoicing::Soft).heavy_active());
+    }
+
+    /// The tilt of Tone is flat at 5, lifts the lows and lowers the top below it, and does the
+    /// opposite above it, by `TONE_TILT_DB` between the ends
+    #[test]
+    fn test_tone_tilts_what_goes_into_the_clipping_about_a_pivot() {
+        assert_eq!(tilt_gains(0.0), (1.0, 1.0));
+        let db = |gain: f32| to_db(gain);
+        let (low, high) = tilt_gains(-1.0);
+        assert!(
+            (db(low) - 0.5 * TONE_TILT_DB).abs() < 0.01
+                && (db(high) + 0.5 * TONE_TILT_DB).abs() < 0.01
+        );
+        let (low, high) = tilt_gains(1.0);
+        assert!(
+            (db(low) + 0.5 * TONE_TILT_DB).abs() < 0.01
+                && (db(high) - 0.5 * TONE_TILT_DB).abs() < 0.01
+        );
+        // A preset at Tone 6.5 moves by about a third of it, at most 1.8 dB
+        let (low, high) = tilt_gains(0.3);
+        assert!(db(high).abs() < 2.0 && db(low).abs() < 2.0, "{:.2} {:.2}", db(low), db(high));
+    }
+
+    /// Over `HEAVY_FROM` the low end goes into the clipping instead of staying out of it (#681):
+    /// the pedal's small-signal gain at 80 Hz is no longer 8 dB or more under that at 1 kHz at
+    /// Drive 10, and glides there across the heavy half
+    #[test]
+    fn test_the_heavy_half_lets_the_low_end_in() {
+        let gain = |drive: f32, freq_hz: f32| {
+            let input = sine(freq_hz, 0.001, SAMPLE_RATE, LEN);
+            to_db(rms(&run(drive, 0.5, 0.5, &input)[LEN / 2..]) / rms(&input))
+        };
+        let gap = |drive: f32| gain(drive, 80.0) - gain(drive, 1000.0);
+        assert!(gap(HEAVY_FROM) < -8.0, "Drive 6: {:.1} dB", gap(HEAVY_FROM));
+        assert!(gap(1.0) > -3.0, "Drive 10: {:.1} dB", gap(1.0));
+        let mut last = gap(HEAVY_FROM);
+        for drive in [0.7, 0.8, 0.9, 1.0] {
+            assert!(
+                gap(drive) >= last - 0.5,
+                "Drive {} falls: {:.1} after {last:.1}",
+                drive * 10.0,
+                gap(drive)
+            );
+            last = gap(drive);
+        }
+    }
+
+    /// Flat out the pedal is a compressed, thick distortion on its own: the riff has a crest of
+    /// at most 6 dB (a crest of a few dB is a wave nearly clipped throughout), and a held note is
+    /// distorted at least as much as at Drive 6, to the end of the dial
+    #[test]
+    fn test_flat_out_the_pedal_is_a_heavy_distortion() {
+        let riff = at_rms_db(&power_chords(SAMPLE_RATE, 3.0), PEDAL_DI_DB);
+        let note = sine(220.0, 0.0447, SAMPLE_RATE, LEN);
+        for voicing in VOICINGS {
+            let output = run_voiced(voicing, 1.0, 0.5, &riff);
+            let crest = to_db(peak(&output[9600..]) / rms(&output[9600..]));
+            assert!(crest <= 6.0, "{voicing:?}: crest {crest:.1} dB");
+            let thd = |drive: f32| {
+                thd_db(&run_voiced(voicing, drive, 0.5, &note)[LEN / 2..], SAMPLE_RATE, 220.0)
+            };
+            // Asymmetric's note is already full of even harmonics at Drive 6: its crest is
+            // what it shows
+            let floor = if voicing == DriveVoicing::Asymmetric { -0.5 } else { 3.0 };
+            assert!(
+                thd(1.0) >= thd(HEAVY_FROM) + floor,
+                "{voicing:?}: {:.1} dB against {:.1} dB",
+                thd(1.0),
+                thd(HEAVY_FROM)
+            );
+        }
+    }
+
     /// Asymmetric makes the second harmonic that Soft's small difference only hints at, and
     /// Hard's third and fifth are stronger than Soft's at Drive 5
     #[test]
@@ -1007,13 +1335,33 @@ pub mod tests {
         use crate::test_util::loudness_lufs;
         let input = at_rms_db(&power_chords(SAMPLE_RATE, 3.0), PEDAL_DI_DB);
         let lufs = |output: &[f32]| loudness_lufs(&[output], SAMPLE_RATE);
-        for drive in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        for drive in [0.0, 0.25, 0.5, 0.7, 0.75, 0.8, 0.9, 1.0] {
             let soft = lufs(&run_voiced(DriveVoicing::Soft, drive, 0.5, &input));
             for voicing in [DriveVoicing::Hard, DriveVoicing::Asymmetric] {
                 let heard = lufs(&run_voiced(voicing, drive, 0.5, &input));
                 assert!(
                     (heard - soft).abs() < 0.3,
                     "{voicing:?} at Drive {}: {heard:.2} LUFS against Soft's {soft:.2}",
+                    drive * 10.0
+                );
+            }
+        }
+    }
+
+    /// Level 5 at Drive 10 is about as loud as at Drive 6, in every voicing (#681)
+    #[test]
+    fn test_the_heavy_half_holds_the_level() {
+        use crate::test_util::loudness_lufs;
+        let input = at_rms_db(&power_chords(SAMPLE_RATE, 3.0), PEDAL_DI_DB);
+        let lufs = |voicing: DriveVoicing, drive: f32| {
+            loudness_lufs(&[&run_voiced(voicing, drive, 0.5, &input)], SAMPLE_RATE)
+        };
+        for voicing in VOICINGS {
+            for drive in [0.7, 0.8, 0.9, 1.0] {
+                let change = lufs(voicing, drive) - lufs(voicing, HEAVY_FROM);
+                assert!(
+                    change.abs() < 1.0,
+                    "{voicing:?} at Drive {}: {change:.2} LU from Drive 6",
                     drive * 10.0
                 );
             }
@@ -1184,7 +1532,7 @@ pub mod tests {
         println!("pedal off {:.2} LUFS", lufs(&input));
         println!("voicing      drive  LUFS   vs Soft  2nd dB  3rd dB  5th dB  alias dB");
         let note = sine(440.0, 0.178, SAMPLE_RATE, LEN);
-        for drive in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        for drive in [0.0, 0.25, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0] {
             let soft = lufs(&run_voiced(DriveVoicing::Soft, drive, 0.5, &input));
             for voicing in VOICINGS {
                 let heard = lufs(&run_voiced(voicing, drive, 0.5, &input));
@@ -1215,15 +1563,17 @@ pub mod tests {
     fn test_a_block_is_what_its_samples_give_one_by_one() {
         let mut input = power_chords(SAMPLE_RATE, 0.25);
         input.extend([0.0; 4801]);
-        let run_in = |piece: usize| {
-            let mut pedal = new_drive(SAMPLE_RATE, 0.8, 0.6, 0.7);
+        let run_in = |piece: usize, drive: f32| {
+            let mut pedal = new_drive(SAMPLE_RATE, drive, 0.6, 0.7);
             let mut output = input.clone();
             output.chunks_mut(piece).for_each(|piece| pedal.process(piece));
             output
         };
-        let one_by_one = run_in(1);
-        assert!(one_by_one.iter().all(|sample| sample.is_finite()));
-        assert!(run_in(128) == one_by_one);
-        assert!(run_in(37) == one_by_one);
+        for drive in [0.8, 0.9] {
+            let one_by_one = run_in(1, drive);
+            assert!(one_by_one.iter().all(|sample| sample.is_finite()));
+            assert!(run_in(128, drive) == one_by_one);
+            assert!(run_in(37, drive) == one_by_one);
+        }
     }
 }
