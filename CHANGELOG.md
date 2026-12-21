@@ -11,6 +11,10 @@ GitHub release.
 - On the Pad the three saws bend together (Detune stays the same number of cents), held, pedal-held and releasing voices alike; the filter stays where the note was played, and the chorus, hall and shimmer tail are not bent. On the Bells a ringing bell bends with the wheel, its glass keeping its shape; an echo of a bell struck before the bend keeps its old pitch.
 - The Pad's Bend knob is the fourth of its Voice frame (Detune, Breath and Motion are spaced closer to make room); the Bells' is the sixth in the top row (the five others stand a little closer).
 
+### Resources
+
+- Chord Progressions, on a phone: a slim strip at the bottom of the screen holds Play and Stop and the "Bar n of m, beat b" readout while the progression is on screen and the deck's own footswitch is not. Both footswitches start and stop the same loop. On a wide screen nothing changes
+
 ## 0.9.0
 
 ### Every plugin
