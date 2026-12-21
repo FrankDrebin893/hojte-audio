@@ -100,7 +100,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `test_a_click_on_each_card_picks_that_amp_for_that_lane_and_leaves_the_other_alone` and three snapshots (all seen),
      `test_the_amp_drawer_looks_as_it_did`, `test_the_amp_drawer_for_the_second_lane_looks_as_it_did` and
      `test_the_amp_drawer_at_the_default_window_looks_as_it_did` (`editor/tests.rs`; `amp_drawer.png`, `amp_drawer_second.png`,
-     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `UPDATE_SNAPSHOTS=1 cargo test -p amp --lib`
+     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `scripts/update-snapshots.sh amp`
      once, then look at the changed images and run `python3 -I scripts/snapshot-diff.py amp`. The editor's `match` on an amp's
      id (`editor.rs`, where the drawer's card sets the amp) takes the id too
   5. Two factory presets in `presets.rs`: `test_every_amp_has_presets` wants at least two, and

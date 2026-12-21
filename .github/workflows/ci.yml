@@ -209,6 +209,11 @@ jobs:
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: bash scripts/test-snapshot-diff.sh
 
+      # The script that regenerates a plugin's snapshots whole (scripts/update-snapshots.sh), with a stub cargo
+      - name: Test the snapshot update script
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        run: bash scripts/test-update-snapshots.sh
+
       # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
       - name: Test the edit hook
         if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'

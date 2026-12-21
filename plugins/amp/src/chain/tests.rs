@@ -32,6 +32,7 @@ use std::time::Instant;
 
 mod acoustic;
 mod dial_reach;
+mod drive_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
 mod width;
@@ -1983,7 +1984,17 @@ fn run_blocks_in_place(
 
 /// Plays `input` with one settings up to sample `at` and with another from there
 fn run_change(before: &AmpSettings, after: &AmpSettings, input: &[f32], at: usize) -> Vec<f32> {
-    let mut chain = new_chain(SAMPLE_RATE);
+    run_change_at(before, after, input, at, SAMPLE_RATE)
+}
+
+fn run_change_at(
+    before: &AmpSettings,
+    after: &AmpSettings,
+    input: &[f32],
+    at: usize,
+    sample_rate: f32,
+) -> Vec<f32> {
+    let mut chain = new_chain(sample_rate);
     let mut output = input.to_vec();
     let (first, second) = output.split_at_mut(at);
     for block in first.chunks_mut(BLOCK) {
@@ -2505,8 +2516,42 @@ fn test_drive_dial_jumps_do_not_click() {
         let ratio = step_ratio(&output[..], 150 * BLOCK);
         // Pushed by the pedal's Level, Clear's power stage gives way: for the 20 ms that
         // takes, the amp is louder than it is once it has settled
-        let limit = if high.drive_level > low.drive_level { 1.8 } else { 1.3 };
+        // (#681: `low` has Tone 2, whose tilt in front of the clipping lifts the lows into
+        // the amp, so the push of Level is a bigger one: measured 2.2 times, 1.8 at Tone 5)
+        let limit = if high.drive_level > low.drive_level { 2.4 } else { 1.3 };
         assert!(ratio < limit, "Step {} times its own for {:?}", ratio, high);
+    }
+    // And across `HEAVY_FROM` and the middle of Tone (#681): 5 to 10, and Tone from 5 to its ends
+    let middle = with_drive(Amp::Clear, 0.3, 0.5, 0.5, 0.3);
+    for high in [
+        AmpSettings { drive_gain: 1.0, ..middle },
+        AmpSettings { drive_gain: 0.8, drive_tone: 0.9, ..middle },
+        AmpSettings { drive_tone: 0.0, ..middle },
+    ] {
+        for (before, after) in [(&middle, &high), (&high, &middle)] {
+            let output = run_change(before, after, &input, 150 * BLOCK);
+            let ratio = step_ratio(&output[..], 150 * BLOCK);
+            assert!(ratio < 1.3, "Step {ratio} times its own for {before:?} to {after:?}");
+        }
+    }
+    // The corner of the heavy half glides in coefficient, so it glides at any host rate
+    for rate in [44_100.0, 192_000.0] {
+        let input = sine(220.0, 0.178, rate, 24_000);
+        for high in [
+            AmpSettings { drive_gain: 1.0, ..middle },
+            AmpSettings { drive_gain: 0.8, drive_tone: 0.9, ..middle },
+            AmpSettings { drive_tone: 0.0, ..middle },
+            AmpSettings { drive_gain: 1.0, drive_tone: 0.0, ..middle },
+        ] {
+            for (before, after) in [(&middle, &high), (&high, &middle)] {
+                let output = run_change_at(before, after, &input, 150 * BLOCK, rate);
+                let ratio = step_ratio(&output[..], 150 * BLOCK);
+                assert!(
+                    ratio < 1.3,
+                    "{rate} Hz: step {ratio} times its own for {before:?} to {after:?}"
+                );
+            }
+        }
     }
 }
 

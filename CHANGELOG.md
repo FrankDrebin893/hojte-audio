@@ -5,6 +5,11 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The Drive pedal reaches heavy distortion. From Drive 6 to 10 the lows are let into the clipping and are no longer cut, and the clean low end is no longer added back to the clipped sound, so the pedal flat out is a thick, full-range distortion instead of an overdrive with a thin low end. In front of Clear at Gain 3 (Level 5, Soft, a held 220 Hz note) the distortion goes from -12.8 dB to -4.7 dB under the note and the 62 to 250 Hz bands from 7.6 dB under the pedal off to 1.3 dB over it (Hard: -14.2 to -3.2 dB, 9.4 dB under to 0.9 dB over; Asymmetric: -8.0 to -6.4 dB, 2.5 dB under to 2.7 dB over). Drive 6 and under is the pedal as it was, to the bit, with Tone at 5, and Level 5 stays as loud as the pedal off, within 1 LU of Drive 6 all the way up
+- Drive and Tone are heard in front of the high gain amps. Drive 0 to 10 moves an octave band of Thunder at Gain 7 by 4.4 dB (it was 0.5), Sharp by 9.2 dB (0.6) and Edge by 8.3 dB (1.0), the level taken out. Tone now also tilts what goes into the clipping, flat at 5, so Tone 2 to 8 at Drive 8 moves a band of Thunder by 2.5 dB (it was 0.3), Sharp by 6.2 dB (1.0) and Edge by 4.7 dB (0.6), mostly in the lows: the 2 to 8 kHz bands move by 1.1, 1.2 and 1.9 dB, what the clipping of the amp behind makes of the top is its own. A saved project with Drive above 6, or with Tone away from 5 on the pedal, sounds different, on purpose; the factory presets have Drive at 5.5 or under, and those with Tone at 5.5 to 6.5 get a little of the tilt
+
 ### Resources
 
 - Chord Progressions, on a phone: a slim strip at the bottom of the screen holds Play and Stop and the "Bar n of m, beat b" readout while the progression is on screen and the deck's own footswitch is not. Both footswitches start and stop the same loop. On a wide screen nothing changes

@@ -230,7 +230,10 @@ Lints that clash with DSP code are allowed in the root `Cargo.toml`, each with i
 
 Each editor's snapshot test draws it into `plugins/<name>/tests/snapshots/` on Linux (it needs
 `mesa-vulkan-drivers`): a change of look fails it and leaves `.new.png` and `.diff.png` to open; accept
-one with `UPDATE_SNAPSHOTS=1` only after looking at it (`crates/suite_common/src/ui/STYLE.md`).
+one with `scripts/update-snapshots.sh <plugin>` only after looking at it (`crates/suite_common/src/ui/STYLE.md`). The script
+runs every snapshot test of each named plugin (all plugins with none named) in one unfiltered `UPDATE_SNAPSHOTS=1 cargo test
+-p <plugin> --lib`, refuses a test name or `--`, and ends with `SNAPSHOTS DONE rc=<n>`; `scripts/test-update-snapshots.sh`
+tests it with a stub cargo (a step of `check.sh` and CI).
 
 The pitch shifter is scored on recorded playing with `scripts/pitch-bench/run.sh` (and its
 `bench.py`): every take of a folder, alone and through a driven rig, against the true shifted

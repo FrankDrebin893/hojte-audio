@@ -112,8 +112,11 @@ The reasons behind choices that the code alone does not explain. What it does is
 - Gate: hard, 3 dB hysteresis, 0.5 ms opening ramp, 40 ms hold, no lookahead, its detector
   reads before the input gain. Preset gates: -54 dB is the highest threshold that leaves palm
   mutes at -30 dBFS alone; release, not threshold, sets how tight the rests are
-- Drive: 720 Hz high-pass into a soft clipper with the dry signal added back, in the
-  oversampled region before the preamp
+- Drive: 720 Hz high-pass (each voicing its own) into a soft clipper with the dry signal
+  added back, in the oversampled region before the preamp. That holds up to Drive 6; above it
+  (#681) the high-pass corner glides down to 30 to 60 Hz, the lows of the dry signal (under
+  300 Hz) are no longer added back, the lows going in are lifted, and
+  Tone also tilts what goes into the clipping (it is not only a low-pass after it)
 - Fuzz (#11): a slim pedal with Fuzz and Tone only. Its level is matched inside instead of a
   third knob (a slim pedal holds two), so it is as loud as off at any setting. The window grew
   by one slim pedal rather than the rows changing. Gain of 26 to 56 dB into the asymmetric

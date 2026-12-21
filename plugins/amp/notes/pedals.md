@@ -138,6 +138,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   change asked for during a fade waits for it): no click. A pedal that is off takes the voicing at once. On a slot
   the voicing is More 1 (`slot<n>_m1`, the nearest of three positions, 0.0 Soft); the pedal's own is
   `drive_voicing`; both are shown by the Drive's More plate (#481)
+- The drive's heavy half and Tone's tilt (#681): `HEAVY_FROM` (Drive 6) up to Drive 10 the high-pass corner of each voicing
+  glides from its `body_hz` down to its `heavy_body_hz` (Soft 40, Hard 60, Asymmetric 30 Hz), a low shelf of the signal going
+  in (`HEAVY_LOW_LIFT`, `LIFT_HZ`) puts back the low end a dense signal loses in the clipping, and the clean signal added back
+  to the clipped one loses what is under `DRY_LOWS_HZ`; `heavy_trim_db` holds Level 5 where it was. Tone also tilts what goes
+  into the clipping about `TILT_PIVOT_HZ` (`TONE_TILT_DB` between the ends, flat at 5). Both run in `process_heavy`; while
+  Drive is at 6 or under and Tone at 5 (`heavy_active` false) the pedal takes the old paths and is the pedal that was, to the
+  bit (`test_under_drive_6_with_tone_5_the_pedal_is_as_it_was`, golden hashes). `drive_reach_report` and
+  `chain/tests/drive_reach.rs` hold how far each dial reaches in front of every amp. The gain of the clipped path is still
+  `DRIVE_DB` (42 dB at 10): Tone 2 to 8 moves the 2 to 8 kHz bands of the gain amps by only 1.1 to 1.9 dB (3 asked; 24 dB of tilt or a 3 kHz pivot gave 1.4 to 2.5), the lows are where it is heard. The spec's second clipping stage and 60 dB were not needed to reach -4.7 dB of distortion on Clear
 - A pedal's More list has two sides, and a change to one is a change to both: the pedal's own slot (its own parameters,
   named in `pedal_more` in `slots.rs`) and a duplicated slot (`slot<n>_m<k>`). Positions take the same normalized values on
   both sides unless the spec says why not
