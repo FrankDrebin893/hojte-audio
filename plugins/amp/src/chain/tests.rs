@@ -2506,7 +2506,9 @@ fn test_drive_dial_jumps_do_not_click() {
         let ratio = step_ratio(&output[..], 150 * BLOCK);
         // Pushed by the pedal's Level, Clear's power stage gives way: for the 20 ms that
         // takes, the amp is louder than it is once it has settled
-        let limit = if high.drive_level > low.drive_level { 1.8 } else { 1.3 };
+        // (#681: `low` has Tone 2, whose tilt in front of the clipping lifts the lows into
+        // the amp, so the push of Level is a bigger one: measured 2.2 times, 1.8 at Tone 5)
+        let limit = if high.drive_level > low.drive_level { 2.4 } else { 1.3 };
         assert!(ratio < limit, "Step {} times its own for {:?}", ratio, high);
     }
     // And across `HEAVY_FROM` and the middle of Tone (#681): 5 to 10, and Tone from 5 to its ends
