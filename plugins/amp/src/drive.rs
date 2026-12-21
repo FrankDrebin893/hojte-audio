@@ -7,8 +7,9 @@ use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
 use nih_plug::prelude::Enum;
 
-// Only what is above this corner is amplified and clipped: the low end stays out of the
-// clipping and passes underneath it, clean. Soft's corner; the others have their own
+// Only what is above this corner is amplified and clipped: up to Drive 6 (`HEAVY_FROM`) the
+// low end stays out of the clipping and passes underneath it, clean; above it the corner
+// glides down to the voicing's `heavy_body_hz`. Soft's corner; the others have their own
 // (`VoicingTuning::body_hz`)
 const BODY_HZ: f32 = 720.0;
 
@@ -207,9 +208,11 @@ const LEVEL_DB: [f32; 2] = [-20.0, 20.0];
 // Crossfade to and from the untouched signal when the pedal is switched
 const FADE_MS: f32 = 10.0;
 
-/// Overdrive pedal, in front of the amp here (`BackDrive` is the one behind the cabinet, #268): mid-focused, with the low end kept out of the
-/// clipping. With little Drive and a lot of Level it tightens and pushes a high gain amp;
-/// with more Drive it is an overdrive of its own. Runs at the oversampled rate
+/// Overdrive pedal, in front of the amp here (`BackDrive` is the one behind the cabinet, #268):
+/// mid-focused, with the low end kept out of the clipping up to Drive 6 (`HEAVY_FROM`; above it
+/// the low end goes in). With little Drive and a lot of Level it tightens and pushes a high gain
+/// amp; with more Drive it is an overdrive of its own, and above 6 a distortion. Runs at the
+/// oversampled rate
 pub struct Drive {
     sample_rate: f32,
     // One high-pass in front of the clipping for each voicing, each with its own corner; the

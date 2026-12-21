@@ -67,6 +67,21 @@ impl Heard {
     }
 }
 
+impl Heard {
+    /// The larger change, against `other` and with the change of the whole level taken out, of
+    /// the 2 to 4 kHz and the 4 to 8 kHz octave bands, in dB (signed)
+    pub(super) fn top_against(&self, other: &Heard) -> f32 {
+        let level = self.loudness - other.loudness;
+        let change = |band: usize| self.bands_db[band] - other.bands_db[band] - level;
+        let (a, b) = (change(5), change(6));
+        if a.abs() > b.abs() {
+            a
+        } else {
+            b
+        }
+    }
+}
+
 pub(super) fn hear(pedal: Pedal, riff: &[f32]) -> Heard {
     let settings = pedal.settings();
     let note = sine(220.0, HELD_NOTE, SAMPLE_RATE, 19_200);
@@ -158,11 +173,12 @@ fn drive_reach_report() {
             let loud = hear(Pedal { level: 1.0, ..base }, &recording);
             let hard = hear(Pedal { voicing: DriveVoicing::Hard, ..base }, &recording);
             println!(
-                "{:<8}{:>4.0} Drive 8: Tone 2 to 8 {:>5.1} dB at {:.0} Hz; Level 5 to 10 {:>5.1} LU; Soft to Hard {:>5.1} dB",
+                "{:<8}{:>4.0} Drive 8: Tone 2 to 8 {:>5.1} dB at {:.0} Hz, 2 to 8 kHz {:>5.1} dB; Level 5 to 10 {:>5.1} LU; Soft to Hard {:>5.1} dB",
                 amp.model().name,
                 gain * 10.0,
                 tone,
                 (BAND_EDGES_HZ[band] * BAND_EDGES_HZ[band + 1]).sqrt(),
+                bright.top_against(&dark),
                 loud.loudness - quiet.loudness,
                 hard.tone_against(&quiet).0,
             );
@@ -189,7 +205,8 @@ const GAIN_AMPS: [Amp; 3] = [Amp::Thunder, Amp::Sharp, Amp::Edge];
 /// with its low end in: a held note is distorted at least -6 dB (Asymmetric -8 dB, whose
 /// limits sit apart) where it was -13 dB, and 62 to 250 Hz is no more than 1.5 dB under the
 /// pedal off, where it was 6 to 9 dB. (The crest of the riff through the amp is the amp's own,
-/// 15.6 to 16.1 dB with the pedal at 10 and before, so it is held on the pedal alone:
+/// 16.2, 15.9 and 17.2 dB (Soft, Hard, Asymmetric) with the pedal at 10, 17.9, 17.5 and 18.4 dB
+/// at Drive 0, so it is held on the pedal alone:
 /// `test_flat_out_the_pedal_is_a_heavy_distortion`)
 #[test]
 fn test_the_drive_flat_out_is_a_heavy_distortion_in_front_of_a_clean_amp() {
@@ -237,6 +254,10 @@ fn test_tone_is_heard_in_front_of_a_high_gain_amp() {
         let (tone, _) = bright.tone_against(&dark);
         let floor = if amp == Amp::Thunder { 2.0 } else { 3.0 };
         assert!(tone.abs() >= floor, "{amp:?}: Tone 2 to 8 moves a band {tone:.1} dB");
+        // What the issue asked for, 3 dB at 2 to 8 kHz, is not reached: the clipping of the amp
+        // behind makes its own top; the measure is kept so a change that helps shows
+        let top = bright.top_against(&dark);
+        assert!(top.abs() >= 0.8, "{amp:?}: Tone 2 to 8 moves 2 to 8 kHz {top:.1} dB");
     }
 }
 

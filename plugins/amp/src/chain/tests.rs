@@ -1984,7 +1984,17 @@ fn run_blocks_in_place(
 
 /// Plays `input` with one settings up to sample `at` and with another from there
 fn run_change(before: &AmpSettings, after: &AmpSettings, input: &[f32], at: usize) -> Vec<f32> {
-    let mut chain = new_chain(SAMPLE_RATE);
+    run_change_at(before, after, input, at, SAMPLE_RATE)
+}
+
+fn run_change_at(
+    before: &AmpSettings,
+    after: &AmpSettings,
+    input: &[f32],
+    at: usize,
+    sample_rate: f32,
+) -> Vec<f32> {
+    let mut chain = new_chain(sample_rate);
     let mut output = input.to_vec();
     let (first, second) = output.split_at_mut(at);
     for block in first.chunks_mut(BLOCK) {
@@ -2522,6 +2532,25 @@ fn test_drive_dial_jumps_do_not_click() {
             let output = run_change(before, after, &input, 150 * BLOCK);
             let ratio = step_ratio(&output[..], 150 * BLOCK);
             assert!(ratio < 1.3, "Step {ratio} times its own for {before:?} to {after:?}");
+        }
+    }
+    // The corner of the heavy half glides in coefficient, so it glides at any host rate
+    for rate in [44_100.0, 192_000.0] {
+        let input = sine(220.0, 0.178, rate, 24_000);
+        for high in [
+            AmpSettings { drive_gain: 1.0, ..middle },
+            AmpSettings { drive_gain: 0.8, drive_tone: 0.9, ..middle },
+            AmpSettings { drive_tone: 0.0, ..middle },
+            AmpSettings { drive_gain: 1.0, drive_tone: 0.0, ..middle },
+        ] {
+            for (before, after) in [(&middle, &high), (&high, &middle)] {
+                let output = run_change_at(before, after, &input, 150 * BLOCK, rate);
+                let ratio = step_ratio(&output[..], 150 * BLOCK);
+                assert!(
+                    ratio < 1.3,
+                    "{rate} Hz: step {ratio} times its own for {before:?} to {after:?}"
+                );
+            }
         }
     }
 }
