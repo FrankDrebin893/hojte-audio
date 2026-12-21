@@ -605,14 +605,16 @@ impl Drive {
     }
 
     /// `dry` with its lows and highs about `TILT_PIVOT_HZ` turned against each other by the tilt
-    /// of `tilt_gain` (-1.0 to 1.0, which is `TONE_TILT_DB` apart at the ends); the low-pass state is up to date
+    /// of `tilt_gain` (-1.0 to 1.0, which is `TONE_TILT_DB` apart at the ends); the low-pass
+    /// state is up to date
     fn tilted(&self, dry: f32) -> f32 {
         let low = self.tilt_state;
         let high = dry - low;
         self.tilt_gain.0 * low + self.tilt_gain.1 * high
     }
 
-    /// The body high-pass of voicing `index` with its corner `amount` of the way down the heavy half
+    /// The body high-pass of voicing `index`, its corner `amount` of the way down the heavy
+    /// half
     fn body_heavy(&mut self, index: usize, input: f32, amount: f32) -> f32 {
         let [from, to] = self.body_coeffs[index];
         self.bodies[index].set_coeff(from + amount * (to - from));
@@ -1283,7 +1285,8 @@ pub mod tests {
             let thd = |drive: f32| {
                 thd_db(&run_voiced(voicing, drive, 0.5, &note)[LEN / 2..], SAMPLE_RATE, 220.0)
             };
-            // Asymmetric's note is already full of even harmonics at Drive 6: its crest is what it shows
+            // Asymmetric's note is already full of even harmonics at Drive 6: its crest is
+            // what it shows
             let floor = if voicing == DriveVoicing::Asymmetric { -0.5 } else { 3.0 };
             assert!(
                 thd(1.0) >= thd(HEAVY_FROM) + floor,

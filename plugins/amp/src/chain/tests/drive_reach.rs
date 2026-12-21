@@ -44,7 +44,6 @@ pub(super) struct Heard {
     pub crest_db: f32,
     /// Distortion of a held 220 Hz note at the reference level
     pub thd_db: f32,
-    pub output: Vec<f32>,
 }
 
 impl Heard {
@@ -79,7 +78,6 @@ pub(super) fn hear(pedal: Pedal, riff: &[f32]) -> Heard {
         bands_db: band_levels_db(&output, SAMPLE_RATE).iter().map(|b| b + whole).collect(),
         crest_db: to_db(peak(&output) / rms(&output)),
         thd_db: thd_db(&held[9600..], SAMPLE_RATE, 220.0),
-        output,
     }
 }
 
@@ -95,8 +93,9 @@ const VOICINGS: [(&str, DriveVoicing); 3] = [
     ("Asym", DriveVoicing::Asymmetric),
 ];
 
-/// What each dial of the pedal does in front of every amp at Gain 3 and 7, each voicing (the table of
-/// the issue): Drive 0 to 10, Tone 0 to 10, Level 5 to 10, Soft to Hard, and the pedal flat out:
+/// What each dial of the pedal does in front of every amp at Gain 3 and 7, each voicing (the
+/// table of the issue): Drive 0 to 10, Tone 0 to 10, Level 5 to 10, Soft to Hard, and the
+/// pedal flat out:
 ///   cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 #[test]
 #[ignore]
@@ -187,10 +186,11 @@ fn drive_reach_report() {
 const GAIN_AMPS: [Amp; 3] = [Amp::Thunder, Amp::Sharp, Amp::Edge];
 
 /// Flat out, Level 5, the pedal in front of a clean amp (Clear at Gain 3) is a heavy distortion
-/// with its low end in: a held note is distorted at least -6 dB (Asymmetric -8 dB, whose limits sit
-/// apart) where it was -13 dB, and 62 to 250 Hz is no more than 1.5 dB under the pedal off, where it was 6 to 9 dB.
-/// (The crest of the riff through the amp is the amp's own, 15.6 to 16.1 dB with the pedal at 10 and before, so it
-/// is held on the pedal alone: `test_flat_out_the_pedal_is_a_heavy_distortion`)
+/// with its low end in: a held note is distorted at least -6 dB (Asymmetric -8 dB, whose
+/// limits sit apart) where it was -13 dB, and 62 to 250 Hz is no more than 1.5 dB under the
+/// pedal off, where it was 6 to 9 dB. (The crest of the riff through the amp is the amp's own,
+/// 15.6 to 16.1 dB with the pedal at 10 and before, so it is held on the pedal alone:
+/// `test_flat_out_the_pedal_is_a_heavy_distortion`)
 #[test]
 fn test_the_drive_flat_out_is_a_heavy_distortion_in_front_of_a_clean_amp() {
     let riff = riff(6);
