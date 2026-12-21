@@ -264,6 +264,7 @@
 
   // ---------- play, click, loop ----------
   var playBtn = document.getElementById('play'), playNote = document.getElementById('playNote'), whereEl = document.getElementById('where');
+  var dock = document.getElementById('dock'), dockBtn = document.getElementById('dockPlay'), dockWhere = document.getElementById('dockWhere');
   var clickTab = document.getElementById('clickTab'), loopTab = document.getElementById('loopTab');
   var clickOn = load('cp-click', '1') !== '0', loopOn = load('cp-loop', '1') !== '0';
   [[clickTab, 'Click'], [loopTab, 'Loop']].forEach(function (p) {
@@ -291,6 +292,7 @@
     var pos = engine.position();
     markNow(pos ? pos.chord : -1);
     whereEl.textContent = pos ? 'Bar ' + (pos.bar + 1) + ' of ' + state.row.length * state.perChord + ', beat ' + (pos.beat + 1) : '\u00a0';
+    dockWhere.textContent = whereEl.textContent;
     raf = engine.isPlaying() ? requestAnimationFrame(frame) : 0;
   }
   function markNow(i) {
@@ -298,11 +300,13 @@
     for (var k = 0; k < cells.length; k++) cells[k].classList.toggle('now', k === i);
   }
   function setPlaying(on) {
-    playBtn.setAttribute('aria-pressed', String(on));
-    playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play the row');
-    if (!on) { markNow(-1); whereEl.textContent = '\u00a0'; }
+    [playBtn, dockBtn].forEach(function (b) {
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Stop' : 'Play the row');
+    });
+    if (!on) { markNow(-1); whereEl.textContent = '\u00a0'; dockWhere.textContent = '\u00a0'; }
   }
-  playBtn.addEventListener('click', function () {
+  function togglePlay() {
     if (engine.isPlaying()) { engine.stop(); setPlaying(false); return; }
     if (!state.row.length) return;
     playNote.textContent = '';
@@ -310,7 +314,30 @@
     engine.play();
     setPlaying(true);
     if (!raf) raf = requestAnimationFrame(frame);
-  });
+  }
+  playBtn.addEventListener('click', togglePlay);
+  dockBtn.addEventListener('click', togglePlay);
+
+  // On a phone the deck is two screens below the row: a strip at the bottom of the screen holds the same
+  // footswitch while the row is on screen and the deck's own is not
+  (function () {
+    var rowSeen = false, deckSeen = false, narrow = window.matchMedia('(max-width: 640px)');
+    function showDock() {
+      var on = narrow.matches && rowSeen && !deckSeen;
+      dock.hidden = !on;
+      document.body.classList.toggle('has-dock', on);
+    }
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.target === rowEl) rowSeen = e.isIntersecting; else deckSeen = e.isIntersecting;
+      });
+      showDock();
+    });
+    io.observe(rowEl);
+    io.observe(playBtn);
+    if (narrow.addEventListener) narrow.addEventListener('change', showDock);
+  })();
   var replanTimer = 0;
   function playbackChanged() {
     if (!engine.isPlaying()) return;
@@ -407,6 +434,7 @@
     slider.setAttribute('aria-valuetext', state.tempo + ' beats per minute');
     var has = state.row.length > 0;
     playBtn.disabled = !has && !engine.isPlaying();
+    dockBtn.disabled = playBtn.disabled;
     wavBtn.disabled = !has;
     midBtn.disabled = !has;
     setOn(clickTab, clickOn);
