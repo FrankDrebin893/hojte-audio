@@ -168,7 +168,7 @@ every parameter at its default and compares the picture with `plugins/<name>/tes
 
 - Run its tests (`cargo test -p <name> editor`). A change of look fails them and leaves
   `<scene>.new.png` and `<scene>.diff.png` beside the reference: open both and look
-- Accept it with `UPDATE_SNAPSHOTS=1 cargo test -p <name> editor`, and only after looking at the
+- Accept it with `scripts/update-snapshots.sh <name>` (every snapshot of the plugin, never a filtered run), and only after looking at the
   new picture. A pull request that changes a reference says why; its diff shows the before and after
 - The references are drawn on Linux with Mesa's software Vulkan driver (`mesa-vulkan-drivers`), and
   the tests are only built there: on Windows their wgpu does not build beside nih-plug. A tolerance

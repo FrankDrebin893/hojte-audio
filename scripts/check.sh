@@ -568,6 +568,7 @@ full() {
     step bash scripts/test-wait-check.sh
     step bash scripts/test-run-report.sh
     step bash scripts/test-snapshot-diff.sh
+    step bash scripts/test-update-snapshots.sh
     step bash scripts/test-edit-hook.sh
     step bash scripts/test-scorecard.sh
     tracks_tests

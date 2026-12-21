@@ -449,3 +449,32 @@ fn test_a_builds_renders_go_to_the_build_folder_and_are_listed() {
         "the reviewer's rubric lost the finding for a re-stated page expression"
     );
 }
+
+#[test]
+fn test_snapshots_are_regenerated_whole_and_proofs_are_reachable() {
+    for path in [
+        ".claude/skills/next/SKILL.md",
+        ".claude/skills/design/SKILL.md",
+        "crates/suite_common/src/ui/STYLE.md",
+    ] {
+        let flat = read_flat(path);
+        assert!(
+            !flat.contains("UPDATE_SNAPSHOTS=1 cargo"),
+            "{path} tells a builder to type UPDATE_SNAPSHOTS=1 cargo by hand again"
+        );
+        assert!(
+            flat.contains("scripts/update-snapshots.sh"),
+            "{path} lost scripts/update-snapshots.sh"
+        );
+    }
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    for phrase in [
+        "Before the first `cargo` command",
+        "for each exemption",
+        "shown to fail on such an overlap",
+    ] {
+        assert!(next.contains(phrase), "/next lost \"{phrase}\"");
+    }
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(spec.contains("names a harness that captures"), "/spec Proof lost the harness line");
+}
