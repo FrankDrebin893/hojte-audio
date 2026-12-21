@@ -73,6 +73,7 @@ in CLAUDE.md.
      component does; a spacing or colour fix does not). Done when says the renders are listed in the pull request (by file name) and the
      design reviewer's accept
    - **Proof**: the tests to add and the reports to compare before and after. A cloud session cannot open a standalone editor, so a spec whose reproduction is "run the standalone" names the editor's `egui_kittest` harness test (`suite_common::ui::snapshot`) instead
+     A proof by a render names a harness that captures what it shows. An egui menu or plate is drawn in the editor's frame, so `suite_common::ui::snapshot` captures it. The piano viz's harness (`piano/tools/readme-screenshots/`, `Host.cs`) renders the window with `RenderTargetBitmap`, which leaves out a WPF `Popup`, `ContextMenu` or open menu. Such a proof is a test of the command behind it plus a line on "Checks on a real machine", and the spec says so
      A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that
      exist per Gain setting (`bench/cases/*.json` lists them) and says which Gain positions have none; it does not
      ask for tuning, or a claim, at a setting without a reference
