@@ -9,6 +9,7 @@ mod editor;
 mod no_alloc;
 mod pad;
 use pad::{PadSettings, ShimmerPad};
+use suite_common::midi::wheel_position;
 
 pub struct ShimmerPadPlugin {
     params: Arc<ShimmerPadParams>,
@@ -72,6 +73,10 @@ pub struct ShimmerPadParams {
     /// Keeps every key that is let go sounding, as a sustain pedal does
     #[id = "hold"]
     pub hold: BoolParam,
+
+    /// How far the pitch-bend wheel goes, a setting of the player's keyboard
+    #[id = "bend"]
+    pub bend: IntParam,
 }
 
 impl Default for ShimmerPadPlugin {
@@ -159,6 +164,13 @@ impl Default for ShimmerPadParams {
             shimmer: percent_param("Shimmer Level", defaults.shimmer, pad::SHIMMER_MAX),
 
             hold: BoolParam::new("Hold", false),
+
+            bend: IntParam::new(
+                "Bend",
+                defaults.bend as i32,
+                IntRange::Linear { min: pad::BEND_MIN, max: pad::BEND_MAX },
+            )
+            .with_unit(" st"),
         }
     }
 }
@@ -209,6 +221,7 @@ impl ShimmerPadParams {
             reverb_decay_s: self.reverb_decay.value(),
             shimmer_on: self.shimmer_on.value(),
             shimmer: self.shimmer.value(),
+            bend: self.bend.value() as f32,
         }
     }
 }
@@ -293,6 +306,9 @@ impl Plugin for ShimmerPadPlugin {
                     }
                     NoteEvent::MidiCC { cc, value, .. } if cc == control_change::MODULATION_MSB => {
                         self.pad.set_wheel(value)
+                    }
+                    NoteEvent::MidiPitchBend { value, .. } => {
+                        self.pad.set_bend_wheel(wheel_position(value))
                     }
                     _ => {}
                 }

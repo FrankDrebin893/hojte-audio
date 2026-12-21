@@ -3,6 +3,7 @@ name Hojt Glass Bells
 clap net.hojte.glass-bells
 vst3 HojtGlassBells01
 param attack
+param bend
 param brightness
 param decay
 param delay_feedback

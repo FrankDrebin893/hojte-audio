@@ -10,6 +10,7 @@ mod editor;
 #[cfg(test)]
 mod no_alloc;
 use bells::{BellSettings, GlassBells};
+use suite_common::midi::wheel_position;
 
 // The note the delay's Time knob picks when Sync is first switched on
 const DELAY_NOTE: NoteValue = NoteValue::DottedEighth;
@@ -72,6 +73,10 @@ pub struct GlassBellsParams {
 
     #[id = "reverb_mix"]
     pub reverb_mix: FloatParam,
+
+    /// How far the pitch-bend wheel goes, a setting of the player's keyboard
+    #[id = "bend"]
+    pub bend: IntParam,
 }
 
 impl Default for GlassBellsPlugin {
@@ -157,6 +162,13 @@ impl Default for GlassBellsParams {
                 bells::REVERB_DECAY_MAX_S,
             ),
             reverb_mix: percent_param("Reverb Mix", defaults.reverb_mix, 1.0),
+
+            bend: IntParam::new(
+                "Bend",
+                defaults.bend as i32,
+                IntRange::Linear { min: bells::BEND_MIN, max: bells::BEND_MAX },
+            )
+            .with_unit(" st"),
         }
     }
 }
@@ -202,6 +214,7 @@ impl GlassBellsParams {
             reverb_on: self.reverb_on.value(),
             reverb_decay_s: self.reverb_decay.value(),
             reverb_mix: self.reverb_mix.value(),
+            bend: self.bend.value() as f32,
         }
     }
 }
@@ -291,6 +304,9 @@ impl Plugin for GlassBellsPlugin {
                     }
                     NoteEvent::MidiCC { cc, value, .. } if cc == control_change::MODULATION_MSB => {
                         self.bells.set_wheel(value)
+                    }
+                    NoteEvent::MidiPitchBend { value, .. } => {
+                        self.bells.set_bend_wheel(wheel_position(value))
                     }
                     _ => {}
                 }

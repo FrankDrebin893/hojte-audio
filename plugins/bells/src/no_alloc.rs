@@ -15,6 +15,10 @@ fn test_process_allocates_nothing() {
     for (block, value) in [(13, 0.8), (14, 1.0), (37, 0.2), (38, 0.0), (61, 0.5)] {
         notes.push((block, NoteEvent::MidiCC { timing: 30, channel: 0, cc: 1, value }));
     }
+    // And the pitch-bend wheel, up, down and back
+    for (block, value) in [(15, 1.0), (16, 0.0), (39, 0.5), (62, 0.8)] {
+        notes.push((block, NoteEvent::MidiPitchBend { timing: 20, channel: 0, value }));
+    }
     notes.sort_by_key(|(block, event)| (*block, event.timing()));
     let mut plugin = GlassBellsPlugin::default();
     // A host starts the smoothers at the parameters' values; the test host cannot
