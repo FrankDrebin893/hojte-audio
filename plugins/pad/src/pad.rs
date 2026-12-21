@@ -1217,6 +1217,42 @@ mod tests {
         assert_eq!(pad.voices[0].a, unbent.voices[0].a);
     }
 
+    /// The spread of the outer saws from the middle one, in cents, read from how far each saw's
+    /// phase really advances in `process` over 0.2 s with the wheel at `wheel` and settled
+    fn saw_spread_cents(settings: &PadSettings, wheel: f32) -> (f32, f32) {
+        let mut pad = pad(settings, SAMPLE_RATE);
+        pad.set_bend_wheel(wheel);
+        pad.note_on(57, 0.8);
+        render(&mut pad, SAMPLE_RATE, 0.6);
+        let mut travelled = [0.0f64; 3];
+        for _ in 0..(0.2 * SAMPLE_RATE) as usize {
+            let before = pad.voices[0].phases;
+            pad.process();
+            for (saw, total) in travelled.iter_mut().enumerate() {
+                *total += f64::from((pad.voices[0].phases[saw] - before[saw]).rem_euclid(1.0));
+            }
+        }
+        let cents = |saw: usize| (1200.0 * (travelled[saw] / travelled[1]).log2()) as f32;
+        (cents(0), cents(2))
+    }
+
+    #[test]
+    fn test_detune_is_the_same_cents_with_the_wheel_up() {
+        for bend in [BEND_DEFAULT, BEND_MAX as f32] {
+            let settings = PadSettings { detune_cents: 25.0, bend, ..plain() };
+            let (low, high) = saw_spread_cents(&settings, 0.0);
+            // The setting itself, so that the test cannot pass on a spread of nothing
+            assert!((low + 25.0).abs() < 0.05 && (high - 25.0).abs() < 0.05, "{low} {high}");
+            for wheel in [1.0, -1.0] {
+                let (bent_low, bent_high) = saw_spread_cents(&settings, wheel);
+                assert!(
+                    (bent_low - low).abs() < 0.05 && (bent_high - high).abs() < 0.05,
+                    "Bend {bend}, wheel {wheel}: {bent_low} and {bent_high} cents against {low} and {high}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn test_reset_leaves_the_bend_wheel_where_it_is() {
         let mut pad = pad(&plain(), SAMPLE_RATE);
