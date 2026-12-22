@@ -186,15 +186,19 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      `main`, and a fresh reviewer looks at the new head. The verdict carries over to a new head made only by `update-branch`
      (a merge of `main` with no conflict and no change by the builder); any other new head needs a fresh reviewer.
      Never close and reopen, never push an empty commit. Then read the jobs of the run on base
-     `main` the same way: `Base is main`, each `Test (<os>)` and `Format and clippy` must say `success`, never `skipped`;
-     until they have run, wait as for a merge (step 6), with no auto-merge.
-     With none open, the base `main` and those checks run on it, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
+     `main` the same way. Auto-merge goes on while that run goes, never after it: GitHub offers auto-merge only on a pull
+     request that cannot merge yet, so it refuses one whose required checks have all passed (`clean`). Turn it on when both
+     `Base is main` and `Changed files` say `success` and each `Test (<os>)` and `Format and clippy` has no conclusion yet
+     (`queued` or `in_progress`), never `skipped`. Until `Changed files` has a conclusion (about a minute), wait for it with
+     Monitor: an until-loop on the jobs read above, every 15 s, at most 5 minutes. A required job that says `failure` or
+     `cancelled` goes to the builder (Auto-fix), with no auto-merge. When every required job already says `success`, start a
+     new run and read its jobs as above: `update-branch` when `mergeable_state` is `behind` or `main` has moved since the
+     head's run (the verdict carries over), otherwise re-run the head's `Test` run
+     (`gh api -X POST repos/FrankDrebin893/hojte-audio/actions/runs/<id>/rerun`).
+     With no finding open and the base `main`, turn on GitHub auto-merge (`ccd_pr` `set_auto_merge`, squash, or
      `gh pr merge <pr> --auto --squash`), then read it back (`gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq .auto_merge`):
-     `null` means it is not on, whatever the call said. GitHub refuses auto-merge on a pull request that is already `clean`
-     (every required check passed, none pending), so that refusal is never left as is: when `mergeable_state` is `behind`
-     or `main` has moved since the head's run, `update-branch` (above; the verdict carries over) and turn it on while that run
-     goes; otherwise re-run the head's `Test` run (`gh api -X POST repos/FrankDrebin893/hojte-audio/actions/runs/<id>/rerun`)
-     and turn it on while it runs. Only a non-`null` `auto_merge` is reported as "auto-merge on". Then tell Rasmus in a line what to listen to or look at,
+     `null` means it is not on, whatever the call said. Read it back again after any new head. Only a non-`null`
+     `auto_merge` is reported as "auto-merge on". Then tell Rasmus in a line what to listen to or look at,
      which the builder names. Never merge by hand. If the builder names something only
      he can do (a look, or a milestone that waits on his pick), the issue
      gets `needs:engineer` and a comment saying exactly what. A try on a real machine is not such a thing: it is a
@@ -206,7 +210,7 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      milestone cannot wait for the earlier one's merge. Its body says `Waits for #<parent pull request>` in words, it gets
      no auto-merge while its base is not `main`, and it is retargeted to `main` the moment the parent merges (GitHub does
      it when the parent's branch is deleted on merge, which is therefore never skipped). After the retarget, by GitHub or
-     by hand, it gets auto-merge only through Accept, once its required checks have run (not skipped) on base `main`, read from the run itself (its job `Base is main`
+     by hand, it gets auto-merge only through Accept, while its required checks run (not skipped) on base `main`, as Accept says, read from the run itself (its job `Base is main`
      says `success`)
 6. **Go on.** Back to step 1 at once; the pull request merges when CI passes, and Auto-fix in
    its sub-session mends a failure (one it cannot mend is reported like a question). One run
@@ -449,6 +453,9 @@ What every sub-session is asked to do, for issue `<n>`:
    - A constant or field whose value or law changed: `git grep -n -w '<name>'` over the whole tree, and re-read each
      comment that names it against the formula. Each constant has its own `///` (never one block over several, never a
      plain `//`). A fix to one comment is followed by the same check on its siblings, in the same pass
+   - A rule or step that depends on GitHub's or the runner's behaviour (as `/spec` step 2 lists) is checked against a real
+     response or run on this pull request before it is written. The description cites that response: the run id, the
+     event, the API field. A fix to such a rule is checked the same way before it is pushed
    - `/page`: the page and the changelog checked against the branch, ending with
      `scripts/page-check.sh mark`
    - Commit. The review and the retrospective are not yours: the orchestrator starts them in

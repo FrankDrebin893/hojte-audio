@@ -21,6 +21,9 @@ jobs:
   # seconds): `main`'s protection requires "Format and clippy" and "Test (<os>)" by name, and
   # a job skipped as a whole would leave a required name missing or pending.
   # Anything in doubt (no base to compare with, a failed diff) counts as code.
+  # `changes` can fail on purpose (a scorecard change that comes with code): `Test` and `Format and clippy`
+  # then fail at their step `Changed files passed`, since a skipped required check counts as passed and
+  # auto-merge goes on while they run.
   changes:
     name: Changed files
     runs-on: ubuntu-latest
@@ -79,12 +82,20 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     steps:
+      # A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
+      # alone" does so on purpose), this job still runs and fails here, instead of being skipped
+      - name: Changed files passed
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+
       - uses: actions/checkout@v4
 
       # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
@@ -239,8 +250,16 @@ jobs:
   lint:
     name: Format and clippy
     needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      # A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
+      # alone" does so on purpose), this job still runs and fails here, instead of being skipped
+      - name: Changed files passed
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the long-line check reads the lines added since the base
