@@ -508,6 +508,10 @@ fn test_a_failed_changed_files_fails_the_required_jobs() {
             job.contains("needs.changes.result") && job.contains("Changed files passed"),
             "`{name}` lost its step `Changed files passed` reading `needs.changes.result`"
         );
+        assert!(
+            job.contains("shell: bash"),
+            "`{name}`: the step `Changed files passed` is bash, and the Windows runner defaults to PowerShell"
+        );
     }
 }
 

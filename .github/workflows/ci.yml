@@ -92,6 +92,7 @@ jobs:
       # A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
       # alone" does so on purpose), this job still runs and fails here, instead of being skipped
       - name: Changed files passed
+        shell: bash # the Windows runner's default is PowerShell
         env:
           RESULT: ${{ needs.changes.result }}
         run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
@@ -256,6 +257,7 @@ jobs:
       # A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
       # alone" does so on purpose), this job still runs and fails here, instead of being skipped
       - name: Changed files passed
+        shell: bash # the Windows runner's default is PowerShell
         env:
           RESULT: ${{ needs.changes.result }}
         run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
