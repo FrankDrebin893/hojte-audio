@@ -478,3 +478,23 @@ fn test_snapshots_are_regenerated_whole_and_proofs_are_reachable() {
     let spec = read_flat(".claude/skills/spec/SKILL.md");
     assert!(spec.contains("names a harness that captures"), "/spec Proof lost the harness line");
 }
+
+/// A test of a spec's numeric criterion asserts it as written, and `/spec` says what a host's
+/// undo does to a persisted field (retro #688: a click test with a `+ 0.5` tolerance the spec
+/// did not give; undo that restored parameters but not the persisted A/B text)
+#[test]
+fn test_a_numeric_criterion_is_asserted_as_written_and_undo_of_a_persisted_field_is_said() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    for phrase in [
+        "asserts it as the spec writes it",
+        "the test holds the measured bound",
+        "with a tolerance or alternative the spec does not give",
+    ] {
+        assert!(next.contains(phrase), "/next lost \"{phrase}\"");
+    }
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("an undo puts back parameters, never a persisted field"),
+        "/spec **Ids** lost what undo does to a persisted field"
+    );
+}
