@@ -27,6 +27,7 @@ GitHub release.
 
 ### Højte Piano
 
+- When an ASIO driver won't open ("Cannot open Focusrite USB ASIO. (Error code: 0x54f)"), the app now says the driver is probably in use by another program (a DAW, a standalone plugin or a second copy of the app) and to close it, instead of showing the raw driver text. Other start-up errors keep their own text
 - The View menu ends with *Support Højte on Ko-fi…*, which opens the Højte Ko-fi page in the browser
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
 - Choosing WASAPI after ASIO now plays through the output picked in the Audio panel (it used to fall back to the default output, so Bluetooth headphones stayed silent). An output that cannot be found shows the "Couldn't start" message. WASAPI asks for a 20 ms buffer instead of 50 ms, and a new **Exclusive** box (off by default) asks for 10 ms and takes the device for the piano viz alone
