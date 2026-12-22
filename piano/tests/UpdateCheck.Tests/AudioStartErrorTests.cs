@@ -6,11 +6,12 @@ namespace UpdateCheckTests;
 public class AudioStartErrorTests
 {
     [Fact]
-    public void Asio_cannot_open_says_another_program_has_it()
+    public void Asio_cannot_open_says_check_the_interface_and_other_programs()
     {
         var text = AudioStartError.InUseMessage("Focusrite USB ASIO", true, "Cannot open Focusrite USB ASIO. (Error code: 0x54f)");
         Assert.NotNull(text);
-        Assert.Contains("in use by another program", text);
+        Assert.Contains("plugged in", text);
+        Assert.Contains("another program", text);
         Assert.Contains("Focusrite USB ASIO", text);
     }
 
