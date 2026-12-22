@@ -478,3 +478,26 @@ fn test_snapshots_are_regenerated_whole_and_proofs_are_reachable() {
     let spec = read_flat(".claude/skills/spec/SKILL.md");
     assert!(spec.contains("names a harness that captures"), "/spec Proof lost the harness line");
 }
+
+#[test]
+fn test_a_proof_runs_on_the_pull_requests_own_branch_and_a_scratch_branch_is_deleted() {
+    let text = read(".claude/skills/next/SKILL.md");
+    let builder = &text[text.find("## The builder").expect("no builder section")
+        ..text.find("## The reviewer").expect("no reviewer section")];
+    let flat = builder.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "own branch",
+        "shown again after any later move",
+        "`scratch/*` branch is pushed only when it can be deleted",
+        "a local test of the step's script",
+    ] {
+        assert!(flat.contains(phrase), "/next's builder lost \"{phrase}\"");
+    }
+    let orchestrator = &text[text.find("## The orchestrator").expect("no orchestrator section")
+        ..text.find("## The builder").expect("no builder section")];
+    let flat = orchestrator.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        flat.contains("needs the engineer to delete:"),
+        "/next's end-of-run report lost the leftover scratch branch line"
+    );
+}
