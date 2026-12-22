@@ -12,8 +12,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::Arc;
 
 mod kept;
+mod reverse;
 use kept::Kept;
 pub use kept::Take;
+use reverse::Direction;
 
 /// The longest loop, in seconds of stereo; at a sample rate above `HIGH_RATE` it is `HIGH_RATE_SECONDS`
 pub const MAX_SECONDS: f32 = 60.0;
@@ -208,6 +210,10 @@ pub struct LooperControl {
     /// Undo or Redo, whichever is due (#611), and what each track's button would do (`Take`)
     undo: [AtomicBool; TRACKS],
     takes: [AtomicU8; TRACKS],
+    /// Reverse, a toggle taken at the start of the next block, and whether each track is set to
+    /// play backwards (#611)
+    reverse: [AtomicBool; TRACKS],
+    reversed: [AtomicBool; TRACKS],
     state: AtomicU8,
     /// The track the plate's buttons act on (0 to 2): the editor's choice, kept here so it
     /// survives the window being closed
@@ -287,6 +293,19 @@ impl LooperControl {
     #[cfg_attr(not(test), allow(dead_code))] // the plate's button comes with the placement's pick
     pub fn undo_track(&self, track: usize) {
         self.undo[track.min(TRACKS - 1)].store(true, Ordering::Release);
+    }
+
+    /// Switch `track` between playing its loop forward and backwards (#611). On a track that holds
+    /// no loop it is held until one plays
+    #[cfg_attr(not(test), allow(dead_code))] // the plate's switch comes with the placement's pick
+    pub fn reverse_track(&self, track: usize) {
+        self.reverse[track.min(TRACKS - 1)].store(true, Ordering::Release);
+    }
+
+    /// Whether `track` is set to play backwards
+    #[cfg_attr(not(test), allow(dead_code))] // the plate's switch comes with the placement's pick
+    pub fn track_reversed(&self, track: usize) -> bool {
+        self.reversed[track.min(TRACKS - 1)].load(Ordering::Acquire)
     }
 
     /// What `undo_track` would do to `track` now
@@ -468,6 +487,8 @@ struct Extra {
     level: f32,
     /// The loop as it was before its last overdub, for Undo (#611)
     kept: Kept,
+    /// Which way the loop is read (#611)
+    dir: Direction,
 }
 
 impl Extra {
@@ -476,6 +497,7 @@ impl Extra {
             left: Vec::new(),
             right: Vec::new(),
             kept: Kept::new(),
+            dir: Direction::new(),
             state: State::Empty,
             waiting: false,
             play_gain: 0.0,
@@ -493,6 +515,7 @@ impl Extra {
         self.dub_gain = 0.0;
         self.clearing = false;
         self.kept.reset();
+        self.dir.reset();
     }
 
     /// Undo or Redo, whichever is due: not while there is nothing to take back or the track
@@ -562,12 +585,22 @@ impl Extra {
         let dub = if self.state == State::Overdubbing && !self.clearing { 1.0 } else { 0.0 };
         self.dub_gain += (dub - self.dub_gain).clamp(-pass.step, pass.step);
         self.level += (pass.level - self.level) * pass.level_coef;
-        self.kept.tick(&mut self.left, &mut self.right, pos);
-        let (raw_l, raw_r) = (self.left[pos], self.right[pos]);
-        let (old_l, old_r) = self.kept.mix(raw_l, raw_r, pos, pass.step);
+        if self.dir.must_turn() && self.dir.can_turn(&self.kept) {
+            let fade = (1.0 / pass.step) as usize;
+            self.dir.turn(&mut self.kept, &mut self.left, &mut self.right, pos, pass.len, fade);
+        }
+        let at = self.dir.index(pos, pass.len);
+        self.kept.tick(&mut self.left, &mut self.right, at);
+        let (raw_l, raw_r) = (self.left[at], self.right[at]);
+        let (mut old_l, mut old_r) = self.kept.mix(raw_l, raw_r, at, pass.step);
+        if let Some((other, weight)) = self.dir.crossfade(pos, pass.len, pass.step) {
+            let (from_l, from_r) = self.kept.blend(self.left[other], self.right[other], other);
+            old_l = old_l * weight + from_l * (1.0 - weight);
+            old_r = old_r * weight + from_r * (1.0 - weight);
+        }
         if self.dub_gain > 0.0 {
-            self.left[pos] = crate::delay::soft_limit(raw_l + live_l * self.dub_gain);
-            self.right[pos] = crate::delay::soft_limit(raw_r + live_r * self.dub_gain);
+            self.left[at] = crate::delay::soft_limit(raw_l + live_l * self.dub_gain);
+            self.right[at] = crate::delay::soft_limit(raw_r + live_r * self.dub_gain);
         }
         let heard = self.level * self.play_gain;
         if self.clearing && self.play_gain == 0.0 && self.dub_gain == 0.0 {
@@ -585,6 +618,8 @@ pub struct Looper {
     right: Vec<f32>,
     /// The loop as it was before its last overdub, for Undo (#611)
     kept: Kept,
+    /// Which way the loop is read (#611)
+    dir: Direction,
     state: State,
     /// Samples recorded while recording, then the length of the loop
     len: usize,
@@ -639,6 +674,7 @@ impl Looper {
             left: Vec::new(),
             right: Vec::new(),
             kept: Kept::new(),
+            dir: Direction::new(),
             state: State::Empty,
             len: 0,
             pos: 0,
@@ -716,6 +752,7 @@ impl Looper {
         self.disarm();
         self.fixed = None;
         self.kept.reset();
+        self.dir.reset();
         for extra in &mut self.extras {
             extra.empty();
         }
@@ -776,8 +813,10 @@ impl Looper {
             self.control.track_waiting[index].store(extra.waiting, Ordering::Relaxed);
             self.control.track_states[index].store(extra.state as u8, Ordering::Release);
             self.control.takes[index + 1].store(extra.kept.take() as u8, Ordering::Release);
+            self.control.reversed[index + 1].store(extra.dir.wanted, Ordering::Release);
         }
         self.control.takes[0].store(self.kept.take() as u8, Ordering::Release);
+        self.control.reversed[0].store(self.dir.wanted, Ordering::Release);
         self.control.state.store(self.state as u8, Ordering::Release);
     }
 
@@ -841,7 +880,10 @@ impl Looper {
         let bar = settings.bar_samples;
         if self.control.clear[0].swap(false, Ordering::Acquire) {
             match self.state {
-                State::Empty => self.disarm(),
+                State::Empty => {
+                    self.disarm();
+                    self.dir.reset();
+                }
                 State::Recording => self.empty(),
                 _ => {
                     // Track 1 sets the length of all: they fade out with it
@@ -908,6 +950,9 @@ impl Looper {
             // What the overdub's ramp out would still write would spoil the loop that was put back
             self.dub_gain = 0.0;
         }
+        if self.control.reverse[0].swap(false, Ordering::Acquire) {
+            self.dir.toggle();
+        }
         self.take_extra_commands();
     }
 
@@ -927,6 +972,9 @@ impl Looper {
                     }
                     _ => extra.empty(),
                 }
+            }
+            if self.control.reverse[track].swap(false, Ordering::Acquire) {
+                extra.dir.toggle();
             }
             for _ in 0..self.control.presses[track].swap(0, Ordering::Acquire) {
                 if !looping || extra.clearing {
@@ -1015,12 +1063,22 @@ impl Looper {
             self.dub_gain += (dub - self.dub_gain).clamp(-step, step);
             self.level += (settings.level - self.level) * self.level_coef;
 
-            self.kept.tick(&mut self.left, &mut self.right, self.pos);
-            let (raw_l, raw_r) = (self.left[self.pos], self.right[self.pos]);
-            let (old_l, old_r) = self.kept.mix(raw_l, raw_r, self.pos, step);
+            if self.dir.must_turn() && self.dir.can_turn(&self.kept) {
+                let (pos, len, fade) = (self.pos, self.len, self.fade);
+                self.dir.turn(&mut self.kept, &mut self.left, &mut self.right, pos, len, fade);
+            }
+            let at = self.dir.index(self.pos, self.len);
+            self.kept.tick(&mut self.left, &mut self.right, at);
+            let (raw_l, raw_r) = (self.left[at], self.right[at]);
+            let (mut old_l, mut old_r) = self.kept.mix(raw_l, raw_r, at, step);
+            if let Some((other, weight)) = self.dir.crossfade(self.pos, self.len, step) {
+                let (from_l, from_r) = self.kept.blend(self.left[other], self.right[other], other);
+                old_l = old_l * weight + from_l * (1.0 - weight);
+                old_r = old_r * weight + from_r * (1.0 - weight);
+            }
             if self.dub_gain > 0.0 {
-                self.left[self.pos] = crate::delay::soft_limit(raw_l + live_l * self.dub_gain);
-                self.right[self.pos] = crate::delay::soft_limit(raw_r + live_r * self.dub_gain);
+                self.left[at] = crate::delay::soft_limit(raw_l + live_l * self.dub_gain);
+                self.right[at] = crate::delay::soft_limit(raw_r + live_r * self.dub_gain);
             }
             let heard = self.level * self.play_gain;
             let (mut sum_l, mut sum_r) = (old_l * heard, old_r * heard);
@@ -1059,6 +1117,9 @@ impl Looper {
 
 #[cfg(test)]
 mod tracks_tests;
+
+#[cfg(test)]
+mod reverse_tests;
 
 #[cfg(test)]
 mod undo_tests;
