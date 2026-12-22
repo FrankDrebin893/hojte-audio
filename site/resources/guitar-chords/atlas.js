@@ -53,12 +53,14 @@
     root: parseInt(load('gca-root', '0'), 10),
     fam: load('gca-fam', 'all'),
     show: load('gca-show', 'fingers'),
-    voicings: load('gca-voicings', 'all')
+    voicings: load('gca-voicings', 'all'),
+    strum: load('gca-strum', 'normal')
   };
   if (!(state.root >= 0 && state.root < 12)) state.root = 0;
   if (state.fam !== 'all' && !FAMILIES.some(function (f) { return f.id === state.fam; })) state.fam = 'all';
   if (['fingers', 'intervals', 'notes'].indexOf(state.show) === -1) state.show = 'fingers';
   if (state.voicings !== 'essential') state.voicings = 'all';
+  if (state.strum !== 'slow') state.strum = 'normal';
   // A link from the Chord Progressions page, #c=<root pitch class>.<chord type>: that chord's
   // card, for this visit only (nothing is saved)
   var want = chordFromHash(location.hash);
@@ -99,7 +101,15 @@
     b.addEventListener('click', function () { state.voicings = o[0]; save('gca-voicings', o[0]); syncControls(); render(); });
     vtog.appendChild(b);
   });
+  var stog = document.getElementById('strumTog');
+  [['normal', 'Normal'], ['slow', 'Slow']].forEach(function (o) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.dataset.strum = o[0]; b.textContent = o[1];
+    b.addEventListener('click', function () { state.strum = o[0]; save('gca-strum', o[0]); syncControls(); });
+    stog.appendChild(b);
+  });
   function syncControls() {
+    stog.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.strum === state.strum)); });
     vtog.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.voicings === state.voicings)); });
     picker.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.pc === state.root)); });
     chips.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.fam === state.fam)); });
@@ -108,7 +118,10 @@
 
   // ---------- page ----------
   var atlas = document.getElementById('atlas');
+  var shapeList = []; // the shapes on the page, by the index a diagram carries in data-shape
   function render() {
+    shapeList = [];
+    stopSound();
     var root = ROOTS[state.root];
     var frag = document.createDocumentFragment();
     FAMILIES.forEach(function (fam) {
@@ -156,7 +169,9 @@
         var dg = document.createElement('div'); dg.className = 'diagrams';
         var marked = false;
         shapesFor(t.id, root.pc, state.voicings === 'all').forEach(function (s) {
-          var fig = diagram(s, pcInfo, state.show);
+          var fig = diagram(s, pcInfo, state.show, true);
+          fig.dataset.shape = String(shapeList.push(s) - 1);
+          fig.setAttribute('aria-label', 'Play ' + sp.rootName + (t.sym ? ' ' + t.sym : '') + ', ' + s.label);
           // The first open shape is where a beginner starts: a second caption line says so
           if (s.open && !marked) {
             marked = true;
@@ -179,6 +194,75 @@
       s.hidden = !(state.fam === 'all' || s.dataset.fam === state.fam);
     });
   }
+
+  // ---------- sound ----------
+  // One context, made in the first tap and never before. A tap cuts the strum before it short.
+  var ctx = null, master = null, timers = [], figOn = null, soundNote = document.getElementById('soundNote');
+  var NORMAL_RING_S = 2.5, SLOW_TAIL_S = 0.5, LIT_S = 0.3, PLAYING_TAIL_S = 0.6;
+  function clearLook() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (figOn) {
+      figOn.classList.remove('playing');
+      figOn.querySelectorAll('.str.lit').forEach(function (l) { l.classList.remove('lit'); });
+      figOn = null;
+    }
+  }
+  function stopSound() {
+    clearLook();
+    if (!master) return;
+    var m = master;
+    master = null;
+    try {
+      m.gain.cancelScheduledValues(ctx.currentTime);
+      m.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      setTimeout(function () { try { m.disconnect(); } catch (e) { /* gone */ } }, 300);
+    } catch (e) { /* ignore */ }
+  }
+  function play(shape, fig) {
+    if (!ctx) {
+      var C = typeof AudioContext !== 'undefined' ? AudioContext : (typeof webkitAudioContext !== 'undefined' ? webkitAudioContext : null);
+      if (!C) { soundNote.hidden = false; return; }
+      ctx = new C();
+    }
+    var r = ctx.resume && ctx.resume();
+    if (r && r.catch) r.catch(function () { /* the check below tells the player */ });
+    stopSound();
+    var slow = state.strum === 'slow';
+    var gap = slow ? ProgAudio.SLOW_STRUM_S : ProgAudio.STRUM_S;
+    var notes = ProgAudio.strumPlan(shape, gap);
+    if (!notes.length) return;
+    var base = ctx.currentTime + 0.05;
+    var last = notes[notes.length - 1].t;
+    var end = base + (slow ? last + SLOW_TAIL_S : NORMAL_RING_S);
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    notes.forEach(function (n) { ProgAudio.pluck(ctx, master, base + n.t, end, n.midi); });
+    figOn = fig;
+    fig.classList.add('playing');
+    var lines = fig.querySelectorAll('svg .str');
+    notes.forEach(function (n) {
+      var line = lines[n.string];
+      timers.push(setTimeout(function () { line.classList.add('lit'); }, 50 + n.t * 1000));
+      timers.push(setTimeout(function () { line.classList.remove('lit'); }, 50 + (n.t + Math.max(gap, LIT_S)) * 1000));
+    });
+    timers.push(setTimeout(clearLook, 50 + (last + PLAYING_TAIL_S) * 1000));
+    soundNote.hidden = true;
+    setTimeout(function () { if (ctx.state !== 'running') soundNote.hidden = false; }, 700);
+  }
+  function figureOf(e) { return e.target.closest ? e.target.closest('figure.dg[data-shape]') : null; }
+  atlas.addEventListener('click', function (e) {
+    var fig = figureOf(e);
+    if (fig) play(shapeList[+fig.dataset.shape], fig);
+  });
+  atlas.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var fig = figureOf(e);
+    if (!fig || e.target !== fig) return;
+    e.preventDefault();
+    play(shapeList[+fig.dataset.shape], fig);
+  });
+
   syncControls();
   render();
   if (want) {
