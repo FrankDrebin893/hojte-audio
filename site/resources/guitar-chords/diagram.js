@@ -3,10 +3,12 @@
 // `prettyDeg` and `diagram`. The classes it draws with (figure.dg, svg .str, .d-root ...)
 // are styled in guitar-chords/atlas.css, which both pages load.
 //
-//   diagram(shape, pcInfo, show) -> <figure class="dg">
+//   diagram(shape, pcInfo, show, playable) -> <figure class="dg">
 //     shape   one entry of shapesFor(...)
 //     pcInfo  { pitch class relative to the page's root: { role, deg, note } }
 //     show    what a dot says: 'fingers', 'intervals' or 'notes'
+//     playable  true on the atlas: the figure is a button (tab stop, role, "Play ..."); the
+//             Chord Progressions page draws it without, it has its own play
 
 function prettyDeg(lbl) { return lbl.replace(/^bb/, '♭♭').replace(/^b/, '♭').replace(/^#/, '♯'); }
 
@@ -20,7 +22,7 @@ var diagram = (function () {
     return e;
   }
   var X0 = 24, SX = 15, Y0 = 22, SY = 22, NF = 5, R = 7.2;
-  return function diagram(shape, pcInfo, show) {
+  return function diagram(shape, pcInfo, show, playable) {
     var fretted = shape.frets.filter(function (f) { return f !== null && f > 0; });
     var maxF = fretted.length ? Math.max.apply(null, fretted) : 0;
     var minF = fretted.length ? Math.min.apply(null, fretted) : 1;
@@ -71,6 +73,11 @@ var diagram = (function () {
     svg.appendChild(el('text', { x: X0 + SX * 2.5, y: H - 4, 'text-anchor': 'middle', 'class': 'tab' }, tabTxt));
     var fig = document.createElement('figure');
     fig.className = 'dg';
+    if (playable) {
+      fig.tabIndex = 0;
+      fig.setAttribute('role', 'button');
+      fig.setAttribute('aria-label', 'Play ' + shape.label);
+    }
     fig.appendChild(svg);
     var cap = document.createElement('figcaption');
     cap.textContent = shape.label;

@@ -1352,6 +1352,79 @@ fn test_the_looper_plates_buttons_and_the_icons_switch_send_the_commands() {
     assert_eq!(control.pending(0).0, 2, "the icon's switch");
 }
 
+/// The looper's plate playing, track 1 selected, with the Undo/Redo button in `take` and Reverse
+/// `reversed`, for the pictures
+#[cfg(target_os = "linux")]
+fn looper_buttons_picture(name: &str, take: crate::looper::Take, reversed: bool) {
+    let rate = 48_000;
+    loop_shows(LoopState::Playing, 10 * rate, 10 * rate * 3 / 10, 40 * rate);
+    test_looper().show_buttons(0, take, reversed);
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    harness_of(&params, &setter, None, |view| view.plate = Some(Open::Looper)).render_check(name);
+    test_looper().show_buttons(0, crate::looper::Take::None, false);
+}
+
+// Undo, Redo and Reverse (#611): nothing to take back (Undo dimmed), an overdub to take back,
+// one taken back (Redo) and Reverse lit
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_undo_dimmed() {
+    looper_buttons_picture("looper_undo_dimmed", crate::looper::Take::None, false);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_undo_lit() {
+    looper_buttons_picture("looper_undo", crate::looper::Take::Undo, false);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_looks_as_it_did_with_redo_and_reverse_lit() {
+    looper_buttons_picture("looper_redo_reversed", crate::looper::Take::Redo, true);
+}
+
+// A click on Undo / Redo and on Reverse sends the command for the selected track; Undo has no
+// effect while there is nothing to take back
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_looper_plates_undo_and_reverse_send_their_commands_for_the_selected_track() {
+    use crate::looper::Take;
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let plate = Pos2::new(LOOPER_X - ui::icons::ICON_REACH, PLATE_TOP);
+    let (mut harness, _) =
+        harness_shared(&params, &setter, None, None, |view| view.plate = Some(Open::Looper));
+    let control = test_looper();
+    assert_eq!(control.pending_buttons(0), (false, false));
+    click(&mut harness, plate + LOOPER_UNDO);
+    assert_eq!(
+        control.pending_buttons(0),
+        (false, false),
+        "Undo is dimmed with nothing to take back"
+    );
+    click(&mut harness, plate + LOOPER_REVERSE);
+    assert_eq!(control.pending_buttons(0), (false, true), "Reverse");
+    control.show_buttons(0, Take::Undo, false);
+    click(&mut harness, plate + LOOPER_UNDO);
+    assert_eq!(control.pending_buttons(0), (true, true), "Undo");
+    // Track 3 selected: the commands are its own
+    control.select(2);
+    control.show_buttons(2, Take::Redo, false);
+    click(&mut harness, plate + LOOPER_UNDO);
+    click(&mut harness, plate + LOOPER_REVERSE);
+    assert_eq!(control.pending_buttons(2), (true, true), "Redo and Reverse of track 3");
+    control.select(0);
+    control.show_buttons(0, Take::None, false);
+    control.show_buttons(2, Take::None, false);
+    assert_eq!(undo_word(Take::Redo), "Redo");
+    assert_eq!(undo_word(Take::Undo), "Undo");
+    assert_eq!(undo_word(Take::None), "Undo");
+}
+
 // What the plate says of each state: the ring, the two words and Stop's name
 #[test]
 fn test_the_looper_plate_says_what_the_loop_is_doing_and_what_a_press_does_next() {
@@ -1459,10 +1532,41 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
         ),
         ("the count-in caption", around(side_caption(LOOPER_COUNT_X), vec2(34.0, 7.0))),
     ];
-    let parts: Vec<_> = parts.into_iter().chain(row_parts).chain(side_parts).collect();
+    // Undo / Redo and Reverse (#611), a caption over each and Reverse's lamp beside it
+    let undo_parts = [
+        ("the undo caption", around(LOOPER_UNDO + vec2(0.0, LOOPER_CAPTION_DY), vec2(18.0, 7.0))),
+        ("the undo button", around(LOOPER_UNDO, Vec2::splat(BUTTON))),
+        (
+            "the reverse caption",
+            around(LOOPER_REVERSE + vec2(0.0, LOOPER_CAPTION_DY), vec2(28.0, 7.0)),
+        ),
+        ("the reverse button", around(LOOPER_REVERSE, Vec2::splat(BUTTON))),
+        (
+            "the reverse lamp",
+            around(LOOPER_REVERSE + vec2(LOOPER_REVERSE_LED_DX, 0.0), Vec2::splat(LAMP)),
+        ),
+    ];
+    let parts: Vec<_> =
+        parts.into_iter().chain(row_parts).chain(side_parts).chain(undo_parts).collect();
     let plate = Rect::from_min_size(Pos2::ZERO, vec2(LOOPER_WIDTH, LOOPER_HEIGHT));
-    let faults = overlaps(&parts, plate);
+    // The ring is round, but its box is square: the box's corners are empty, and Undo and Reverse
+    // stand in the one below the ring, so a box against them is no collision. The circle itself is
+    // held clear of them below, so this exemption hides no overlap with the lamps
+    let faults: Vec<_> = overlaps(&parts, plate)
+        .into_iter()
+        .filter(|fault| {
+            !(fault.starts_with("the ring runs into the re")
+                || fault.starts_with("the ring runs into the un"))
+        })
+        .collect();
     assert!(faults.is_empty(), "the looper plate's parts collide:\n{}", faults.join("\n"));
+    for (name, rect) in
+        parts.iter().filter(|(name, _)| name.contains("undo") || name.contains("reverse"))
+    {
+        let nearest = LOOPER_RING.to_pos2().clamp(rect.min, rect.max);
+        let gap = nearest.distance(LOOPER_RING.to_pos2()) - ring_reach;
+        assert!(gap >= 2.0, "{name} is {gap} from the ring's lamps");
+    }
     // The state's word is in the ring over the switch (74 across), the next action's under
     // it, both inside the ring's lamps
     const { assert!(-LOOPER_STATE_DY > 37.0 && LOOPER_NEXT_DY > 37.0) };

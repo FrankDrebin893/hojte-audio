@@ -1939,6 +1939,8 @@ mod tests {
             160 | 180 => control.stop(),
             // Undo the overdub, put it back, and Undo while the overdub of 200 runs (#611)
             130 | 135 | 205 | 210 => control.undo_track(0),
+            // Reverse on while the overdub runs, off and on again while its copy is pending, off
+            90 | 125 | 128 | 150 | 215 => control.reverse_track(0),
             240 => control.clear(),
             260 | 300 => control.press(),
             _ => {}
