@@ -2,17 +2,17 @@
 
 use super::*;
 
-const RATE: f32 = 48_000.0;
-const FADE: usize = 240;
+pub(super) const RATE: f32 = 48_000.0;
+pub(super) const FADE: usize = 240;
 /// The loop's length in these tests, in samples
-const LEN: usize = 2400;
+pub(super) const LEN: usize = 2400;
 
-fn tone(at: usize, hz: f32, amp: f32) -> f32 {
+pub(super) fn tone(at: usize, hz: f32, amp: f32) -> f32 {
     amp * (std::f32::consts::TAU * hz * at as f32 / RATE).sin()
 }
 
 /// A looper that holds one second, with a loop of `LEN` samples of a 330 Hz tone playing in it
-fn with_loop() -> Looper {
+pub(super) fn with_loop() -> Looper {
     let mut looper = Looper::with_seconds(1.0);
     let control = looper.control();
     control.press();
@@ -26,7 +26,7 @@ fn with_loop() -> Looper {
 
 /// `size` samples through the looper, the live input being `live(position of the loop)`; what
 /// comes out is returned
-fn run(looper: &mut Looper, size: usize, live: impl Fn(usize) -> f32) -> Vec<f32> {
+pub(super) fn run(looper: &mut Looper, size: usize, live: impl Fn(usize) -> f32) -> Vec<f32> {
     if size == 0 {
         return Vec::new();
     }
@@ -36,35 +36,35 @@ fn run(looper: &mut Looper, size: usize, live: impl Fn(usize) -> f32) -> Vec<f32
     block
 }
 
-fn silence(_: usize) -> f32 {
+pub(super) fn silence(_: usize) -> f32 {
     0.0
 }
 
 /// The overdub's own sound
-fn dub(at: usize) -> f32 {
+pub(super) fn dub(at: usize) -> f32 {
     tone(at, 440.0, 0.2)
 }
 
 /// A second overdub's sound
-fn dub_two(at: usize) -> f32 {
+pub(super) fn dub_two(at: usize) -> f32 {
     tone(at, 700.0, 0.15)
 }
 
 /// Plays on silent until the loop is about to start again
-fn to_the_start(looper: &mut Looper) {
+pub(super) fn to_the_start(looper: &mut Looper) {
     let left = (LEN - looper.pos) % LEN;
     run(looper, left, silence);
     assert_eq!(looper.pos, 0);
 }
 
 /// One whole pass of what the loop plays, taken from the start of the loop
-fn pass(looper: &mut Looper) -> Vec<f32> {
+pub(super) fn pass(looper: &mut Looper) -> Vec<f32> {
     to_the_start(looper);
     run(looper, LEN, silence)
 }
 
 /// Overdubs `samples` of `live` from where the loop is, then ends the overdub
-fn overdub(looper: &mut Looper, samples: usize, live: impl Fn(usize) -> f32) {
+pub(super) fn overdub(looper: &mut Looper, samples: usize, live: impl Fn(usize) -> f32) {
     looper.control().press();
     run(looper, 1, &live);
     run(looper, samples - 1, &live);
@@ -72,12 +72,12 @@ fn overdub(looper: &mut Looper, samples: usize, live: impl Fn(usize) -> f32) {
 }
 
 /// The loop as it plays once a pass has gone by since whatever happened, so no fade is in it
-fn settled(looper: &mut Looper) -> Vec<f32> {
+pub(super) fn settled(looper: &mut Looper) -> Vec<f32> {
     run(looper, LEN + 2 * FADE, silence);
     pass(looper)
 }
 
-fn max_step(x: &[f32]) -> f32 {
+pub(super) fn max_step(x: &[f32]) -> f32 {
     x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
 }
 
