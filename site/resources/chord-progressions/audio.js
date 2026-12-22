@@ -10,6 +10,7 @@ var ProgAudio = (function () {
   var OPEN_MIDI = [40, 45, 50, 55, 59, 64]; // low E to high E, standard tuning (E2 A2 D3 G3 B3 E4)
   var BEATS_PER_BAR = 4;
   var STRUM_S = 0.025;       // a downstrum: each next string sounds this much later
+  var SLOW_STRUM_S = 0.35;   // the Guitar Chord Atlas's slow strum: one string at a time, to hear each
   var LOOKAHEAD_S = 0.1;     // events are handed to the audio clock this far ahead
   var TICK_MS = 25;          // how often the scheduler looks
   var SAMPLE_RATE = 44100;
@@ -27,6 +28,12 @@ var ProgAudio = (function () {
     var out = [];
     shape.frets.forEach(function (f, s) { if (f !== null && f !== undefined) out.push({ string: s, midi: OPEN_MIDI[s] + f }); });
     return out;
+  }
+
+  // One strum of a shape, for the Guitar Chord Atlas: [{ string, midi, t }], low string first,
+  // `t` seconds from the first note, a muted string skipped. `gap` is STRUM_S or SLOW_STRUM_S.
+  function strumPlan(shape, gap) {
+    return voicing(shape).map(function (v, k) { return { string: v.string, midi: v.midi, t: k * gap }; });
   }
 
   // One pass of the loop, in seconds from its start. `shapes` is one atlas shape per chord of the
@@ -265,9 +272,9 @@ var ProgAudio = (function () {
   }
 
   var api = {
-    OPEN_MIDI: OPEN_MIDI, BEATS_PER_BAR: BEATS_PER_BAR, STRUM_S: STRUM_S, LOOKAHEAD_S: LOOKAHEAD_S, TICK_MS: TICK_MS,
+    OPEN_MIDI: OPEN_MIDI, BEATS_PER_BAR: BEATS_PER_BAR, STRUM_S: STRUM_S, SLOW_STRUM_S: SLOW_STRUM_S, LOOKAHEAD_S: LOOKAHEAD_S, TICK_MS: TICK_MS,
     SAMPLE_RATE: SAMPLE_RATE, TAIL_S: TAIL_S, PPQ: PPQ,
-    beatSeconds: beatSeconds, barSeconds: barSeconds, voicing: voicing, plan: plan,
+    beatSeconds: beatSeconds, barSeconds: barSeconds, voicing: voicing, strumPlan: strumPlan, plan: plan, pluck: pluck,
     windowEvents: windowEvents, position: position,
     wavHeader: wavHeader, encodeWav: encodeWav, wavFrames: wavFrames, renderWav: renderWav,
     midiFile: midiFile, vlq: vlq, fileName: fileName, makeEngine: makeEngine
