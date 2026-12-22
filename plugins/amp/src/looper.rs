@@ -290,26 +290,22 @@ impl LooperControl {
 
     /// Take back the last overdub of `track`, or put it back when it was taken back (#611): the
     /// button reads `track_take`. Nothing happens while there is no overdub to take back
-    #[cfg_attr(not(test), allow(dead_code))] // the plate's button comes with the placement's pick
     pub fn undo_track(&self, track: usize) {
         self.undo[track.min(TRACKS - 1)].store(true, Ordering::Release);
     }
 
     /// Switch `track` between playing its loop forward and backwards (#611). On a track that holds
     /// no loop it is held until one plays
-    #[cfg_attr(not(test), allow(dead_code))] // the plate's switch comes with the placement's pick
     pub fn reverse_track(&self, track: usize) {
         self.reverse[track.min(TRACKS - 1)].store(true, Ordering::Release);
     }
 
     /// Whether `track` is set to play backwards
-    #[cfg_attr(not(test), allow(dead_code))] // the plate's switch comes with the placement's pick
     pub fn track_reversed(&self, track: usize) -> bool {
         self.reversed[track.min(TRACKS - 1)].load(Ordering::Acquire)
     }
 
     /// What `undo_track` would do to `track` now
-    #[cfg_attr(not(test), allow(dead_code))] // the plate's button comes with the placement's pick
     pub fn track_take(&self, track: usize) -> Take {
         Take::from_u8(self.takes[track.min(TRACKS - 1)].load(Ordering::Acquire))
     }
@@ -409,6 +405,14 @@ impl LooperControl {
         self.track_waiting[track - 1].store(waiting, Ordering::Relaxed);
     }
 
+    /// What the Undo/Redo button and the Reverse lamp of `track` show, for the pictures
+    #[cfg(test)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests run on Linux alone
+    pub(crate) fn show_buttons(&self, track: usize, take: Take, reversed: bool) {
+        self.takes[track].store(take as u8, Ordering::Release);
+        self.reversed[track].store(reversed, Ordering::Release);
+    }
+
     /// The commands of `track` the audio has not taken yet: presses, stop, clear
     #[cfg(test)]
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests draw, and run on Linux alone
@@ -418,6 +422,13 @@ impl LooperControl {
             self.stop[track].load(Ordering::Acquire),
             self.clear[track].load(Ordering::Acquire),
         )
+    }
+
+    /// The Undo/Redo and Reverse commands of `track` the audio has not taken yet
+    #[cfg(test)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))] // its tests run on Linux alone
+    pub(crate) fn pending_buttons(&self, track: usize) -> (bool, bool) {
+        (self.undo[track].load(Ordering::Acquire), self.reverse[track].load(Ordering::Acquire))
     }
 
     /// Where the loop is, in samples from its start
@@ -1651,6 +1662,51 @@ mod tests {
         time(&mut looper, "playing", &mut left, &mut right);
         control.press();
         time(&mut looper, "overdubbing", &mut left, &mut right);
+        control.press();
+        looper.process(&settings, &mut left, Some(&mut right));
+        control.reverse_track(0);
+        looper.process(&settings, &mut left, Some(&mut right));
+        for _ in 0..100 {
+            looper.process(&settings, &mut left, Some(&mut right));
+        }
+        time(&mut looper, "playing reversed", &mut left, &mut right);
+
+        // A 60 s loop (the buffer full, 45 000 blocks), overdubbed for a pass, then Undo and Redo
+        // while the head goes on copying: the mean block and the worst one
+        let mut long = Looper::new();
+        long.set_sample_rate(48_000.0);
+        let control = long.control();
+        control.press();
+        for _ in 0..(long.capacity() / 64 + 10) {
+            long.process(&settings, &mut left, Some(&mut right));
+        }
+        assert_eq!(long.state(), State::Playing);
+        control.press();
+        for _ in 0..(long.capacity() / 64 + 10) {
+            long.process(&settings, &mut left, Some(&mut right));
+        }
+        control.press();
+        let mut worst = 0.0f64;
+        let mut total = 0.0f64;
+        let mut blocks = 0;
+        let mut slow = 0;
+        for block in 0..30_000 {
+            if block % 3000 == 0 {
+                control.undo_track(0);
+            }
+            let start = std::time::Instant::now();
+            long.process(&settings, &mut left, Some(&mut right));
+            let took = start.elapsed().as_secs_f64();
+            worst = worst.max(took);
+            slow += usize::from(took > 2e-6);
+            total += took;
+            blocks += 1;
+        }
+        println!(
+            "looper 60 s loop with Undo and Redo every 3000 blocks: {:.3} us a block, worst {:.3} us, {slow} blocks over 2 us",
+            total / blocks as f64 * 1e6,
+            worst * 1e6
+        );
     }
 
     // A count-in (#451): one bar of 96 000 samples (120 bpm, 4/4 at 48 kHz) of the click, then
