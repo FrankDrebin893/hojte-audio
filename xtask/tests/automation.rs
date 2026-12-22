@@ -496,6 +496,7 @@ fn test_a_numeric_criterion_is_asserted_as_written_and_undo_of_a_persisted_field
     assert!(
         spec.contains("an undo puts back parameters, never a persisted field"),
         "/spec **Ids** lost what undo does to a persisted field"
+    );
 }
 
 #[test]
