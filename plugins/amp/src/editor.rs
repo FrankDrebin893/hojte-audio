@@ -21,7 +21,7 @@ use crate::cab::MicType;
 use crate::cab_stage::{CabLoader, CabStatus, NO_FILES_SHOWN};
 use crate::lamps::{LampReading, LampView};
 use crate::looks;
-use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState};
+use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState, Take};
 use crate::metronome::{BeatReading, ClickOut, Sound, TapTempo, TimeSignature, BPM_MAX, BPM_MIN};
 use crate::midi::MidiInbox;
 use crate::midi_map::MidiMap;

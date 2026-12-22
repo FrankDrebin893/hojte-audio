@@ -42,6 +42,16 @@ pub(super) const LOOPER_SIDE_Y: f32 = 192.0;
 pub(super) const LOOPER_TABS: [f32; 3] = [36.0, 66.0, 96.0];
 pub(super) const LOOPER_TAB_Y: f32 = 19.0;
 pub(super) const LOOPER_TAB_RADIUS: f32 = 8.5;
+// Undo / Redo and Reverse (#611), for the selected track: a chrome button each, its caption over it
+// as Stop and Clear have theirs. Reverse has a lamp beside it, lit while the track plays backwards.
+// The button's place from the plate's top left, and where the caption stands from the button
+pub(super) const LOOPER_UNDO: Vec2 = vec2(150.0, 192.0);
+pub(super) const LOOPER_REVERSE: Vec2 = vec2(344.0, 192.0);
+pub(super) const LOOPER_CAPTION_DY: f32 = -22.0;
+pub(super) const LOOPER_REVERSE_LED_DX: f32 = -30.0;
+// What a button that has nothing to do says when it is hovered
+pub(super) const LOOPER_NO_OVERDUB: &str =
+    "Nothing to take back: Undo needs an overdub on this track";
 // What a dimmed Bars or Click says when it is hovered
 pub(super) const LOOPER_NEEDS_CLICK: &str =
     "Needs the click: switch it on with Metro (a set number of bars, and a count-in, count its bars)";
@@ -223,6 +233,14 @@ pub(super) fn stop_word(state: LoopState) -> &'static str {
     }
 }
 
+/// What the Undo/Redo button is called: Redo while the last overdub is taken back, else Undo
+pub(super) fn undo_word(take: Take) -> &'static str {
+    match take {
+        Take::Redo => "Redo",
+        Take::None | Take::Undo => "Undo",
+    }
+}
+
 /// The looper's plate under its icon, while it is the plate that is open: the footswitch in its
 /// ring, Stop and Clear, and the Level knob
 pub(super) fn looper_plate(
@@ -292,6 +310,28 @@ pub(super) fn looper_plate(
         silk_label(ui.painter(), at(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), "Clear", 13.0);
         if chrome_button(ui, at(LOOPER_BUTTONS_X, LOOPER_CLEAR[1]), "looper-clear").clicked() {
             control.clear_track(track);
+        }
+        // Undo / Redo and Reverse act on the selected track too
+        let take = control.track_take(track);
+        let reversed = control.track_reversed(track);
+        let undo = rect.min + LOOPER_UNDO;
+        let reverse = rect.min + LOOPER_REVERSE;
+        ui.add_enabled_ui(take != Take::None, |ui| {
+            silk_label(ui.painter(), undo + vec2(0.0, LOOPER_CAPTION_DY), undo_word(take), 13.0);
+            let response = chrome_button(ui, undo, "looper-undo");
+            if take == Take::None {
+                response.on_disabled_hover_text(LOOPER_NO_OVERDUB);
+            } else if response.clicked() {
+                control.undo_track(track);
+                // The word changes a block after the click
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+            }
+        });
+        silk_label(ui.painter(), reverse + vec2(0.0, LOOPER_CAPTION_DY), "Reverse", 13.0);
+        rig_led(ui.painter(), reverse + vec2(LOOPER_REVERSE_LED_DX, 0.0), reversed);
+        if chrome_button(ui, reverse, "looper-reverse").clicked() {
+            control.reverse_track(track);
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
         }
         param_knob(
             ui,
