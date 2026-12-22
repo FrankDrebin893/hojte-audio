@@ -263,5 +263,19 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   check(P.position(p, p.seconds + 1, false) === null && P.position(p, -1, true) === null, 'schedule: position outside a single pass is not null');
 })();
 
+// The Guitar Chord Atlas strums a shape with the same voicing: low string first, muted strings
+// skipped, one gap between strings (the fast strum of this page, or the atlas's slow one).
+(function () {
+  const C = { frets: [null, 3, 2, 0, 1, 0] }, G = { frets: [3, 2, 0, 0, 0, 3] };
+  const c = P.strumPlan(C, P.STRUM_S), g = P.strumPlan(G, P.STRUM_S), slow = P.strumPlan(G, P.SLOW_STRUM_S);
+  check(c.length === 5 && c.map((n) => n.string).join() === '1,2,3,4,5', 'strumPlan: open C is not strings 1 to 5');
+  check(c.map((n) => n.midi).join() === '48,52,55,60,64', 'strumPlan: open C is not C3 E3 G3 C4 E4');
+  check(c.every((n, k) => near(n.t, k * P.STRUM_S)), 'strumPlan: the notes of open C are not one strum gap apart');
+  check(g.length === 6 && g.map((n) => n.midi).join() === '43,47,50,55,59,67', 'strumPlan: open G is not G2 B2 D3 G3 B3 G4');
+  check(P.SLOW_STRUM_S === 0.35 && slow.every((n, k) => near(n.t, k * 0.35)), 'strumPlan: the slow strum is not 0.35 s per string');
+  check(P.strumPlan({ frets: [null, null, null, null, null, null] }, 0.1).length === 0, 'strumPlan: a fully muted shape makes a note');
+  check(P.strumPlan(C, P.STRUM_S).map((n) => n.midi).join() === P.voicing(C).map((v) => v.midi).join(), 'strumPlan: differs from the progressions voicing');
+})();
+
 if (errors.length) { console.error(errors.join('\n')); console.error(errors.length + ' problem(s)'); process.exit(1); }
 console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the beginner shapes, the share link, the MIDI and WAV files, the scheduling), all fine');

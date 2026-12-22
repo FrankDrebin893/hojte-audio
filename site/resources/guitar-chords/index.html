@@ -41,6 +41,10 @@
           <span class="ctl-label">Voicings</span>
           <span class="grp" id="voicingTog"></span>
         </div>
+        <div class="tog" role="group" aria-label="Strum">
+          <span class="ctl-label">Strum</span>
+          <span class="grp" id="strumTog"></span>
+        </div>
         <div class="tog" role="group" aria-label="Dot labels">
           <span class="ctl-label">Show</span>
           <span class="grp" id="labelTog"></span>
@@ -64,10 +68,12 @@
     <span><b class="sym">×</b>Muted string</span>
   </div>
   <p class="shape-key">Open uses open strings: start here. "6th-string root" and the others are movable shapes: the root (orange) is on that string, counting from the thickest, the 6th.</p>
+  <p class="shape-key">Tap a diagram to hear it. Slow strum sounds one string at a time, so you can hear which one is wrong.</p>
+  <p class="shape-key" id="soundNote" role="status" hidden>Sound is blocked by the browser. Turn the volume up (on an iPhone, the silent switch off) and tap the diagram again.</p>
 
   <div id="atlas"></div>
 
-  <p class="about">Pick a root note to view every chord type with its formula, key-accurate note spelling, common uses, and fretboard shapes. Essential voicings cover movable shapes rooted on the 6th, 5th, and 4th strings plus open C, A, G, E, and D shapes; where a chord has an open shape, it comes first on its card. All voicings adds 3rd-string shapes and bass inversions. Dot labels can show fingerings, intervals, or note names. Your selections are saved locally in your browser.</p>
+  <p class="about">Pick a root note to view every chord type with its formula, key-accurate note spelling, common uses, and fretboard shapes. Essential voicings cover movable shapes rooted on the 6th, 5th, and 4th strings plus open C, A, G, E, and D shapes; where a chord has an open shape, it comes first on its card. All voicings adds 3rd-string shapes and bass inversions. Dot labels can show fingerings, intervals, or note names. Tap a diagram to hear that shape strummed, at a normal pace or one string at a time. Your selections are saved locally in your browser.</p>
 </main>
 
 <footer class="bottom">
@@ -84,6 +90,7 @@
 </footer>
 
 <script src="data.js"></script>
+<script src="../chord-progressions/audio.js"></script>
 <script src="diagram.js"></script>
 <script src="atlas.js"></script>
 </body>

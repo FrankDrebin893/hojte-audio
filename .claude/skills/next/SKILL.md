@@ -239,7 +239,9 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    - **Stop** when no approved issue is left that is not waiting on the engineer, when the cap
      is reached, or when the engineer says stop. Then report in a few lines: what was merged or
      is merging, what waits on which question, and what was left because of its approval or
-     the cap
+     the cap. After a build whose description cites a `scratch/*` branch, check that it is gone
+     (`git ls-remote --heads origin 'scratch/*'`): delete a leftover with the GitHub tools when they can, and otherwise list it
+     in the report as "needs the engineer to delete: <branch>" (never `needs:engineer` on an issue, nothing waits on it)
    - **Name every skip.** The report and the status checklist list each open issue that is `state:approved`,
      `state:building` or `state:review` and was not built, with the one rule that left it out (active, `needs:engineer`,
      `Waits for`, approval not on record, cap). An issue left out with no reason is a stall the next Stall check has to dig for
@@ -428,6 +430,15 @@ What every sub-session is asked to do, for issue `<n>`:
 4. **Gates**, all before the pull request:
    - `scripts/check.sh quick` as soon as the code compiles, before the first full run, so a format or
      clippy failure shows in seconds, not after the whole of it
+   - A proof of a CI step or workflow rule (red, then green) is run on this pull request's own branch: one commit that
+     breaks the thing, its run shown red at the step that should fail, then the commit that mends it, shown green. Both run
+     ids and the jobs' conclusions go in the description. A proof is shown again after any later move of the thing it
+     proves (the step goes to another job, is renamed, or its trigger changes): the red of the moved step is run again, never
+     carried over from before the move. A `scratch/*` branch is pushed only when it can be deleted in the same session, and
+     the session deletes it when the proof is done (`gh api -X DELETE repos/FrankDrebin893/hojte-audio/git/refs/heads/scratch/<name>`),
+     checking with `git ls-remote --heads origin 'scratch/*'`. When that delete is refused (the proxy), push no scratch
+     branch: show the red with a local test of the step's script instead (an `xtask` test or a shell test, run red on the old
+     text and green on the new, output in the description)
    - `scripts/check.sh`: every step of CI (format, clippy, the tests, the amp's tests optimised; for a
      branch of light paths only, as CI does it: quick and the page's links, `scripts/check.sh full` forces all). Run it
      once, in the background, and wait for its `CHECK DONE` line as "Commands in the worktree" says, never `sleep`. The script prints `== <step>` as each starts; the time is in
