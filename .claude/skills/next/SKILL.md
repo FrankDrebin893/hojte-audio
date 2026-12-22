@@ -477,6 +477,10 @@ What every sub-session is asked to do, for issue `<n>`:
    where the description meets it (a pasted report, a test name, a render, the changelog line). A line not met is listed
    under a heading "Departures" with its reason, and a line that asks for per-item reasons or targets (per cabinet, per
    amp) is answered per item, not once for all.
+   A test of a numeric criterion in the spec's **Proof** or **Done when** asserts it as the spec writes it: no
+   tolerance, margin or alternative the spec does not give. Where the measurement misses it, the test holds the
+   measured bound, its comment names the criterion, the measurement and the question or follow-up issue, and the
+   miss is listed under "Departures". A tolerance the spec leaves open is a question on the issue, not a choice.
    Put `Closes #<n>`, the report diffs and the screenshot in the description. The orchestrator
    adds the reviewer's verdict and the retrospective line. Then `scripts/move-issue.sh <n> review` (or the label rule above, where `gh` cannot run).
    A piano change that adds a harness scene says in the description that the scene's reference PNG
@@ -562,6 +566,8 @@ thinks of its work, nor why it did what it did. Its brief:
 >    spec says how else it is checked (a report, a listen, a look)
 >    A changelog or description claim passes only if it was measured at every setting it states (a claim "at any
 >    Gain" needs several Gain positions); a claim measured at one setting is a finding
+>    A test that asserts a spec's numeric criterion with a tolerance or alternative the spec does not give, and no
+>    Departure for it, is a finding
 >    A page check script that re-states the page's expression instead of calling it is a finding
 >    A geometry test with an exemption (a size filter, a skipped item) and no comment saying why it cannot hide the overlap is a finding
 > 4. **Stays in scope**: nothing the spec did not ask for, and no doc left stale that names a changed

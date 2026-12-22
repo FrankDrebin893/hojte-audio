@@ -65,8 +65,10 @@ in CLAUDE.md.
      When the spec adds or changes a skill or task that opens pull requests, it lists each kind of pull request with who reviews it
      (a fresh session, the evaluator, the engineer) and whether auto-merge goes on, and says which kinds are never auto-merged
      (any that changes a file that decides what is scored or approved). A missing line is a question under **Questions**, never guessed
-   - **Ids**: parameters added with their `#[id]`, range and default; persisted fields. Never
-     a renamed or removed id (Versioning)
+   - **Ids**: parameters added with their `#[id]`, range and default; persisted fields. For a `#[persist]`
+     field that an editor action changes, say what a host's undo of that action does to it (an undo puts back
+     parameters, never a persisted field), and what the player then sees; where that loses something, ask under
+     **Questions**. Never a renamed or removed id (Versioning)
    - **Look**: where it sits on the pedal by the style guide; "none" if nothing is drawn. For a
      change to the look of the site, the piano viz or an editor: the surface's source of truth
      and references (`/design`), and whether it needs an explore step (a new section, layout or
