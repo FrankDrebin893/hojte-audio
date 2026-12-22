@@ -100,7 +100,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `test_a_click_on_each_card_picks_that_amp_for_that_lane_and_leaves_the_other_alone` and three snapshots (all seen),
      `test_the_amp_drawer_looks_as_it_did`, `test_the_amp_drawer_for_the_second_lane_looks_as_it_did` and
      `test_the_amp_drawer_at_the_default_window_looks_as_it_did` (`editor/tests.rs`; `amp_drawer.png`, `amp_drawer_second.png`,
-     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `UPDATE_SNAPSHOTS=1 cargo test -p amp --lib`
+     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `scripts/update-snapshots.sh amp`
      once, then look at the changed images and run `python3 -I scripts/snapshot-diff.py amp`. The editor's `match` on an amp's
      id (`editor.rs`, where the drawer's card sets the amp) takes the id too
   5. Two factory presets in `presets.rs`: `test_every_amp_has_presets` wants at least two, and
@@ -146,7 +146,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `MetronomeSettings`), its three sounds, `BeatReading` (what the editor's lamp reads) and `TapTempo`
 - `src/looper.rs` - Looper (#280): records the finished sound, plays it back and overdubs (`Looper`,
   `LooperSettings`, `LooperControl`, `State`). The audio and its commands (milestone 1) and, from
-  milestone 2, the plate under the strip's looper icon (`editor/looper.rs`, `looper_plate`, ring picked on #280); `src/looper/tracks_tests.rs` - the tests of tracks 2 and 3 (#452); `src/looper/kept.rs` - the kept copy of a track and `Take`, for Undo and Redo (#611), and `src/looper/undo_tests.rs` its tests
+  milestone 2, the plate under the strip's looper icon (`editor/looper.rs`, `looper_plate`, ring picked on #280); `src/looper/tracks_tests.rs` - the tests of tracks 2 and 3 (#452); `src/looper/kept.rs` - the kept copy of a track and `Take`, for Undo and Redo (#611), and `src/looper/undo_tests.rs` its tests; `src/looper/reverse.rs` - Reverse, a track's read direction and its crossfade (#611), and `src/looper/reverse_tests.rs` its tests
 
 - `src/editor/` - the editor's plates, each a child module of `editor.rs`, moved out of it unchanged (#378): `looper.rs`, `metronome.rs`, `settings.rs`, `mix.rs` (the plate where the two lanes meet), `more.rs` (a pedal's More side, #480: the icon, the plate, `PedalView`, the session's `Views`), `preset_display.rs` (the preset display and its bank and preset lists; not `presets.rs`, which is the factory presets), and `tests.rs`
 - `src/editor.rs` - egui GUI (the signal line in a layer 584 high and as wide as the chain, 3501 for today's twelve pedals; opened scaled to the screen up to 3501 x 584 or 1876 x 313 on a 1920 x 1080 screen, resizable freely from 1301 x 293 by its corner handle, scaled to fit between 0.5 and 1.0 and scrolled sideways below that, `Fit`): the slim oxblood strip

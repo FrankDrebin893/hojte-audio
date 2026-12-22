@@ -385,9 +385,96 @@ async function guitarChordAtlas() {
   });
 }
 
+// A stand-in for Web Audio that counts what a page makes: contexts, oscillators and when each starts.
+const AUDIO_STUB = `
+  window.__audio = { contexts: 0, oscillators: [], gains: 0 };
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = () => ({ connect() {}, disconnect() {} });
+  window.AudioContext = function () {
+    window.__audio.contexts++;
+    this.currentTime = 10; this.state = 'running'; this.destination = node();
+    this.resume = () => Promise.resolve();
+    this.createGain = () => { window.__audio.gains++; return Object.assign(node(), { gain: param() }); };
+    this.createBiquadFilter = () => Object.assign(node(), { frequency: param(), Q: param() });
+    this.createOscillator = () => { const o = Object.assign(node(), { frequency: param(), start(t) { o.at = t; }, stop() {} }); window.__audio.oscillators.push(o); return o; };
+  };
+`;
+
+async function guitarChordAtlasSound() {
+  const G = 'guitar chord atlas';
+  const url = pathToFileURL(path.join(siteDir, 'guitar-chords', 'index.html')).href;
+  const stubbed = async (hash) => {
+    const page = await newPage();
+    await page.addInitScript(AUDIO_STUB);
+    await page.goto(url + hash);
+    return page;
+  };
+  const oscs = (page) => page.evaluate(() => window.__audio.oscillators.map((o) => o.at));
+  const tab = (page, i) => page.locator('#chord-maj figure.dg').nth(i).locator('svg text.tab').textContent();
+
+  await step(G, 'no AudioContext before a tap; one tap makes one context and 5 notes for open C, never the muted string', async () => {
+    const page = await stubbed('#c=0.maj');
+    eq(await page.evaluate(() => window.__audio.contexts), 0, 'contexts before a tap');
+    eq(await tab(page, 0), 'x 3 2 0 1 0', 'the first diagram of C major');
+    await page.locator('#chord-maj figure.dg').first().click();
+    eq(await page.evaluate(() => window.__audio.contexts), 1, 'contexts after a tap');
+    eq((await oscs(page)).length, 5, 'oscillators for open C');
+    check(await page.locator('#chord-maj figure.dg').first().evaluate((f) => f.classList.contains('playing')), 'the diagram does not show it is playing');
+    await page.locator('#chord-maj figure.dg').first().click();
+    eq(await page.evaluate(() => window.__audio.contexts), 1, 'contexts after a second tap');
+  });
+
+  await step(G, 'open G sounds all six strings, low to high, one strum gap apart', async () => {
+    const page = await stubbed('#c=7.maj');
+    eq(await tab(page, 0), '3 2 0 0 0 3', 'the first diagram of G major');
+    await page.locator('#chord-maj figure.dg').first().click();
+    const t = await oscs(page);
+    eq(t.length, 6, 'oscillators for open G');
+    check(t.every((x, k) => k === 0 || Math.abs(x - t[k - 1] - 0.025) < 1e-6), 'the strings are not 0.025 s apart, low to high: ' + t.join());
+  });
+
+  await step(G, 'Enter and Space on a focused diagram play it; the figure is a button with a name', async () => {
+    const page = await stubbed('#c=0.maj');
+    const fig = page.locator('#chord-maj figure.dg').first();
+    eq(await fig.getAttribute('role'), 'button', 'role');
+    check(/^Play C/.test(await fig.getAttribute('aria-label')), 'aria-label does not say Play C');
+    await fig.focus();
+    await page.keyboard.press('Enter');
+    eq((await oscs(page)).length, 5, 'oscillators after Enter');
+    await page.keyboard.press(' ');
+    eq((await oscs(page)).length, 10, 'oscillators after Space');
+  });
+
+  await step(G, 'Slow spreads the strings 0.35 s apart, lights the string being sounded, and the choice survives a reload', async () => {
+    const page = await stubbed('#c=7.maj');
+    await page.locator('#strumTog button[data-strum="slow"]').click();
+    eq(await page.evaluate(() => localStorage.getItem('gca-strum')), 'slow', 'saved choice');
+    await page.locator('#chord-maj figure.dg').first().click();
+    const t = await oscs(page);
+    eq(t.length, 6, 'oscillators in Slow');
+    check(t.every((x, k) => k === 0 || Math.abs(x - t[k - 1] - 0.35) < 1e-6), 'the strings are not 0.35 s apart: ' + t.join());
+    await page.waitForTimeout(150);
+    eq(await page.locator('#chord-maj figure.dg').first().locator('svg .str.lit').count(), 1, 'lit strings at the first note');
+    await page.reload();
+    eq(await page.locator('#strumTog button[aria-pressed="true"]').textContent(), 'Slow', 'the strum after a reload');
+  });
+
+  await step(G, 'a stored strum that is not normal or slow reads as Normal', async () => {
+    const page = await newPage(url);
+    await page.evaluate(() => localStorage.setItem('gca-strum', 'sideways'));
+    await page.reload();
+    eq(await page.locator('#strumTog button[aria-pressed="true"]').textContent(), 'Normal', 'the strum');
+  });
+
+  await step(G, 'Chord Progressions: its diagrams are not buttons', async () => {
+    const page = await newPage(progUrl + '#k=C&m=maj&t=120&b=1&p=I');
+    eq(await page.locator('#row .step figure.dg[role="button"]').count(), 0, 'diagram buttons on the progressions page');
+  });
+}
+
 const sections = [
   ['chord progressions', chordsProgressions, 'chord-progressions'],
-  ['guitar chord atlas', guitarChordAtlas, 'guitar-chords'],
+  ['guitar chord atlas', async () => { await guitarChordAtlas(); await guitarChordAtlasSound(); }, 'guitar-chords'],
   ['piano chord atlas', () => loadedOnly('piano chord atlas', 'piano-chords'), 'piano-chords']
 ];
 

@@ -252,6 +252,21 @@ figure.dg {
   width: 112px;
   text-align: center;
 }
+figure.dg[role="button"] {
+  cursor: pointer;
+  border-radius: 8px;
+}
+figure.dg[role="button"]:hover {
+  background: var(--panel);
+}
+figure.dg[role="button"]:focus-visible {
+  outline: 2px solid var(--silk);
+  outline-offset: 2px;
+}
+figure.dg.playing {
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--root);
+}
 figure.dg svg {
   display: block;
   width: 112px;
@@ -273,6 +288,10 @@ figure.dg .start-here {
 svg .str,
 svg .fret {
   stroke: var(--silk-dim);
+}
+svg .str.lit {
+  stroke: var(--root);
+  stroke-width: 2.4;
 }
 svg .nut {
   stroke: var(--silk);

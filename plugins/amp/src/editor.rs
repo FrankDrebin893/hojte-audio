@@ -21,7 +21,7 @@ use crate::cab::MicType;
 use crate::cab_stage::{CabLoader, CabStatus, NO_FILES_SHOWN};
 use crate::lamps::{LampReading, LampView};
 use crate::looks;
-use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState};
+use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState, Take};
 use crate::metronome::{BeatReading, ClickOut, Sound, TapTempo, TimeSignature, BPM_MAX, BPM_MIN};
 use crate::midi::MidiInbox;
 use crate::midi_map::MidiMap;
@@ -477,6 +477,10 @@ pub(crate) struct Pedals<'a> {
     /// The pedals' More lists, and which of them show their More side (`View::views`)
     more: more::MoreLists,
     views: std::cell::Cell<more::Views>,
+    /// The More plate that stands over the face being drawn, when its pedal's More side is
+    /// showing: a knob wholly under it is out of reach (the plate takes every click), so it is
+    /// not drawn and takes none, instead of lying under the plate's own knobs
+    plate: std::cell::Cell<Option<Rect>>,
 }
 
 impl Pedals<'_> {
@@ -493,6 +497,10 @@ impl Pedals<'_> {
         radius: f32,
         caption: &str,
     ) {
+        let touch = Rect::from_center_size(at, Vec2::splat((radius + 6.0) * 2.0));
+        if self.plate.get().is_some_and(|plate| plate.contains_rect(touch)) {
+            return;
+        }
         match src {
             Src::Own => {
                 param_knob(ui, self.setter, own, at, radius, caption, None);
@@ -594,7 +602,9 @@ impl Pedals<'_> {
     /// The gate that is always first, on its own parameters, with the lamp that says it lets the
     /// guitar through. Returns its top face
     pub(crate) fn gate(&self, ui: &mut Ui, rect: Rect) -> Rect {
+        self.cover(more::GATE_SLOT, EffectKind::Gate, rect);
         let face = self.plain_pedal(ui, Src::Own, EffectKind::Gate, rect);
+        self.plate.set(None);
         let top = face.center_top();
         signal_lamp(ui.painter(), top + GATE_LAMP, self.gate_open);
         silk_label(ui.painter(), top + GATE_LAMP + LAMP_CAPTION, "Open", LAMP_CAPTION_SIZE);
@@ -612,9 +622,19 @@ impl Pedals<'_> {
         } else {
             Src::Slot(self.params.slot(block.slot as usize), block.slot)
         };
+        self.cover(block.slot, block.kind, rect);
         let face = self.plain_pedal(ui, src, block.kind, rect);
+        self.plate.set(None);
         self.more_layer(ui, src, block, face);
         face
+    }
+
+    /// Notes the plate over the pedal of `kind` on `slot` (whose box is `rect`) while its face is
+    /// drawn, if its More side is showing and it has a list
+    fn cover(&self, slot: u8, kind: EffectKind, rect: Rect) {
+        let open =
+            self.views.get().of(slot) == more::PedalView::More && (self.more.count)(kind) > 0;
+        self.plate.set(open.then(|| more::plate_rect(rect.center_top())));
     }
 
     /// The chain as it stands
@@ -2039,6 +2059,7 @@ fn draw(
             cabs: std::cell::Cell::new([Rect::NOTHING; 2]),
             more: shared.more,
             views: std::cell::Cell::new(view.views),
+            plate: std::cell::Cell::new(None),
         };
 
         // The line, scrolled sideways where the window shows only part of it. The wheel scrolls it
