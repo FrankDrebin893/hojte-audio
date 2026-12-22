@@ -11,7 +11,7 @@ public class AudioStartErrorTests
         var text = AudioStartError.InUseMessage("Focusrite USB ASIO", true, "Cannot open Focusrite USB ASIO. (Error code: 0x54f)");
         Assert.NotNull(text);
         Assert.Contains("plugged in", text);
-        Assert.Contains("another program", text);
+        Assert.Contains("no other program", text);
         Assert.Contains("Focusrite USB ASIO", text);
     }
 
