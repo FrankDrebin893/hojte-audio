@@ -302,6 +302,9 @@ jobs:
       - name: Chord progressions theory
         run: node scripts/check-progressions.js
 
+      - name: Strumming trainer plan
+        run: node scripts/check-strumming.js
+
       # The page's tools in the runner's Google Chrome (no browser download); runs for every change, code or not.
       # 1.63.0 is the version whose API the script was written and tested with
       - name: Site tools in a browser

@@ -8,7 +8,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
 - **Rigs:** a plugin made of several components (the Guitar Amp) is the one exception to one
   pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
-  plugin's paint that carries the jack captions, model number, logo and art (no name band), with a wing at each end for the plugin's own controls; and under it one line in signal
+  plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each, and the plate where they meet, `STACK_WIDTH` wide), the pedals behind the cabinet. The pedals stand on the floor beside the
   cabinet, as tall as it. Each mini pedal has a paint of its own. On a strip, a head and mini
@@ -17,8 +17,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
 - **The strip's wings:** the left one holds what comes in and what is picked (input meter,
   Bank, Preset, Save; the tuner display while tuning), the right one what goes out (Output, the
-  output meter, Clip, On, Tuner). Its jack captions read `In` at the left and `Stereo Out` at
-  the right, arrows left to right: the signal runs along the window. Nothing in a wing reaches
+  output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
+  the window. Nothing in a wing reaches
   the band (a test holds it)
 - **The stack is one lane or two** (#177, #474): the first amp's head with the cabinet beside it, and,
   with two amps, under it the second amp's, as tall as the pedals together (`LANE_HEIGHT`). The mode is
@@ -164,13 +164,14 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
-  with the jack sockets and their captions, the model number and the logo, no name band and no
+  with the logo and ♥ SUPPORT, no model number, no name band and no
   screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
-  the model number and the logo, the output jack. Under the logo, off the line, `slim_strip` prints the
-  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), which `test_support_stands_clear_of_everything_else`
+  the logo. Under the logo `slim_strip` prints the
+  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), the pair centred on the line (`slim_print`,
+  `SUPPORT_HEIGHT`; `test_the_logo_and_support_are_centred_on_the_line`), which `test_support_stands_clear_of_everything_else`
   holds clear of the rest of the window. Its knobs are `bare_param_knob_compact`s; the
   Input and Output knobs have no caption (the meter's caption names the pair, the name and value
   show as a hint), Width has its own (#612: `WIDTH_KNOB`, `WIDTH_CAPTION`, in the output capsule,
@@ -204,7 +205,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   tuner's display is the same glass
 - **Pick one of many (presets):** the preset display is one click target that opens the preset
   plate (`drop_panel_with`: the banks and presets, a foot with the name display, Folder and Save).
-  There are no step arrows on it. A trailing `*` on the display means a control was moved since
+  #705: the plate's letters are 18 pt, its rows 30 high and its columns 220 and 320 wide, measured so
+  16 and 24 of the widest capitals fit; the looper plate (1.25x) and the rec preset picker (same panel)
+  grew with it. There are no step arrows on it. A trailing `*` on the display means a control was moved since
   loading. Names have at most 15 characters and are our own words. While the tuner is on the
   display is the tuner's and opens nothing
 - **Plates and the sheet** (#259, replacing "a list that drops open is for the preset banks and
@@ -219,7 +222,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   it escape drops the name first. It is drawn after everything else in the window, in a
   foreground layer, so nothing behind it answers a click while it is open, and it is kept inside
   the window. The four plates: presets (under the display, a row of columns of tape rows
-  that show seven rows at a time with a chrome bar and the wheel), the metronome's (tempo, tap,
+  that show ten rows at a time with a chrome bar and the wheel), the metronome's (tempo, tap,
   sound, meter, click out, volume, Sync; its switch with a lamp that flashes on the beat is on
   the strip beside the icon), the looper's (a footswitch in a ring of lamps, Stop, Clear, Level; see DESIGN.md, Looper) and the settings' (the cabinet files, picked as on the head, and in
   the standalone program the machine's audio with Apply, MIDI learn and Cancel, three chrome buttons 110 points apart: the audio's choice opens with

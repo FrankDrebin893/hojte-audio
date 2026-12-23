@@ -12,7 +12,7 @@ Guitarists, producers, and self-taught piano players looking for free, low-laten
 
 ## Product Purpose
 
-Present Højte Audio's two desktop products (**Højte DSP** — six free Rust/nih-plug VST3/CLAP plugins: Guitar Amp, Pitch Shifter, Drum Synth, Bass Synth, Shimmer Pad, Glass Bells — and **Højte Piano**, a Windows MIDI harmony visualization app) plus free interactive learning tools (`site/resources/`: Guitar Chord Atlas, Piano Chords, Chord Progressions), letting visitors inspect real renders, audition real audio demos, and download installers or bundles directly.
+Present Højte Audio's two desktop products (**Højte DSP** — six free Rust/nih-plug VST3/CLAP plugins: Guitar Amp, Pitch Shifter, Drum Synth, Bass Synth, Shimmer Pad, Glass Bells — and **Højte Piano**, a Windows MIDI harmony visualization app) plus free interactive learning tools (`site/resources/`: Guitar Chord Atlas, Piano Chords, Chord Progressions, Strumming Trainer), letting visitors inspect real renders, audition real audio demos, and download installers or bundles directly.
 
 ## Positioning
 

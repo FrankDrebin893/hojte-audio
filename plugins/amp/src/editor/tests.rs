@@ -275,6 +275,26 @@ fn test_the_editor_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).render_check("editor");
 }
 
+// The logo and the ♥ SUPPORT under it are one block, centred on the strip's line like the
+// capsules beside them, and as high as the capsules (`STRIP_Y` plus and minus 30)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_logo_and_support_are_centred_on_the_line() {
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let params = GuitarAmpParams::default();
+    let mut harness = harness_of(&params, &setter, None, |_| {});
+    harness.run();
+    let support = ui::support_rect(&harness.ctx).expect("the editor draws no support print");
+    let printed_bottom = support.bottom() - ui::support::HIT_MARGIN;
+    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let middle = (logo.top() + printed_bottom) / 2.0;
+    assert!((middle - STRIP_Y).abs() < 1.0, "the block's middle {middle} is not on {STRIP_Y}");
+    assert!(logo.top() >= STRIP_Y - 30.0 && printed_bottom <= STRIP_Y + 30.0);
+    // SUPPORT is centred under the logo
+    assert!((support.center().x - logo.center().x).abs() < 1.0, "{support:?} {logo:?}");
+}
+
 // The ♥ SUPPORT under the strip's logo stands clear of everything else on the window, with and
 // without the update line and the no-audio lamp
 #[test]
@@ -1487,12 +1507,14 @@ fn overlaps(parts: &[(&str, Rect)], plate: Rect) -> Vec<String> {
 #[test]
 fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
     let ring_reach = LOOPER_RING_RADIUS + ui::ring::RING_LAMP_RADIUS;
+    // A caption's half extents were measured at 13 pt: they grow with the text's size
+    let caption_half = |half_width: f32| vec2(half_width, 7.0) * (LOOPER_TEXT_SIZE / 13.0);
     let around = |at: Vec2, half: Vec2| Rect::from_center_size(at.to_pos2(), 2.0 * half);
     let parts = [
         ("the ring", around(LOOPER_RING, Vec2::splat(ring_reach))),
-        ("the stop caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[0]), vec2(24.0, 7.0))),
+        ("the stop caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[0]), caption_half(24.0))),
         ("the stop button", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[1]), Vec2::splat(BUTTON))),
-        ("the clear caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), vec2(24.0, 7.0))),
+        ("the clear caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), caption_half(24.0))),
         ("the clear button", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[1]), Vec2::splat(BUTTON))),
         (
             "the level knob and its tape",
@@ -1511,11 +1533,11 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
     let row_parts = [
         ("the metro lamp", around(row(LOOPER_METRO_LED_X), Vec2::splat(LAMP))),
         ("the metro button", around(row(LOOPER_METRO_X), Vec2::splat(BUTTON))),
-        ("the metro caption", around(caption(LOOPER_METRO_X), vec2(26.0, 7.0))),
+        ("the metro caption", around(caption(LOOPER_METRO_X), caption_half(26.0))),
         ("the tempo", stepper_box(LOOPER_TEMPO_X, TEMPO_WIDTH)),
-        ("the tempo caption", around(caption(LOOPER_TEMPO_X), vec2(26.0, 7.0))),
+        ("the tempo caption", around(caption(LOOPER_TEMPO_X), caption_half(26.0))),
         ("the click stepper", stepper_box(LOOPER_CLICK_X, LOOPER_CLICK_WIDTH)),
-        ("the click caption", around(caption(LOOPER_CLICK_X), vec2(24.0, 7.0))),
+        ("the click caption", around(caption(LOOPER_CLICK_X), caption_half(24.0))),
     ];
     // Bars under the Level knob and the Count-in under Clear, a caption over each
     let side = |x: f32| vec2(x, LOOPER_SIDE_Y);
@@ -1525,20 +1547,23 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
             "the bars stepper",
             around(side(LOOPER_BARS_X), vec2(reach(LOOPER_BARS_WIDTH) + BUTTON, 11.0)),
         ),
-        ("the bars caption", around(side_caption(LOOPER_BARS_X), vec2(24.0, 7.0))),
+        ("the bars caption", around(side_caption(LOOPER_BARS_X), caption_half(24.0))),
         (
             "the count-in stepper",
             around(side(LOOPER_COUNT_X), vec2(reach(LOOPER_COUNT_WIDTH) + BUTTON, 11.0)),
         ),
-        ("the count-in caption", around(side_caption(LOOPER_COUNT_X), vec2(34.0, 7.0))),
+        ("the count-in caption", around(side_caption(LOOPER_COUNT_X), caption_half(34.0))),
     ];
     // Undo / Redo and Reverse (#611), a caption over each and Reverse's lamp beside it
     let undo_parts = [
-        ("the undo caption", around(LOOPER_UNDO + vec2(0.0, LOOPER_CAPTION_DY), vec2(18.0, 7.0))),
+        (
+            "the undo caption",
+            around(LOOPER_UNDO + vec2(0.0, LOOPER_CAPTION_DY), caption_half(18.0)),
+        ),
         ("the undo button", around(LOOPER_UNDO, Vec2::splat(BUTTON))),
         (
             "the reverse caption",
-            around(LOOPER_REVERSE + vec2(0.0, LOOPER_CAPTION_DY), vec2(28.0, 7.0)),
+            around(LOOPER_REVERSE + vec2(0.0, LOOPER_CAPTION_DY), caption_half(28.0)),
         ),
         ("the reverse button", around(LOOPER_REVERSE, Vec2::splat(BUTTON))),
         (
@@ -1567,11 +1592,12 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
         let gap = nearest.distance(LOOPER_RING.to_pos2()) - ring_reach;
         assert!(gap >= 2.0, "{name} is {gap} from the ring's lamps");
     }
-    // The state's word is in the ring over the switch (74 across), the next action's under
-    // it, both inside the ring's lamps
+    // The state's word is in the ring over the switch, the next action's under it, both inside
+    // the ring's lamps; its half height was 7 at 12 pt and grows with LOOPER_STATE_SIZE
+    const STATE_HALF: f32 = 7.0 * (LOOPER_STATE_SIZE / 12.0);
     const { assert!(-LOOPER_STATE_DY > 37.0 && LOOPER_NEXT_DY > 37.0) };
-    const { assert!(-LOOPER_STATE_DY + 7.0 < LOOPER_RING_RADIUS - 3.6) };
-    const { assert!(LOOPER_NEXT_DY + 7.0 < LOOPER_RING_RADIUS - 3.6) };
+    const { assert!(-LOOPER_STATE_DY + STATE_HALF < LOOPER_RING_RADIUS - 3.6) };
+    const { assert!(LOOPER_NEXT_DY + STATE_HALF < LOOPER_RING_RADIUS - 3.6) };
     // The title is above the ring
     assert!(LOOPER_RING.y - ring_reach > ui::plate::PLATE_TITLE_HEIGHT - 4.0);
 }
@@ -1628,19 +1654,17 @@ fn in_a_row(wing: &[(&str, f32, f32)]) {
     }
 }
 
-/// The top face of the strip, in window points
+/// The strip's face, in window points: the strip runs to the window's edges (as `slim_strip` is
+/// given it), from the top of the window to the lower edge of the box
 fn strip_face() -> Rect {
     strip_face_shifted(0.0)
 }
 
-/// The top face of a strip `shift` points wider than the default
+/// The face of a strip `shift` points wider than the default
 fn strip_face_shifted(shift: f32) -> Rect {
     Rect::from_min_max(
-        Pos2::new(BENCH_MARGIN, BENCH_MARGIN),
-        Pos2::new(
-            WINDOW_WIDTH as f32 + shift - BENCH_MARGIN,
-            BENCH_MARGIN + SLIM_STRIP_HEIGHT - 5.0,
-        ),
+        Pos2::ZERO,
+        Pos2::new(WINDOW_WIDTH as f32 + shift, BENCH_MARGIN + SLIM_STRIP_HEIGHT),
     )
 }
 
@@ -1651,7 +1675,7 @@ fn strip_shifts() -> [f32; 3] {
 
 /// What stands on the strip, and the room each part takes, in points from the window's top
 /// left corner, from the left to the right of the strip: the print of `ui::slim_strip` (the
-/// jacks with their captions, the model number, the logo) and every control
+/// logo) and every control
 /// `strip_parts` of a strip `shift` points wider than the default: what is at its right end
 /// moves with it, and what is in the middle half as far
 fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
@@ -1673,8 +1697,6 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
         )
     };
     vec![
-        ("the input jack", Rect::from_center_size(print.jacks[0], Vec2::splat(16.0))),
-        ("the input jack's caption", print.captions[0]),
         ("the input meter", meter(INPUT_METER)),
         ("the input meter's caption", caption(INPUT_METER, 52.0)),
         ("the Input knob", knob(INPUT_KNOB)),
@@ -1694,10 +1716,7 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
         ("the output meter's caption", caption(OUTPUT_METER + right, 62.0)),
         ("the clip lamp", around(CLIP_LAMP + right, Vec2::splat(LAMP))),
         ("the clip lamp's caption", around(CLIP_LAMP + CLIP_CAPTION + right, vec2(24.0, 7.0))),
-        ("the model number", print.model),
         ("the logo", print.logo),
-        ("the output jack", Rect::from_center_size(print.jacks[1], Vec2::splat(16.0))),
-        ("the output jack's caption", print.captions[1]),
     ]
 }
 
@@ -1721,7 +1740,6 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
     // The signal runs from left to right: what comes in, the preset, the icons, what goes out
     let at = |name: &str| parts.iter().find(|part| part.0 == name).unwrap().1.center().x;
     let order = [
-        "the input jack",
         "the input meter",
         "the Input knob",
         "the preset display",
@@ -1734,9 +1752,7 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
         "the output knob",
         "the output meter",
         "the clip lamp",
-        "the model number",
         "the logo",
-        "the output jack",
     ];
     for pair in order.windows(2) {
         assert!(at(pair[0]) < at(pair[1]), "{} is not left of {}", pair[0], pair[1]);
@@ -1770,8 +1786,8 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
-    let model = ui::slim_print(strip_face(), &STYLE).model;
-    assert!((MODEL_LEFT - model.left()).abs() < 0.01);
+    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    assert!((PRINT_LEFT - logo.left()).abs() < 0.01);
     // The center line: every row of controls is on it, as the icons are
     assert_eq!(STRIP_Y, INPUT_KNOB.y);
     assert_eq!(STRIP_Y, OUTPUT_KNOB.y);
@@ -1814,14 +1830,16 @@ fn test_the_icons_stand_a_pitch_apart_between_the_preset_display_and_the_output(
 
 /// The plate each of the three opens, where it stands in the window
 fn plate_rects() -> [(&'static str, Rect, Rect); 4] {
-    let preset_plate_width = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (5.0 + 4.0) + 12.0 + 20.0;
+    // The plate as the drop panel sizes it, with a full ten rows in its columns
+    let rows = vec![Row::default(); ui::widgets::DROP_ROWS];
+    let preset_plate = ui::widgets::drop_panel_size(&preset_columns(&rows, &rows), FOOT_HEIGHT);
     let below = |left: f32, width: f32, height: f32| {
         Rect::from_min_size(Pos2::new(left, PLATE_TOP), vec2(width, height))
     };
     [
         (
             "the preset plate",
-            below(PRESET_X - preset_plate_width / 2.0, preset_plate_width, 260.0),
+            below(PRESET_X - preset_plate.x / 2.0, preset_plate.x, preset_plate.y),
             Rect::from_center_size(Pos2::new(PRESET_X, STRIP_Y), vec2(PRESET_WIDTH, LED_HEIGHT)),
         ),
         (
@@ -1870,7 +1888,10 @@ fn test_each_plate_opens_under_the_control_that_opens_it_and_inside_the_window()
 
 #[test]
 fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
-    let foot = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (5.0 + 4.0) + 12.0;
+    // The foot is as wide as the plate inside its padding
+    let none: [Row; 0] = [];
+    let foot = ui::widgets::drop_panel_size(&preset_columns(&none, &none), FOOT_HEIGHT).x
+        - 2.0 * ui::widgets::DROP_PADDING;
     let save = foot - FOOT_SAVE_REACH + 3.0;
     let folder = save - FOOT_BUTTON_SPREAD;
     in_a_row(&[
@@ -1885,10 +1906,61 @@ fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
         ("the Save caption", save - 15.0, save + 15.0),
     ]);
     // The display and the buttons with their captions fit the foot's height
-    const { assert!(20.0 + LED_HEIGHT / 2.0 < FOOT_HEIGHT) };
-    const { assert!(14.0 + 22.0 + 7.0 < FOOT_HEIGHT) };
+    const { assert!(FOOT_NAME_Y + LED_HEIGHT / 2.0 < FOOT_HEIGHT) };
+    const { assert!(FOOT_BUTTON_Y + FOOT_CAPTION_DY + 7.0 < FOOT_HEIGHT) };
     // A name typed fits the display, with the caret
     const { assert!(NEW_PRESET_SHOWN < FOOT_CHARS) };
+}
+
+/// The preset plate's two columns with `presets` rows in the second
+fn preset_columns<'a>(banks: &'a [Row], presets: &'a [Row]) -> [Column<'a>; 2] {
+    [
+        Column { title: "Bank", key: "banks", width: DROP_BANK_WIDTH, rows: banks },
+        Column { title: "Preset", key: "presets", width: DROP_PRESET_WIDTH, rows: presets },
+    ]
+}
+
+// #705: the plate shows ten rows before it scrolls, a shorter list makes it shorter, and a longer
+// one no taller
+#[test]
+fn test_the_preset_plate_shows_ten_rows_before_it_scrolls() {
+    assert_eq!(ui::widgets::DROP_ROWS, 10);
+    assert!(PRESETS.len() > ui::widgets::DROP_ROWS, "the factory bank must scroll");
+    let rows = |count: usize| vec![Row::default(); count];
+    let banks = bank_rows(&[user_presets::FACTORY.to_owned()], user_presets::FACTORY, None);
+    let height = |count: usize| {
+        ui::widgets::drop_panel_size(&preset_columns(&banks, &rows(count)), FOOT_HEIGHT).y
+    };
+    // Ten rows of 30 and nine gaps of 8, the caption (22), the padding (14 twice) and the foot
+    assert_eq!(height(10), 10.0 * 30.0 + 9.0 * 8.0 + 22.0 + 2.0 * 14.0 + FOOT_HEIGHT);
+    assert_eq!(height(10), 482.0);
+    assert_eq!(height(PRESETS.len()), height(10), "more rows scroll, the plate stays as it is");
+    assert_eq!(height(11), height(10));
+    assert!(height(7) < height(10), "a shorter list is a shorter plate");
+}
+
+// #705: a preset name of the longest length the list shows lays out within its row, with the text
+// inset in front of it (the chrome bar stands outside the tape, in its own lane)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_preset_name_of_the_longest_length_fits_its_row() {
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let harness = harness_of(&params, &setter, None, presets_open);
+    let painter = nih_plug_egui::egui::Painter::new(
+        harness.ctx.clone(),
+        nih_plug_egui::egui::LayerId::background(),
+        Rect::EVERYTHING,
+    );
+    // The widest letter of the mono face, as many of them as a preset name may have
+    let worst = "W".repeat(DROP_PRESET_CHARS);
+    let (width, inset) = ui::widgets::drop_text_width(&painter, &worst);
+    assert!(width + inset <= DROP_PRESET_WIDTH, "{width} + {inset} is over {DROP_PRESET_WIDTH}");
+    let (width, inset) = ui::widgets::drop_text_width(&painter, &"W".repeat(DROP_BANK_CHARS));
+    assert!(width + inset <= DROP_BANK_WIDTH, "{width} + {inset} is over {DROP_BANK_WIDTH}");
+    // The longest name that can be typed for a new preset is shown whole in a row
+    const { assert!(NEW_PRESET_CHARS <= DROP_PRESET_CHARS) };
 }
 
 #[test]

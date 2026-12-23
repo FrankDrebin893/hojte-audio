@@ -271,7 +271,7 @@ The public page (`site/`, plain HTML and CSS, no build step) is published by Git
 - The plugins' page in `site/dsp/` (https://hojte.net/hojte-audio/dsp/; the root sends their old `#anchors` there)
 - The piano viz's page in `site/piano/` (https://hojte.net/hojte-audio/piano/)
 - Resources in `site/resources/` (https://hojte.net/hojte-audio/resources/): free tools for learning to play, a
-  folder each (the Guitar and Piano Chord Atlas so far) on the shelf of its `index.html`
+  folder each (the Guitar and Piano Chord Atlas, Chord Progressions and the Strumming Trainer so far) on the shelf of its `index.html`
 - One look for all: `site/hojt.css`, with the plugins' colours and fonts; the favicon is the whole Højte badge
   (`site/favicon.svg`). Fonts, screenshots (`site/img/`) and sounds (`site/audio/`) stay at the root
 - The old address, https://hojte.net/hojt-audio-piano-viz/, is served by the old repository

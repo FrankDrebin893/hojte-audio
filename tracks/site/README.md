@@ -8,14 +8,14 @@ test: it is a lab run of one tool, so a number says what Lighthouse sees on this
 
 `score.sh` serves `site/` on a local port with `serve.py`, which does what GitHub Pages does to text (gzip, a ten-minute cache) and nothing
 else, so that "enable text compression" is not flagged for the server's sake. Then it runs Lighthouse (13.8.0, fetched by `npx`, with the
-Chromium of `CHROME_PATH`, of `/opt/pw-browsers` or on the path) on **every `index.html` of `site/`** (seven pages: the landing page, `dsp/`,
-`piano/`, `resources/` and its three tools) at two widths, **390 px** (Lighthouse's mobile settings: a phone, slow 4G and a slowed CPU, simulated)
+Chromium of `CHROME_PATH`, of `/opt/pw-browsers` or on the path) on **every `index.html` of `site/`** (eight pages: the landing page, `dsp/`,
+`piano/`, `resources/` and its four tools) at two widths, **390 px** (Lighthouse's mobile settings: a phone, slow 4G and a slowed CPU, simulated)
 and **1440 px** (its desktop settings). Each page and width is run three times (`SITE_RUNS`) and the **median** of each number is kept, because
 the largest contentful paint of a page can be a line of text in one run and a picture in the next.
 Only the four categories are run. A run that fails, a report with no score, or a number that is not finite stops the script with a message:
 nothing is skipped and nothing is turned into a number. A new `index.html` that is in neither set stops it too.
 
-The sets: `train` is the four top pages (`index.html`, `dsp/`, `piano/`, `resources/`), `heldout` the three tools under `resources/`, `all` both.
+The sets: `train` is the four top pages (`index.html`, `dsp/`, `piano/`, `resources/`), `heldout` the four tools under `resources/`, `all` both.
 A fix that only helps the page it was made on shows on `train` and not on `heldout`. A run of `train` takes about 3 minutes and `all` about
 6, so a scorecard of three repeats is about ten minutes. It needs Node with `npx`, Chromium and network access to npm.
 

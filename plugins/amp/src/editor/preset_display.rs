@@ -3,18 +3,23 @@ use super::*;
 // The list the preset plate holds: the banks in the first column and the presets of the bank that
 // is listed in the second
 pub(super) const BANK_COLUMN: usize = 0;
-pub(super) const DROP_BANK_WIDTH: f32 = 132.0;
-pub(super) const DROP_PRESET_WIDTH: f32 = 186.0;
-pub(super) const DROP_BANK_CHARS: usize = 12;
-pub(super) const DROP_PRESET_CHARS: usize = 17;
+pub(super) const DROP_BANK_WIDTH: f32 = 220.0;
+pub(super) const DROP_PRESET_WIDTH: f32 = 320.0;
+pub(super) const DROP_BANK_CHARS: usize = 16;
+pub(super) const DROP_PRESET_CHARS: usize = 24;
 // The row at the end of the banks that makes one, and how long a name typed on it may be
 pub(super) const NEW_BANK_ROW: &str = "+ New Bank";
 pub(super) const NEW_BANK_CHARS: usize = 14;
 // The foot of the preset plate: the name display, where a new preset is named, and Save beside it
-pub(super) const FOOT_HEIGHT: f32 = 46.0;
-pub(super) const FOOT_CHARS: usize = 18;
-pub(super) const FOOT_SAVE_REACH: f32 = 25.0;
-pub(super) const FOOT_BUTTON_SPREAD: f32 = 40.0;
+pub(super) const FOOT_HEIGHT: f32 = 60.0;
+pub(super) const FOOT_CHARS: usize = 24;
+pub(super) const FOOT_SAVE_REACH: f32 = 35.0;
+pub(super) const FOOT_BUTTON_SPREAD: f32 = 56.0;
+// Where, from the foot's top, the name display's middle and the buttons' stand, and a button's
+// caption under it
+pub(super) const FOOT_NAME_Y: f32 = 30.0;
+pub(super) const FOOT_BUTTON_Y: f32 = 18.0;
+pub(super) const FOOT_CAPTION_DY: f32 = 28.0;
 // How long a name typed for a new preset may be, and how much of it the display has room for
 // (the caret takes one place)
 pub(super) const NEW_PRESET_CHARS: usize = 24;
@@ -249,7 +254,7 @@ impl PresetDisplay<'_> {
         let picked =
             drop_panel_with(ui, top, &columns, "presets", anchor, FOOT_HEIGHT, |ui, foot| {
                 let width = led_width(FOOT_CHARS);
-                let name = Pos2::new(foot.left() + width / 2.0, foot.top() + 20.0);
+                let name = Pos2::new(foot.left() + width / 2.0, foot.top() + FOOT_NAME_Y);
                 // A name being typed is taken before the display is drawn, so the letter is on it in
                 // the same frame. Escape drops the name, and the sound is not saved
                 if let Some(typing) = view.saving.as_mut() {
@@ -277,8 +282,9 @@ impl PresetDisplay<'_> {
                 if click.hovered() {
                     ui.painter().rect_filled(window, 6.0, Color32::from_white_alpha(14));
                 }
-                let save = Pos2::new(foot.right() - FOOT_SAVE_REACH + 3.0, foot.top() + 14.0);
-                silk_label(ui.painter(), save + vec2(0.0, 22.0), "Save", 11.0);
+                let save =
+                    Pos2::new(foot.right() - FOOT_SAVE_REACH + 3.0, foot.top() + FOOT_BUTTON_Y);
+                silk_label(ui.painter(), save + vec2(0.0, FOOT_CAPTION_DY), "Save", 11.0);
                 let pressed = chrome_button(ui, save, "save-preset").clicked();
                 if click.clicked() || pressed {
                     self.save_pressed(&dir, factory, &user, view, now);
@@ -288,7 +294,7 @@ impl PresetDisplay<'_> {
                 // so it names the presets folder itself
                 if let Some(folder) = dir.clone().or_else(user_presets::presets_dir) {
                     let at = save - vec2(FOOT_BUTTON_SPREAD, 0.0);
-                    silk_label(ui.painter(), at + vec2(0.0, 22.0), "Folder", 11.0);
+                    silk_label(ui.painter(), at + vec2(0.0, FOOT_CAPTION_DY), "Folder", 11.0);
                     let button = chrome_button(ui, at, "preset-folder")
                         .on_hover_text(format!("Your presets are kept in {}", folder.display()));
                     if button.clicked() {

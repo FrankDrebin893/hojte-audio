@@ -137,11 +137,12 @@ unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guita
 `site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
 `site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
 shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
-and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid).
+and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid),
+and `scripts/check-strumming.js` (the Strumming Trainer's `strum.js`: presets, share fragment, stroke times straight and swung, the strum order of a down and an up, the click, no drift at pass 600).
 `check.sh quick` then runs `scripts/check-site-tools.js`, the page's tools in a real browser (a step of CI's lint job, which
 installs the pinned `playwright-core` and uses the runner's Google Chrome): it opens the Chord Progressions page from `file://` and
 drives mood, add, repeat, key and mode change, the share link round trip, corrupt links, Play and Stop, the WAV and MIDI downloads and
-the empty row, and loads the two chord atlases; it fails on a `console.error`, a page error, a failed request for a file of the page, or
+the empty row, loads the two chord atlases, and drives the Strumming Trainer (its grid and presets, tempo, the share link, Play and Stop with the audio stubbed, no AudioContext before a tap); it fails on a `console.error`, a page error, a failed request for a file of the page, or
 a `var(--name)` that no linked stylesheet declares (it reads the files, not `document.styleSheets`). It prints one line per step.
 `SITE_DIR` points it at a copy of `site/resources` (how its breakages are tried). It needs Node, `playwright-core` or `playwright`
 (from `NODE_PATH` or the global modules) and Chromium or Chrome; without them it exits 3 and `check.sh` skips it with a line, except
@@ -182,8 +183,8 @@ stop when they are missing, they never install on their own).
 `scripts/pin-nih-plug.sh <rev>` moves the pin of the nih-plug fork: it replaces the old rev in `Cargo.toml`,
 `Cargo.lock` and the commit `CLAUDE.md` names, and prints what it changed (`plugins/README.md`, "A change in the
 nih-plug fork"). `scripts/test-pin-nih-plug.sh` tests it on a copy and is a step of `check.sh` and CI.
-A branch that changes only light paths (the page and its Node checks `scripts/check-guitar-chords.js`, `check-progressions.js`
-and `check-site-tools.js`, markdown, `.claude/`, the licences and the issue forms, listed once in
+A branch that changes only light paths (the page and its Node checks `scripts/check-guitar-chords.js`, `check-progressions.js`,
+`check-strumming.js` and `check-site-tools.js`, markdown, `.claude/`, the licences and the issue forms, listed once in
 `scripts/light-paths.txt`, which the `changes` job of `ci.yml` reads too) gets from `scripts/check.sh` what CI gives it:
 `quick`, `scripts/page-check.sh links`, `scripts/test-check-site-tools.sh`, and `cargo test -p xtask` when a skill changed. `scripts/check.sh full` forces every
 step; `scripts/check.sh scope` prints `light`, `skills` or `full`. Rust files under `xtask/tests/` also give `skills`

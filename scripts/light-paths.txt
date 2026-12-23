@@ -9,4 +9,5 @@
 \.md$
 ^scripts/check-guitar-chords\.js$
 ^scripts/check-progressions\.js$
+^scripts/check-strumming\.js$
 ^scripts/check-site-tools\.js$
