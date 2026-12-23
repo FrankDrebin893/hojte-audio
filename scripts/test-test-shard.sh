@@ -59,6 +59,8 @@ for parts in 1 2 3 4 5 7 11; do
         fail "$parts parts do not run every test once: $(cat "$tmp/diff")"
 done
 
+# Without slow ones the tests go round in turn, so test 5 is in part 2 of 3; and the file may be missing
+export SLOW_TESTS="$tmp/none"
 BAD=mod::test_5 shard 2/3 -p amp --lib && fail "a failing test passed"
 BAD=mod::test_5 shard 1/3 -p amp --lib || fail "a part failed for another part's test"
 LEFT_OUT=1 shard 1/3 -p amp --lib && fail "a run that left a test out passed"
