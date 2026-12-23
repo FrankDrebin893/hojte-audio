@@ -1020,13 +1020,14 @@ mod tests {
     #[test]
     fn test_a_shifted_note_keeps_the_low_end_of_the_guitar() {
         // Against the same string at the fret the note is moved to. Without the engine's low
-        // end the fundamental is 2 to 4.5 dB too strong moved down, and 3 to 3.5 dB too weak
-        // moved up
+        // end the fundamental is 3.5 dB too strong moved down, and 2.3 and 3.8 dB too weak moved
+        // up. At 48 kHz, where each of these is over the limit without it
+        let sample_rate = 48000.0;
         let play = |note: f64| -> Vec<f32> {
             let partials = picked_string_partials(note);
             (0..NUM_SAMPLES)
                 .map(|i| {
-                    let t = i as f64 / SAMPLE_RATE as f64;
+                    let t = i as f64 / sample_rate as f64;
                     let sum: f64 = partials
                         .iter()
                         .map(|&(frequency, level)| level * (2.0 * PI64 * frequency * t).sin())
@@ -1038,9 +1039,11 @@ mod tests {
         for (note, semitones) in [(116.54, -6), (103.83, -4), (82.41, 4), (82.41, 6)] {
             let wanted_note = note * shift_ratio(semitones);
             let wanted = play(wanted_note);
-            let output = process_buffer(&mut new_shifter(semitones), &play(note));
-            let error = level_at_db(&output[SETTLE..], SAMPLE_RATE, wanted_note)
-                - level_at_db(&wanted[SETTLE..], SAMPLE_RATE, wanted_note);
+            let mut shifter = new_shifter(semitones);
+            shifter.set_sample_rate(sample_rate);
+            let output = process_buffer(&mut shifter, &play(note));
+            let error = level_at_db(&output[SETTLE..], sample_rate, wanted_note)
+                - level_at_db(&wanted[SETTLE..], sample_rate, wanted_note);
             assert!(
                 error.abs() < 2.2,
                 "Semitones={}: the fundamental is {:.1} dB off the string played there",

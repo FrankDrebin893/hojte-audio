@@ -7,7 +7,7 @@ GitHub release.
 
 ### Pitch Shifter
 
-- Less boomy down, less thin up. A guitar's fundamental gets weaker as the notes get lower, and the shifter did not follow that: a note moved down kept the strong fundamental of the higher note, and a note moved up kept the weak one of the lower note. Now it takes on the low end of the note it lands on. Against a modelled string played at the fret the note is moved to, the fundamental is 2.0 dB off at -6 semitones (it was 4.4 too strong), 0.5 at -4 (2.1 too strong), 1.3 at +4 (2.9 too weak) and 1.4 at +6 (3.6 too weak). The level, the latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp is the same
+- Less boomy down, less thin up. A guitar's fundamental gets weaker as the notes get lower, and the shifter did not follow that: a note moved down kept the strong fundamental of the higher note, and a note moved up kept the weak one of the lower note. Now it takes on the low end of the note it lands on. On a modelled low E string, moved from the open E up 4 and 6 semitones and from 4 and 6 semitones above down to it, the fundamental was 2 to 4.5 dB off the string played at the fret the note is moved to, and is now 0.5 to 2 dB off (at 44.1 and 48 kHz). The level, the latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp is the same
 
 ### Shimmer Pad and Glass Bells
 
