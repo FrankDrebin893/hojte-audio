@@ -174,6 +174,9 @@ fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
         "update-branch",
         "`Base is main` with `success`",
         "never `skipped`",
+        "`Changed files`",
+        "`queued` or `in_progress`",
+        "/rerun",
         "never push an empty commit",
         "refuses for a conflict, the pull request goes back to the builder to rebase",
         "The verdict carries over to a new head made only by `update-branch`",
@@ -183,6 +186,13 @@ fn test_next_checks_the_base_before_auto_merge_and_the_merge_on_main() {
             "Accept lost `{phrase}` between reading the base and turning on auto-merge"
         );
     }
+    // Auto-merge goes on while the required checks run, never after them (GitHub refuses a
+    // `clean` pull request), and is read back
+    assert!(accept.contains("--jq .auto_merge"), "Accept does not read `auto_merge` back");
+    assert!(
+        !accept.contains("until they have run, wait"),
+        "Accept waits for the required checks to finish before auto-merge: GitHub then refuses it"
+    );
     // The base check is a job of its own that no required job needs, so a wrong base never
     // skips `Test` or `Format and clippy`; and no `edited` event reruns CI on a title or body edit
     let ci = read(".github/workflows/ci.yml");
@@ -477,6 +487,50 @@ fn test_snapshots_are_regenerated_whole_and_proofs_are_reachable() {
     }
     let spec = read_flat(".claude/skills/spec/SKILL.md");
     assert!(spec.contains("names a harness that captures"), "/spec Proof lost the harness line");
+}
+
+/// A failed `Changed files` fails `Test (<os>)` and `Format and clippy` instead of skipping them
+/// (a skipped required check counts as passed, and auto-merge goes on while they run)
+#[test]
+fn test_a_failed_changed_files_fails_the_required_jobs() {
+    let ci = read(".github/workflows/ci.yml");
+    let ci_jobs = jobs(&ci);
+    for name in ["Test (", "Format and clippy"] {
+        let job = ci_jobs
+            .iter()
+            .find(|j| j.contains(&format!("name: {name}")))
+            .unwrap_or_else(|| panic!("ci.yml has no job named `{name}`"));
+        assert!(
+            job.contains("if: ${{ !cancelled() }}"),
+            "`{name}` can be skipped when `changes` fails"
+        );
+        assert!(
+            job.contains("needs.changes.result") && job.contains("Changed files passed"),
+            "`{name}` lost its step `Changed files passed` reading `needs.changes.result`"
+        );
+        assert!(
+            job.contains("shell: bash"),
+            "`{name}`: the step `Changed files passed` is bash, and the Windows runner defaults to PowerShell"
+        );
+    }
+}
+
+/// A rule that depends on GitHub's or the runner's behaviour is checked against a real
+/// response before it is written
+#[test]
+fn test_a_rule_on_github_behaviour_is_checked_against_a_real_response() {
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    for phrase in ["a rule that depends on GitHub's behaviour", "a real response"] {
+        assert!(spec.contains(phrase), "/spec lost `{phrase}`");
+    }
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let builder = &next[next.find("## The builder").expect("no builder section")..];
+    assert!(
+        builder.contains("checked against a real response or run on this pull request"),
+        "the builder lost checking a GitHub or runner rule against a real response"
+    );
+    let track = read_flat(".claude/skills/track/SKILL.md");
+    assert!(track.contains("--jq .auto_merge"), "/track step 6 does not read auto-merge back");
 }
 
 /// A test of a spec's numeric criterion asserts it as written, and `/spec` says what a host's
