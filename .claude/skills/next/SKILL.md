@@ -194,8 +194,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      `main` the same way. Auto-merge goes on while that run goes, never after it: GitHub offers auto-merge only on a pull
      request that cannot merge yet, so it refuses one whose required checks have all passed (`clean`). Turn it on when both
      `Base is main` and `Changed files` say `success` and each `Test (<os>)` and `Format and clippy` has no conclusion yet
-     (`queued`, `in_progress`, or for `Test (<os>)` not in the list yet: GitHub adds it when that system's parts,
-     `<os> / amp 1/2` and so on, have ended), never `skipped`. Until `Changed files` has a conclusion (about a minute), wait for it with
+     (`queued` or `in_progress`; a `Test (<os>)` that is not in the list yet counts as that: GitHub adds it when the
+     parts of that system, `<os> / amp 1/2` and so on, have ended), never `skipped`. Until `Changed files` has a conclusion (about a minute), wait for it with
      Monitor: an until-loop on the jobs read above, every 15 s, at most 5 minutes. A required job that says `failure` or
      `cancelled` goes to the builder (Auto-fix), with no auto-merge. When every required job already says `success`, start a
      new run and read its jobs as above: `update-branch` when `mergeable_state` is `behind` or `main` has moved since the

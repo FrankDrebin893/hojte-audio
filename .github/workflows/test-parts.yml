@@ -56,11 +56,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         id: rust
 
-      # `amp 2/4` and `amp 1/4` build the same, so they share a cache, which the first of them saves
+      # `amp 2/3` and `amp 1/3` build the same, so they share a cache, which the first of them saves. The build
+      # settings are part of its name (the rust-cache action leaves them out): libraries built with others are of no use
       - name: Name the cache
         id: cache
         run: |
-          echo "key=${PART%% *}" >> "$GITHUB_OUTPUT"
+          settings="$(sed -n '/^\[profile/,/^\[workspace/p' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          echo "key=${PART%% *}-$settings" >> "$GITHUB_OUTPUT"
           case "$PART" in *" "*) [[ "$PART" == *" 1/"* ]] && save=true || save=false ;; *) save=true ;; esac
           echo "save=$save" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2

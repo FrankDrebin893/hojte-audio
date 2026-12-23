@@ -46,10 +46,17 @@ jobs:
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
       - uses: dtolnay/rust-toolchain@stable
-      # The libraries of ci.yml's part `rest`, the one that builds both profiles too, as `main` left them
+      # The libraries of ci.yml's part `rest`, the one that builds both profiles too, as `main` left them: the
+      # name is the one test-parts.yml gives them
+      - name: Name the cache
+        id: cache
+        shell: bash
+        run: |
+          settings="$(sed -n '/^\[profile/,/^\[workspace/p' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          echo "key=rest-$settings" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-rest
+          shared-key: test-${{ steps.cache.outputs.key }}
           save-if: false
 
       - name: Test
