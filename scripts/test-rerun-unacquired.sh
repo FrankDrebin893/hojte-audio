@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Tests scripts/rerun-unacquired.sh with a stub `gh`: it re-runs a run whose only trouble is a Mac job that never
+# got a runner, and leaves alone a real failure, a cancel for another reason, a run at its cap and an old commit.
+#
+#   scripts/test-rerun-unacquired.sh
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+if command -v shellcheck > /dev/null; then
+    shellcheck "$root/scripts/rerun-unacquired.sh" "$root/scripts/test-rerun-unacquired.sh"
+else
+    echo "shellcheck is not installed: skipped (CI runs it)"
+fi
+
+# A `gh api` that answers with the --jq output the script reads, from the environment
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/gh" << 'STUB'
+#!/usr/bin/env bash
+case "$*" in
+*rerun-failed-jobs*) echo "$*" >> "$RERUNS" ;;
+*/annotations*) printf '%s\n' "$NOTE" ;;
+*/jobs*) printf '%b' "$JOBS" ;;
+*/commits*) printf '%s\n' "$TIP" ;;
+*/actions/runs/*) printf '%s\tabc123\tme/repo\tfeature/x\n' "$ATTEMPT" ;;
+*) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "$tmp/bin/gh"
+
+no_mac="The job was not acquired by Runner of type hosted even after multiple attempts"
+mac='7\tcancelled\tTest (macos-latest)\n'
+
+# check <what> <yes|no: is it re-run> <attempt> <jobs> <annotation> <tip> [flag]
+check() {
+    local out got=no
+    rm -f "$tmp/reruns"
+    out="$(PATH="$tmp/bin:$PATH" REPO=me/repo RERUNS="$tmp/reruns" ATTEMPT="$3" JOBS="$4" NOTE="$5" TIP="$6" \
+        bash "$root/scripts/rerun-unacquired.sh" 42 ${7:+"$7"})" || fail "$1: exited with $?"
+    [[ ! -f "$tmp/reruns" ]] || got=yes
+    [[ "$got" == "$2" ]] || fail "$1: re-run is $got, expected $2 ($out)"
+}
+
+check "no free Mac" yes 1 "$mac" "$no_mac" abc123
+check "the last re-run allowed" yes 4 "$mac" "$no_mac" abc123
+check "at the cap" no 5 "$mac" "$no_mac" abc123
+check "a real failure beside it" no 1 "${mac}8\tfailure\tTest (ubuntu-latest)\n" "$no_mac" abc123
+check "a Mac test that failed" no 1 '7\tfailure\tTest (macos-latest)\n' "Process completed with exit code 101." abc123
+check "a cancel for another reason" no 1 "$mac" "The operation was canceled." abc123
+check "a branch that moved on" no 1 "$mac" "$no_mac" def456
+check "a green run" no 1 "" "$no_mac" abc123
+check "a dry run" no 1 "$mac" "$no_mac" abc123 --dry-run
+
+echo "rerun-unacquired.sh: all cases pass"
