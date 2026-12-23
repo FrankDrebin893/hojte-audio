@@ -8,7 +8,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
 - **Rigs:** a plugin made of several components (the Guitar Amp) is the one exception to one
   pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
-  plugin's paint that carries the jack captions, model number, logo and art (no name band), with a wing at each end for the plugin's own controls; and under it one line in signal
+  plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each, and the plate where they meet, `STACK_WIDTH` wide), the pedals behind the cabinet. The pedals stand on the floor beside the
   cabinet, as tall as it. Each mini pedal has a paint of its own. On a strip, a head and mini
@@ -17,8 +17,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
 - **The strip's wings:** the left one holds what comes in and what is picked (input meter,
   Bank, Preset, Save; the tuner display while tuning), the right one what goes out (Output, the
-  output meter, Clip, On, Tuner). Its jack captions read `In` at the left and `Stereo Out` at
-  the right, arrows left to right: the signal runs along the window. Nothing in a wing reaches
+  output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
+  the window. Nothing in a wing reaches
   the band (a test holds it)
 - **The stack is one lane or two** (#177, #474): the first amp's head with the cabinet beside it, and,
   with two amps, under it the second amp's, as tall as the pedals together (`LANE_HEIGHT`). The mode is
@@ -164,13 +164,14 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
-  with the jack sockets and their captions, the model number and the logo, no name band and no
+  with the logo and ♥ SUPPORT, no model number, no name band and no
   screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
-  the model number and the logo, the output jack. Under the logo, off the line, `slim_strip` prints the
-  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), which `test_support_stands_clear_of_everything_else`
+  the logo. Under the logo `slim_strip` prints the
+  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), the pair centred on the line (`slim_print`,
+  `SUPPORT_HEIGHT`; `test_the_logo_and_support_are_centred_on_the_line`), which `test_support_stands_clear_of_everything_else`
   holds clear of the rest of the window. Its knobs are `bare_param_knob_compact`s; the
   Input and Output knobs have no caption (the meter's caption names the pair, the name and value
   show as a hint), Width has its own (#612: `WIDTH_KNOB`, `WIDTH_CAPTION`, in the output capsule,

@@ -275,6 +275,26 @@ fn test_the_editor_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).render_check("editor");
 }
 
+// The logo and the ♥ SUPPORT under it are one block, centred on the strip's line like the
+// capsules beside them, and as high as the capsules (`STRIP_Y` plus and minus 30)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_logo_and_support_are_centred_on_the_line() {
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let params = GuitarAmpParams::default();
+    let mut harness = harness_of(&params, &setter, None, |_| {});
+    harness.run();
+    let support = ui::support_rect(&harness.ctx).expect("the editor draws no support print");
+    let printed_bottom = support.bottom() - ui::support::HIT_MARGIN;
+    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let middle = (logo.top() + printed_bottom) / 2.0;
+    assert!((middle - STRIP_Y).abs() < 1.0, "the block's middle {middle} is not on {STRIP_Y}");
+    assert!(logo.top() >= STRIP_Y - 30.0 && printed_bottom <= STRIP_Y + 30.0);
+    // SUPPORT is centred under the logo
+    assert!((support.center().x - logo.center().x).abs() < 1.0, "{support:?} {logo:?}");
+}
+
 // The ♥ SUPPORT under the strip's logo stands clear of everything else on the window, with and
 // without the update line and the no-audio lamp
 #[test]
@@ -1628,19 +1648,17 @@ fn in_a_row(wing: &[(&str, f32, f32)]) {
     }
 }
 
-/// The top face of the strip, in window points
+/// The strip's face, in window points: the strip runs to the window's edges (as `slim_strip` is
+/// given it), from the top of the window to the lower edge of the box
 fn strip_face() -> Rect {
     strip_face_shifted(0.0)
 }
 
-/// The top face of a strip `shift` points wider than the default
+/// The face of a strip `shift` points wider than the default
 fn strip_face_shifted(shift: f32) -> Rect {
     Rect::from_min_max(
-        Pos2::new(BENCH_MARGIN, BENCH_MARGIN),
-        Pos2::new(
-            WINDOW_WIDTH as f32 + shift - BENCH_MARGIN,
-            BENCH_MARGIN + SLIM_STRIP_HEIGHT - 5.0,
-        ),
+        Pos2::ZERO,
+        Pos2::new(WINDOW_WIDTH as f32 + shift, BENCH_MARGIN + SLIM_STRIP_HEIGHT),
     )
 }
 
@@ -1651,7 +1669,7 @@ fn strip_shifts() -> [f32; 3] {
 
 /// What stands on the strip, and the room each part takes, in points from the window's top
 /// left corner, from the left to the right of the strip: the print of `ui::slim_strip` (the
-/// jacks with their captions, the model number, the logo) and every control
+/// logo) and every control
 /// `strip_parts` of a strip `shift` points wider than the default: what is at its right end
 /// moves with it, and what is in the middle half as far
 fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
@@ -1673,8 +1691,6 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
         )
     };
     vec![
-        ("the input jack", Rect::from_center_size(print.jacks[0], Vec2::splat(16.0))),
-        ("the input jack's caption", print.captions[0]),
         ("the input meter", meter(INPUT_METER)),
         ("the input meter's caption", caption(INPUT_METER, 52.0)),
         ("the Input knob", knob(INPUT_KNOB)),
@@ -1694,10 +1710,7 @@ fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
         ("the output meter's caption", caption(OUTPUT_METER + right, 62.0)),
         ("the clip lamp", around(CLIP_LAMP + right, Vec2::splat(LAMP))),
         ("the clip lamp's caption", around(CLIP_LAMP + CLIP_CAPTION + right, vec2(24.0, 7.0))),
-        ("the model number", print.model),
         ("the logo", print.logo),
-        ("the output jack", Rect::from_center_size(print.jacks[1], Vec2::splat(16.0))),
-        ("the output jack's caption", print.captions[1]),
     ]
 }
 
@@ -1721,7 +1734,6 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
     // The signal runs from left to right: what comes in, the preset, the icons, what goes out
     let at = |name: &str| parts.iter().find(|part| part.0 == name).unwrap().1.center().x;
     let order = [
-        "the input jack",
         "the input meter",
         "the Input knob",
         "the preset display",
@@ -1734,9 +1746,7 @@ fn nothing_overlaps_on_a_strip_wider_by(shift: f32) {
         "the output knob",
         "the output meter",
         "the clip lamp",
-        "the model number",
         "the logo",
-        "the output jack",
     ];
     for pair in order.windows(2) {
         assert!(at(pair[0]) < at(pair[1]), "{} is not left of {}", pair[0], pair[1]);
@@ -1770,8 +1780,8 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
-    let model = ui::slim_print(strip_face(), &STYLE).model;
-    assert!((MODEL_LEFT - model.left()).abs() < 0.01);
+    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    assert!((PRINT_LEFT - logo.left()).abs() < 0.01);
     // The center line: every row of controls is on it, as the icons are
     assert_eq!(STRIP_Y, INPUT_KNOB.y);
     assert_eq!(STRIP_Y, OUTPUT_KNOB.y);

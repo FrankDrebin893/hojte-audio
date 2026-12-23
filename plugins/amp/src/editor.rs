@@ -93,11 +93,12 @@ pub(crate) const STYLE: PedalStyle = PedalStyle {
 // from the window's top, in three groups. From the left: the input (its jack, its meter with the
 // Input gain beside it) and the preset display, which opens the list of banks and presets as a
 // plate under it. In the middle the icons of the metronome, the tuner and the settings, the first
-// two with a lamp and a switch. From the right: the logo with the model number, the Clip lamp,
+// two with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the Clip lamp,
 // and the output (its meter with the Output knob before it). What is printed by the strip itself
-// (`ui::slim_strip`: the jacks with their captions, the model number, the logo) is at its ends
+// (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is at its right end
 const STRIP_Y: f32 = (BENCH_MARGIN + SLIM_STRIP_HEIGHT) * 0.5;
-const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32 - BENCH_MARGIN;
+/// The strip runs to the window's edges, so its face ends at the window's right edge
+const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32;
 
 // A level meter lies down on the strip: its caption over it, the knob of its gain beside it
 const METER_WIDTH: f32 = 260.0;
@@ -172,9 +173,11 @@ fn update_line_at(shift: f32, lamp: bool) -> Vec2 {
 }
 
 // The output: the knob, the meter and the Clip lamp, with its caption above it.
-const MODEL_LEFT: f32 = STRIP_FACE_RIGHT - SLIM_PRINT_REACH;
+/// Where the strip's print begins: the logo's left edge (`ui::slim_print`). The controls end
+/// before it
+const PRINT_LEFT: f32 = STRIP_FACE_RIGHT - SLIM_PRINT_REACH;
 const CLIP_LAMP_REACH: f32 = 20.0;
-const CLIP_LAMP: Vec2 = vec2(MODEL_LEFT - 2.5 * STRIP_GAP - CLIP_LAMP_REACH, METER_Y);
+const CLIP_LAMP: Vec2 = vec2(PRINT_LEFT - 2.5 * STRIP_GAP - CLIP_LAMP_REACH, METER_Y);
 const CLIP_CAPTION: Vec2 = vec2(0.0, METER_CAPTION_Y - METER_Y);
 const LAMP_CAPTION: Vec2 = vec2(0.0, 18.0);
 const LAMP_CAPTION_SIZE: f32 = 13.0;
