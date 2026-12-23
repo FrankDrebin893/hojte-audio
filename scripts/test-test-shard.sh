@@ -39,7 +39,18 @@ export TESTS
 
 shard() { bash "$root/scripts/test-shard.sh" "$@" > "$tmp/out" 2>&1; }
 
-for parts in 1 2 3 4 5 7 23; do
+# Slow tests are dealt over the parts, and a name that is gone changes nothing
+printf '%s\n' '# the slow ones' mod::test_3 mod::test_gone mod::test_6 mod::test_9 mod::test_12 > "$tmp/slow"
+export SLOW_TESTS="$tmp/slow"
+for part in 1 2; do
+    : > "$RAN"
+    shard "$part/2" -p amp --lib || fail "part $part of 2 failed: $(cat "$tmp/out")"
+    grep -xE 'mod::test_(3|6|9|12)' "$RAN" | tr '\n' ' ' > "$tmp/slow-$part"
+done
+[[ "$(cat "$tmp/slow-1" "$tmp/slow-2")" == "mod::test_3 mod::test_12 mod::test_6 mod::test_9 " ]] ||
+    fail "the slow tests are dealt as: $(cat "$tmp/slow-1") and $(cat "$tmp/slow-2")"
+
+for parts in 1 2 3 4 5 7 11; do
     : > "$RAN"
     for ((part = 1; part <= parts; part++)); do
         shard "$part/$parts" -p amp --lib || fail "part $part of $parts failed: $(cat "$tmp/out")"

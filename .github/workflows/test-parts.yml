@@ -42,13 +42,19 @@ jobs:
 
       # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
       # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card
-      - name: Install Linux packages
+      - uses: ./.github/actions/linux-packages
+        id: packages
         if: runner.os == 'Linux'
+        with:
+          workflow: test-parts.yml
+      - name: Install Linux packages
+        if: runner.os == 'Linux' && steps.packages.outputs.installed != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
       - uses: dtolnay/rust-toolchain@stable
+        id: rust
 
       # `amp 2/4` and `amp 1/4` build the same, so they share a cache, which the first of them saves
       - name: Name the cache
@@ -62,7 +68,29 @@ jobs:
           shared-key: test-${{ steps.cache.outputs.key }}
           save-if: ${{ steps.cache.outputs.save }}
 
+      # What the compiler knew of our own crates when `main` was last built: it compiles again only what a change
+      # touches, which is most of the time a part had. rust-cache keeps the libraries and never this. A branch
+      # saves it only when there is none
+      - name: Restore the compiler's state
+        id: state
+        uses: actions/cache/restore@v4
+        with:
+          path: target/*/incremental
+          key: incremental-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-${{ github.sha }}
+          restore-keys: incremental-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-
+
       - name: Build
+        env:
+          CARGO_INCREMENTAL: 1 # rust-cache sets it to 0
         run: scripts/test-part.sh --no-run "$PART"
       - name: Test
+        env:
+          CARGO_INCREMENTAL: 1
         run: scripts/test-part.sh "$PART"
+
+      - name: Save the compiler's state
+        if: steps.cache.outputs.save == 'true' && (github.ref == 'refs/heads/main' || steps.state.outputs.cache-matched-key == '')
+        uses: actions/cache/save@v4
+        with:
+          path: target/*/incremental
+          key: ${{ steps.state.outputs.cache-primary-key }}

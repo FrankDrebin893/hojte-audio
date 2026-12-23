@@ -37,6 +37,9 @@ strip = "symbols"
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"
+# As many pieces as without incremental compilation, which CI and a developer's machine both use here.
+# Its own 256 leave the DSP in too small pieces to be optimised well
+codegen-units = 16
 # Rust otherwise optimises the pieces of a crate a second time across each other (its own thin LTO, on
 # without being asked for): a fifth of the amp's build, for nothing its tests play faster by
 lto = "off"
@@ -62,6 +65,7 @@ opt-level = 3
 [profile.optimised]
 inherits = "release"
 lto = "off"
+codegen-units = 16 # as `release`, in an incremental build too
 
 [profile.profiling]
 inherits = "release"

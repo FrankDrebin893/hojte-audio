@@ -122,6 +122,7 @@ impl BiquadCoeffs {
         }
     }
 
+    #[inline]
     fn add(&mut self, step: &Self) {
         self.b0 += step.b0;
         self.b1 += step.b1;
@@ -172,6 +173,7 @@ impl Biquad {
         self.z2 = 0.0;
     }
 
+    #[inline]
     pub fn process(&mut self, input: f64) -> f64 {
         let output = self.coeffs.b0 * input + self.z1;
         self.z1 = self.coeffs.b1 * input - self.coeffs.a1 * output + self.z2 + ANTI_DENORMAL as f64;
@@ -214,6 +216,7 @@ impl GlidingBiquad {
     }
 
     /// True while the coefficients are on their way
+    #[inline]
     pub fn is_gliding(&self) -> bool {
         self.remaining > 0
     }
@@ -222,6 +225,7 @@ impl GlidingBiquad {
         self.filter.reset();
     }
 
+    #[inline]
     pub fn process(&mut self, input: f64) -> f64 {
         if self.remaining > 0 {
             self.remaining -= 1;
@@ -257,6 +261,7 @@ impl OnePoleLp {
     }
 
     /// The smoothing coefficient `set` worked out (0.0 to 1.0)
+    #[inline]
     pub fn coeff(&self) -> f32 {
         self.coeff
     }
@@ -266,12 +271,14 @@ impl OnePoleLp {
         self.coeff = coeff;
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         self.state += self.coeff * (input - self.state) + ANTI_DENORMAL;
         self.state
     }
 
     /// What the filter puts out next if nothing more goes in
+    #[inline]
     pub fn state(&self) -> f32 {
         self.state
     }
@@ -297,6 +304,7 @@ impl OnePoleHp {
     }
 
     /// The coefficient of the low-pass the input is taken from (`OnePoleLp::coeff`)
+    #[inline]
     pub fn coeff(&self) -> f32 {
         self.lowpass.coeff()
     }
@@ -311,12 +319,14 @@ impl OnePoleHp {
         self.lowpass.state = other.lowpass.state;
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         input - self.lowpass.process(input)
     }
 
     /// What the filter holds back of its input: it puts out the opposite if nothing more
     /// goes in
+    #[inline]
     pub fn state(&self) -> f32 {
         self.lowpass.state()
     }
@@ -347,6 +357,7 @@ impl DcBlocker {
         self.last_output = 0.0;
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         self.last_output = input - self.last_input + self.pole * self.last_output + ANTI_DENORMAL;
         self.last_input = input;
