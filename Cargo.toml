@@ -37,6 +37,14 @@ strip = "symbols"
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"
+# Rust otherwise optimises the pieces of a crate a second time across each other (its own thin LTO, on
+# without being asked for): a fifth of the amp's build, for nothing its tests play faster by
+lto = "off"
+
+# The amp's tests play by far the most sound: at level 3 it takes a third less time than at level 1,
+# and the build is as long. The checks above stay on here too
+[profile.test.package.amp]
+opt-level = 3
 
 # What the tests and the sound reports run when they have to be optimised (`cargo test --profile
 # optimised`): `release` without the link-time optimisation. Each test binary is linked on its own,
@@ -46,7 +54,7 @@ debug = "line-tables-only"
 # the byte. What ships is still built with `--release`.
 [profile.optimised]
 inherits = "release"
-lto = false
+lto = "off"
 
 [profile.profiling]
 inherits = "release"

@@ -36,7 +36,8 @@ STUB
 chmod +x "$tmp/bin/gh"
 
 no_mac="The job was not acquired by Runner of type hosted even after multiple attempts"
-mac='7\tcancelled\tTest (macos-latest)\n'
+mac='7\tcancelled\tmacos-latest / amp 1/2\n'
+verdict='9\tfailure\tTest (macos-latest)\n'
 
 # check <what> <yes|no: is it re-run> <attempt> <jobs> <annotation> <tip> [flag]
 check() {
@@ -48,11 +49,13 @@ check() {
     [[ "$got" == "$2" ]] || fail "$1: re-run is $got, expected $2 ($out)"
 }
 
-check "no free Mac" yes 1 "$mac" "$no_mac" abc123
+check "no free Mac" yes 1 "$mac$verdict" "$no_mac" abc123
+check "no free Mac for two parts" yes 1 "${mac}8\tcancelled\tmacos-latest / rest\n$verdict" "$no_mac" abc123
+check "a verdict that failed by itself" no 1 "$verdict" "$no_mac" abc123
 check "the last re-run allowed" yes 4 "$mac" "$no_mac" abc123
 check "at the cap" no 5 "$mac" "$no_mac" abc123
-check "a real failure beside it" no 1 "${mac}8\tfailure\tTest (ubuntu-latest)\n" "$no_mac" abc123
-check "a Mac test that failed" no 1 '7\tfailure\tTest (macos-latest)\n' "Process completed with exit code 101." abc123
+check "a real failure beside it" no 1 "${mac}8\tfailure\tubuntu-latest / rest\n$verdict" "$no_mac" abc123
+check "a Mac test that failed" no 1 "7\tfailure\tmacos-latest / amp 1/2\n$verdict" "Process completed with exit code 101." abc123
 check "a cancel for another reason" no 1 "$mac" "The operation was canceled." abc123
 check "a branch that moved on" no 1 "$mac" "$no_mac" def456
 check "a green run" no 1 "" "$no_mac" abc123

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Tests scripts/test-shard.sh with a stub cargo: the parts together run every test once, a failing test fails its
+# part, and a run that left a test out fails too.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+    echo "test-test-shard: $*" >&2
+    exit 1
+}
+
+mkdir "$tmp/bin"
+cat > "$tmp/bin/cargo" << 'STUB'
+#!/usr/bin/env bash
+# `cargo test <args> -- --list --format terse` lists TESTS; `-- --exact <names>` runs them, into RAN
+[[ "$1 $2 $3 $4" == "test -p amp --lib" ]] || { echo "unexpected: cargo $*" >&2; exit 1; }
+while [[ "$1" != -- ]]; do shift; done
+shift
+if [[ "$1" == --list ]]; then
+    for t in $TESTS; do printf '%s: test\r\n' "$t"; done
+    echo "some::bench: benchmark"
+    exit 0
+fi
+[[ "$1" == --exact ]] || { echo "unexpected: $*" >&2; exit 1; }
+shift
+echo "running $(($# - ${LEFT_OUT:-0})) tests"
+for t in "$@"; do
+    echo "$t" >> "$RAN"
+    [[ "$t" != "${BAD:-}" ]] || { echo "test $t ... FAILED"; exit 101; }
+done
+STUB
+chmod +x "$tmp/bin/cargo"
+export PATH="$tmp/bin:$PATH" RAN="$tmp/ran"
+TESTS="$(seq -f 'mod::test_%g' 1 23 | tr '\n' ' ')"
+export TESTS
+
+shard() { bash "$root/scripts/test-shard.sh" "$@" > "$tmp/out" 2>&1; }
+
+for parts in 1 2 3 4 5 7 23; do
+    : > "$RAN"
+    for ((part = 1; part <= parts; part++)); do
+        shard "$part/$parts" -p amp --lib || fail "part $part of $parts failed: $(cat "$tmp/out")"
+    done
+    diff <(tr ' ' '\n' <<< "$TESTS" | grep . | sort) <(sort "$RAN") > "$tmp/diff" ||
+        fail "$parts parts do not run every test once: $(cat "$tmp/diff")"
+done
+
+BAD=mod::test_5 shard 2/3 -p amp --lib && fail "a failing test passed"
+BAD=mod::test_5 shard 1/3 -p amp --lib || fail "a part failed for another part's test"
+LEFT_OUT=1 shard 1/3 -p amp --lib && fail "a run that left a test out passed"
+grep -q "were asked for" "$tmp/out" || fail "it does not say what was left out"
+TESTS="" shard 1/3 -p amp --lib && fail "an empty list passed"
+for bad in 0/3 4/3 3 a/b ""; do
+    shard "$bad" -p amp --lib && fail "'$bad' was taken for a part"
+done
+shard 1/3 && fail "no cargo arguments passed"
+
+echo "test-shard.sh: all cases pass"

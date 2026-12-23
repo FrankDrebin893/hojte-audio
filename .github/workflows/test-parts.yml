@@ -1,0 +1,68 @@
+name: Test parts
+
+# The tests of one system, split over machines side by side. ci.yml calls it once per system, and its
+# jobs `Test (<os>)`, the names `main`'s protection asks for, pass when every part here did.
+#
+# The parts of a system together are `cargo test --workspace` and `cargo test -p amp -p bass --profile
+# optimised`, which scripts/check.sh runs whole; xtask/tests/ci_parts.rs holds that nothing is left out. Every
+# part builds what it runs by itself: that takes less time than waiting for a build and handing it on.
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: The runner
+        type: string
+        required: true
+      parts:
+        description: >-
+          A JSON list. `amp <k>/<n>` is one n-th of the amp's unit tests, by far the longest;
+          `amp-optimised <k>/<n>` the same on the `optimised` profile; `rest` the rest of the amp and the bass,
+          both ways; `others` every other crate
+        type: string
+        required: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    defaults:
+      run:
+        shell: bash # the Windows runner's default is PowerShell
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
+      # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # `amp 2/4` and `amp 1/4` build the same, so they share a cache, which the first of them saves
+      - name: Name the cache
+        id: cache
+        run: |
+          echo "key=${PART%% *}" >> "$GITHUB_OUTPUT"
+          case "$PART" in *" "*) [[ "$PART" == *" 1/"* ]] && save=true || save=false ;; *) save=true ;; esac
+          echo "save=$save" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ steps.cache.outputs.key }}
+          save-if: ${{ steps.cache.outputs.save }}
+
+      - name: Build
+        run: scripts/test-part.sh --no-run "$PART"
+      - name: Test
+        run: scripts/test-part.sh "$PART"

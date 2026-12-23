@@ -47,13 +47,36 @@ fn notch_freqs() -> Vec<f32> {
     (0..=38).map(|step| 100.0 * 2f32.powf(step as f32 / 6.0)).filter(|&hz| hz <= 8000.0).collect()
 }
 
-fn scorecard(base: &AmpSettings, width: f32) -> Scorecard {
-    let guitar = guitar();
-    let level = |settings: &AmpSettings| {
-        let (l, r) = run_stereo(settings, &guitar, SAMPLE_RATE);
-        (loudness_lufs(&[&fold(&l, &r)], SAMPLE_RATE), loudness_lufs(&[&l, &r], SAMPLE_RATE))
-    };
-    let ((fold_0, stereo_0), (fold_w, stereo_w)) = (level(base), level(&widened(base, width)));
+/// What the scorecard holds every Width against, played once for all of them: the amp at Width 0
+struct Narrow {
+    levels: (f32, f32),
+    // One per `notch_freqs`
+    tones: Vec<f32>,
+}
+
+impl Narrow {
+    fn of(base: &AmpSettings) -> Self {
+        Self {
+            levels: levels(base),
+            tones: notch_freqs().into_iter().map(|hz| tone_rms(base, hz)).collect(),
+        }
+    }
+}
+
+/// Loudness of the mono fold and of the stereo pair, a guitar through the amp
+fn levels(settings: &AmpSettings) -> (f32, f32) {
+    let (l, r) = run_stereo(settings, &guitar(), SAMPLE_RATE);
+    (loudness_lufs(&[&fold(&l, &r)], SAMPLE_RATE), loudness_lufs(&[&l, &r], SAMPLE_RATE))
+}
+
+/// The mono fold's level with a quiet sine through the amp
+fn tone_rms(settings: &AmpSettings, hz: f32) -> f32 {
+    let (l, r) = run_stereo(settings, &sine(hz, 0.01, SAMPLE_RATE, 9600), SAMPLE_RATE);
+    rms(&fold(&l, &r)[4800..])
+}
+
+fn scorecard(base: &AmpSettings, narrow: &Narrow, width: f32) -> Scorecard {
+    let ((fold_0, stereo_0), (fold_w, stereo_w)) = (narrow.levels, levels(&widened(base, width)));
 
     let hiss: Vec<f32> = noise(7, (2.0 * SAMPLE_RATE) as usize).iter().map(|x| 0.2 * x).collect();
     let (l, r) = run_stereo(&widened(base, width), &hiss, SAMPLE_RATE);
@@ -66,12 +89,8 @@ fn scorecard(base: &AmpSettings, width: f32) -> Scorecard {
     // front of the stage is the same, so what is left is what the stage does to the fold
     let ratios: Vec<f32> = notch_freqs()
         .into_iter()
-        .map(|hz| {
-            let tone = sine(hz, 0.01, SAMPLE_RATE, 9600);
-            let (l0, r0) = run_stereo(base, &tone, SAMPLE_RATE);
-            let (lw, rw) = run_stereo(&widened(base, width), &tone, SAMPLE_RATE);
-            to_db(rms(&fold(&lw, &rw)[4800..]) / rms(&fold(&l0, &r0)[4800..]))
-        })
+        .zip(&narrow.tones)
+        .map(|(hz, at_0)| to_db(tone_rms(&widened(base, width), hz) / at_0))
         .collect();
     let mut sorted = ratios.clone();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -91,8 +110,9 @@ fn test_width_keeps_the_scorecard_at_every_setting() {
     // The improvement loop's scorecard (#614), with the full-Width correlation bound of the
     // spec's Question 1 (under 0.45, both level rules kept)
     for base in amps() {
+        let narrow = Narrow::of(&base);
         for width in WIDTHS {
-            let card = scorecard(&base, width);
+            let card = scorecard(&base, &narrow, width);
             let at = format!("{:?} at Width {:.1}", base.amp, width * 10.0);
             assert!(card.fold_db.abs() < 1.0, "{at}: mono fold {:.2} dB", card.fold_db);
             assert!(card.stereo_db.abs() < 0.5, "{at}: stereo {:.2} dB", card.stereo_db);
@@ -190,8 +210,9 @@ fn width_report() {
         "amp", "width", "a", "g", "fold dB", "stereo dB", "corr <cut", "corr 1-5 kHz", "notch dB"
     );
     for base in amps() {
+        let narrow = Narrow::of(&base);
         for width in WIDTHS {
-            let card = scorecard(&base, width);
+            let card = scorecard(&base, &narrow, width);
             let (a, g) = gains(width);
             println!(
                 "{:<8}{:>7.1}{:>8.3}{:>8.3}{:>10.2}{:>10.2}{:>14.3}{:>14.3}{:>10.2}",

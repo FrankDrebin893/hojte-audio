@@ -1543,22 +1543,19 @@ mod tests {
         let chords = power_chords(SAMPLE_RATE, 2.0);
         let hot = at_rms_db(&chords, REFERENCE_DI_DB + 12.0);
         for preset in &PRESETS {
-            let top = |input: &[f32]| {
-                let (left, right) = run(&preset.settings(), input);
-                to_db(peak(&left).max(peak(&right)))
-            };
-            let level = top(&chords);
+            let top = |(left, right): &(Vec<f32>, Vec<f32>)| to_db(peak(left).max(peak(right)));
+            let played = run(&preset.settings(), &chords);
+            let level = top(&played);
             assert!(level < to_db(OUTPUT_CLIP_KNEE), "{} peaks at {level:.1} dBFS", preset.name);
             if HOLD_HOT_GUITAR.contains(&preset.name) {
-                let level = top(&hot);
+                let level = top(&run(&preset.settings(), &hot));
                 assert!(
                     level < to_db(OUTPUT_CLIP_KNEE),
                     "{} peaks at {level:.1} dBFS played hot",
                     preset.name
                 );
             }
-            let (left, _) = run(&preset.settings(), &chords);
-            let loudness = to_db(rms(&left));
+            let loudness = to_db(rms(&played.0));
             assert!(
                 (-20.0..-10.0).contains(&loudness),
                 "{} is at {loudness:.1} dBFS RMS",

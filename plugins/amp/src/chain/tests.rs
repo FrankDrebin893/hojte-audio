@@ -1661,6 +1661,11 @@ fn out_of_an_open_cabinet(from: Amp) -> f32 {
     }
 }
 
+/// One render per amp, by `Amp::index`: what a test holds many others against is played once
+fn for_every_amp<T>(render: impl Fn(Amp) -> T) -> Vec<T> {
+    Amp::ALL.into_iter().map(render).collect()
+}
+
 fn transitions() -> Vec<(Amp, Amp)> {
     let mut pairs = Vec::new();
     for from in Amp::ALL {
@@ -1762,9 +1767,10 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
 fn test_switching_ends_up_as_the_amp_itself() {
     let input = power_chords(SAMPLE_RATE, 2.0);
     let at = 300 * BLOCK;
+    let alone = for_every_amp(|amp| run(&with_amp(amp, 0.5), &input, SAMPLE_RATE));
     for (from, to) in transitions() {
         let switched = run_switch(&mut new_chain(SAMPLE_RATE), from, to, 0.5, &input, at);
-        let reference = run(&with_amp(to, 0.5), &input, SAMPLE_RATE);
+        let reference = &alone[to.index()];
         let settled = input.len() - 24_000;
         let difference = switched[settled..]
             .iter()
@@ -1816,33 +1822,34 @@ fn test_switching_back_and_forth_quickly_does_not_click() {
 fn test_switch_while_bypassed_or_before_playing_is_at_once() {
     let input = power_chords(SAMPLE_RATE, 0.5);
     let bypassed = |amp: Amp| AmpSettings { bypass: true, ..with_amp(amp, 0.5) };
-
-    for (from, to) in transitions() {
-        // Bypassed on one amp, then on the other, then playing
+    // Bypassed on one amp, then on the other, then playing
+    let switch = |from: Amp, to: Amp| {
         let mut chain = new_chain(SAMPLE_RATE);
-        let mut switched = input.clone();
-        let mut reference = input.clone();
-        let mut reference_chain = new_chain(SAMPLE_RATE);
-        for (index, (block, reference_block)) in
-            switched.chunks_mut(BLOCK).zip(reference.chunks_mut(BLOCK)).enumerate()
-        {
+        let mut output = input.clone();
+        for (index, block) in output.chunks_mut(BLOCK).enumerate() {
             let settings = match index {
                 0..=49 => bypassed(from),
                 50..=99 => bypassed(to),
                 _ => with_amp(to, 0.5),
             };
             chain.process(&settings, block, None);
-            let reference_settings = if index < 100 { bypassed(to) } else { settings };
-            reference_chain.process(&reference_settings, reference_block, None);
         }
-        assert_eq!(switched, reference, "{:?} to {:?}", from, to);
+        output
+    };
+    // What each amp is held against, whichever one it is switched to from
+    let never_switched = for_every_amp(|amp| switch(amp, amp));
+    let alone = for_every_amp(|amp| run(&with_amp(amp, 0.5), &input, SAMPLE_RATE));
+
+    for (from, to) in transitions() {
+        let switched = switch(from, to);
+        assert_eq!(switched, never_switched[to.index()], "{:?} to {:?}", from, to);
         assert!(rms(&switched[100 * BLOCK + 4800..]) > 0.01);
 
         // Set up as one amp, never played, then playing as the other: no fade at the start
         let mut chain = new_chain(SAMPLE_RATE);
         chain.process(&with_amp(from, 0.5), &mut [], None);
         let late = run_blocks(&mut chain, &with_amp(to, 0.5), &input, BLOCK);
-        assert_eq!(late, run(&with_amp(to, 0.5), &input, SAMPLE_RATE), "{:?} to {:?}", from, to);
+        assert_eq!(late, alone[to.index()], "{:?} to {:?}", from, to);
     }
 }
 
@@ -1912,18 +1919,20 @@ fn test_amp_switched_to_starts_at_its_own_dials() {
     let amp_dials = |dials: &Dials| {
         [dials.gain, dials.bass, dials.mid, dials.treble, dials.presence, dials.master]
     };
+    let dialled = |amp: Amp| AmpSettings {
+        gain: 0.9,
+        bass: 0.3,
+        mid: 0.8,
+        treble: 0.4,
+        presence: 0.7,
+        master: 0.6,
+        cab_mic: 0.9,
+        ..with_all_dials(amp, 0.5, 0.5)
+    };
+    let from_the_start = for_every_amp(|amp| run(&dialled(amp), &input, SAMPLE_RATE));
     for (from, to) in transitions() {
         let before = with_all_dials(from, 0.2, 0.5);
-        let after = AmpSettings {
-            gain: 0.9,
-            bass: 0.3,
-            mid: 0.8,
-            treble: 0.4,
-            presence: 0.7,
-            master: 0.6,
-            cab_mic: 0.9,
-            ..with_all_dials(to, 0.5, 0.5)
-        };
+        let after = dialled(to);
         let mut chain = new_chain(SAMPLE_RATE);
         let mut output = input.clone();
         let (first, second) = output.split_at_mut(at);
@@ -1963,7 +1972,7 @@ fn test_amp_switched_to_starts_at_its_own_dials() {
         assert_eq!(output, uneven, "{from:?} to {to:?}");
 
         // And it ends up as the amp with those dials, played from the start
-        let reference = run(&after, &input, SAMPLE_RATE);
+        let reference = &from_the_start[to.index()];
         let settled = input.len() - 24_000;
         let level = rms(&reference[settled..]);
         let off = largest_difference(&output[settled..], &reference[settled..]);
@@ -2688,12 +2697,13 @@ fn test_cabinet_dials_stay_about_as_loud() {
     for amp in Amp::ALL {
         let level = |settings: &AmpSettings| to_db(rms(&run(settings, &chords, SAMPLE_RATE)));
         let base = with_amp(amp, 0.5);
+        let centred = level(&base);
         for mic in [0.0, 1.0] {
-            let change = level(&AmpSettings { cab_mic: mic, ..base }) - level(&base);
+            let change = level(&AmpSettings { cab_mic: mic, ..base }) - centred;
             assert!(change.abs() < 1.5, "{:?} with Mic at {}: {:.1} dB", amp, mic * 10.0, change);
         }
         for res in [0.0, 1.0] {
-            let change = level(&AmpSettings { cab_res: res, ..base }) - level(&base);
+            let change = level(&AmpSettings { cab_res: res, ..base }) - centred;
             assert!(
                 change.abs() < 2.5,
                 "{:?} with Resonance at {}: {:.1} dB",
@@ -3944,6 +3954,8 @@ fn test_speakers_sound_apart_and_about_as_loud() {
                 run_blocks(&mut chain, &settings, &input, BLOCK)
             })
             .collect();
+        let bands: Vec<Vec<f32>> =
+            outputs.iter().map(|output| band_levels_db(output, SAMPLE_RATE)).collect();
         for (speaker, output) in outputs.iter().enumerate() {
             let level = loudness_lufs(&[output], SAMPLE_RATE);
             // Snap puts more of its sound in the 2 kHz octave than any amp but Sharp, and
@@ -3971,11 +3983,10 @@ fn test_speakers_sound_apart_and_about_as_loud() {
                 own_level
             );
             assert!(peak(output) < 1.0);
-            let bands = band_levels_db(output, SAMPLE_RATE);
-            for (other, other_output) in outputs[..speaker].iter().enumerate() {
-                let apart = band_levels_db(other_output, SAMPLE_RATE)
+            for (other, other_bands) in bands[..speaker].iter().enumerate() {
+                let apart = other_bands
                     .iter()
-                    .zip(&bands)
+                    .zip(&bands[speaker])
                     .fold(0.0f32, |top, (a, b)| top.max((a - b).abs()));
                 // Velvet's top is rolled off from 4.5 kHz, which takes the difference between two
                 // cabinets that differ mostly up there out of the bands: 2.3 dB at the least
