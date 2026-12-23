@@ -1,0 +1,282 @@
+/* The Strumming Trainer: a bar of eighth-note slots as keys on a bench, big arrows on the deck, tape
+   tabs for the settings. The header is in ../resources.css; sizes are the steps of ../../hojt.css.
+   Every class is prefixed st- so it cannot meet the sibling tools'. */
+
+.st-bench {
+  display: grid;
+  gap: var(--space-l);
+  padding-block: var(--space-l) var(--space-3xl);
+}
+.st-bench > * {
+  min-width: 0;
+}
+.st-hl {
+  margin: 0 0 var(--space-xs);
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: var(--step-3);
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.st-label {
+  font-family: var(--mono);
+  font-size: var(--step--3);
+  color: var(--silk-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.st-hint {
+  margin: 0;
+  color: var(--silk-dim);
+  font-size: var(--step--1);
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--silk);
+  outline-offset: 2px;
+}
+
+/* Tape tabs with an LED */
+.st-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding: 2px;
+}
+.st-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px 5px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--tape);
+  color: var(--silk-dim);
+  font-family: var(--mono);
+  font-size: var(--step--2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.st-tab:hover {
+  color: var(--tape-text);
+}
+.st-tab[aria-pressed="true"] {
+  color: var(--tape-text);
+  border-color: var(--silk-dim);
+}
+.st-led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a1512;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  display: inline-block;
+}
+.st-led.on {
+  background: var(--led-on);
+  border: 1px solid #ff8c70;
+}
+.st-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-bottom: var(--space-2xs);
+}
+.st-line .st-label {
+  width: 64px;
+}
+
+/* The bar: a key for each eighth note, the beats kept together */
+.st-grid {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-block: var(--space-s) var(--space-2xs);
+}
+.st-grid.m4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.st-grid.m3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.st-beat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(44px, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.st-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.st-slot {
+  width: 100%;
+  min-width: 44px;
+  height: 72px;
+  padding: 0;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--silk-dim);
+  font-family: var(--mono);
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+}
+.st-slot[data-stroke="D"] {
+  background: var(--paint);
+  border-color: var(--paint);
+  color: var(--silk);
+}
+.st-slot[data-stroke="U"] {
+  background: transparent;
+  border: 2px solid var(--tone);
+  color: var(--tone);
+}
+.st-slot.now {
+  box-shadow: 0 0 0 3px var(--led-on);
+  transform: translateY(-2px);
+}
+.st-no {
+  font-family: var(--mono);
+  font-size: var(--step--1);
+  color: var(--silk-dim);
+}
+@media (max-width: 600px) {
+  .st-grid.m4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .st-slot {
+    height: 60px;
+  }
+}
+
+/* The deck: big arrows, Play, tempo */
+.st-deck {
+  padding: var(--space-s);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--paint);
+  background: var(--panel);
+}
+.st-stage {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-m);
+  padding: var(--space-s);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #0b0a09;
+}
+.st-arrow {
+  min-width: 1.2em;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: clamp(72px, 18vw, 140px);
+  line-height: 1;
+  color: var(--silk-dim);
+}
+.st-arrow.down {
+  color: var(--led-on);
+}
+.st-arrow.up {
+  color: var(--tone);
+}
+.st-count {
+  min-width: 1.5em;
+  font-family: var(--display);
+  font-size: var(--step-5);
+  color: var(--tape-text);
+}
+.st-face {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+.st-face .st-hint {
+  flex: 1 1 200px;
+}
+.st-fs {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 40% 35%, #f4f1ea 0, #bdb7ad 45%, #6f6a63 100%);
+  box-shadow: 0 2px 0 #000, inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+.st-fs::after {
+  content: "";
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 17px solid #0b0a09;
+  border-block: 11px solid transparent;
+}
+.st-fs[aria-pressed="true"]::after {
+  width: 14px;
+  height: 20px;
+  margin: 0;
+  border: 0;
+  background: linear-gradient(90deg, #0b0a09 0 35%, transparent 35% 65%, #0b0a09 65%);
+}
+.st-fs:active {
+  transform: translateY(2px);
+}
+.st-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+  align-items: start;
+}
+.st-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.st-tempo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.st-tempo input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--led-on);
+}
+.st-bench input[type="number"],
+.st-bench select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: #0b0a09;
+  color: var(--tape-text);
+  font-family: var(--mono);
+  font-size: var(--step--1);
+}
+.st-bench input[type="number"] {
+  width: 5em;
+}
+.st-bench select:disabled {
+  opacity: 0.4;
+}

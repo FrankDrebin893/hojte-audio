@@ -14,6 +14,7 @@ GitHub release.
 
 ### Resources
 
+- New tool: the Strumming Trainer. Pick a pattern (All downs, Down-up, Island, Shuffle, Waltz) or tap your own on an eighth-note grid (each slot down, up or miss, 4/4 or 3/4), press Play and follow big down and up arrows and the count (1 & 2 & ...) to a click at 40 to 160 BPM, starting at 60. Swing turns the off-beat eighths into a shuffle. Turn on a chord and each stroke sounds it, a down from the low string to the high, an up from the high string down, a little lighter; with no chord a stroke is a short muted thud. The pattern, bar, tempo, swing and chord are in the address, so a link shares them; nothing else is stored, and no audio is set up before the first tap
 - Guitar Chord Atlas: tap a diagram, or press Enter or Space on it, to hear that shape strummed from the low string to the high one, open strings sounding and muted strings silent. The diagram lights up while it rings, and a second tap cuts the first short. A new Strum switch, Normal or Slow, saved in your browser: Slow sounds one string every 0.35 seconds and lights the string being sounded, so a beginner can hear which string is wrong. The sound is the same plucked voice as Chord Progressions. Nothing plays, and no audio is set up, until the first tap
 - Chord Progressions, on a phone: a slim strip at the bottom of the screen holds Play and Stop and the "Bar n of m, beat b" readout while the progression is on screen and the deck's own footswitch is not. Both footswitches start and stop the same loop. On a wide screen nothing changes
 

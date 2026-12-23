@@ -90,6 +90,9 @@
 .shelf .progressions {
   --paint: var(--paint-teal);
 }
+.shelf .strumming {
+  --paint: var(--paint-oxblood);
+}
 
 /* A tool's page: its name and controls stay on top while its cards scroll under them */
 
