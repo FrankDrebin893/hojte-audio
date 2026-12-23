@@ -48,7 +48,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `MetronomeSettings::hushed` while the looper is Playing, Overdubbing or Stopped (read after the
   looper's block): the click's clock runs on and only its voice is faded over 5 ms (`Metronome::gate`,
   1.0 and bit-identical when never hushed), so it is back on the beat after Clear. The loop never holds the click either way
-- The plate (500 x 312 since #589) carries a click row under the ring: the metronome's own on-switch and tempo
+- The plate (625 x 390: 500 x 312 since #589, times `LOOPER_SCALE` 1.25 since #705, which scales every `LOOPER_*` place and the text sizes; the chrome buttons, steppers, tempo display, lamps and knob tapes are shared widgets and keep their size) carries a click row under the ring: the metronome's own on-switch and tempo
   (`metronome_on`, `metronome_bpm`, the tempo display is `tempo_display` shared with the metronome's plate) and the Click
   stepper; the Bars stepper stands under the Level knob and the Count-in stepper under Clear (#451, the plate has no
   room to grow); Click, Bars and Count-in are dimmed (hover text says why) while the click is off
