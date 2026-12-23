@@ -112,8 +112,8 @@ fn test_waiting_on_the_owner_is_a_label_only_his_own_words_clear() {
     }
 }
 
-/// A take the owner has to record is an issue without a state, that he alone closes: it is on his list,
-/// and no session picks it up or files it as an idea
+/// A take the owner has to record is an issue without a state, that he alone closes: it is on
+/// his list, and no session picks it up or files it as an idea
 #[test]
 fn test_a_recording_waits_for_the_owner() {
     let form = read(".github/ISSUE_TEMPLATE/recording.yml");
