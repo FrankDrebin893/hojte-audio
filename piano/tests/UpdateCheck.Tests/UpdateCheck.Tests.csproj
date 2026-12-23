@@ -16,6 +16,7 @@
     <!-- The voicing is plain DSP over NAudio's interfaces, so it is compiled in the same way. -->
     <Compile Include="..\..\src\PianoMidiVisualizationApp\Audio\PianoVoicing.cs" Link="PianoVoicing.cs" />
     <Compile Include="..\..\src\PianoMidiVisualizationApp\Audio\VoicingSampleProvider.cs" Link="VoicingSampleProvider.cs" />
+    <Compile Include="..\..\src\PianoMidiVisualizationApp\Audio\AudioStartError.cs" Link="AudioStartError.cs" />
   </ItemGroup>
 
   <ItemGroup>
