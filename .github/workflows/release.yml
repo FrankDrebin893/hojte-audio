@@ -45,6 +45,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
+      # As in test-parts.yml: its cache is only found with the same folder
+      - name: Cargo's folder on the fast disk
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'CARGO_HOME=D:\cargo' >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       # The libraries of ci.yml's part `the-rest`, the one that builds both profiles too, as `main` left them: the
       # name is the one test-parts.yml gives them

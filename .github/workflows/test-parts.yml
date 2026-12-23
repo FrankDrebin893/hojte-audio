@@ -53,6 +53,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
+      # Where cargo keeps the libraries' sources. A Windows runner's C: is slow with many small files, and D:, where
+      # the checkout is, is not
+      - name: Cargo's folder on the fast disk
+        if: runner.os == 'Windows'
+        run: echo 'CARGO_HOME=D:\cargo' >> "$GITHUB_ENV"
+
       - uses: dtolnay/rust-toolchain@stable
         id: rust
 
@@ -78,8 +84,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: target/*/incremental
-          key: incremental-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-${{ github.sha }}
-          restore-keys: incremental-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-
+          key: compiler-state-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-${{ github.sha }}
+          restore-keys: compiler-state-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-
 
       - name: Build
         env:
