@@ -49,7 +49,7 @@ detail lives. Each detail is next to what it governs.
 - `.claude/retrospectives.md` - The older log of what each Builder pull request taught; since 2026-11-12 a retro is an issue
   (`from:retro`), not an entry. There is no file of learnings: a rule that comes out of feedback or a retro is written where it applies (see "Rules from feedback")
 - `.github/workflows/` - `ci.yml` (tests), `release.yml` (the plugins, on `vX.Y.Z`), `piano.yml`, `pages.yml`, `approval-guard.yml`,
-  `sound.yml`, `weekly.yml`, `health.yml`, `approve-specs.yml`, `needs-owner.yml`, `board-sync.yml`: what each does is in
+  `sound.yml`, `weekly.yml`, `health.yml`, `approve-specs.yml`, `needs-owner.yml`, `board-sync.yml`, `rerun-mac.yml`: what each does is in
   `scripts/README.md`, "Workflows"; the routines' timetable in `docs/agents/automation.md`. `.github/ISSUE_TEMPLATE/` and
   `pull_request_template.md` say what an issue and a pull request ask for
 
