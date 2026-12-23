@@ -19,6 +19,7 @@ use suite_common::ui::{
 use crate::board::Line;
 use crate::cab::MicType;
 use crate::cab_stage::{CabLoader, CabStatus, NO_FILES_SHOWN};
+use crate::delay::tapped_time_ms;
 use crate::lamps::{LampReading, LampView};
 use crate::looks;
 use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState, Take};
@@ -284,6 +285,11 @@ const GATE_LAMP: Vec2 = vec2(58.0, 71.0);
 const SYNC_CAPTION: Vec2 = vec2(60.0, 156.0);
 const SYNC_LED: Vec2 = vec2(60.0, 180.0);
 const SYNC_BUTTON: Vec2 = vec2(60.0, 212.0);
+// The Delay's Tap (#660) stands right of the footswitch, across from the More icon, a push button
+// that sets the Time knob from the beat it is tapped in. Its caption is above it and clear of the
+// More plate's foot (`MORE_PLATE_BOTTOM`), which is drawn over the face, so it reads open or shut
+const TAP_BUTTON: Vec2 = vec2(52.0, 283.0);
+const TAP_CAPTION: Vec2 = vec2(TAP_BUTTON.x, 256.0);
 // The Tremolo's Sync stack (#604) is the same on the slim face: the Delay's heights, at the x of
 // the slim pedal's first knob, in the lower right that the Depth knob and the switch leave empty
 const TREM_SYNC_CAPTION: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_CAPTION.y);
@@ -473,6 +479,9 @@ pub(crate) struct Pedals<'a> {
     /// The lane whose head or cabinet was double-clicked, or whose nameplate button was, in this
     /// frame, and which: the window opens (or closes) that lane's drawer of amps or cabinets
     drawer_ask: std::cell::Cell<Option<(usize, drawer::What)>>,
+    /// The window's clock in seconds, and the taps on the Delays' Tap buttons (#660)
+    now: f64,
+    delay_taps: std::cell::RefCell<TapTempo>,
     /// Where each lane's head stands this frame, which the amp drawer's click outside spares
     heads: std::cell::Cell<[Rect; 2]>,
     /// The same for the cabinets, which the cabinet drawer's click outside spares
@@ -784,6 +793,24 @@ impl Pedals<'_> {
                 match src {
                     Src::Own => set(setter, &params.delay_sync, !sync),
                     Src::Slot(slot, _) => set(setter, &slot.k4, if sync { 0.0 } else { 1.0 }),
+                }
+            }
+            silk_label(ui.painter(), top + TAP_CAPTION, "Tap", LAMP_CAPTION_SIZE);
+            if chrome_button(ui, top + TAP_BUTTON, &format!("delay-tap-{}", src.key())).clicked() {
+                let tapped = self.delay_taps.borrow_mut().tap(self.now);
+                if let Some(bpm) = tapped {
+                    // The note is the one the face shows; a slot's is its fifth knob
+                    let note = sync.then(|| match src {
+                        Src::Own => params.delay_note.value(),
+                        Src::Slot(slot, _) => params.delay_note.preview_plain(slot.k5.value()),
+                    });
+                    let ms = tapped_time_ms(bpm, note);
+                    match src {
+                        Src::Own => set(setter, &params.delay_time, ms),
+                        Src::Slot(slot, _) => {
+                            set(setter, &slot.k1, params.delay_time.preview_normalized(ms))
+                        }
+                    }
                 }
             }
         }
@@ -1289,6 +1316,8 @@ pub(crate) struct View {
     cab_status: CabStatus,
     /// The metronome's lamp, and the taps on its Tap button
     beat: BeatView,
+    /// The taps on the Delays' Tap buttons, apart from the metronome's (#660)
+    delay_taps: TapTempo,
     /// How far the line is scrolled sideways, in points of the layer
     scroll: f32,
     /// The effects bank, rising from below the line while it is open. One surface is open at a
@@ -1657,6 +1686,7 @@ pub fn create(
             note: None,
             cab_status: CabStatus::Fine,
             beat: BeatView::default(),
+            delay_taps: TapTempo::default(),
             scroll: 0.0,
             effects: None,
             drawer: None,
@@ -2058,6 +2088,8 @@ fn draw(
             cab_loader: shared.cab_loader,
             load_cabinet: shared.load_cabinet,
             drawer_ask: std::cell::Cell::new(None),
+            now,
+            delay_taps: std::cell::RefCell::new(std::mem::take(&mut view.delay_taps)),
             heads: std::cell::Cell::new([Rect::NOTHING; 2]),
             cabs: std::cell::Cell::new([Rect::NOTHING; 2]),
             more: shared.more,
@@ -2098,6 +2130,7 @@ fn draw(
         );
         // A pedal taken out of the line takes its More view with it
         view.views = pedals.views.get().kept_for(&params.chain.get());
+        view.delay_taps = pedals.delay_taps.take();
         // Opening the bank closes the plate that was open, and the drawer
         if view.effects.as_ref().is_some_and(|bank| bank.fresh) {
             view.close_plate(host);
