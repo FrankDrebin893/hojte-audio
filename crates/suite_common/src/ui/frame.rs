@@ -7,7 +7,7 @@ use nih_plug_egui::egui::{
 use super::art::{self, Motif};
 use super::hardware;
 use super::raster;
-use super::support::support;
+use super::support::{support, SUPPORT_HEIGHT};
 use super::theme::*;
 use super::widgets::badge;
 
@@ -203,31 +203,29 @@ pub const SLIM_JACK_Y: f32 = 30.0;
 const SLIM_JACK_CAPTION_DY: f32 = 24.0;
 const SLIM_LOGO_SIZE: f32 = 28.0;
 const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * super::widgets::BADGE_WIDTH;
-const SLIM_MODEL_WIDTH: f32 = 56.0;
-const SLIM_MODEL_GAP: f32 = 14.0;
-/// The gap between the logo of a `slim_strip` and the jack at the right end, and the model
-/// number's room left of the logo
-const SLIM_LOGO_GAP: f32 = 58.0;
+/// How far the logo of a `slim_strip` stands in from the right edge of its face: the strip runs to
+/// the window's edge and its rack ear is painted past it, so the logo keeps clear of the ear's
+/// screw
+const SLIM_LOGO_INSET: f32 = 48.0;
 
-/// How far the print of a `slim_strip` reaches in from the right edge of its face: the right
-/// jack, the logo and the model number, as `slim_print` places them. The controls end before it
-pub const SLIM_PRINT_REACH: f32 =
-    SLIM_JACK_X + SLIM_LOGO_GAP + SLIM_LOGO_WIDTH + SLIM_MODEL_GAP + SLIM_MODEL_WIDTH;
+/// How far the print of a `slim_strip` reaches in from the right edge of its face: the logo, as
+/// `slim_print` places it. The controls end before it
+pub const SLIM_PRINT_REACH: f32 = SLIM_LOGO_INSET + SLIM_LOGO_WIDTH;
 
-/// What a `slim_strip` prints and where, from the top left corner of its face: the two jacks,
-/// the model number and the logo. The controls of the strip go in between
+/// What a `slim_strip` prints and where, from the top left corner of its face: the two jacks and
+/// the logo. The controls of the strip go in between
 pub struct SlimPrint {
     /// The middle of each jack, left and right
     pub jacks: [Pos2; 2],
     /// The room the logo takes
     pub logo: Rect,
-    /// The room the model number takes, left of the logo
-    pub model: Rect,
     /// The room each jack's caption takes
     pub captions: [Rect; 2],
 }
 
-/// Where a `slim_strip` over `face`, its top face, prints what it prints
+/// Where a `slim_strip` over `face` prints what it prints. The logo and the ♥ SUPPORT under it
+/// (`SUPPORT_UNDER_SLIM_LOGO` below, `SUPPORT_HEIGHT` high) are one block, centred on the face's
+/// middle line
 pub fn slim_print(face: Rect, style: &PedalStyle) -> SlimPrint {
     let jacks = [
         Pos2::new(face.left() + SLIM_JACK_X, face.top() + SLIM_JACK_Y),
@@ -240,31 +238,26 @@ pub fn slim_print(face: Rect, style: &PedalStyle) -> SlimPrint {
             vec2(text.chars().count() as f32 * 8.6, 15.0),
         )
     };
-    // The logo is as high as the badge makes it, on the strip's middle line
+    // The logo is as high as the badge makes it; with SUPPORT under it, the pair stands on the
+    // strip's middle line
     let height = SLIM_LOGO_SIZE * 1.4;
-    let width = SLIM_LOGO_WIDTH;
-    let right = jacks[1].x - SLIM_LOGO_GAP;
-    let middle = face.center().y;
-    let logo = Rect::from_min_max(
-        Pos2::new(right - width, middle - height / 2.0),
-        Pos2::new(right, middle + height / 2.0),
-    );
-    let model = Rect::from_min_max(
-        Pos2::new(logo.left() - SLIM_MODEL_GAP - SLIM_MODEL_WIDTH, middle - 14.0),
-        Pos2::new(logo.left() - SLIM_MODEL_GAP, middle + 14.0),
-    );
+    let block = height + SUPPORT_UNDER_SLIM_LOGO + SUPPORT_HEIGHT;
+    let top = face.center().y - block / 2.0;
+    let right = face.right() - SLIM_LOGO_INSET;
+    let logo =
+        Rect::from_min_max(Pos2::new(right - SLIM_LOGO_WIDTH, top), Pos2::new(right, top + height));
     SlimPrint {
         jacks,
         logo,
-        model,
         captions: [caption(jacks[0], style.jacks[0]), caption(jacks[1], style.jacks[1])],
     }
 }
 
 /// The strip across the top of a rig when its controls are few: the same enclosure as `strip`,
 /// shallow (`SLIM_STRIP_HEIGHT`), with no screws and no name band. The jacks are sockets with
-/// their captions under them, left and right (the signal runs left to right), the model number
-/// and the logo stand by the right one; the middle is the rig's own. Returns the top face.
+/// their captions under them, left and right (the signal runs left to right); the logo with the
+/// ♥ SUPPORT under it stands at the right end, the pair centred on the line (`slim_print`). The
+/// middle is the rig's own. Returns the top face.
 pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     let painter = ui.painter();
     let is_amp = style.art == Some(super::artwork::AMP);
@@ -301,49 +294,14 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
             );
         }
     }
-    let model_ink = if is_amp { Color32::from_rgb(242, 233, 218) } else { SILK };
-    // The amp has no right-end jack, so tuck the brand + ♥ SUPPORT lockup toward the right edge
-    // and vertically centre the combined stack (badge + gap + support) in the strip
-    let (logo, model, support_gap) = if is_amp {
-        const AMP_LOGO_RIGHT_INSET: f32 = 48.0;
-        const AMP_MODEL_GAP: f32 = 42.0;
-        const AMP_SUPPORT_GAP: f32 = 5.0;
-        const SUPPORT_TEXT_H: f32 = 14.4;
-        let lockup_h = print.logo.height() + AMP_SUPPORT_GAP + SUPPORT_TEXT_H;
-        let logo_top = rect.center().y - lockup_h * 0.5;
-        let logo_right = rect.right() - AMP_LOGO_RIGHT_INSET;
-        let logo = Rect::from_min_max(
-            Pos2::new(logo_right - print.logo.width(), logo_top),
-            Pos2::new(logo_right, logo_top + print.logo.height()),
-        );
-        let model = Rect::from_min_max(
-            Pos2::new(logo.left() - AMP_MODEL_GAP - SLIM_MODEL_WIDTH, rect.center().y - 14.0),
-            Pos2::new(logo.left() - AMP_MODEL_GAP, rect.center().y + 14.0),
-        );
-        (logo, model, AMP_SUPPORT_GAP)
-    } else {
-        (print.logo, print.model, SUPPORT_UNDER_SLIM_LOGO)
-    };
-    badge(painter, logo.right_bottom(), SLIM_LOGO_SIZE);
+    let ink = if is_amp { Color32::from_rgb(242, 233, 218) } else { SILK };
+    badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
     // ♥ SUPPORT under the logo, where the strip has room for it
-    support(ui, logo.center_bottom() + vec2(0.0, support_gap), Align2::CENTER_TOP, model_ink);
-    spaced_text(
-        painter,
-        model.right_top() + vec2(0.0, 8.0),
-        Align2::RIGHT_CENTER,
-        "MODEL",
-        display(13.0),
-        model_ink,
-        0.16,
-    );
-    spaced_text(
-        painter,
-        model.right_bottom() - vec2(0.0, 8.0),
-        Align2::RIGHT_CENTER,
-        style.model,
-        display(17.0),
-        model_ink,
-        0.16,
+    support(
+        ui,
+        print.logo.center_bottom() + vec2(0.0, SUPPORT_UNDER_SLIM_LOGO),
+        Align2::CENTER_TOP,
+        ink,
     );
     top
 }
@@ -875,9 +833,6 @@ mod tests {
                     print = print.logo
                 );
                 assert!((drawn.height() - print.logo.height()).abs() < 3.0);
-                // The model number is clear of the logo and of the jack's caption
-                assert!(print.model.right() < print.logo.left());
-                assert!(print.logo.right() < print.captions[1].left());
             });
         });
         assert!(drawn.width() > 40.0);

@@ -12,8 +12,11 @@ use crate::SUPPORT_URL;
 
 /// The id the support print answers to, so a test can find where it stands
 pub const SUPPORT_ID: &str = "hojte-support";
-/// The size of its letters: the size of the MODEL caption over the model number
+/// The size of its letters: the size of the strip's small captions
 const TEXT_SIZE: f32 = 12.0;
+/// The height of the printed letters (`display(TEXT_SIZE)`), so a strip can place the print
+/// without laying out text (`test_support_height_is_the_height_of_its_galley`)
+pub const SUPPORT_HEIGHT: f32 = 14.4;
 const TEXT: &str = "SUPPORT";
 const SPACING: f32 = 0.16;
 // The heart, left of the word: its width, and the gap to the word
@@ -23,7 +26,7 @@ const HEART_GAP: f32 = 3.0;
 // all print, so it reads on the art under it too
 const HOT: f32 = 0.6;
 /// How far the pointer may be from the letters and still hit it
-const HIT_MARGIN: f32 = 2.0;
+pub const HIT_MARGIN: f32 = 2.0;
 
 /// Print ♥ SUPPORT anchored at `pos` (as `anchor` says) in `ink`, and open the Ko-fi page on a
 /// click. Returns its response: `rect` is the room it takes, the hit area included
@@ -142,6 +145,17 @@ mod tests {
         frame(&ctx, vec![press(false)], &opened);
         assert_eq!(*opened.borrow(), vec![SUPPORT_URL.to_owned()]);
         assert_eq!(support_rect(&ctx), Some(rect));
+    }
+
+    // A strip places the print by `SUPPORT_HEIGHT`: it is the height the letters take
+    #[test]
+    fn test_support_height_is_the_height_of_its_galley() {
+        let ctx = Context::default();
+        install(&ctx);
+        let opened = RefCell::new(Vec::new());
+        let rect = frame(&ctx, vec![], &opened);
+        let printed = rect.height() - 2.0 * HIT_MARGIN;
+        assert!((printed - SUPPORT_HEIGHT).abs() < 0.5, "{printed} against {SUPPORT_HEIGHT}");
     }
 
     #[test]

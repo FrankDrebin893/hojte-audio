@@ -34,7 +34,7 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   A plugin describes itself with a `PedalStyle`. For a window with several enclosures: `rig`
   (the bare bench), `strip` (shallow enclosure with the jack captions, model number and logo of a pedal,
   and no name band), `slim_strip` (the same at 64 px for a rig whose controls are few: jack sockets
-  with captions under them, model number and logo, no screws) and `mini_pedal` (small enclosure with only a title), each
+  with captions under them, the logo with ♥ SUPPORT under it and no model number, no screws) and `mini_pedal` (small enclosure with only a title), each
   mini pedal described by a `MiniStyle`; `coupler` and `patch_cable` carry the signal between them
 - `sheet.rs` - the sheet that rises from below and the plus, the cross and the dashed place of a rig's chain
 - `ring.rs` - `lamp_ring`: 32 lamps on a circle round a control, from the top clockwise, for a loop. A `Ring` says what burns: nothing, the first part filled (red while a loop is recorded) or a head with one dimmer lamp behind it (green playing, amber overdubbing). It is a display, never a control; the amp's looper stands its footswitch in it. The looper's three tracks are three round tabs (a lamp in the state's colour with the track's number, a brass ring on the selected one) on the plate's title line; the ring shows the selected track
@@ -136,7 +136,7 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   must not read as a setting of the pedal. `ui::pedal` prints it 6 px over the badge on the badge's right edge
   (`SupportAt::OverLogo`), or 5 px under it, 4 px in from that edge to clear the corner screw, where a control
   stands over the badge (`SupportAt::UnderLogo`, the Drums' Choke); `slim_strip` prints it centred under its
-  logo. Each editor's `test_support_stands_clear_of_everything_else` holds it apart from the rest of the window
+  logo, the pair centred on the strip's line. Each editor's `test_support_stands_clear_of_everything_else` holds it apart from the rest of the window
 - **Fonts, by role:** `display` (Bebas Neue) for every caption, in capitals; `model` (Bowlby One SC)
   only for the name on the band; `mono` (IBM Plex Mono) only for values on label tape
 - **Top to bottom:** jack captions, knobs, name band, footswitches. Model number bottom left and

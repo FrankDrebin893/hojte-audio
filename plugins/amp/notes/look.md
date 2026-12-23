@@ -164,13 +164,14 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
-  with the jack sockets and their captions, the model number and the logo, no name band and no
+  with the logo and ♥ SUPPORT, no model number, no name band and no
   screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
-  the model number and the logo, the output jack. Under the logo, off the line, `slim_strip` prints the
-  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), which `test_support_stands_clear_of_everything_else`
+  the logo. Under the logo `slim_strip` prints the
+  suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), the pair centred on the line (`slim_print`,
+  `SUPPORT_HEIGHT`; `test_the_logo_and_support_are_centred_on_the_line`), which `test_support_stands_clear_of_everything_else`
   holds clear of the rest of the window. Its knobs are `bare_param_knob_compact`s; the
   Input and Output knobs have no caption (the meter's caption names the pair, the name and value
   show as a hint), Width has its own (#612: `WIDTH_KNOB`, `WIDTH_CAPTION`, in the output capsule,
