@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Pitch Shifter
+
+- Less boomy down, less thin up. A guitar's fundamental gets weaker as the notes get lower, and the shifter did not follow that: a note moved down kept the strong fundamental of the higher note, and a note moved up kept the weak one of the lower note. Now it takes on the low end of the note it lands on. Against a modelled string played at the fret the note is moved to, the fundamental is 2.0 dB off at -6 semitones (it was 4.4 too strong), 0.5 at -4 (2.1 too strong), 1.3 at +4 (2.9 too weak) and 1.4 at +6 (3.6 too weak). The level, the latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp is the same
+
 ### Shimmer Pad and Glass Bells
 
 - Both follow the pitch-bend wheel (and pitch bend drawn in the DAW). The wheel bends every sounding note up or down, a note struck with the wheel off centre starts at the bent pitch, and the notes come back to pitch when the wheel springs back (the bend is followed over about 5 ms, so the coarse steps of a wheel do not step the pitch). A new **Bend** knob sets how far the wheel goes at its end, 1 to 12 semitones, 2 by default, as on the Bass; a project from before opens at 2 and, with the wheel at centre, sounds exactly as it did.
