@@ -25,6 +25,11 @@
 //! semitones down took the pickup's treble half an octave down with the notes: against the
 //! same notes played there, 4 to 6 dB less from 1 to 6 kHz and about 4 dB more under 200 Hz.
 //!
+//! The envelope is too wide to see how a guitar falls off at its low end, which is steepest where
+//! the lowest strings have their fundamentals: a curve of its own is used there (`low_end`).
+//! With the envelope alone a note moved six semitones down kept the strong fundamental of the
+//! higher note and was boomy, and one moved up kept the weak one of the lower note and was thin.
+//!
 //! Each track and each region carries a rotation that runs on from frame to frame, so a
 //! partial leaves one chunk in the phase the next one takes it up in. A track that does not
 //! fit the frame is left to the second part, which moves it by the same amount and rotation,
@@ -104,6 +109,15 @@ const ENVELOPE_FOLLOW: f32 = 0.5;
 /// Most a bin is raised or lowered by to keep the envelope (12 dB), before the scale that keeps
 /// the frame's power
 const ENVELOPE_MOST: f32 = 4.0;
+
+/// Where the low end of a guitar has fallen by 3 dB, in bins (130 Hz halfway between 44.1 and
+/// 48 kHz). See `low_end`
+const LOW_END: f32 = 11.6;
+
+/// Most the low end's curve raises or lowers what is moved (4.6 dB). Only shifts of more than
+/// about half an octave reach it: an octave down keeps some of its weight, and a chord there
+/// stays as clean as the tests ask
+const LOW_END_MOST: f32 = 1.7;
 
 /// Largest sample taken in (60 dB over full scale)
 const INPUT_MOST: f32 = 1000.0;
@@ -278,6 +292,17 @@ fn turned(angle: f32) -> Complex32 {
     Complex32::new(cos, sin)
 }
 
+/// The power of a guitar's low end at `freq` bins, against what it is well above it. A string is
+/// picked, and heard by its pickup, a few centimetres from the bridge. That is a small part of
+/// the wave of a low partial, so the lower the partial the less of it there is, at the same place
+/// in Hz whatever fret is played. The curve and its corner are fitted to a modelled guitar that
+/// plays the same phrases at both pitches
+#[inline]
+fn low_end(freq: f32) -> f32 {
+    let below = LOW_END / freq.max(1.0);
+    1.0 / (1.0 + below * below * below)
+}
+
 /// Index of the value of a rising list nearest to `value`
 fn nearest(list: &[f32], value: f32) -> usize {
     let above = list.partition_point(|&entry| entry < value);
@@ -342,6 +367,8 @@ pub struct Engine {
     envelope: Vec<f32>,
     /// What keeps the envelope where it is, for what is moved from each bin
     gain: Vec<f32>,
+    /// The part of it that keeps the guitar's low end, worked out when the ratio changes
+    low_gain: Vec<f32>,
     /// The gain of the region each bin is in (the gain at the region's frequency), and the
     /// scale on every gain that keeps the frame's power
     region_gain: Vec<f32>,
@@ -386,6 +413,7 @@ impl Engine {
             summed: vec![0.0; BINS + 1],
             envelope: vec![0.0; BINS],
             gain: vec![1.0; BINS],
+            low_gain: vec![1.0; BINS],
             region_gain: vec![1.0; BINS],
             gain_scale: 1.0,
             power_before: 0.0,
@@ -412,6 +440,12 @@ impl Engine {
 
     pub fn set_ratio(&mut self, ratio: f32) {
         self.ratio = ratio;
+        for (bin, gain) in self.low_gain.iter_mut().enumerate() {
+            let bin = bin as f32;
+            *gain = (low_end(ratio * bin) / low_end(bin))
+                .sqrt()
+                .clamp(1.0 / LOW_END_MOST, LOW_END_MOST);
+        }
     }
 
     /// Forgets the input as well as the output
@@ -469,6 +503,7 @@ impl Engine {
             &self.magnitude,
             &self.envelope,
             &self.gain,
+            &self.low_gain,
             &self.region_gain,
             &self.bin_shift,
             &self.bin_turn,
@@ -616,8 +651,9 @@ impl Engine {
 
     /// The frame's envelope (its power smoothed over a width that grows with frequency), and
     /// for every bin the gain that brings what is moved from it to the envelope where it
-    /// lands: a note moves, the tone of the guitar stays. The gains are scaled so that the
-    /// frame keeps its power, so this changes the balance of low and high, not the level
+    /// lands, and to the guitar's low end there: a note moves, the tone of the guitar stays.
+    /// The gains are scaled so that the frame keeps its power, so this changes the balance of
+    /// low and high, not the level
     fn envelope_gains(&mut self) {
         self.summed[0] = 0.0;
         for bin in 0..BINS {
@@ -646,7 +682,7 @@ impl Engine {
             } else {
                 1.0
             };
-            self.gain[bin] = gain;
+            self.gain[bin] = gain * self.low_gain[bin];
         }
     }
 

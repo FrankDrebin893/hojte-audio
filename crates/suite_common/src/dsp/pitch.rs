@@ -932,7 +932,9 @@ mod tests {
     }
 
     /// An electric guitar's note: a string's partials (1/n) through a pickup, whose treble
-    /// peak (3 kHz) and fall above it stay where they are in Hz whatever note is played
+    /// peak (3 kHz) and fall above it stay where they are in Hz whatever note is played, as does
+    /// the fall towards the bottom of a string picked near the bridge and heard near it (6 dB an
+    /// octave each)
     fn guitar_partials(note: f64) -> Vec<(f64, f64)> {
         (1..)
             .map(|n| (n as f64 * note, 1.0 / n as f64))
@@ -940,7 +942,8 @@ mod tests {
             .map(|(frequency, level)| {
                 let x = frequency / 3000.0;
                 let pickup = 1.0 / ((1.0 - x * x).powi(2) + (x / 2.0).powi(2)).sqrt();
-                (frequency, level * pickup)
+                let near_the_bridge = 1.0 / (1.0 + (200.0 / frequency).powi(2));
+                (frequency, level * pickup * near_the_bridge)
             })
             .collect()
     }
@@ -995,6 +998,57 @@ mod tests {
                 "Semitones={}: level changed by {:.2} dB",
                 semitones,
                 20.0 * level.log10()
+            );
+        }
+    }
+
+    /// A string picked 9 cm and heard 5.5 cm from the bridge, both places fixed in Hz on one string
+    /// whatever fret is played (this one is a low E, 82.4 Hz over 64.8 cm). What it has of a
+    /// partial falls towards the bottom, so a lower note has a weaker fundamental
+    fn picked_string_partials(note: f64) -> Vec<(f64, f64)> {
+        let wave_speed = 2.0 * 0.648 * 82.41;
+        (1..)
+            .map(|n| (n as f64 * note, n as f64))
+            .take_while(|&(frequency, _)| frequency < 1000.0)
+            .map(|(frequency, n)| {
+                let heard = |metres: f64| (2.0 * PI64 * frequency * metres / wave_speed).sin();
+                (frequency, heard(0.09) * heard(0.055) / n)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_a_shifted_note_keeps_the_low_end_of_the_guitar() {
+        // Against the same string at the fret the note is moved to. Without the engine's low
+        // end the fundamental is 3.5 dB too strong moved down, and 2.3 and 3.8 dB too weak moved
+        // up. At 48 kHz, where each of these is over the limit without it
+        let sample_rate = 48000.0;
+        let play = |note: f64| -> Vec<f32> {
+            let partials = picked_string_partials(note);
+            (0..NUM_SAMPLES)
+                .map(|i| {
+                    let t = i as f64 / sample_rate as f64;
+                    let sum: f64 = partials
+                        .iter()
+                        .map(|&(frequency, level)| level * (2.0 * PI64 * frequency * t).sin())
+                        .sum();
+                    (0.3 * sum) as f32
+                })
+                .collect()
+        };
+        for (note, semitones) in [(116.54, -6), (103.83, -4), (82.41, 4), (82.41, 6)] {
+            let wanted_note = note * shift_ratio(semitones);
+            let wanted = play(wanted_note);
+            let mut shifter = new_shifter(semitones);
+            shifter.set_sample_rate(sample_rate);
+            let output = process_buffer(&mut shifter, &play(note));
+            let error = level_at_db(&output[SETTLE..], sample_rate, wanted_note)
+                - level_at_db(&wanted[SETTLE..], sample_rate, wanted_note);
+            assert!(
+                error.abs() < 2.2,
+                "Semitones={}: the fundamental is {:.1} dB off the string played there",
+                semitones,
+                error
             );
         }
     }

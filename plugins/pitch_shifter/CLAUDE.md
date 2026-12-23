@@ -27,7 +27,9 @@ Algorithm (the engine's module comment has it in full):
    is cut into regions around its peaks and each region is moved as it is
 5. What is moved is scaled to the envelope where it lands (the frame's power smoothed over 30 % of
    the frequency to either side), so the guitar's own tone (its pickup's treble, its body) stays where it is in Hz
-   while the notes move, as when the same notes are played there. The frame keeps its power
+   while the notes move, as when the same notes are played there. Under about 200 Hz the envelope is
+   too wide to see the guitar's low end fall, so a fixed curve does it there (`low_end`, 3 dB down at
+   130 Hz, at most 4.6 dB either way). The frame keeps its power
 6. Each partial and region carries a rotation on from frame to frame, so the chunks join. The
    newest chunk of the inverse transform is overlap-added to the output
 7. 0 semitones: the engine rests and the input passes through bit-exactly, 2 samples late
@@ -48,7 +50,7 @@ The shifted part trails the dry one by the latency: at octaves and fifths that i
 pedal does, at +-1 and +-2 semitones it can be heard as a short doubling. That is left as it is.
 
 The delay is fixed by Max Latency and does not depend on the note. At the default it is 10.7 ms
-(48 kHz), where single strings come out about 45 dB clean and full chords 19 to 37 dB;
+(48 kHz), where single strings come out 40 to 50 dB clean and full chords 18 to 37 dB;
 5.3 ms costs single notes about 10 dB, and chords little. It costs 4 to 5 % of a core per channel
 at any setting, in a frame every 2.7 to 10.7 ms (about a tenth of a 64-sample block at 48 kHz).
 
@@ -73,6 +75,8 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch.rs` and cover:
 - Level of notes, chords and noise, stereo, no clicks under parameter changes, 96 and 192 kHz
 - The guitar's tone: a note through a pickup (a treble peak at 3 kHz) shifted -6, -4 and +5 against
   the same guitar played there, partial by partial
+- The guitar's low end: the fundamental of a string picked near the bridge, shifted -6 to +6, against the
+  same string at the fret it is moved to
 - Reset and silence
 
 Two ignored tests are tools for working on the sound:
