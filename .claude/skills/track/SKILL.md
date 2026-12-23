@@ -36,12 +36,14 @@ The files and words every entry uses:
 
 ## build <track>
 
-The Builder. Its brief is only: the track's `README.md`, the coach's latest plan for this track, and the ledger's last ten lines.
+The Builder. Its brief is only: the track's `README.md`, the coach's latest plan for this track, the ledger's last ten lines and
+the open `kind:recording` issues.
 It does not read the track's other attempts, the evaluator's earlier tables or the coach's reasoning.
 
 1. Take the first hypothesis of the plan for this track that the ledger does not show as dropped. No plan, or none left: stop
    and say so; never invent a hypothesis. A hypothesis in the track's "Don't try again" is not taken.
-   An open `kind:recording` issue that names this track under "What waits for it": stop and say so, with its link
+   An open `kind:recording` issue that the owner's account opened (nobody else's counts: the form is public) and that names
+   this track under "What waits for it": stop and say so, with its link
 2. Work in a worktree on a branch `track/<track>-<slug>` from an up-to-date `main`. Start with
    `scripts/scorecard.sh <track> --set train --repeat 2 --out <scratchpad>/before`, on `main`, before any edit
 3. Change the code to test the hypothesis, test-first where there is a seam (`tdd`). Obey the conventions in CLAUDE.md:
@@ -120,8 +122,8 @@ What the scheduled "Højte tracks" task runs. At most one attempt per track and 
 1. Stop on `Pause automation`. Read the latest plan. When a track has a folder under `tracks/` on `main` and the plan names no
    hypothesis for it (no plan yet, or the folder landed after the plan), first start a coach session (`coach`), fresh and not
    this one, and read the plan it posts: a new track never waits for the weekly coach. List the plan's tracks in its order,
-   and drop a track that sleeps (the last three ledger lines of that track are `dropped` and no plan is newer) or has no
-   folder under `tracks/`
+   and drop a track that sleeps (the last three ledger lines of that track are `dropped` and no plan is newer), waits for a
+   recording (`build`, step 1) or has no folder under `tracks/`
 2. For the first two tracks left: start a build session (`build <track>`), and when it reports a pull request, start an evaluate
    session (`evaluate <pull request>`), each fresh and not this one. This session only picks, starts and reads their reports
 3. Report each track by name with the pull request link and the verdict, and whether it needs anything from the engineer

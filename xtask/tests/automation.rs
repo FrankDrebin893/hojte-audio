@@ -113,7 +113,7 @@ fn test_waiting_on_the_owner_is_a_label_only_his_own_words_clear() {
 }
 
 /// A take the owner has to record is an issue without a state, that he alone closes: it is on
-/// his list, and no session picks it up or files it as an idea
+/// his list, and no session picks it up. The form is public, so only his own hold work back
 #[test]
 fn test_a_recording_waits_for_the_owner() {
     let form = read(".github/ISSUE_TEMPLATE/recording.yml");
@@ -128,9 +128,16 @@ fn test_a_recording_waits_for_the_owner() {
     let next = read_flat(".claude/skills/next/SKILL.md");
     let never = &next[next.find("- **Never:** an active issue").expect("no Never list")..];
     let never = &never[..never.find("- **Start of a run").expect("the Never list has no end")];
-    for rule in ["`kind:recording`", "Waits for"] {
+    for rule in
+        ["`kind:recording`", "Waits for", "closed as not planned", "it is built with the answer"]
+    {
         assert!(never.contains(rule), "`/next` may build past a recording: no `{rule}`");
     }
+    let track = read_flat(".claude/skills/track/SKILL.md");
+    assert!(
+        track.contains("An open `kind:recording` issue that the owner's account opened"),
+        "a track is built past a recording, or stopped by anybody's"
+    );
 }
 
 #[test]

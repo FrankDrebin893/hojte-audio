@@ -47,7 +47,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      probe means the spec's stated fallback). Only an open `needs:engineer` is a block
    - **Never:** an active issue; one labelled `needs:engineer`; one labelled `kind:recording` (the owner records it and
      closes it, no session does; its takes are named in its last comment. When it was closed as not planned, the issue that
-     waited for it is not built either: it gets `needs:engineer` and the question what to do without the take); one whose body has a sentence
+     waited for it gets `needs:engineer` and the question what to do without the take, once: when the owner has
+     answered that on the issue, it is built with the answer); one whose body has a sentence
      `Waits for ...` while any issue number in that sentence (`#190`, `#170`) is still open; a
      parent (an issue that sub-issues name with `Parent: #<p>`, open or closed: its sub-issues are
      the work); the pinned lists; one this run already left waiting on a question
