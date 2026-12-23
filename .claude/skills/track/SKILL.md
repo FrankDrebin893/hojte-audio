@@ -40,7 +40,8 @@ The Builder. Its brief is only: the track's `README.md`, the coach's latest plan
 It does not read the track's other attempts, the evaluator's earlier tables or the coach's reasoning.
 
 1. Take the first hypothesis of the plan for this track that the ledger does not show as dropped. No plan, or none left: stop
-   and say so; never invent a hypothesis. A hypothesis in the track's "Don't try again" is not taken
+   and say so; never invent a hypothesis. A hypothesis in the track's "Don't try again" is not taken.
+   An open `kind:recording` issue that names this track under "What waits for it": stop and say so, with its link
 2. Work in a worktree on a branch `track/<track>-<slug>` from an up-to-date `main`. Start with
    `scripts/scorecard.sh <track> --set train --repeat 2 --out <scratchpad>/before`, on `main`, before any edit
 3. Change the code to test the hypothesis, test-first where there is a seam (`tdd`). Obey the conventions in CLAUDE.md:

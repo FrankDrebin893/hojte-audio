@@ -29,5 +29,6 @@ File one issue in FrankDrebin893/hojte-audio from what Rasmus said: $ARGUMENTS
 5. **File it** with labels `kind:<kind>` and `plugin:<plugin>` (or `area:<area>`):
    `gh issue create --title "..." --label kind:...,plugin:... --body-file <file>`, then
    `scripts/move-issue.sh <n> idea`, which sets `state:idea` and puts it on the board. A recording gets no
-   state and is assigned to the owner instead; the issue that needs it gets the sentence `Waits for #<n>` in its body.
+   state and is assigned to the owner instead; the issue that needs it gets the sentence `Waits for #<n>` in its
+   body (never `Parent: #<p>` in the recording: `/next` would take the issue that needs it for a parent).
 6. Reply with the link and one line on what it says. Do not start on it.

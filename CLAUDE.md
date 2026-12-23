@@ -113,7 +113,7 @@ cloud session, set the label with the GitHub tools and `board-sync.yml` moves th
 | `state:building` | Being built on a branch `<kind>/<issue>-<slug>` | Agent (`/next`) |
 | `state:review` | A pull request with `Closes #<issue>` is open | Agent (`/next`) |
 
-Closed means merged, or turned down.
+Closed means merged, or turned down (a `kind:recording`: recorded, or turned down).
 
 These rules keep an issue from stalling once it leaves the spec stage:
 
@@ -131,8 +131,9 @@ These rules keep an issue from stalling once it leaves the spec stage:
   not work, so no routine picks, grooms, specs or flags it. The work list is the search
   `is:open -label:standing -label:wayfinder:map -label:kind:recording`
 - **A recording the work needs is an issue of its own, `kind:recording`** (`/issue` with the form `recording.yml`), with no
-  `state:*` label: Rasmus records it, closes it, and nobody else closes it. The issue that needs it says `Waits for #<n>`, so
-  nothing is built before the take exists. File one only when no take in the private corpus (`tracks/README.md`) can answer the
+  `state:*` label: Rasmus records it, closes it, and nobody else closes it. The issue that needs it says `Waits for #<n>` (a track is
+  named under "What waits for it"), so nothing is built before the take exists. Closed as not planned means there will be no take:
+  the issue that waited gets `needs:engineer` with the question what to do without it. File one only when no take in the private corpus (`tracks/README.md`) can answer the
   question. It asks for a new take; it is never a way to ask for a listen or a check, whose rules are below
 
 Labels `kind:*`, `plugin:*` (`app:piano` for the piano viz) and `area:*` say what it is

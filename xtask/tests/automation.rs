@@ -120,7 +120,10 @@ fn test_a_recording_waits_for_the_owner() {
     assert!(form.contains(r#"labels: ["kind:recording"]"#), "the form sets another label");
     assert!(read("scripts/sync-labels.sh").contains("kind:recording|"), "the label is not synced");
     let script = read("scripts/approvals.sh");
-    assert!(script.contains("--label kind:recording"), "the list does not show it");
+    assert!(
+        script.contains("--label kind:recording --author FrankDrebin893"),
+        "the list does not show them, or shows anybody's"
+    );
     assert!(script.contains("$(waiting; recordings)"), "the list leaves the recordings out");
     let next = read_flat(".claude/skills/next/SKILL.md");
     let never = &next[next.find("- **Never:** an active issue").expect("no Never list")..];

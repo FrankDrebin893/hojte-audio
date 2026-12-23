@@ -55,10 +55,11 @@ waiting() {
 }
 
 # What the owner is asked to record (`.github/ISSUE_TEMPLATE/recording.yml`). Closing the issue says it
-# is recorded: `/next` leaves alone whatever has `Waits for #<n>` naming it until then.
+# is recorded: `/next` leaves alone whatever has `Waits for #<n>` naming it until then. The form is
+# public, so only those the owner's account opened are listed.
 recordings() {
     local lines
-    lines="$(gh issue list --repo "$repo" --state open --label kind:recording --limit 100 \
+    lines="$(gh issue list --repo "$repo" --state open --label kind:recording --author FrankDrebin893 --limit 100 \
         --json number,title,createdAt --jq 'sort_by(.number) | .[] | "- #\(.number) \(.title) · since \(.createdAt[:10])"')"
     [[ -n "$lines" ]] || return 0
     printf '\n### To record\n\nClose the issue when it is recorded; the work that waits for it starts then:\n\n%s\n' "$lines"
