@@ -83,7 +83,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: '[ "$BASE_REF" = main ] || { echo "::error::This pull request goes to $BASE_REF, not main: retarget it to main (a stacked pull request waits for its parent)"; exit 1; }'
 
-  # The tests, split over machines side by side: one machine took 13 to 23 minutes for them, this takes under
+  # The tests, split over machines side by side: one machine took 10 to 23 minutes for them, this takes under
   # three, and a Mac up to three and a half after a change in the amp. With empty caches (a new Cargo.lock, compiler
   # or build setting) it is up to ten. What each part is stands in test-parts.yml. The number of parts per system
   # keeps every part about as long as the others: when one grows past the rest, raise the `<n>` of its suite. GitHub

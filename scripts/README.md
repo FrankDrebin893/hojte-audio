@@ -162,7 +162,7 @@ CI's lint job): make a new one so with `git update-index --chmod=+x scripts/<nam
 `== <command>` as each step starts, so a session waiting on it reads the output file with one `tail` and does not
 poll; the long step is `cargo test --workspace`, which shows no progress of its own until it ends. The two long steps
 (`cargo test --workspace` and the optimised amp and bass tests) print their expected time when they start, also in quiet
-mode (`== cargo test --workspace --locked (expected about 11 min warm, about 30 min cold)`): plan one wait from it. The
+mode (`== cargo test --workspace --locked (expected about 5 min warm, about 30 min cold)`): plan one wait from it. The
 numbers are constants at the top of `check.sh`.
 `check.sh` and `check.sh quick` always end with one last line on stdout, `CHECK DONE rc=<exit code>` (`rc=0` a pass,
 `rc=1` a failed step or a stop at the disk or target check; the exit code itself is unchanged), quiet or verbose, so a run

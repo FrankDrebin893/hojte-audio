@@ -2,7 +2,8 @@
 # Tests the long-line check of scripts/check.sh (`check.sh long-lines [base]`) in a scratch repository: an added
 # 101-character `///` line fails and names file:line; 100 characters pass; 100 characters with a `ø` pass; a code line with
 # a 120-character string passes; a code line whose trailing comment takes it over 100 fails; a long line already in the
-# base passes; an untracked file is read too; no base passes with the skip line.
+# base passes; an untracked file is read too; no base passes with the skip line; a
+# git diff that fails fails the check.
 #
 #   scripts/test-check-long-lines.sh
 set -euo pipefail
@@ -111,5 +112,17 @@ out="$(check)" || fail "a long line in a .sh file was refused: $out"
 fresh
 out="$(bash scripts/check.sh long-lines does-not-exist 2>&1)" || fail "no base failed: $out"
 grep -q "No base to compare with: skipping the long-line check" <<< "$out" || fail "the skip line is missing: $out"
+
+# A git diff that fails is a failed check, not a diff without lines
+fresh
+mkdir "$tmp/bin"
+cat > "$tmp/bin/git" << EOF
+#!/usr/bin/env bash
+[[ "\$1" != diff ]] || exit 128
+exec "$(command -v git)" "\$@"
+EOF
+chmod +x "$tmp/bin/git"
+if out="$(PATH="$tmp/bin:$PATH" check)"; then fail "a failed git diff passed: $out"; fi
+grep -q "the long-line check did not run" <<< "$out" || fail "the failed git diff is not named: $out"
 
 echo "scripts/test-check-long-lines.sh: all good"

@@ -284,7 +284,7 @@ What every sub-session is asked to do, for issue `<n>`:
   the gate is `scripts/check.sh quick` plus `cargo test -p <touched crates>` (and `-p suite_common` when it changed),
   and CI's `Test` is the proof of the rest. Warm: the full `scripts/check.sh`, once, in the background
 - A gate that cannot finish: after 30 minutes of one full `scripts/check.sh` with no finished test step, stop
-  waiting (a run that works takes about 20 minutes, so a shorter limit kills healthy runs). Kill it (`TaskStop`), run
+  waiting (a run that works takes about 11 minutes warm and 30 cold, so a shorter limit kills healthy runs). Kill it (`TaskStop`), run
   `scripts/check.sh quick` and the touched crates' tests, say in the pull request that the full gate did not finish and
   CI's `Test` is the only proof, and post a "Progress" comment (step 7) with "Next: full gate owed, CI is
   the proof"; the orchestrator's review reads that line

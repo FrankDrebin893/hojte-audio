@@ -247,15 +247,20 @@ amp_notes() {
 # line counts when it holds a comment: trimmed it starts with //, or it holds a // with an even number of " before it.
 # Characters, not bytes: UTF-8 continuation bytes are dropped before the count, so Git Bash on Windows counts the same.
 long_lines() {
-    local ref="${1:-${CHECK_BASE:-origin/main}}" base hits f
+    local ref="${1:-${CHECK_BASE:-origin/main}}" base added hits f
     base="$(git merge-base "$ref" HEAD 2> /dev/null)" ||
         base="$(git rev-parse --verify --quiet "$ref^{commit}" 2> /dev/null)" || base=""
     if [[ -z "$base" ]]; then
         echo "== No base to compare with: skipping the long-line check"
         return 0
     fi
+    # On its own, so that a diff that fails is not read as one without lines: CI's checkout fetches the contents then
+    if ! added="$(git diff -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" -- '*.rs')"; then
+        echo "check.sh: git diff against $base failed: the long-line check did not run" >&2
+        return 1
+    fi
     hits="$({
-        git diff -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" -- '*.rs'
+        printf '%s\n' "$added"
         while IFS= read -r f; do
             [[ -f "$f" ]] || continue
             printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$f"
