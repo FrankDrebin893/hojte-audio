@@ -85,11 +85,11 @@ in CLAUDE.md.
      A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that
      exist per Gain setting (`bench/cases/*.json` lists them) and says which Gain positions have none; it does not
      ask for tuning, or a claim, at a setting without a reference
-   - **Done when**: acceptance criteria somebody can check, including a listen for a sound change
+   - **Done when**: acceptance criteria somebody can check, including a listen for a sound change. A line that proves a **rule** ("no statement of position", "no stale doc") tests the rule as the owner approved it under **Questions**, not only the pattern the spec proposes; where only a pattern can be checked mechanically, Done when also names the wider hand search (the other wordings, the places), so the pattern is never the whole of the acceptance
    - **Left to others**: for a rename (a brand word, a path, a title), per sibling or parent issue, what that issue
      owns (its title and link) and what is frozen (tags, ids, the vendor string). "Brand words only" is never the whole
      scope statement
-   - **Risks and size**: S (an hour), M (a session), L (several: say how it splits into sub-issues)
+   - **Risks and size**: S (an hour), M (a session), L (several: say how it splits into sub-issues). A miss the Risks name must show up as a line of **Done when** or **Proof**
    - **Questions**: decisions for the owner of the project, each with your recommendation
 4. `scripts/move-issue.sh $ARGUMENTS spec` (label and board). Add the `plugin:*` / `kind:*`
    labels it lacks. Never add `state:approved`.

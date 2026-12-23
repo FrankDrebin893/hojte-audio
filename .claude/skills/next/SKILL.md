@@ -110,7 +110,9 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      is made in a temporary directory, so a stopped one leaves nothing that reads as warm. The builder's first gate then
      starts warm. For the cap below: the seed counts as one cold build only while it runs (`wait` returns when it
      ends), and a copy counts as one cold build until its `copy` call returns (it writes 2 to 7 GB); afterwards that
-     worktree is warm and counts as zero, like any warm tree. Nobody sets `CARGO_TARGET_DIR` to the seed
+     worktree is warm and counts as zero, like any warm tree. Put one line in the sub-session's brief, filled in from what
+     you did: `Seed: copied | refused under the floor (<N> GB free) | none (wait exited 1) | not run` (a fact, not an
+     instruction: the builder never sees your calls and reports it as **Cold because** when its gate is cold). Nobody sets `CARGO_TARGET_DIR` to the seed
    - Run `scripts/check.sh space` in the repository. It exits 1 under the floor (8 GB free when `target/` is cold,
      2 GB when warm) and prints every `target/` with its size. Still under the floor after the deletions above: do
      not start the session, leave the issue as it is, and tell the engineer in one line with the sizes. No
@@ -333,6 +335,15 @@ What every sub-session is asked to do, for issue `<n>`:
   that grew, grep each old member where it stands alone (`score.sh` without `score.py`). Fix each hit in the same pass,
   or name it in the pull request as left on purpose (a released section of `CHANGELOG.md`, a line a sibling issue owns).
   The pull request names the old values grepped, so the reviewer can run the same greps
+- A spec that states a rule ("the notes claim no id's position") and also lists instances or a search pattern: the list
+  and the pattern are where to start, not the scope. Before the first commit write the rule in one sentence, list the
+  other ways the text could break it (the synonyms the spec's **Risks** name, then your own: for a position claim `last`,
+  `first`, `at the end`, `after \``, `before \``, `is last`, `final`, `the next one`), run a wider `git grep -n -i -E` over the
+  places the rule governs, and read each hit by hand: a hit about something else (a variant, a preset, the order of pedals) is
+  named as such, a hit that breaks the rule is fixed in the same pass. Where the spec also adds a mechanical check, widen its
+  pattern to what the hand search found, or say in the description why it cannot be (a wording only a reader can judge). The
+  description has a heading **Searched** with the rule's sentence, each pattern run, how many hits, and what was done with
+  them, so the reviewer can run the same greps
 - A change that moves a size or layout constant (`WINDOW_WIDTH`, a plate or stepper height, a count): before the first
   test run, work out the values that follow from it (sums, heights, window width minus the margins: old and new), `grep -nE
   '<old>|<old derived>' <plugin>/src` over the plugin's tests and code, and change every hit in one pass with `Edit`; then
@@ -483,7 +494,12 @@ What every sub-session is asked to do, for issue `<n>`:
    Before opening the pull request, walk each line of the spec's **Proof** and **Done when** against the description: find
    where the description meets it (a pasted report, a test name, a render, the changelog line). A line not met is listed
    under a heading "Departures" with its reason, and a line that asks for per-item reasons or targets (per cabinet, per
-   amp) is answered per item, not once for all.
+   amp) is answered per item, not once for all. A line that proves a rule is met by the rule, not by the pattern: when the
+   pattern passes and the wider search under "Commands in the worktree" still finds a hit, the line is a Departure.
+   When the gate line is left unticked because `scripts/check.sh target` said cold, the description adds one line,
+   **Cold because:** one of `no seed` (`seed-target.sh wait` exited 1), `copy refused under the floor` (with the free GB),
+   `copy not run`, `copy failed` (with its message), or `seed copied but the target still reads cold` (with the output of
+   `scripts/check.sh target`). Take the cause from the brief's `Seed:` line; with no such line write `unknown: the brief did not say`.
    A test of a numeric criterion in the spec's **Proof** or **Done when** asserts it as the spec writes it: no
    tolerance, margin or alternative the spec does not give. Where the measurement misses it, the test holds the
    measured bound, its comment names the criterion, the measurement and the question or follow-up issue, and the

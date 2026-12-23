@@ -489,6 +489,49 @@ fn test_snapshots_are_regenerated_whole_and_proofs_are_reachable() {
     assert!(spec.contains("names a harness that captures"), "/spec Proof lost the harness line");
 }
 
+/// A spec that states a rule and lists instances is built to the rule: the builder searches the
+/// rule's other wordings and says what it searched (retro of the notes' position claims)
+#[test]
+fn test_the_builder_searches_a_rules_other_wordings() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    for phrase in [
+        "the list and the pattern are where to start, not the scope",
+        "the synonyms the spec's **Risks** name",
+        "read each hit by hand",
+        "a heading **Searched**",
+        "A line that proves a rule is met by the rule, not by the pattern",
+    ] {
+        assert!(next.contains(phrase), "/next lost {phrase:?}");
+    }
+}
+
+/// `/spec` tests the rule as approved, not only the pattern, and a named risk gets a line
+#[test]
+fn test_the_spec_tests_the_rule_not_only_the_pattern() {
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    for phrase in [
+        "tests the rule as the owner approved it under **Questions**",
+        "the pattern is never the whole of the acceptance",
+        "A miss the Risks name must show up as a line of **Done when** or **Proof**",
+    ] {
+        assert!(spec.contains(phrase), "/spec lost {phrase:?}");
+    }
+}
+
+/// The orchestrator tells the builder what became of the seed; the builder names the cause of a
+/// cold gate
+#[test]
+fn test_the_brief_says_what_became_of_the_seed() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    for phrase in [
+        "`Seed: copied | refused under the floor (<N> GB free) | none (wait exited 1) | not run`",
+        "**Cold because:**",
+        "`unknown: the brief did not say`",
+    ] {
+        assert!(next.contains(phrase), "/next lost {phrase:?}");
+    }
+}
+
 /// A failed `Changed files` fails `Test (<os>)` and `Format and clippy` instead of skipping them
 /// (a skipped required check counts as passed, and auto-merge goes on while they run)
 #[test]
