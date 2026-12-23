@@ -8,8 +8,8 @@
 # The list of tests comes from the test binary itself, and its tests are dealt to the parts in turn: the parts
 # together are the whole list, each test once, and a new test is in one of them without anybody naming it. Tests
 # that belong together stand together in the list, so they are spread over the parts. scripts/slow-tests.txt names
-# the slowest, which are dealt first so that no part gets two of them while another gets none: it changes only how
-# even the parts are, never what runs. After the run the number of tests that ran is held against the number asked for.
+# the slowest and what they take, which are dealt first so that the parts take about as long: it changes only how
+# even they are, never what runs. After the run the number of tests that ran is held against the number asked for.
 # scripts/test-test-shard.sh tests it, with a stub cargo. Bash 3.2 (macOS) and Git Bash (Windows) run it too.
 set -euo pipefail
 
@@ -29,17 +29,22 @@ if ((total < parts)); then
     exit 1
 fi
 
-# The slow ones are dealt first, there and back again (1 2 3 3 2 1 ...), then the others in turn. A name
-# in the file that is no test is passed over
+# The slow ones are dealt first, each to the part with the least to do so far, then the others in turn
 dealt="$(printf '%s\n' "$listed" | awk -v k="$part" -v n="$parts" -v slow_file="$slow" '
-    BEGIN { while ((getline name < slow_file) > 0) if (name !~ /^#/ && !(name in rank)) rank[name] = ++ranks }
+    BEGIN {
+        while ((getline line < slow_file) > 0)
+            if (split(line, word, " ") == 2 && word[1] > 0 && !(word[2] in rank)) {
+                rank[word[2]] = ++ranks
+                seconds[ranks] = word[1]
+            }
+    }
     $0 in rank { slow[rank[$0]] = $0; next }
     { other[++others] = $0 }
     END {
         for (i = 1; i <= ranks; i++) if (i in slow) {
-            to = back ? to - 1 : to + 1
-            if (to > n) { back = 1; to = n }
-            if (to < 1) { back = 0; to = 1 }
+            to = 1
+            for (p = 2; p <= n; p++) if (work[p] + 0 < work[to] + 0) to = p
+            work[to] += seconds[i]
             if (to == k) print slow[i]
         }
         for (i = 1; i <= others; i++) if (i % n == k % n) print other[i]

@@ -111,7 +111,7 @@ jobs:
     uses: ./.github/workflows/test-parts.yml
     with:
       os: ubuntu-latest
-      parts: '["amp 1/2", "amp 2/2", "amp-optimised 1/2", "amp-optimised 2/2", "rest", "others"]'
+      parts: '["amp 1/3", "amp 2/3", "amp 3/3", "amp-optimised 1/2", "amp-optimised 2/2", "rest", "others"]'
 
   # The scripts' own tests, on Linux
   scripts:
