@@ -46,6 +46,13 @@ lto = "off"
 [profile.test.package.amp]
 opt-level = 3
 
+[profile.test.package.suite_common]
+opt-level = 3
+
+# The libraries are built once and cached, so only the first build is longer for it
+[profile.test.package."*"]
+opt-level = 3
+
 # What the tests and the sound reports run when they have to be optimised (`cargo test --profile
 # optimised`): `release` without the link-time optimisation. Each test binary is linked on its own,
 # and with thin LTO each link optimised egui, wgpu and the rest of the snapshot harness again: the

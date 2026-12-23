@@ -12,8 +12,8 @@
 use std::hash::Hash;
 
 use nih_plug_egui::egui::{
-    pos2, Color32, ColorImage, Context, Id, Painter, Pos2, Rect, TextureHandle, TextureOptions,
-    Vec2,
+    pos2, Color32, ColorImage, Context, Id, ImageData, Painter, Pos2, Rect, TextureHandle,
+    TextureOptions, Vec2,
 };
 
 use super::theme::{CHROME, INK, KNOB_CAP_EDGE, KNOB_CAP_TOP, KNOB_SKIRT};
@@ -1008,10 +1008,10 @@ pub fn plate_image(size: Vec2, radius: f32, plate: Plate, ppp: f32) -> (ColorIma
 }
 
 /// The texture for `key`: rendered by `render` the first time and kept by the context after that
-pub(super) fn cached(
+pub(super) fn cached<I: Into<ImageData>>(
     ctx: &Context,
     key: impl Hash,
-    render: impl FnOnce() -> ColorImage,
+    render: impl FnOnce() -> I,
 ) -> TextureHandle {
     let id = Id::new(("raster", key));
     if let Some(texture) = ctx.data(|data| data.get_temp::<TextureHandle>(id)) {

@@ -908,6 +908,42 @@ pub fn pin_thread() {
     }
 }
 
+/// What `play` gives for every one of `items`, in their order, worked out on all cores at once: for
+/// a test that plays many sounds which do not depend on each other. On one core the longest of them
+/// took longer than all the other tests of its part of CI together. A failure in `play` fails the
+/// test. One test at a time does this, which keeps the machine about as busy as one test per core
+/// does, for the tests that measure time: `play` must not call it again
+pub fn on_all_cores<I: Send, T: Send>(
+    items: impl IntoIterator<Item = I>,
+    play: impl Fn(I) -> T + Sync,
+) -> Vec<T> {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    // A test that failed in here leaves the lock poisoned; the next may still play
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let workers = std::thread::available_parallelism().map_or(1, |cores| cores.get());
+    let items: Vec<I> = items.into_iter().collect();
+    let items = std::sync::Mutex::new(items.into_iter().enumerate());
+    let next = || items.lock().unwrap().next();
+    let work = || {
+        let mut done = Vec::new();
+        while let Some((index, item)) = next() {
+            done.push((index, play(item)));
+        }
+        done
+    };
+    let mut played: Vec<(usize, T)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker.join().unwrap_or_else(|failure| std::panic::resume_unwind(failure))
+            })
+            .collect()
+    });
+    played.sort_by_key(|&(index, _)| index);
+    played.into_iter().map(|(_, value)| value).collect()
+}
+
 #[cfg(test)]
 mod loudness_tests {
     use super::*;

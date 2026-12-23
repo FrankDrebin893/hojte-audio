@@ -53,6 +53,11 @@ BAD=mod::test_5 shard 1/3 -p amp --lib || fail "a part failed for another part's
 LEFT_OUT=1 shard 1/3 -p amp --lib && fail "a run that left a test out passed"
 grep -q "were asked for" "$tmp/out" || fail "it does not say what was left out"
 TESTS="" shard 1/3 -p amp --lib && fail "an empty list passed"
+long="$(printf 'x%.0s' {1..2000})"
+TESTS="$(for i in {1..20}; do printf '%s_%s ' "$long" "$i"; done)"
+OS=Windows_NT shard 1/1 -p amp --lib && fail "a command line too long for Windows was run there"
+grep -q "use more parts" "$tmp/out" || fail "it does not say what to do about a long command line"
+OS="" shard 1/1 -p amp --lib || fail "a long command line failed off Windows: $(cat "$tmp/out")"
 for bad in 0/3 4/3 3 a/b ""; do
     shard "$bad" -p amp --lib && fail "'$bad' was taken for a part"
 done

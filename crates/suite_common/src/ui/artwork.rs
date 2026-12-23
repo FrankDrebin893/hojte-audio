@@ -234,25 +234,43 @@ pub fn paint_art_wide(painter: &Painter, top: Rect, radius: f32, png_bytes: &'st
 
 fn sprite_texture(ctx: &nih_plug_egui::egui::Context, png_bytes: &'static [u8]) -> TextureHandle {
     let key = ("sprite", png_bytes.as_ptr() as usize, png_bytes.len());
-    cached(ctx, key, || {
-        let Some(picture) = decode(png_bytes) else {
-            return ColorImage { size: [1, 1], pixels: vec![Color32::TRANSPARENT] };
-        };
-        let mut pixels = Vec::with_capacity(picture.width * picture.height);
-        for p in picture.rgba.as_chunks::<4>().0 {
-            let a = p[3] as f32 / 255.0;
-            let r = (p[0] as f32 * a).round().clamp(0.0, 255.0) as u8;
-            let g = (p[1] as f32 * a).round().clamp(0.0, 255.0) as u8;
-            let b = (p[2] as f32 * a).round().clamp(0.0, 255.0) as u8;
-            pixels.push(Color32::from_rgba_premultiplied(
-                r.min(p[3]),
-                g.min(p[3]),
-                b.min(p[3]),
-                p[3],
-            ));
-        }
-        ColorImage { size: [picture.width, picture.height], pixels }
-    })
+    cached(ctx, key, || sprite_image(png_bytes))
+}
+
+/// The tests open hundreds of editors in one process, and decoding their sprites was over half of
+/// what those tests took: they keep every sprite once decoded. What a sprite decodes to depends on
+/// nothing but its bytes, which are fixed when the program is built
+#[cfg(feature = "snapshot")]
+fn sprite_image(png_bytes: &'static [u8]) -> std::sync::Arc<ColorImage> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, LazyLock, Mutex};
+
+    type Decoded = HashMap<(usize, usize), Arc<ColorImage>>;
+    static DECODED: LazyLock<Mutex<Decoded>> = LazyLock::new(Default::default);
+    let key = (png_bytes.as_ptr() as usize, png_bytes.len());
+    let mut decoded = DECODED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    decoded.entry(key).or_insert_with(|| Arc::new(decode_sprite(png_bytes))).clone()
+}
+
+/// An editor decodes a sprite once, into a texture, and does not keep the pixels
+#[cfg(not(feature = "snapshot"))]
+fn sprite_image(png_bytes: &'static [u8]) -> ColorImage {
+    decode_sprite(png_bytes)
+}
+
+fn decode_sprite(png_bytes: &[u8]) -> ColorImage {
+    let Some(picture) = decode(png_bytes) else {
+        return ColorImage { size: [1, 1], pixels: vec![Color32::TRANSPARENT] };
+    };
+    let mut pixels = Vec::with_capacity(picture.width * picture.height);
+    for p in picture.rgba.as_chunks::<4>().0 {
+        let a = p[3] as f32 / 255.0;
+        let r = (p[0] as f32 * a).round().clamp(0.0, 255.0) as u8;
+        let g = (p[1] as f32 * a).round().clamp(0.0, 255.0) as u8;
+        let b = (p[2] as f32 * a).round().clamp(0.0, 255.0) as u8;
+        pixels.push(Color32::from_rgba_premultiplied(r.min(p[3]), g.min(p[3]), b.min(p[3]), p[3]));
+    }
+    ColorImage { size: [picture.width, picture.height], pixels }
 }
 
 /// Blit a pre-rendered RGBA PNG sprite into `rect`, decoding and caching its texture once.

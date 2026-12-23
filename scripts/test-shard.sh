@@ -32,10 +32,10 @@ while IFS= read -r name; do
     names+=("$name")
 done < <(printf '%s\n' "$listed" | awk -v k="$part" -v n="$parts" 'NR % n == k % n')
 
-# Windows takes at most 32767 characters of command line
+# Windows takes at most 32767 characters of command line; the others take far more than the whole list
 chars=0
 for name in "${names[@]}"; do chars=$((chars + ${#name} + 3)); done
-if ((chars > 30000)); then
+if [[ "${OS:-}" == Windows_NT ]] && ((chars > 30000)); then
     echo "test-shard: ${#names[@]} test names are $chars characters, too long for a Windows command line: use more parts" >&2
     exit 1
 fi

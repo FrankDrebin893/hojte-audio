@@ -1578,10 +1578,8 @@ mod tests {
         // one, and within 2 LU of `PRESET_LUFS`. The first is not levelled: it is the
         // parameters' defaults
         let recording = guitar_di(SAMPLE_RATE);
-        let heard: Vec<f32> = PRESETS[1..]
-            .iter()
-            .map(|preset| loudness_at(preset, &recording, REFERENCE_DI_DB))
-            .collect();
+        let heard =
+            on_all_cores(&PRESETS[1..], |preset| loudness_at(preset, &recording, REFERENCE_DI_DB));
         let mut sorted = heard.clone();
         sorted.sort_by(f32::total_cmp);
         let middle = sorted[sorted.len() / 2];

@@ -1151,12 +1151,9 @@ fn test_amps_are_equally_loud_at_the_defaults() {
     // clean amp follows that level, the other two hardly do, so they only meet at one
     let spread = |recording: &[f32], level_db: f32| {
         let input = at_rms_db(recording, level_db);
-        let heard: Vec<f32> = Amp::ALL
-            .iter()
-            .map(|&amp| {
-                loudness_lufs(&[&run(&with_amp(amp, 0.5), &input, SAMPLE_RATE)], SAMPLE_RATE)
-            })
-            .collect();
+        let heard = for_every_amp(|amp| {
+            loudness_lufs(&[&run(&with_amp(amp, 0.5), &input, SAMPLE_RATE)], SAMPLE_RATE)
+        });
         let loudest = heard.iter().cloned().fold(f32::MIN, f32::max);
         let quietest = heard.iter().cloned().fold(f32::MAX, f32::min);
         (loudest - quietest, heard)
@@ -1662,8 +1659,8 @@ fn out_of_an_open_cabinet(from: Amp) -> f32 {
 }
 
 /// One render per amp, by `Amp::index`: what a test holds many others against is played once
-fn for_every_amp<T>(render: impl Fn(Amp) -> T) -> Vec<T> {
-    Amp::ALL.into_iter().map(render).collect()
+fn for_every_amp<T: Send>(render: impl Fn(Amp) -> T + Sync) -> Vec<T> {
+    on_all_cores(Amp::ALL, render)
 }
 
 fn transitions() -> Vec<(Amp, Amp)> {
@@ -1685,7 +1682,7 @@ fn test_switching_amps_does_not_click() {
     for input in [sine(220.0, 2.0 * HELD_NOTE, SAMPLE_RATE, 48_000), power_chords(SAMPLE_RATE, 2.0)]
     {
         for gain in [0.3, 1.0] {
-            for (from, to) in transitions() {
+            on_all_cores(transitions(), |(from, to)| {
                 let output = run_switch(&mut new_chain(SAMPLE_RATE), from, to, gain, &input, at);
 
                 // The steepest slope either amp makes by itself, against the steepest
@@ -1706,7 +1703,7 @@ fn test_switching_amps_does_not_click() {
                 // And the amp is silent in between: the output dips, it does not jump
                 let silent = at + (AMP_FADE_MS * 0.001 * SAMPLE_RATE) as usize;
                 assert!(peak(&output[silent - 2..silent + 2]) < 0.5 * peak(&output[4800..at]));
-            }
+            });
         }
     }
 }
@@ -1719,7 +1716,7 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
     let at = 300 * BLOCK;
     for input in [sine(220.0, 2.0 * HELD_NOTE, SAMPLE_RATE, 48_000), power_chords(SAMPLE_RATE, 2.0)]
     {
-        for (from, to) in transitions() {
+        on_all_cores(transitions(), |(from, to)| {
             let pedals =
                 |amp: Amp| AmpSettings { cab_mic: 1.0, cab_res: 1.0, ..everything_on(amp, 0.5) };
             let output = run_change(&pedals(from), &pedals(to), &input, at);
@@ -1759,7 +1756,7 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
             } * out_of_an_open_cabinet(from)
                 * 1.4;
             assert!(ratio < limit, "{:?} to {:?}: step {} times its own", from, to, ratio);
-        }
+        });
     }
 }
 
@@ -1768,7 +1765,7 @@ fn test_switching_ends_up_as_the_amp_itself() {
     let input = power_chords(SAMPLE_RATE, 2.0);
     let at = 300 * BLOCK;
     let alone = for_every_amp(|amp| run(&with_amp(amp, 0.5), &input, SAMPLE_RATE));
-    for (from, to) in transitions() {
+    on_all_cores(transitions(), |(from, to)| {
         let switched = run_switch(&mut new_chain(SAMPLE_RATE), from, to, 0.5, &input, at);
         let reference = &alone[to.index()];
         let settled = input.len() - 24_000;
@@ -1786,7 +1783,7 @@ fn test_switching_ends_up_as_the_amp_itself() {
             difference,
             level
         );
-    }
+    });
 }
 
 #[test]
@@ -1875,7 +1872,7 @@ fn test_switching_amps_with_all_six_dials_jumping_does_not_click() {
     // selector: they arrive with the same reading of the settings as the new amp
     let at = 300 * BLOCK;
     for input in [sine(220.0, 0.178, SAMPLE_RATE, 48_000), power_chords(SAMPLE_RATE, 2.0)] {
-        for (from, to) in transitions() {
+        on_all_cores(transitions(), |(from, to)| {
             for (before, after) in [(0.2, 0.9), (0.9, 0.2)] {
                 let (before, after) =
                     (with_all_dials(from, before, 0.5), with_all_dials(to, after, 0.5));
@@ -1908,7 +1905,7 @@ fn test_switching_amps_with_all_six_dials_jumping_does_not_click() {
                     peak(&output[4800..at])
                 );
             }
-        }
+        });
     }
 }
 
@@ -1930,7 +1927,7 @@ fn test_amp_switched_to_starts_at_its_own_dials() {
         ..with_all_dials(amp, 0.5, 0.5)
     };
     let from_the_start = for_every_amp(|amp| run(&dialled(amp), &input, SAMPLE_RATE));
-    for (from, to) in transitions() {
+    on_all_cores(transitions(), |(from, to)| {
         let before = with_all_dials(from, 0.2, 0.5);
         let after = dialled(to);
         let mut chain = new_chain(SAMPLE_RATE);
@@ -1977,7 +1974,7 @@ fn test_amp_switched_to_starts_at_its_own_dials() {
         let level = rms(&reference[settled..]);
         let off = largest_difference(&output[settled..], &reference[settled..]);
         assert!(off < 0.01 * level, "{from:?} to {to:?}: off by {off} at a level of {level}");
-    }
+    });
 }
 
 fn run_blocks_in_place(
@@ -3943,8 +3940,8 @@ fn test_speakers_sound_apart_and_about_as_loud() {
     // through the amp's own, and every two are heard apart: at least 3 dB apart in
     // one octave band of a guitar, where the amps' own cabinets are 1 to 2 dB apart
     let input = guitar_di(SAMPLE_RATE);
-    let mut alike = Vec::new();
-    for amp in Amp::ALL {
+    let alike = for_every_amp(|amp| {
+        let mut alike = Vec::new();
         let settings = with_amp(amp, 0.5);
         let own_level = loudness_lufs(&[&run(&settings, &input, SAMPLE_RATE)], SAMPLE_RATE);
         let outputs: Vec<Vec<f32>> = (0..SPEAKERS.len())
@@ -3999,7 +3996,9 @@ fn test_speakers_sound_apart_and_about_as_loud() {
                 }
             }
         }
-    }
+        alike
+    })
+    .concat();
     assert!(alike.is_empty(), "{alike:#?}");
 }
 
@@ -6621,11 +6620,11 @@ fn test_switching_the_second_amp_on_and_off_does_not_click() {
 fn test_switching_the_second_amp_does_not_click() {
     let input = power_chords(SAMPLE_RATE, 2.0);
     let at = 300 * BLOCK;
-    for (from, to) in transitions() {
+    on_all_cores(transitions(), |(from, to)| {
         let base = busy(Amp::Thunder, 0.6);
         let ratio = click_of(&dual(base, from, 0.5), &dual(base, to, 0.5), &input, at);
         assert!(ratio < from_rest(to).max(1.35), "{from:?} to {to:?}: {ratio} times its own");
-    }
+    });
 }
 
 #[test]
@@ -6755,7 +6754,7 @@ fn blend_loudness(first: Amp, second: Amp, blends: &[f32]) -> (Vec<f32>, f32) {
 
 #[test]
 fn test_blended_pairs_stay_level_and_under_the_safety_clip() {
-    for (first, second) in BLEND_PAIRS {
+    on_all_cores(BLEND_PAIRS, |(first, second)| {
         let (heard, top) = blend_loudness(first, second, &BLENDS);
         // The middle of the blend is about as loud as any amp of the suite is heard
         assert!(
@@ -6767,7 +6766,7 @@ fn test_blended_pairs_stay_level_and_under_the_safety_clip() {
             top < OUTPUT_CLIP_KNEE,
             "{first:?} + {second:?} peaks at {top} over the safety clip's knee"
         );
-    }
+    });
     // Heavy and clean: no dip or bulge across the useful part of the dial
     let blends = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
     let (heard, _) = blend_loudness(Amp::Thunder, Amp::Clear, &blends);
