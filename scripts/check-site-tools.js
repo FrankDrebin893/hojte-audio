@@ -472,10 +472,90 @@ async function guitarChordAtlasSound() {
   });
 }
 
+// ---------- the Strumming Trainer ----------
+async function strummingTrainer() {
+  const T = 'strumming trainer';
+  const url = pathToFileURL(path.join(siteDir, 'strumming-trainer', 'index.html')).href;
+  const strokes = (page) => page.locator('#st-grid .st-slot').evaluateAll((els) => els.map((e) => e.dataset.stroke).join(''));
+  const stubbed = async (hash) => {
+    const page = await newPage();
+    await page.addInitScript(AUDIO_STUB);
+    await page.goto(url + (hash || ''));
+    return page;
+  };
+
+  await step(T, 'load: Island in the grid, 60 BPM, no AudioContext before a tap', async () => {
+    const page = await stubbed();
+    eq(await strokes(page), 'D-DU-UDU', 'the grid at load');
+    eq(await page.locator('#st-tempo-n').inputValue(), '60', 'the tempo');
+    eq(await page.evaluate(() => window.__audio.contexts), 0, 'contexts before a tap');
+    check((await page.locator('#st-grid .st-slot').first().boundingBox()).width >= 44, 'a slot is under 44 px wide');
+  });
+
+  await step(T, 'a preset fills the grid, Waltz makes it 3/4, and the address follows', async () => {
+    const page = await stubbed();
+    await page.locator('#st-presets button', { hasText: 'Down-up' }).click();
+    eq(await strokes(page), 'DUDUDUDU', 'Down-up');
+    await page.locator('#st-presets button', { hasText: 'Waltz' }).click();
+    eq(await strokes(page), 'D-DUDU', 'Waltz');
+    eq(await page.locator('#st-grid .st-beat').count(), 3, 'beats in 3/4');
+    eq(await page.evaluate(() => location.hash), '#p=D-DUDU&m=3&t=60&s=0', 'the address after Waltz');
+    await page.locator('#st-presets button', { hasText: 'Shuffle' }).click();
+    eq(await page.locator('#st-swing').getAttribute('aria-pressed'), 'true', 'swing after Shuffle');
+  });
+
+  await step(T, 'a tap on a slot cycles miss, down, up and changes the address', async () => {
+    const page = await stubbed('#p=--------&m=4&t=60&s=0');
+    const slot = page.locator('#st-grid .st-slot').first();
+    await slot.click();
+    eq(await strokes(page), 'D-------', 'after one tap');
+    check(/^#p=D-------&/.test(await page.evaluate(() => location.hash)), 'the address after one tap');
+    await slot.click();
+    eq(await strokes(page), 'U-------', 'after two taps');
+    await slot.click();
+    eq(await strokes(page), '--------', 'after three taps');
+  });
+
+  await step(T, 'play and stop: one context, strokes at the beat, the arrow lights, Stop ends it', async () => {
+    const page = await stubbed('#p=D-DU-UDU&m=4&t=120&s=0&c=4.min');
+    const play = page.locator('#st-play');
+    await play.click();
+    eq(await play.getAttribute('aria-pressed'), 'true', 'Play pressed');
+    eq(await page.evaluate(() => window.__audio.contexts), 1, 'contexts after Play');
+    await page.waitForFunction(() => window.__audio.oscillators.length > 0, null, { timeout: 3000 }).catch(() => {});
+    check(await page.evaluate(() => window.__audio.oscillators.length) > 0, 'nothing was scheduled');
+    await play.click();
+    eq(await play.getAttribute('aria-pressed'), 'false', 'Play pressed after Stop');
+    eq(await page.locator('#st-grid .st-slot.now').count(), 0, 'a slot is still lit after Stop');
+  });
+
+  await step(T, 'the lit slot and the big arrow follow the clock (a real AudioContext)', async () => {
+    const page = await newPage(url + '#p=D-DU-UDU&m=4&t=160&s=0');
+    await page.locator('#st-play').click();
+    await page.waitForSelector('#st-grid .st-slot.now');
+    check((await page.locator('#st-arrow').textContent()).trim().length > 0, 'the big arrow is empty while playing');
+    await page.locator('#st-play').click();
+    eq(await page.locator('#st-grid .st-slot.now').count(), 0, 'a slot is still lit after Stop');
+  });
+
+  await step(T, 'share link: pattern, bar, tempo, swing and chord round trip; a broken link is Island', async () => {
+    const hash = '#p=D-DUDU&m=3&t=88&s=1&c=9.min';
+    const a = await stubbed(hash);
+    eq(await strokes(a), 'D-DUDU', 'the pattern from the link');
+    eq(await a.locator('#st-tempo-n').inputValue(), '88', 'the tempo from the link');
+    eq(await a.locator('#st-swing').getAttribute('aria-pressed'), 'true', 'swing from the link');
+    eq(await a.locator('#st-chordon').getAttribute('aria-pressed'), 'true', 'the chord from the link');
+    eq(await a.evaluate(() => location.hash), hash, 'the address after opening the link');
+    const b = await stubbed('#p=XXXX&m=9');
+    eq(await strokes(b), 'D-DU-UDU', 'a broken link');
+  });
+}
+
 const sections = [
   ['chord progressions', chordsProgressions, 'chord-progressions'],
   ['guitar chord atlas', async () => { await guitarChordAtlas(); await guitarChordAtlasSound(); }, 'guitar-chords'],
-  ['piano chord atlas', () => loadedOnly('piano chord atlas', 'piano-chords'), 'piano-chords']
+  ['piano chord atlas', () => loadedOnly('piano chord atlas', 'piano-chords'), 'piano-chords'],
+  ['strumming trainer', strummingTrainer, 'strumming-trainer']
 ];
 
 (async () => {

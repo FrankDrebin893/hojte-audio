@@ -315,12 +315,13 @@ skipped_note() {
 # progressions tool's theory (issue 533). Skipped, with a line saying so, where Node is not installed.
 site_data() {
     if ! command -v node > /dev/null; then
-        echo "== Node is not installed: skipping scripts/check-guitar-chords.js and scripts/check-progressions.js"
-        skipped_steps+=(scripts/check-guitar-chords.js scripts/check-progressions.js)
+        echo "== Node is not installed: skipping scripts/check-guitar-chords.js, scripts/check-progressions.js and scripts/check-strumming.js"
+        skipped_steps+=(scripts/check-guitar-chords.js scripts/check-progressions.js scripts/check-strumming.js)
         return 0
     fi
     step node scripts/check-guitar-chords.js
     step node scripts/check-progressions.js
+    step node scripts/check-strumming.js
 }
 
 # The page's tools in a real browser (issue 558): scripts/check-site-tools.js. Skipped, with a line saying so, where Node,

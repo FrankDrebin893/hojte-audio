@@ -114,7 +114,7 @@ expect full "a C# file beside markdown"
 reset
 
 # The page's Node checks are light, alone and beside a page file; scripts/check.sh and other scripts stay code
-for f in check-guitar-chords.js check-progressions.js check-site-tools.js; do
+for f in check-guitar-chords.js check-progressions.js check-strumming.js check-site-tools.js; do
     mkdir -p "$repo/site"
     echo b > "$repo/scripts/$f"
     expect light "scripts/$f alone"
