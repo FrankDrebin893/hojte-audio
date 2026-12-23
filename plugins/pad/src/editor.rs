@@ -83,12 +83,12 @@ fn draw(
         let voice =
             Rect::from_min_max(pos2(40.0, 206.0), pos2(296.0, 328.0)).translate(origin.to_vec2());
         silk_frame(ui.painter(), voice, "Voice", STYLE.paint);
-        param_knob(ui, setter, &params.detune, origin + vec2(88.0, frames_y), 19.0, "Detune", None);
+        param_knob(ui, setter, &params.detune, origin + vec2(72.0, frames_y), 19.0, "Detune", None);
         param_knob(
             ui,
             setter,
             &params.breath,
-            origin + vec2(168.0, frames_y),
+            origin + vec2(136.0, frames_y),
             19.0,
             "Breath",
             None,
@@ -97,11 +97,12 @@ fn draw(
             ui,
             setter,
             &params.motion,
-            origin + vec2(248.0, frames_y),
+            origin + vec2(200.0, frames_y),
             19.0,
             "Motion",
             None,
         );
+        param_knob(ui, setter, &params.bend, origin + vec2(264.0, frames_y), 19.0, "Bend", None);
 
         let space =
             Rect::from_min_max(pos2(312.0, 206.0), pos2(620.0, 328.0)).translate(origin.to_vec2());

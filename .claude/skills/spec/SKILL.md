@@ -56,6 +56,12 @@ in CLAUDE.md.
    **What changes** ("at 10: +0.47 dB, inside the 0.5 dB bound"). Check that each term matches the prose (a part the
    prose says is left alone is not scaled by the formula) and that each result keeps the spec's own bounds. A value that
    breaks them is fixed in the spec or asked under **Questions**, never left for the builder to re-derive.
+   When the spec prescribes a CI step, a command run on a runner, or a rule that depends on GitHub's behaviour, check it
+   before writing it. Examples: an install, a field of an API response, which events start a run, how a skipped or failed
+   check counts, when auto-merge is taken. Check it against one of these and cite what was read in the spec: a real
+   response, read-only (`gh api` on an existing pull request or run), GitHub's docs (the web fetch tool), or the log of an
+   earlier run. What cannot be checked that way is asked under **Questions**, with what the builder should try first. It is
+   never written as settled.
    Name a code location by its symbol or test name (`CAB_NAME_CHARS`, the test over `SPEAKERS` in `model.rs`), never by a line number: the spec is built days later on a `main` that has moved.
 3. Post one comment headed `## Spec`, short, in the house voice of CLAUDE.md:
    - **What changes** for the player, then in the code (modules, not line by line). For a pedal's More list (or any

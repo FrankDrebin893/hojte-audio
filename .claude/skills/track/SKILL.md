@@ -78,7 +78,7 @@ description. It does not read the builder's reasoning or session.
 5. Post one comment on the pull request ending in a single line, `Verdict: accept (commit <head sha>)` or
    `Verdict: revise (commit <head sha>)`, with the comparison table above it and each finding as file, line and what is wrong.
    It is `accept` only when the scorecard verdict is `better`, the held-out set agrees, no guard broke, and all four scores pass
-6. On `accept`: turn on auto-merge (`gh pr merge <pr> --auto --squash`), and append the ledger line ending `kept`. A merge
+6. On `accept`: turn on auto-merge (`gh pr merge <pr> --auto --squash`), then read it back (`gh api repos/FrankDrebin893/hojte-audio/pulls/<pr> --jq .auto_merge`). On `null` (GitHub refuses a pull request whose checks have all passed), re-run the head's `Test` run and turn it on while the new run goes, as `/next`, Accept, says. Append the ledger line ending `kept`. A merge
    still needs CI. If the pull request is later closed without merging, the next coach corrects the line
 7. On `revise`: a fresh builder session fixes the findings, then a fresh evaluator session looks again. On the second `revise` for
    the same hypothesis, close the pull request with a comment saying what failed, delete its branch, and append the ledger line

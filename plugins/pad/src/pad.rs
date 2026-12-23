@@ -18,6 +18,10 @@ pub const SHIMMER_MAX: f32 = 0.6;
 /// What the mod wheel adds at its top: octaves of cutoff, and shimmer level
 pub const WHEEL_OCTAVES: f32 = 2.0;
 pub const WHEEL_SHIMMER: f32 = 0.3;
+/// How far the pitch-bend wheel goes at its end, in semitones
+pub const BEND_MIN: i32 = 1;
+pub const BEND_MAX: i32 = 12;
+pub const BEND_DEFAULT: f32 = 2.0;
 
 /// Everything the pedal sets except Volume, as the plugin reads it once per block
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,6 +48,9 @@ pub struct PadSettings {
     pub shimmer_on: bool,
     /// 0.0-0.6: how much of the tail comes back an octave up
     pub shimmer: f32,
+    /// Semitones the pitch-bend wheel goes at its end, up and down. A setting of the player's
+    /// keyboard, not of a sound
+    pub bend: f32,
 }
 
 impl Default for PadSettings {
@@ -62,6 +69,7 @@ impl Default for PadSettings {
             reverb_decay_s: 7.0,
             shimmer_on: true,
             shimmer: 0.3,
+            bend: BEND_DEFAULT,
         }
     }
 }
@@ -76,6 +84,9 @@ const CONTROL_SAMPLES: u32 = 32;
 const SWITCH_MS: f32 = 20.0;
 // Time constant of the mod wheel's smoothing
 const WHEEL_SMOOTHING_MS: f32 = 30.0;
+// Time constant of the pitch-bend's smoothing, so that a wheel sending coarse steps does not
+// make steps in pitch
+const BEND_SMOOTHING_S: f32 = 0.005;
 // Damping of the voice filters (1 / Q)
 const FILTER_K: f32 = 1.25;
 
@@ -157,6 +168,12 @@ pub struct ShimmerPad {
     wheel_target: f32,
     wheel: f32,
     wheel_follow: f32,
+    // The pitch-bend wheel, -1.0 to 1.0, and the bend it makes in semitones, smoothed a sample at
+    // a time, with the ratio every saw's step is multiplied by
+    bend_wheel: f32,
+    bend_st: f32,
+    bend_ratio: f32,
+    bend_smoothing: f32,
     // The sustain pedal (or the Hold switch): down keeps every key that is let go
     sustain: bool,
 }
@@ -199,6 +216,10 @@ impl ShimmerPad {
             wheel_target: 0.0,
             wheel: 0.0,
             wheel_follow: 1.0,
+            bend_wheel: 0.0,
+            bend_st: 0.0,
+            bend_ratio: 1.0,
+            bend_smoothing: 1.0,
             sustain: false,
         };
         pad.set_sample_rate(44100.0);
@@ -229,6 +250,7 @@ impl ShimmerPad {
         self.switch_step = 1.0 / (SWITCH_MS * 0.001 * sample_rate);
         self.wheel_follow =
             1.0 - (-(CONTROL_SAMPLES as f32) / (WHEEL_SMOOTHING_MS * 0.001 * sample_rate)).exp();
+        self.bend_smoothing = 1.0 - (-1.0 / (BEND_SMOOTHING_S * sample_rate)).exp();
         for filter in &mut self.out_hps {
             filter.set(35.0, 0.7, sample_rate);
         }
@@ -258,6 +280,26 @@ impl ShimmerPad {
     /// The mod wheel, 0.0-1.0: opens the filter and lifts the shimmer, followed over about 30 ms
     pub fn set_wheel(&mut self, value: f32) {
         self.wheel_target = value.clamp(0.0, 1.0);
+    }
+
+    /// Where the pitch-bend wheel is: -1.0 all the way down, 0.0 at centre, 1.0 all the way up.
+    /// Every voice bends by `wheel * bend` semitones, followed over about 5 ms
+    pub fn set_bend_wheel(&mut self, wheel: f32) {
+        self.bend_wheel = wheel.clamp(-1.0, 1.0);
+    }
+
+    /// One sample of the bend's smoothing, towards where the wheel is
+    fn smooth_bend(&mut self) {
+        let target = self.bend_wheel * self.settings.bend;
+        if self.bend_st == target {
+            return;
+        }
+        let moved = self.bend_st + (target - self.bend_st) * self.bend_smoothing;
+        // There, rather than ever nearer (and not stuck a step short, where a step is smaller than
+        // a float's own: a bend of 12 st at a high rate): at centre the saws are exactly as unbent
+        self.bend_st =
+            if moved == self.bend_st || (moved - target).abs() < 1e-5 { target } else { moved };
+        self.bend_ratio = if self.bend_st == 0.0 { 1.0 } else { (self.bend_st / 12.0).exp2() };
     }
 
     /// Once per block
@@ -394,6 +436,9 @@ impl ShimmerPad {
         }
         self.control = (self.control + 1) % CONTROL_SAMPLES;
 
+        self.smooth_bend();
+        let bend = self.bend_ratio;
+
         let rate = self.sample_rate;
         let settings = self.settings;
 
@@ -410,7 +455,9 @@ impl ShimmerPad {
             };
 
             // The wobble also bends the pitch a little
-            let step = voice.freq_hz * (1.0 + 0.0012 * sine(voice.wobble)) / rate;
+            // The bend moves the three saws together; the filter's key tracking stays at the
+            // note played (`freq_hz`)
+            let step = voice.freq_hz * (1.0 + 0.0012 * sine(voice.wobble)) / rate * bend;
             let low = saw(&mut voice.phases[0], step / self.detune);
             let middle = saw(&mut voice.phases[1], step);
             let high = saw(&mut voice.phases[2], step * self.detune);
@@ -862,6 +909,7 @@ mod tests {
                 reverb_decay_s: REVERB_DECAY_MAX_S,
                 shimmer_on: true,
                 shimmer: SHIMMER_MAX,
+                bend: BEND_DEFAULT,
             };
             let mut pad = pad(&settings, sample_rate);
             for note in 0..12 {
@@ -980,6 +1028,241 @@ mod tests {
         assert_eq!(pad.wheel_target, 1.0);
     }
 
+    /// One note, the three saws in tune, nothing else: what the pitch tests read
+    fn bare(bend: f32) -> PadSettings {
+        PadSettings { detune_cents: 0.0, bend, ..plain() }
+    }
+
+    /// The pitch of `note` held for 0.6 s with the bend wheel at `wheel` (set before the note, or
+    /// after it), read over the last 0.3 s
+    fn bent_pitch(
+        settings: &PadSettings,
+        sample_rate: f32,
+        note: u8,
+        wheel: f32,
+        early: bool,
+    ) -> f32 {
+        let mut pad = pad(settings, sample_rate);
+        if early {
+            pad.set_bend_wheel(wheel);
+        }
+        pad.note_on(note, 0.8);
+        if !early {
+            render(&mut pad, sample_rate, 0.1);
+            pad.set_bend_wheel(wheel);
+        }
+        let (left, _) = render(&mut pad, sample_rate, 0.6);
+        pitch_hz(&left[(0.3 * sample_rate) as usize..], sample_rate, 60.0, 1500.0)
+    }
+
+    #[test]
+    fn test_the_bend_wheel_at_centre_is_what_it_was_without_one() {
+        // Everything on, so the shimmer, the chorus and the motion are all in it
+        let settings = PadSettings::default();
+        let without = hold(&settings, &[45, 52, 57], 3.0);
+        let mut touched = pad(&settings, SAMPLE_RATE);
+        touched.set_bend_wheel(0.0);
+        for note in [45, 52, 57] {
+            touched.note_on(note, 0.8);
+        }
+        assert!(without == render(&mut touched, SAMPLE_RATE, 3.0));
+        // And one that was bent and let go ends exactly at 1.0
+        touched.set_bend_wheel(1.0);
+        render(&mut touched, SAMPLE_RATE, 0.5);
+        touched.set_bend_wheel(0.0);
+        render(&mut touched, SAMPLE_RATE, 0.5);
+        assert_eq!(touched.bend_ratio, 1.0);
+        assert_eq!(touched.bend_st, 0.0);
+    }
+
+    #[test]
+    fn test_a_held_note_bends_by_the_bend_range_at_every_rate() {
+        for sample_rate in [44100.0, 48000.0, 96000.0] {
+            for (bend, wheel) in [(2.0, 1.0), (2.0, -1.0), (12.0, 1.0), (12.0, -1.0), (5.0, 0.5)] {
+                let settings = bare(bend);
+                let want = note_hz(57.0 + wheel * bend);
+                for early in [true, false] {
+                    let found = bent_pitch(&settings, sample_rate, 57, wheel, early);
+                    assert!(
+                        (found / want - 1.0).abs() < 0.003,
+                        "Bend {bend}, wheel {wheel}, early {early} at {sample_rate} Hz: {found} not {want}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_a_note_started_with_the_wheel_off_centre_is_bent_from_its_first_period() {
+        let mut pad = pad(&bare(2.0), SAMPLE_RATE);
+        pad.set_bend_wheel(1.0);
+        // Let the bend settle with nothing sounding, then strike
+        render(&mut pad, SAMPLE_RATE, 0.1);
+        pad.note_on(57, 0.8);
+        let (left, _) = render(&mut pad, SAMPLE_RATE, 0.5);
+        // From the first 50 ms of the swell, the filter is not yet open, the pitch is
+        let found = pitch_hz(&left[1200..4800], SAMPLE_RATE, 60.0, 1500.0);
+        assert!((found / note_hz(59.0) - 1.0).abs() < 0.01, "{found}");
+    }
+
+    #[test]
+    fn test_the_bend_comes_back_to_the_note_when_the_wheel_is_let_go() {
+        let mut pad = pad(&bare(2.0), SAMPLE_RATE);
+        pad.note_on(57, 0.8);
+        render(&mut pad, SAMPLE_RATE, 0.2);
+        pad.set_bend_wheel(1.0);
+        render(&mut pad, SAMPLE_RATE, 0.3);
+        pad.set_bend_wheel(0.0);
+        render(&mut pad, SAMPLE_RATE, 0.3);
+        assert_eq!(pad.bend_ratio, 1.0);
+        let (left, _) = render(&mut pad, SAMPLE_RATE, 0.3);
+        let found = pitch_hz(&left, SAMPLE_RATE, 60.0, 1500.0);
+        assert!((found / note_hz(57.0) - 1.0).abs() < 0.003, "{found}");
+    }
+
+    #[test]
+    fn test_a_voice_in_its_release_bends_too() {
+        let settings = PadSettings { release_s: 2.0, ..bare(2.0) };
+        let mut pad = pad(&settings, SAMPLE_RATE);
+        pad.note_on(57, 0.8);
+        render(&mut pad, SAMPLE_RATE, 0.3);
+        pad.note_off(57);
+        pad.set_bend_wheel(1.0);
+        render(&mut pad, SAMPLE_RATE, 0.2);
+        let (left, _) = render(&mut pad, SAMPLE_RATE, 0.3);
+        let found = pitch_hz(&left, SAMPLE_RATE, 60.0, 1500.0);
+        assert!((found / note_hz(59.0) - 1.0).abs() < 0.003, "{found}");
+    }
+
+    /// The click and step test of the bend, written before its smoothing: a wheel that jumps from
+    /// 0 to 1 in one sample must not make a step in the signal bigger than the bent signal's own,
+    /// and its pitch must not jump from one period to the next by more than a fraction of the bend
+    #[test]
+    fn test_the_bend_moves_the_pitch_smoothly() {
+        for sample_rate in [44100.0, 192000.0] {
+            for bend in [BEND_MIN as f32, BEND_MAX as f32] {
+                let settings = bare(bend);
+                let jump = |samples: &[f32]| {
+                    samples.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+                };
+                let mut moving = pad(&settings, sample_rate);
+                moving.note_on(57, 0.8);
+                render(&mut moving, sample_rate, 0.5);
+                moving.set_bend_wheel(1.0);
+                // The signal, and the middle saw's step in each sample (its phase's advance)
+                let (mut during, mut steps) = (Vec::new(), Vec::new());
+                for _ in 0..(0.1 * sample_rate) as usize {
+                    let before = moving.voices[0].phases[1];
+                    during.push(moving.process().0);
+                    steps.push((moving.voices[0].phases[1] - before).rem_euclid(1.0));
+                }
+                let steady = bent_steady(&settings, sample_rate);
+                assert!(
+                    // (a saw's edge falls on the sample grid a little differently each time)
+                    jump(&during) < jump(&steady) * 1.25,
+                    "Step {} against {} at {sample_rate} Hz, bend {bend}",
+                    jump(&during),
+                    jump(&steady)
+                );
+
+                // The mean step of each period of the note, one after the other, from the one
+                // before the wheel moved (the note's own step) on
+                let period = (sample_rate / note_hz(57.0)) as usize;
+                let means: Vec<f32> = steps
+                    .chunks_exact(period)
+                    .map(|c| c.iter().sum::<f32>() / period as f32)
+                    .collect();
+                assert!(means.len() > 10);
+                let periods: Vec<f32> = means.iter().map(|m| 1.0 / m).collect();
+                // The bend is a ratio of 2^(bend/12) in all; one period may take the bend's first
+                // part (a 5 ms time constant against a period of 8 ms), never all of it at once
+                let all = (bend / 12.0).exp2();
+                let biggest = periods.windows(2).map(|p| p[0] / p[1]).fold(1.0f32, f32::max);
+                // And the first, against the note's own period before the wheel moved
+                let first = (sample_rate / note_hz(57.0)) / periods[0];
+                let biggest = biggest.max(first);
+                assert!(
+                    biggest - 1.0 < (all - 1.0) * 0.8,
+                    "Periods change by {biggest} against the whole bend {all} at {sample_rate} Hz, bend {bend}"
+                );
+            }
+        }
+    }
+
+    /// A note with the wheel already at 1.0 and settled, for its largest step
+    fn bent_steady(settings: &PadSettings, sample_rate: f32) -> Vec<f32> {
+        let mut pad = pad(settings, sample_rate);
+        pad.set_bend_wheel(1.0);
+        pad.note_on(57, 0.8);
+        render(&mut pad, sample_rate, 0.6);
+        render(&mut pad, sample_rate, 0.1).0
+    }
+
+    #[test]
+    fn test_the_filter_stays_where_the_note_was_played() {
+        let settings = PadSettings { bend: 12.0, ..plain() };
+        let mut pad = pad(&settings, SAMPLE_RATE);
+        pad.note_on(57, 0.8);
+        render(&mut pad, SAMPLE_RATE, 0.3);
+        let before = pad.voices[0].freq_hz;
+        pad.set_bend_wheel(1.0);
+        render(&mut pad, SAMPLE_RATE, 0.5);
+        assert_eq!(pad.voices[0].freq_hz, before);
+        // A bent voice's cutoff coefficients are those of an unbent one
+        let mut unbent = self::pad(&settings, SAMPLE_RATE);
+        unbent.note_on(57, 0.8);
+        render(&mut unbent, SAMPLE_RATE, 0.8);
+        pad.set_filters();
+        unbent.set_filters();
+        assert_eq!(pad.voices[0].a, unbent.voices[0].a);
+    }
+
+    /// The spread of the outer saws from the middle one, in cents, read from how far each saw's
+    /// phase really advances in `process` over 0.2 s with the wheel at `wheel` and settled
+    fn saw_spread_cents(settings: &PadSettings, wheel: f32) -> (f32, f32) {
+        let mut pad = pad(settings, SAMPLE_RATE);
+        pad.set_bend_wheel(wheel);
+        pad.note_on(57, 0.8);
+        render(&mut pad, SAMPLE_RATE, 0.6);
+        let mut travelled = [0.0f64; 3];
+        for _ in 0..(0.2 * SAMPLE_RATE) as usize {
+            let before = pad.voices[0].phases;
+            pad.process();
+            for (saw, total) in travelled.iter_mut().enumerate() {
+                *total += f64::from((pad.voices[0].phases[saw] - before[saw]).rem_euclid(1.0));
+            }
+        }
+        let cents = |saw: usize| (1200.0 * (travelled[saw] / travelled[1]).log2()) as f32;
+        (cents(0), cents(2))
+    }
+
+    #[test]
+    fn test_detune_is_the_same_cents_with_the_wheel_up() {
+        for bend in [BEND_DEFAULT, BEND_MAX as f32] {
+            let settings = PadSettings { detune_cents: 25.0, bend, ..plain() };
+            let (low, high) = saw_spread_cents(&settings, 0.0);
+            // The setting itself, so that the test cannot pass on a spread of nothing
+            assert!((low + 25.0).abs() < 0.05 && (high - 25.0).abs() < 0.05, "{low} {high}");
+            for wheel in [1.0, -1.0] {
+                let (bent_low, bent_high) = saw_spread_cents(&settings, wheel);
+                assert!(
+                    (bent_low - low).abs() < 0.05 && (bent_high - high).abs() < 0.05,
+                    "Bend {bend}, wheel {wheel}: {bent_low} and {bent_high} cents against {low} and {high}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_reset_leaves_the_bend_wheel_where_it_is() {
+        let mut pad = pad(&plain(), SAMPLE_RATE);
+        pad.set_bend_wheel(0.7);
+        pad.reset();
+        assert_eq!(pad.bend_wheel, 0.7);
+        pad.set_bend_wheel(3.0);
+        assert_eq!(pad.bend_wheel, 1.0);
+    }
+
     #[test]
     fn test_output_is_bounded_with_the_wheel_at_both_ends() {
         for wheel in [0.0, 1.0] {
@@ -997,6 +1280,7 @@ mod tests {
                 reverb_decay_s: REVERB_DECAY_MAX_S,
                 shimmer_on: true,
                 shimmer: SHIMMER_MAX,
+                bend: BEND_DEFAULT,
             };
             for sample_rate in [44100.0, 192000.0] {
                 let mut pad = pad(&settings, sample_rate);

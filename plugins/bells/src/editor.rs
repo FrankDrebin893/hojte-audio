@@ -78,19 +78,20 @@ fn draw(
         ui::audio_lamp(ui, origin + NO_AUDIO_AT, audio);
         // The bells
         let bells_y = 98.0;
-        param_knob(ui, setter, &params.volume, origin + vec2(110.0, bells_y), 28.0, "Volume", None);
+        param_knob(ui, setter, &params.volume, origin + vec2(105.0, bells_y), 28.0, "Volume", None);
         param_knob(
             ui,
             setter,
             &params.brightness,
-            origin + vec2(220.0, bells_y),
+            origin + vec2(195.0, bells_y),
             28.0,
             "Brightness",
             None,
         );
-        param_knob(ui, setter, &params.decay, origin + vec2(330.0, bells_y), 28.0, "Decay", None);
-        param_knob(ui, setter, &params.attack, origin + vec2(440.0, bells_y), 28.0, "Attack", None);
-        param_knob(ui, setter, &params.dry, origin + vec2(550.0, bells_y), 28.0, "Dry", None);
+        param_knob(ui, setter, &params.decay, origin + vec2(285.0, bells_y), 28.0, "Decay", None);
+        param_knob(ui, setter, &params.attack, origin + vec2(375.0, bells_y), 28.0, "Attack", None);
+        param_knob(ui, setter, &params.dry, origin + vec2(465.0, bells_y), 28.0, "Dry", None);
+        param_knob(ui, setter, &params.bend, origin + vec2(555.0, bells_y), 28.0, "Bend", None);
 
         // Each effect in its frame, over its switch
         let effects_y = 246.0;

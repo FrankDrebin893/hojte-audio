@@ -78,6 +78,7 @@ fn fresh_view(params: &GuitarAmpParams, lamp_reading: &LampReading) -> View {
         note: None,
         cab_status: CabStatus::Fine,
         beat: BeatView::default(),
+        delay_taps: TapTempo::default(),
         scroll: 0.0,
         effects: None,
         drawer: None,
@@ -2387,6 +2388,128 @@ fn test_the_tremolo_with_sync_on_looks_as_it_did_on_the_pedal_and_on_a_slot() {
     let (mut harness, _) = line_harness(width, height, &params, &setter, 0.0);
     harness.run_ok();
     harness.render_check("tremolo_sync_on");
+}
+
+#[test]
+fn test_the_delays_tap_stands_where_the_more_icon_is_mirrored_and_clear_of_sync() {
+    assert_eq!(TAP_CAPTION.x, TAP_BUTTON.x);
+    // The caption is under the More plate's foot, so it shows with the plate open too
+    let plate_bottom = more::plate_rect(Pos2::ZERO).bottom();
+    assert!(TAP_CAPTION.y - 7.0 > plate_bottom, "{} against {plate_bottom}", TAP_CAPTION.y);
+    // From top to bottom, on the right of the face: the Sync button, the Tap caption, the Tap
+    // button, the face's foot
+    in_a_row(&[
+        ("the Sync button", SYNC_BUTTON.y - BUTTON, SYNC_BUTTON.y + BUTTON + 2.5),
+        ("the Tap caption", TAP_CAPTION.y - 7.0, TAP_CAPTION.y + 7.0),
+        ("the Tap button", TAP_BUTTON.y - BUTTON, TAP_BUTTON.y + BUTTON + 2.5),
+    ]);
+    // Across, between the footswitch and the face's edge
+    in_a_row(&[
+        ("the On switch", -SWITCH, SWITCH),
+        ("the Tap button", TAP_BUTTON.x - BUTTON, TAP_BUTTON.x + BUTTON),
+        ("the face's edge", PEDAL_WIDTH / 2.0, PEDAL_WIDTH),
+    ]);
+}
+
+/// Where the top centre of the Delay that is `key` (the pedal's own, or a slot's number) is, in
+/// the window's points, from where its Tap button is drawn
+#[cfg(target_os = "linux")]
+fn delay_top(harness: &Harness, key: &str) -> Pos2 {
+    let button = harness.ctx.read_response(Id::new(("push-button", format!("delay-tap-{key}"))));
+    let button = button.expect("a Delay with its Tap button");
+    // A hit area of at least 21 points at full zoom, as the More icon's is
+    assert!(button.rect.size().min_elem() >= 21.0, "{:?}", button.rect);
+    screen(harness, button.rect.center() - TAP_BUTTON)
+}
+
+/// Taps the Delay `key` at each of `times` (seconds on the window's clock) and gives what the
+/// host was asked to set on `time`, last first, as plain ms
+#[cfg(target_os = "linux")]
+fn tap_delay(
+    params: &GuitarAmpParams,
+    key: &str,
+    times: &[f64],
+    time: fn(&GuitarAmpParams) -> ParamPtr,
+) -> Vec<f32> {
+    use crate::user_presets::tests::Host;
+    let host = Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, _) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, params, &setter, 0.0);
+    let top = delay_top(&harness, key);
+    for &at in times {
+        harness.input_mut().time = Some(at);
+        click(&mut harness, top + TAP_BUTTON);
+    }
+    let want = time(params);
+    let set = host.set.lock().unwrap();
+    let normalized: Vec<f32> =
+        set.iter().filter(|&&(ptr, _)| ptr == want).map(|&(_, value)| value).collect();
+    normalized.iter().rev().map(|&value| params.delay_time.preview_plain(value)).collect()
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_delays_tap_sets_the_time_on_the_pedal_and_on_a_slot() {
+    let chain = chain_of(&[EffectKind::Delay, EffectKind::Delay], &[]);
+    let slot = chain
+        .blocks()
+        .iter()
+        .find(|&&block| block.kind == EffectKind::Delay && !Chain::is_home(block))
+        .unwrap()
+        .slot;
+    let slot_key = slot.to_string();
+    let own = |params: &GuitarAmpParams| params.delay_time.as_ptr();
+    let slots = |params: &GuitarAmpParams| params.slot1.k1.as_ptr();
+    assert_eq!(slot, 0, "the duplicate stands on the first slot");
+    for (key, time) in [("own", own as fn(&_) -> _), (slot_key.as_str(), slots as fn(&_) -> _)] {
+        // Sync off: two taps half a second apart are 120 bpm, a quarter note is 500 ms
+        let params = GuitarAmpParams::default();
+        params.chain.put(chain);
+        let got = tap_delay(&params, key, &[10.0, 10.5], time);
+        assert_eq!(got.len(), 1, "{key}: one tap sets nothing, two set the time once");
+        assert!((got[0] - 500.0).abs() < 0.5, "{key}: {got:?}");
+        // A pause of over two seconds starts over: the second tap is the first of a new count
+        let got = tap_delay(&params, key, &[10.0, 12.5], time);
+        assert!(got.is_empty(), "{key}: a pause did not start over: {got:?}");
+
+        // Sync on, 1/8: 250 ms. The host here sets nothing, so the parameters start where a
+        // project had them
+        let mut params = GuitarAmpParams {
+            delay_sync: BoolParam::new("Delay Sync", true),
+            delay_note: EnumParam::new("Delay Note", suite_common::dsp::NoteValue::Eighth),
+            ..Default::default()
+        };
+        params.slot1.k4 = crate::dial_param("Slot 1 Knob 4", 1.0);
+        params.slot1.k5 = crate::dial_param(
+            "Slot 1 Knob 5",
+            params.delay_note.preview_normalized(suite_common::dsp::NoteValue::Eighth),
+        );
+        params.chain.put(chain);
+        let got = tap_delay(&params, key, &[10.0, 10.5], time);
+        assert_eq!(got.len(), 1, "{key}: {got:?}");
+        assert!((got[0] - 250.0).abs() < 0.5, "{key}: {got:?}");
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_delays_tap_leaves_the_metronomes_tempo_alone() {
+    use crate::user_presets::tests::Host;
+    let params = GuitarAmpParams::default();
+    params.chain.put(chain_of(&[EffectKind::Delay], &[]));
+    let host = Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    let top = delay_top(&harness, "own");
+    for at in [1.0, 1.5, 2.0] {
+        harness.input_mut().time = Some(at);
+        click(&mut harness, top + TAP_BUTTON);
+    }
+    let set = host.set.lock().unwrap();
+    assert!(!set.iter().any(|&(ptr, _)| ptr == params.metronome_bpm.as_ptr()));
+    assert!(set.iter().any(|&(ptr, _)| ptr == params.delay_time.as_ptr()));
+    // The metronome's own taps are where they were
+    assert_eq!(format!("{:?}", view.borrow().beat.taps), format!("{:?}", TapTempo::default()));
 }
 
 /// The faces of every amp's head in the lane it stands in (the first or the second)

@@ -7,7 +7,7 @@ A slow ambient pad. MIDI in, stereo out, twelve voices. Ported from `prototypes/
 - `src/lib.rs` - Plugin entry point, parameters. Reads them once per block into `PadSettings`
 - `src/pad.rs` - `ShimmerPad`: voices (three detuned saws and noise through a low-pass that
   opens with the swell), chorus, the hall (`suite_common::dsp::Hall`), the shimmer
-- `src/editor.rs` - egui GUI: plum pedal, twelve knobs, Chorus, Shimmer and Hold footswitches
+- `src/editor.rs` - egui GUI: plum pedal, thirteen knobs, Chorus, Shimmer and Hold footswitches
 
 How it behaves:
 
@@ -24,6 +24,14 @@ How it behaves:
   top of 0.6). The Shimmer switch stays the master: off, the wheel adds none. The wheel is followed
   over about 30 ms, one step per control tick, so a fast move does not zipper. At 0 the sound is
   bit-for-bit what it was; the knobs do not move on screen. Reset keeps the wheel where it is
+- The pitch-wheel (`MidiPitchBend`, any channel; `set_bend_wheel`, 8192 exactly centre through
+  `suite_common::midi::wheel_position`) bends every voice, held, pedal-held and in its release, by
+  `wheel * Bend` semitones (`bend`, 1-12 st, 2; a setting of the player's keyboard, set by no sound).
+  The target is followed per sample over 5 ms (`BEND_SMOOTHING_S`), and one ratio, exactly 1.0 while the
+  bend is exactly 0, multiplies the step of the three saws, so Detune stays the same cents. The
+  filter's key tracking stays at the note played (`freq_hz`); the chorus, the hall and the shimmer's
+  read-back are not bent. At centre the sound is bit-for-bit what it was. Reset keeps the wheel
+  where it is
 - The sustain pedal (CC 64, any channel, 0.5 and up is down; `pedal_cc` in `lib.rs`, not a
   parameter) and the Hold switch (`hold`) are one state, `pedal_cc || hold`, passed to
   `ShimmerPad::set_sustain` once per block (the switch) and at each CC 64 event (sample-accurate).
@@ -48,6 +56,7 @@ How it behaves:
 | Reverb Decay (`reverb_decay`) | 1-20 s | 7 s | Time for the tail to fall by 60 dB |
 | Shimmer (`shimmer_on`), Shimmer Level (`shimmer`) | on / off, 0-60 % | on, 30 % | How much of the tail comes back an octave up |
 | Hold (`hold`) | on / off | off | Keeps every key that is let go sounding, as a sustain pedal does |
+| Bend (`bend`) | 1-12 st | 2 st | How far the pitch-bend wheel goes at its end |
 
 Tests sit next to the code (`pad.rs`): tuning at several rates, envelopes, voice stealing, the effects and their switches, bounded output with everything up. Two ignored tests are tools for working on the sound:
 

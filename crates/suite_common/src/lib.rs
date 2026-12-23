@@ -3,6 +3,7 @@ pub mod dsp;
 pub mod host;
 pub mod ids;
 pub mod measure;
+pub mod midi;
 pub mod ui;
 pub mod update;
 

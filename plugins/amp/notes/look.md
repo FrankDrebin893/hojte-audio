@@ -188,6 +188,11 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   a `rig_led` above it and its `silk_label` above that, right of the Mix knob where the Gate
   has its lamp (#145). While it is lit the Time knob, in the same place, picks Delay Note and
   its tape shows the note
+- **The Delay's Tap (#660):** a `chrome_button` and a `silk_label` above it, right of the footswitch (`TAP_BUTTON`,
+  `TAP_CAPTION`), on the face where the More plate's foot (`MORE_PLATE_BOTTOM`) leaves it clear, so it is there with the
+  plate open or shut. Its taps are `View::delay_taps`, a `TapTempo` of their own (the metronome's `beat.taps` is not
+  touched); two taps write the Time knob (a slot's `k1`, normalized through `delay_time`) with `delay::tapped_time_ms`:
+  the quarter note, or with Sync on the chosen note, halved into the knob's range. No parameter, no stored tempo
 - **The Tremolo's Sync (#604):** the same stack on the slim face, in the lower right at the x of
   the first knob (`TREM_SYNC_CAPTION`, `_LED`, `_BUTTON` at the Delay's heights), drawn for the pedal
   and for a duplicate, not in the line's miniature. Lit, the Rate knob picks Tremolo Note

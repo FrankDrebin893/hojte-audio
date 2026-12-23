@@ -5,6 +5,7 @@ use crate::dsp::filters::{OnePoleHp, OnePoleLp};
 use crate::dsp::smoothing_coeff;
 use crate::effect::{mono_through_stereo, Effect, EffectSettings, Rates};
 use crate::order::Zone;
+use suite_common::dsp::NoteValue;
 
 pub const TIME_MIN_MS: f32 = 20.0;
 pub const TIME_MAX_MS: f32 = 1000.0;
@@ -43,6 +44,16 @@ const GAIN_SETTLED: f32 = 1e-5;
 
 /// Samples between the reads of the More dials, counted across blocks
 const CONTROL_EVERY: u32 = 32;
+
+/// The delay time a tapped tempo sets, in ms: the quarter note for `None`, or the chosen note at
+/// `bpm`. A time longer than the Time knob's range is halved until it fits, never doubled
+pub fn tapped_time_ms(bpm: f32, note: Option<NoteValue>) -> f32 {
+    let mut ms = 60_000.0 / bpm * note.map_or(1.0, |note| note.beats() as f32);
+    while ms > TIME_MAX_MS {
+        ms *= 0.5;
+    }
+    ms.max(TIME_MIN_MS)
+}
 
 /// Where Low cut (0.0 to 1.0) puts the repeats' high-pass, in Hz: None while it is Off
 pub fn low_cut_hz(dial: f32) -> Option<f32> {
@@ -648,6 +659,36 @@ pub(crate) mod tests {
     use super::*;
     use crate::test_util::*;
     use std::time::Instant;
+
+    #[test]
+    fn test_a_tapped_tempo_sets_the_chosen_note_in_ms() {
+        use NoteValue::*;
+        for (note, ms) in [
+            (Quarter, 500.0),
+            (DottedEighth, 375.0),
+            (Eighth, 250.0),
+            (EighthTriplet, 500.0 / 3.0),
+            (Sixteenth, 125.0),
+        ] {
+            let got = tapped_time_ms(120.0, Some(note));
+            assert!((got - ms).abs() < 1e-3, "{note:?}: {got} against {ms}");
+        }
+        assert_eq!(tapped_time_ms(120.0, None), tapped_time_ms(120.0, Some(Quarter)));
+    }
+
+    #[test]
+    fn test_a_tapped_time_is_halved_into_the_range_and_never_doubled() {
+        // 40 bpm: 1500 ms becomes 750 ms
+        assert_eq!(tapped_time_ms(40.0, None), 750.0);
+        // 300 bpm, the shortest note: 50 ms, over the floor, not changed
+        assert!((tapped_time_ms(300.0, Some(NoteValue::Sixteenth)) - 50.0).abs() < 1e-3);
+        for note in [None, Some(NoteValue::DottedEighth), Some(NoteValue::Sixteenth)] {
+            for bpm in 40..=300 {
+                let ms = tapped_time_ms(bpm as f32, note);
+                assert!((TIME_MIN_MS..=TIME_MAX_MS).contains(&ms), "{bpm} bpm {note:?}: {ms}");
+            }
+        }
+    }
 
     const SAMPLE_RATE: f32 = 48000.0;
     const BLOCK: usize = 64;

@@ -5,8 +5,15 @@ GitHub release.
 
 ## Unreleased
 
+### Shimmer Pad and Glass Bells
+
+- Both follow the pitch-bend wheel (and pitch bend drawn in the DAW). The wheel bends every sounding note up or down, a note struck with the wheel off centre starts at the bent pitch, and the notes come back to pitch when the wheel springs back (the bend is followed over about 5 ms, so the coarse steps of a wheel do not step the pitch). A new **Bend** knob sets how far the wheel goes at its end, 1 to 12 semitones, 2 by default, as on the Bass; a project from before opens at 2 and, with the wheel at centre, sounds exactly as it did.
+- On the Pad the three saws bend together (Detune stays the same number of cents), held, pedal-held and releasing voices alike; the filter stays where the note was played, and the chorus, hall and shimmer tail are not bent. On the Bells a ringing bell bends with the wheel, its glass keeping its shape; an echo of a bell struck before the bend keeps its old pitch.
+- The Pad's Bend knob is the fourth of its Voice frame (Detune, Breath and Motion are spaced closer to make room); the Bells' is the sixth in the top row (the five others stand a little closer).
+
 ### Guitar Amp
 
+- The Delay gets a Tap button, right of its footswitch. Tap it in time with the music: two or more taps set the Time knob to the beat you tapped (five taps are averaged, a pause of two seconds starts over, as the metronome's Tap does). With Sync on and no tempo from the host (always in the standalone) it sets the Time to the chosen note at the tapped tempo (1/8 at 120 bpm: 250 ms); a beat slower than the knob's 1000 ms is halved until it fits (40 bpm: 750 ms). It works on a duplicated Delay too. Nothing else changes: a Delay nobody taps, and every saved sound, plays as before
 - The preset plate and the looper plate are larger. The preset plate's letters go from 13 to 18 pt and its rows from 22 to 30 pt high, the Bank and Preset columns widen (16 and 24 capital letters of a name fit, 12 and 17 before) and the plate shows 10 rows before it scrolls (7 before); the foot with the name, Folder and Save grows with it. The looper's recording-preset list is the same panel and grows too. The looper plate is 1.25 times larger (625 by 390 points): ring, Stop, Clear, Level, tabs, rows and their text, while its buttons, steppers and lamps keep their size. The metronome and settings plates stay as they were
 - The strip's right end is tidier: the "MODEL GA-3" print is gone, and the logo with ♥ SUPPORT under it is raised as one block, centred on the strip's line like the capsules beside it (it hung low before). The output group (Width, Output, meter, Clip) moves right into the room the model number left, which also gives the icons and the update line more room
 - The Drive pedal reaches heavy distortion. From Drive 6 to 10 the lows are let into the clipping and are no longer cut, and the clean low end is no longer added back to the clipped sound, so the pedal flat out is a thick, full-range distortion instead of an overdrive with a thin low end. In front of Clear at Gain 3 (Level 5, Soft, a held 220 Hz note) the distortion goes from -12.8 dB to -4.7 dB under the note and the 62 to 250 Hz bands from 7.6 dB under the pedal off to 1.3 dB over it (Hard: -14.2 to -3.2 dB, 9.4 dB under to 0.9 dB over; Asymmetric: -8.0 to -6.4 dB, 2.5 dB under to 2.7 dB over). Drive 6 and under is the pedal as it was, to the bit, with Tone at 5, and Level 5 stays as loud as the pedal off, within 1 LU of Drive 6 all the way up
@@ -30,6 +37,7 @@ GitHub release.
 
 ### Højte Piano
 
+- When an ASIO driver won't open ("Cannot open Focusrite USB ASIO. (Error code: 0x54f)"), the app now says to check that the audio interface is plugged in and powered on and that no other program (a DAW, a standalone plugin or a second copy of the app) is using it, or to switch to a WASAPI output, instead of showing the raw driver text. Other start-up errors keep their own text
 - The View menu ends with *Support Højte on Ko-fi…*, which opens the Højte Ko-fi page in the browser
 - The AI Music Assistant is removed, along with its Gemini key box in Settings, its View menu entry and Shift+F2. Nothing in the piano viz talks to the internet for music questions any more. A saved Gemini key in `settings.json` is ignored
 - Choosing WASAPI after ASIO now plays through the output picked in the Audio panel (it used to fall back to the default output, so Bluetooth headphones stayed silent). An output that cannot be found shows the "Couldn't start" message. WASAPI asks for a 20 ms buffer instead of 50 ms, and a new **Exclusive** box (off by default) asks for 10 ms and takes the device for the piano viz alone

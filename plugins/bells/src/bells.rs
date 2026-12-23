@@ -14,6 +14,10 @@ pub const DELAY_MAX_MS: f32 = 1500.0;
 pub const FEEDBACK_MAX: f32 = 0.9;
 pub const REVERB_DECAY_MIN_S: f32 = 0.5;
 pub const REVERB_DECAY_MAX_S: f32 = 20.0;
+/// How far the pitch-bend wheel goes at its end, in semitones
+pub const BEND_MIN: i32 = 1;
+pub const BEND_MAX: i32 = 12;
+pub const BEND_DEFAULT: f32 = 2.0;
 
 /// Everything the pedal sets except Volume, as the plugin reads it once per block
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,6 +38,9 @@ pub struct BellSettings {
     /// Time for the tail to fall by 60 dB
     pub reverb_decay_s: f32,
     pub reverb_mix: f32,
+    /// Semitones the pitch-bend wheel goes at its end, up and down. A setting of the player's
+    /// keyboard, not of a sound
+    pub bend: f32,
 }
 
 impl Default for BellSettings {
@@ -50,6 +57,7 @@ impl Default for BellSettings {
             reverb_on: true,
             reverb_decay_s: 6.0,
             reverb_mix: 0.5,
+            bend: BEND_DEFAULT,
         }
     }
 }
@@ -64,6 +72,9 @@ const SWITCH_MS: f32 = 10.0;
 const TIME_GLIDE_MS: f32 = 60.0;
 // Time constant of the mod wheel's smoothing
 const WHEEL_SMOOTHING_MS: f32 = 30.0;
+// Time constant of the pitch-bend's smoothing, so that a wheel sending coarse steps does not
+// make steps in pitch
+const BEND_SMOOTHING_S: f32 = 0.005;
 
 #[derive(Clone, Copy, Default)]
 struct Bell {
@@ -113,6 +124,12 @@ pub struct GlassBells {
     wheel_target: f32,
     wheel: f32,
     wheel_follow: f32,
+    // The pitch-bend wheel, -1.0 to 1.0, and the bend it makes in semitones, smoothed a sample at
+    // a time, with the ratio every bell's step is multiplied by
+    bend_wheel: f32,
+    bend_st: f32,
+    bend_ratio: f32,
+    bend_smoothing: f32,
 }
 
 impl GlassBells {
@@ -145,6 +162,10 @@ impl GlassBells {
             wheel_target: 0.0,
             wheel: 0.0,
             wheel_follow: 1.0,
+            bend_wheel: 0.0,
+            bend_st: 0.0,
+            bend_ratio: 1.0,
+            bend_smoothing: 1.0,
         };
         bells.set_sample_rate(44100.0);
         bells
@@ -162,6 +183,7 @@ impl GlassBells {
         self.switch_step = 1.0 / (SWITCH_MS * 0.001 * sample_rate);
         self.glass_decay = (-1.0 / (GLASS_DECAY_S * sample_rate)).exp();
         self.wheel_follow = 1.0 - (-1.0 / (WHEEL_SMOOTHING_MS * 0.001 * sample_rate)).exp();
+        self.bend_smoothing = 1.0 - (-1.0 / (BEND_SMOOTHING_S * sample_rate)).exp();
         self.hall.set_sample_rate(sample_rate);
         for filter in &mut self.out_hps {
             filter.set(80.0, 0.7, sample_rate);
@@ -190,6 +212,27 @@ impl GlassBells {
     /// about 30 ms
     pub fn set_wheel(&mut self, value: f32) {
         self.wheel_target = value.clamp(0.0, 1.0);
+    }
+
+    /// Where the pitch-bend wheel is: -1.0 all the way down, 0.0 at centre, 1.0 all the way up.
+    /// Every bell, ringing or struck from now on, bends by `wheel * bend` semitones, followed
+    /// over about 5 ms
+    pub fn set_bend_wheel(&mut self, wheel: f32) {
+        self.bend_wheel = wheel.clamp(-1.0, 1.0);
+    }
+
+    /// One sample of the bend's smoothing, towards where the wheel is
+    fn smooth_bend(&mut self) {
+        let target = self.bend_wheel * self.settings.bend;
+        if self.bend_st == target {
+            return;
+        }
+        let moved = self.bend_st + (target - self.bend_st) * self.bend_smoothing;
+        // There, rather than ever nearer (and not stuck a step short, where a step is smaller than
+        // a float's own: a bend of 12 st at a high rate): at centre the bells are exactly as unbent
+        self.bend_st =
+            if moved == self.bend_st || (moved - target).abs() < 1e-5 { target } else { moved };
+        self.bend_ratio = if self.bend_st == 0.0 { 1.0 } else { (self.bend_st / 12.0).exp2() };
     }
 
     /// Once per block
@@ -247,6 +290,8 @@ impl GlassBells {
         let gap = self.wheel_target - self.wheel;
         self.wheel =
             if gap.abs() < 1e-5 { self.wheel_target } else { self.wheel + gap * self.wheel_follow };
+        self.smooth_bend();
+        let bend = self.bend_ratio;
         let rate = self.sample_rate;
         let settings = &self.settings;
 
@@ -259,7 +304,9 @@ impl GlassBells {
             if bell.attack < 1.0 {
                 bell.attack = (bell.attack + self.attack_step).min(1.0);
             }
-            let step = bell.freq_hz / rate;
+            // The modulator and the octave partial are made from the same step, so the glass
+            // keeps its shape on a bent bell
+            let step = bell.freq_hz / rate * bend;
             advance(&mut bell.carrier, step);
             advance(&mut bell.modulator, step * 3.5);
             advance(&mut bell.octave, step * 2.0);
@@ -537,6 +584,7 @@ pub(crate) mod tests {
                 reverb_on: true,
                 reverb_decay_s: REVERB_DECAY_MAX_S,
                 reverb_mix: 1.0,
+                bend: BEND_DEFAULT,
             };
             let mut bells = bells(&settings, sample_rate);
             let mut output = Vec::new();
@@ -615,6 +663,166 @@ pub(crate) mod tests {
         assert!(soon(48) < soon(24000));
     }
 
+    /// A bell of `note` for 3 s, with the bend wheel at `wheel` before the strike (`early`) or
+    /// 0.2 s after it, read once the glass has gone: the carrier is what is left
+    fn bent_pitch(bend: f32, sample_rate: f32, note: u8, wheel: f32, early: bool) -> f32 {
+        let settings = BellSettings { decay_s: 8.0, bend, ..plain() };
+        let mut bells = bells(&settings, sample_rate);
+        if early {
+            bells.set_bend_wheel(wheel);
+        }
+        bells.note_on(note, 0.8);
+        if !early {
+            render(&mut bells, sample_rate, 0.2);
+            bells.set_bend_wheel(wheel);
+        }
+        let (left, _) = render(&mut bells, sample_rate, if early { 3.0 } else { 2.8 });
+        zero_crossing_freq(&left[(2.5 * sample_rate) as usize - 1..], sample_rate)
+    }
+
+    #[test]
+    fn test_the_bend_wheel_at_centre_is_what_it_was_without_one() {
+        let settings = BellSettings::default();
+        let without = strike(&settings, 60, 0.8, 3.0);
+        let mut touched = bells(&settings, SAMPLE_RATE);
+        touched.set_bend_wheel(0.0);
+        touched.note_on(60, 0.8);
+        assert!(without == render(&mut touched, SAMPLE_RATE, 3.0));
+        // And one that was bent and let go ends exactly at 1.0
+        touched.set_bend_wheel(1.0);
+        render(&mut touched, SAMPLE_RATE, 0.5);
+        touched.set_bend_wheel(0.0);
+        render(&mut touched, SAMPLE_RATE, 0.5);
+        assert_eq!(touched.bend_ratio, 1.0);
+        assert_eq!(touched.bend_st, 0.0);
+    }
+
+    #[test]
+    fn test_a_ringing_bell_bends_by_the_bend_range_at_every_rate() {
+        for sample_rate in [44100.0, 48000.0, 96000.0] {
+            for (bend, wheel) in [(2.0, 1.0), (2.0, -1.0), (12.0, 1.0), (12.0, -1.0), (5.0, 0.5)] {
+                let want = note_hz(69.0 + wheel * bend);
+                // Struck at the bent place, and struck before the bend
+                for early in [true, false] {
+                    let found = bent_pitch(bend, sample_rate, 69, wheel, early);
+                    assert!(
+                        (found / want - 1.0).abs() < 0.003,
+                        "Bend {bend}, wheel {wheel}, early {early} at {sample_rate} Hz: {found} not {want}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_a_bent_bell_keeps_the_shape_of_its_glass() {
+        // The modulator is at 3.5 times the carrier and the octave at 2, bent or not: one step
+        // of each, as the bell advances, is in that ratio
+        for wheel in [-1.0, 0.0, 1.0] {
+            let settings = BellSettings { bend: 12.0, ..plain() };
+            let mut bells = bells(&settings, SAMPLE_RATE);
+            bells.set_bend_wheel(wheel);
+            render(&mut bells, SAMPLE_RATE, 0.5);
+            bells.note_on(60, 0.8);
+            render(&mut bells, SAMPLE_RATE, 0.01);
+            let phases = |bells: &GlassBells| {
+                let bell = bells.bells.iter().find(|bell| bell.env > ENV_FLOOR).unwrap();
+                (bell.carrier, bell.modulator, bell.octave)
+            };
+            let (c0, m0, o0) = phases(&bells);
+            bells.process();
+            let (c1, m1, o1) = phases(&bells);
+            let step = |a: f32, b: f32| (b - a).rem_euclid(1.0);
+            let carrier = step(c0, c1);
+            assert!((carrier - note_hz(60.0) * 2.0f32.powf(wheel) / SAMPLE_RATE).abs() < 1e-5);
+            assert!((step(m0, m1) / carrier - 3.5).abs() < 1e-3, "wheel {wheel}");
+            assert!((step(o0, o1) / carrier - 2.0).abs() < 1e-3, "wheel {wheel}");
+        }
+    }
+
+    #[test]
+    fn test_a_bell_struck_before_the_bend_bends_and_one_after_comes_back() {
+        let settings = BellSettings { bend: 12.0, decay_s: 8.0, ..plain() };
+        let mut bells = bells(&settings, SAMPLE_RATE);
+        bells.note_on(60, 0.8);
+        render(&mut bells, SAMPLE_RATE, 0.2);
+        bells.set_bend_wheel(1.0);
+        render(&mut bells, SAMPLE_RATE, 0.2);
+        assert_eq!(bells.bend_ratio, 2.0);
+        bells.set_bend_wheel(0.0);
+        render(&mut bells, SAMPLE_RATE, 0.5);
+        assert_eq!(bells.bend_ratio, 1.0);
+    }
+
+    #[test]
+    fn test_the_highest_bell_bent_all_the_way_up_stays_under_nyquist() {
+        // Note 96 (2093 Hz), the top of the range, at +12 st: its modulator is at 3.5 times
+        let sample_rate = 44100.0;
+        let settings = BellSettings { bend: BEND_MAX as f32, ..plain() };
+        let mut bells = bells(&settings, sample_rate);
+        bells.set_bend_wheel(1.0);
+        render(&mut bells, sample_rate, 0.1);
+        let modulator_hz = note_hz(96.0) * bells.bend_ratio * 3.5;
+        assert!(modulator_hz < sample_rate / 2.0, "{modulator_hz} Hz");
+    }
+
+    /// The click and step test of the bend, written before its smoothing: a wheel that jumps from
+    /// 0 to 1 in one sample must not make a step in the signal bigger than the bent signal's own
+    /// at rest, and its pitch must not jump from one period to the next by the whole bend
+    #[test]
+    fn test_the_bend_moves_the_pitch_smoothly() {
+        for sample_rate in [44100.0, 192000.0] {
+            for bend in [BEND_MIN as f32, BEND_MAX as f32] {
+                let settings = BellSettings { bend, decay_s: DECAY_MAX_S, ..plain() };
+                let jump = |samples: &[f32]| {
+                    samples.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+                };
+                // Past the glass, so that what moves is the carrier
+                let mut moving = bells(&settings, sample_rate);
+                moving.note_on(57, 0.8);
+                render(&mut moving, sample_rate, 2.5);
+                moving.set_bend_wheel(1.0);
+                let during = render(&mut moving, sample_rate, 0.1).0;
+                let mut steady = bells(&settings, sample_rate);
+                steady.set_bend_wheel(1.0);
+                steady.note_on(57, 0.8);
+                render(&mut steady, sample_rate, 2.5);
+                let steady = render(&mut steady, sample_rate, 0.1).0;
+                assert!(
+                    jump(&during) < jump(&steady) * 1.05,
+                    "Step {} against {} at {sample_rate} Hz, bend {bend}",
+                    jump(&during),
+                    jump(&steady)
+                );
+
+                let crossings: Vec<f32> = during
+                    .windows(2)
+                    .enumerate()
+                    .filter(|(_, w)| w[0] <= 0.0 && w[1] > 0.0)
+                    .map(|(i, w)| i as f32 + w[0] / (w[0] - w[1]))
+                    .collect();
+                let periods: Vec<f32> = crossings.windows(2).map(|c| c[1] - c[0]).collect();
+                assert!(periods.len() > 10);
+                let all = (bend / 12.0).exp2();
+                let biggest = periods.windows(2).map(|p| p[0] / p[1]).fold(1.0f32, f32::max);
+                assert!(
+                    biggest - 1.0 < (all - 1.0) * 0.8,
+                    "Periods change by {biggest} against the whole bend {all} at {sample_rate} Hz, bend {bend}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_reset_leaves_the_bend_wheel_where_it_is() {
+        let mut bells = bells(&plain(), SAMPLE_RATE);
+        bells.set_bend_wheel(0.7);
+        bells.reset();
+        assert_eq!(bells.bend_wheel, 0.7);
+        bells.set_bend_wheel(3.0);
+        assert_eq!(bells.bend_wheel, 1.0);
+    }
+
     #[test]
     fn test_output_is_bounded_with_the_wheel_at_both_ends() {
         for wheel in [0.0, 1.0] {
@@ -630,6 +838,7 @@ pub(crate) mod tests {
                 reverb_on: true,
                 reverb_decay_s: REVERB_DECAY_MAX_S,
                 reverb_mix: 1.0,
+                bend: BEND_DEFAULT,
             };
             let mut bells = bells(&settings, 44100.0);
             bells.set_wheel(wheel);

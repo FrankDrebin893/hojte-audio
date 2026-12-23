@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PianoMidiVisualizationApp.Audio;
 using PianoMidiVisualizationApp.Models;
 
 namespace PianoMidiVisualizationApp.ViewModels;
@@ -376,9 +377,10 @@ public partial class MainViewModel
             }
             else
             {
+                string? inUse = AudioStartError.InUseMessage(driver, Settings.UseAsio, ex.Message);
                 SetAudioProblem($"Couldn't start {driver}",
-                                $"{driver} ({AudioMode}) didn't start: {ex.Message}");
-                StatusText = $"Couldn't start audio on {driver}: {ex.Message}";
+                                inUse ?? $"{driver} ({AudioMode}) didn't start: {ex.Message}");
+                StatusText = inUse ?? $"Couldn't start audio on {driver}: {ex.Message}";
             }
         }
     }
