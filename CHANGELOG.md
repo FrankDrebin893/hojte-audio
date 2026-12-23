@@ -5,6 +5,12 @@ GitHub release.
 
 ## Unreleased
 
+### Shimmer Pad and Glass Bells
+
+- Both follow the pitch-bend wheel (and pitch bend drawn in the DAW). The wheel bends every sounding note up or down, a note struck with the wheel off centre starts at the bent pitch, and the notes come back to pitch when the wheel springs back (the bend is followed over about 5 ms, so the coarse steps of a wheel do not step the pitch). A new **Bend** knob sets how far the wheel goes at its end, 1 to 12 semitones, 2 by default, as on the Bass; a project from before opens at 2 and, with the wheel at centre, sounds exactly as it did.
+- On the Pad the three saws bend together (Detune stays the same number of cents), held, pedal-held and releasing voices alike; the filter stays where the note was played, and the chorus, hall and shimmer tail are not bent. On the Bells a ringing bell bends with the wheel, its glass keeping its shape; an echo of a bell struck before the bend keeps its old pitch.
+- The Pad's Bend knob is the fourth of its Voice frame (Detune, Breath and Motion are spaced closer to make room); the Bells' is the sixth in the top row (the five others stand a little closer).
+
 ### Guitar Amp
 
 - The preset plate and the looper plate are larger. The preset plate's letters go from 13 to 18 pt and its rows from 22 to 30 pt high, the Bank and Preset columns widen (16 and 24 capital letters of a name fit, 12 and 17 before) and the plate shows 10 rows before it scrolls (7 before); the foot with the name, Folder and Save grows with it. The looper's recording-preset list is the same panel and grows too. The looper plate is 1.25 times larger (625 by 390 points): ring, Stop, Clear, Level, tabs, rows and their text, while its buttons, steppers and lamps keep their size. The metronome and settings plates stay as they were

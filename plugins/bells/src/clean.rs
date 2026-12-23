@@ -53,6 +53,9 @@ fn jumps() -> Vec<(&'static str, BellSettings, BellSettings)> {
             s.reverb_decay_s = if h { bells::REVERB_DECAY_MAX_S } else { bells::REVERB_DECAY_MIN_S }
         }),
         both("reverb_mix", |s, h| s.reverb_mix = if h { 1.0 } else { 0.0 }),
+        both("bend", |s, h| {
+            s.bend = if h { bells::BEND_MAX as f32 } else { bells::BEND_MIN as f32 }
+        }),
     ]
 }
 

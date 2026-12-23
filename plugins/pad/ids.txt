@@ -3,6 +3,7 @@ name Hojt Shimmer Pad
 clap net.hojte.shimmer-pad
 vst3 HojtShimmerPad01
 param attack
+param bend
 param breath
 param chorus
 param chorus_on

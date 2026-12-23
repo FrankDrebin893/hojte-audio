@@ -56,6 +56,7 @@ fn jumps() -> Vec<(&'static str, PadSettings, PadSettings)> {
         }),
         both("shimmer_on", |s, h| s.shimmer_on = h),
         both("shimmer", |s, h| s.shimmer = if h { pad::SHIMMER_MAX } else { 0.0 }),
+        both("bend", |s, h| s.bend = if h { pad::BEND_MAX as f32 } else { pad::BEND_MIN as f32 }),
     ]
 }
 
