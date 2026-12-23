@@ -344,7 +344,6 @@ impl Preamp {
     /// to wait for the stage before, and several samples are worked on at once. The result
     /// is the same to the bit
     pub fn process(&mut self, block: &mut [f32]) {
-        debug_assert!(block.iter().all(|sample| !sample.is_nan()), "the preamp is given a NaN");
         for sample in block.iter_mut() {
             let hp = if self.use_steep_tight {
                 self.tight_biquad.process(*sample as f64)

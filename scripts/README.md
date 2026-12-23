@@ -60,7 +60,7 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
   from two caches: the libraries (rust-cache), and the compiler's state of `main` (`target/*/incremental`), so it compiles
   only what changed. To see how even the parts are, compare the `Test` step of each; when one suite is slower
   than the others, raise its `<n>` in `ci.yml` (`xtask/tests/ci_parts.rs` holds that no part is missing). GitHub runs
-  about 20 jobs at once, 5 of them Macs: more parts than that wait for each other
+  20 jobs at once, and the 5 Mac parts count while they wait for a Mac: more parts than are there now wait for each other
 - `rerun-mac.yml` - when a `Test` run ends only because GitHub had no free Mac (the job is cancelled after 15 minutes
   in the queue, with no log), runs that job again, at most four times; a real failure is left red (`scripts/rerun-unacquired.sh`)
 - `piano.yml` - builds the piano viz when `piano/` changes, releases it on `piano-vX.Y.Z`

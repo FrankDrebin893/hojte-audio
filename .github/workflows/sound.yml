@@ -22,8 +22,17 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
+  # GitHub gives some 20 machines at once, and the tests of ci.yml, which a merge waits for, use them all. Started
+  # with them, this report takes the machine of one part for ten minutes; a little later it takes the first that is free
+  tests-first:
+    name: The tests get their machines first
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 20
+
   sound:
     name: Sound before and after
+    needs: tests-first
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
