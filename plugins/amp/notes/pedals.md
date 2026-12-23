@@ -11,16 +11,26 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
   `slots-and-effects.md`
+- What the gate does not take for playing, wherever its threshold is (`gate.rs`), measured on real takes of a guitar with single
+  coils, where the drone between phrases was mostly not the mains (-72 to -93 dBFS peak) but open strings ringing on at -55 to -65 dBFS after the
+  hand had stopped the chord, which Thunder at Gain 7 plays 8 dB under the playing:
+  - `Stop`: a fall of 15 dB under a level that falls 60 dB a second is a hand on the strings. The gate then opens only over 24 dB under
+    the playing before it (never more than -50 dBFS, `REST_MAX_DB`, so a quiet note after a loud one opens it) and closes 3 dB lower, until
+    the level is 6 dB over that. A note that fades by itself never meets it and closes at the threshold as before
+  - `NoiseFloor`: what stands still is noise. Hum is known by repeating after one period of 50 or 60 Hz and after 100 ms for eight 40 ms
+    blocks (0.4 s with the buffer; no string of a tuned guitar does both), hiss by two seconds of peaks within 3.3 dB. The gate opens 6 dB
+    and closes 3 dB over its peaks, until something 5 dB under them is heard
 - The gate's More side (`gate.rs`: `GateSettings::hum`, `listen`, `floor`; the plate is drawn for the always-first gate under
-  `more::GATE_SLOT`, the 17th place among the views, and `own_knob` gives its three knobs): all Off at 0.0 and then the
-  gate is the gate it was, to the bit (`test_with_the_more_dials_at_zero_the_gate_is_as_it_was`). Hum is a `HumCanceller`: a synchronous
-  average of one period of the mains (50 or 60 Hz, the dial's two halves, `hum_hz`), kept in bins for the detector and for the signal, which
-  learns while the playing is not over the hum it knows (it learns from nothing at 0.01 peak or less, for 15 periods, then while the
-  level is under 1.6 times the learned hum's peak; `allow` creeps up when it does not) and takes the whole buzz out of both, so the gate does not hear
-  it. It follows a mains off by up to 1% by nudging the period from the learned shape's slope, only after 8 calm periods. It comes in and goes out by a 20 ms crossfade, relearns from nothing
-  when it comes in, and is out of the signal while the gate is switched off. A buzz with 40 harmonics, through Thunder at full gain, drops from -19 to -35 dB under a note and is gone when the gate closes (`test_the_gate_hum_takes_a_buzz_out_through_a_high_gain_amp`). Notches did not work: they left the high
-  harmonics, and coloured notes. Listen (a Q 0.707 high-pass in front of the detector, `listen_hz`) stays for hum with no high harmonics. Floor (`floor_db`) rests the gain at -60 to -6 dB instead of 0; `Gate::gain` reports it
-  from that floor to open so the lamp reads as before.
+  `more::GATE_SLOT`, the 17th place among the views, and `own_knob` gives its three knobs): all Off at 0.0. Hum is a `HumCanceller`: a
+  synchronous average of one period of the mains (50 or 60 Hz, the dial's two halves, `hum_hz`), kept in bins for the detector and for the
+  signal, and taken out of both, every harmonic of it. It learns only while its own `NoiseFloor` says that nothing but noise is heard: learning
+  from anything quiet, as it did first, took ringing strings for hum and on real takes put 10 dB more noise into the playing. It follows a
+  mains off by up to 1% by nudging the period from the learned shape's slope. While it does not learn, the mains drifts off it, so it is
+  trusted for 1.5 s, is out after 3 s (`HUM_TRUST_S`, `HUM_FORGET_S`) and is learned anew in the next pause: under long playing the hum is
+  there, as without the dial. It comes in and goes out by a 20 ms crossfade, relearns from nothing when it comes in, and is out of the signal
+  while the gate is switched off. Notches did not work: they left the high harmonics, and coloured notes. Listen (a Q 0.707 high-pass in
+  front of the detector, `listen_hz`) stays for hum with no high harmonics. Floor (`floor_db`) rests the gain at -60 to -6 dB instead of 0;
+  `Gate::gain` reports it from that floor to open so the lamp reads as before.
 - The Delay's More side (#602, `DelaySettings::low_cut`, `high_cut`, `duck`; `delay_low_cut`, `delay_high_cut`, `delay_duck`, a slot's
   More 1 to 3, all Off at 0.0 and then the delay is the delay it was, to the bit): Low cut and High cut move the corners of the two
   one-pole filters every repeat already has (`low_cut_hz` 170 to 800 Hz, `high_cut_hz` 4 kHz down to 1 kHz, log scale; the dials are
