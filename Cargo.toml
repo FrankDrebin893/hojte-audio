@@ -33,7 +33,6 @@ strip = "symbols"
 # took 25 minutes on CI, at level 1 under two. Debug assertions and overflow checks stay on, so a
 # test still catches what it caught; only `--release` turns them off (and compiles the clippers'
 # SSE2 path, plugins/amp/src/dsp/pair.rs). Line tables keep the line numbers of a backtrace.
-# For a quick unoptimised build of one test: CARGO_PROFILE_TEST_OPT_LEVEL=0 cargo test ...
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"

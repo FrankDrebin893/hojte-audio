@@ -134,8 +134,8 @@ quiet_steps() {
 
 # The expected times of the long steps, in minutes, written once: the start line of a step (STEP_EXPECT) and the
 # cold-target message both read them. Measured in scripts/README.md, Testing; "about", since the suite grows.
-EXPECT_TEST_WARM_MIN=11
-EXPECT_OPT_WARM_MIN=8
+EXPECT_TEST_WARM_MIN=5
+EXPECT_OPT_WARM_MIN=5
 EXPECT_COLD_MIN=30
 
 step_number=0

@@ -57,7 +57,7 @@ jobs:
         id: cache
         shell: bash
         run: |
-          settings="$(sed -n '/^\[profile/,/^\[workspace/p' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          settings="$(sed -n '/^\[profile/,/^\[workspace/{/^ *#/d;p;}' Cargo.toml | git hash-object --stdin | cut -c1-8)"
           echo "key=the-rest-$settings" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2
         with:

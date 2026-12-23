@@ -67,7 +67,7 @@ jobs:
       - name: Name the cache
         id: cache
         run: |
-          settings="$(sed -n '/^\[profile/,/^\[workspace/p' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          settings="$(sed -n '/^\[profile/,/^\[workspace/{/^ *#/d;p;}' Cargo.toml | git hash-object --stdin | cut -c1-8)"
           echo "key=${PART%% *}-$settings" >> "$GITHUB_OUTPUT"
           case "$PART" in *" "*) [[ "$PART" == *" 1/"* ]] && save=true || save=false ;; *) save=true ;; esac
           echo "save=$save" >> "$GITHUB_OUTPUT"
@@ -78,7 +78,8 @@ jobs:
 
       # What the compiler knew of our own crates when `main` was last built: it compiles again only what a change
       # touches, which is most of the time a part had. rust-cache keeps the libraries and never this. A branch
-      # saves it only when there is none
+      # saves it only when there is none. Each merge leaves some 3 GB of it, of the 10 GB GitHub keeps for a
+      # repository: it drops what was not read for longest, so the older ones of these before the libraries
       - name: Restore the compiler's state
         id: state
         uses: actions/cache/restore@v4

@@ -183,8 +183,8 @@ that rewrites a tracked file (exit 2, "use Edit or Write") and lets everything e
 `scripts/test-edit-hook.sh` tests it and is a step of `check.sh` and CI.
 Measured in a cloud session (`time` around the run): `check.sh quick` takes about 35 s on a cold build cache and
 about 1 s warm. A full run takes about 30 minutes or more cold (re-measured from builder runs, 2026-11-24: a worktree's own
-`target/` is cold on its first run) and about 20 minutes when it works warm-ish, with the amp's optimised tests (674 s for
-`cargo test --workspace` plus 507 s for the optimised amp and bass tests); the older 10 minutes cold and 4 warm no longer hold.
+`target/` is cold on its first run) and about 11 minutes warm (2026-12-23: 303 s for `cargo test --workspace` plus 281 s for
+the optimised amp and bass tests).
 A full run says up front whether `target/` is cold or warm. Start the full run once in the background and wait for it, do not poll in a loop. A cloud session's start hook
 (`.claude/hooks/session-start.sh`) installs CI's packages, `shellcheck`, `cpio` and the pinned Rust first; where
 it did not run, `scripts/check.sh deps` installs the missing packages (`quick` and the full run name them and
@@ -235,8 +235,7 @@ before, and `scripts/check.sh --verbose` (or `CHECK_VERBOSE=1`) forces the full 
 The tests are compiled optimised (`[profile.test]` in the root `Cargo.toml`, level 1, and level 3 for the amp,
 `suite_common` and the libraries; debug assertions still on): unoptimised, the amp's tests alone took 25 minutes on
 CI. A test that plays sound costs seconds either way, so keep what it plays short, play what several checks need
-once, and play many sounds that do not depend on each other with `on_all_cores` (`plugins/amp/src/test_util.rs`). For a quicker build of one test while
-working on it: `CARGO_PROFILE_TEST_OPT_LEVEL=0 cargo test -p <name> <test>`.
+once, and play many sounds that do not depend on each other with `on_all_cores` (`plugins/amp/src/test_util.rs`).
 Lints that clash with DSP code are allowed in the root `Cargo.toml`, each with its reason.
 
 Each editor's snapshot test draws it into `plugins/<name>/tests/snapshots/` on Linux (it needs
@@ -277,7 +276,7 @@ To add a track: make the folder with those three files, then run `scripts/scorec
   a scorecard file (`tracks/<track>/score.sh`, `score.py` or `test-score.py`; not `baseline.json` or `README.md`) and code outside `tracks/` (anything that is not a light path) fails. A scorecard change comes alone
 - `test-scorecard.sh` tests all three on a made-up track and a scratch repository; it is a step of `check.sh` and CI
 - `test-tracks.sh` runs every track's own tests, `python3 -I tracks/<track>/test-score.py` (a glob, so a new track needs no
-  edit), names each track and exits 1 when one fails; it is a step of `check.sh` and of CI's Linux `Test` job. A track whose
+  edit), names each track and exits 1 when one fails; it is a step of `check.sh` and of CI's job `Scripts`. A track whose
   Python imports `numpy`, `scipy` or `soundfile` where it cannot be imported (missing, or present but raising on import, as
   apt's `scipy` does against `/usr/local`'s numpy in a cloud session: found by importing it) is skipped with a line
   (`skipped natural: missing scipy soundfile`), and `check.sh` names it on its last line; the three (`python3-numpy`, `python3-scipy`,
