@@ -78,6 +78,7 @@ pub fn fit_partials(signal: &[f32], sample_rate: f32, partials: &[f64]) -> (Vec<
     let total = energy(&residual);
 
     let mut fitted = vec![(0.0, 0.0); partials.len()];
+    let mut phasor = vec![(0.0, 0.0); len];
     for _ in 0..2 {
         for (index, &frequency) in partials.iter().enumerate() {
             // A rotating phasor instead of a sine and cosine per sample
@@ -85,21 +86,20 @@ pub fn fit_partials(signal: &[f32], sample_rate: f32, partials: &[f64]) -> (Vec<
             let (step_sin, step_cos) = omega.sin_cos();
             let (mut cc, mut ss, mut cs, mut yc, mut ys) = (0.0, 0.0, 0.0, 0.0, 0.0);
             let (mut sin, mut cos) = (0.0, 1.0);
-            for i in 0..len {
-                cc += window[i] * cos * cos;
-                ss += window[i] * sin * sin;
-                cs += window[i] * cos * sin;
-                yc += window[i] * residual[i] * cos;
-                ys += window[i] * residual[i] * sin;
+            for ((&w, &y), turned) in window.iter().zip(&residual).zip(&mut phasor) {
+                *turned = (sin, cos);
+                cc += w * cos * cos;
+                ss += w * sin * sin;
+                cs += w * cos * sin;
+                yc += w * y * cos;
+                ys += w * y * sin;
                 (sin, cos) = (sin * step_cos + cos * step_sin, cos * step_cos - sin * step_sin);
             }
             let det = cc * ss - cs * cs;
             let a = (yc * ss - ys * cs) / det;
             let b = (ys * cc - yc * cs) / det;
-            let (mut sin, mut cos) = (0.0, 1.0);
-            for sample in residual.iter_mut() {
+            for (sample, &(sin, cos)) in residual.iter_mut().zip(&phasor) {
                 *sample -= a * cos + b * sin;
-                (sin, cos) = (sin * step_cos + cos * step_sin, cos * step_cos - sin * step_sin);
             }
             fitted[index].0 += a;
             fitted[index].1 += b;
@@ -168,6 +168,7 @@ pub fn band_level_db(
 pub fn spectrum_level_db(signal: &[f32], sample_rate: f32, from_hz: f32, to_hz: f32) -> f32 {
     const PIECE_S: f64 = 0.05;
     const STEP_HZ: f64 = 20.0;
+    const BINS_AT_ONCE: usize = 8;
     let piece = (PIECE_S * sample_rate as f64) as usize;
     let window: Vec<f64> =
         (0..piece).map(|i| 0.5 - 0.5 * (TAU * i as f64 / piece as f64).cos()).collect();
@@ -178,19 +179,29 @@ pub fn spectrum_level_db(signal: &[f32], sample_rate: f32, from_hz: f32, to_hz: 
         let windowed: Vec<f64> =
             signal[start..start + piece].iter().zip(&window).map(|(&s, w)| s as f64 * w).collect();
         total += windowed.iter().map(|s| s * s).sum::<f64>();
-        for bin in 0..bins {
-            let omega = TAU * (from_hz as f64 + (bin as f64 + 0.5) * STEP_HZ) / sample_rate as f64;
-            let (step_sin, step_cos) = omega.sin_cos();
-            let (mut re, mut im) = (0.0, 0.0);
-            let (mut sin, mut cos) = (0.0, 1.0);
+        // The bins do not depend on each other, so several are worked out at once
+        for first in (0..bins).step_by(BINS_AT_ONCE) {
+            let omegas: [f64; BINS_AT_ONCE] = std::array::from_fn(|i| {
+                TAU * (from_hz as f64 + ((first + i) as f64 + 0.5) * STEP_HZ) / sample_rate as f64
+            });
+            let (step_sin, step_cos) = (omegas.map(f64::sin), omegas.map(f64::cos));
+            let (mut re, mut im) = ([0.0; BINS_AT_ONCE], [0.0; BINS_AT_ONCE]);
+            let (mut sin, mut cos) = ([0.0; BINS_AT_ONCE], [1.0; BINS_AT_ONCE]);
             for &sample in &windowed {
-                re += sample * cos;
-                im += sample * sin;
-                (sin, cos) = (sin * step_cos + cos * step_sin, cos * step_cos - sin * step_sin);
+                for i in 0..BINS_AT_ONCE {
+                    re[i] += sample * cos[i];
+                    im[i] += sample * sin[i];
+                    (sin[i], cos[i]) = (
+                        sin[i] * step_cos[i] + cos[i] * step_sin[i],
+                        cos[i] * step_cos[i] - sin[i] * step_sin[i],
+                    );
+                }
             }
-            // Both sides of the spectrum, as a share of all of it (which adds up to the
-            // sample rate times the energy of the piece)
-            band += 2.0 * (re * re + im * im) * STEP_HZ / sample_rate as f64;
+            for i in 0..BINS_AT_ONCE.min(bins - first) {
+                // Both sides of the spectrum, as a share of all of it (which adds up to the
+                // sample rate times the energy of the piece)
+                band += 2.0 * (re[i] * re[i] + im[i] * im[i]) * STEP_HZ / sample_rate as f64;
+            }
         }
     }
     (10.0 * (band / total.max(1e-300)).max(1e-20).log10()) as f32

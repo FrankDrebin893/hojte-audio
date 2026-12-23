@@ -16,8 +16,8 @@ on:
       parts:
         description: >-
           A JSON list. `amp <k>/<n>` is one n-th of the amp's unit tests, by far the longest;
-          `amp-optimised <k>/<n>` the same on the `optimised` profile; `rest` the rest of the amp and the bass,
-          both ways; `others` every other crate
+          `amp-optimised <k>/<n>` the same on the `optimised` profile; `the-rest` what else the amp has and the
+          bass, both ways, and every other crate
         type: string
         required: true
 

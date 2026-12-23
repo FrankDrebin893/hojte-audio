@@ -7,11 +7,10 @@
 #   amp-optimised <k>/<n>  the same on the `optimised` profile. The clippers' two-at-a-time path is only compiled in
 #                          optimised x86-64 builds. The profile is `release` without the link-time optimisation,
 #                          which no test is about (root Cargo.toml)
-#   rest                   what else the amp has (its programs, tests/, its doc tests), and the bass, both ways: its
-#                          cost bound only means something optimised
-#   others                 every other crate of the workspace
+#   the-rest               what else the amp has (its programs, tests/, its doc tests) and the bass, both ways: its
+#                          cost bound only means something optimised. And every other crate of the workspace
 #
-# All of `amp`, all of `amp-optimised`, `rest` and `others` are `cargo test --workspace` and
+# All of `amp`, all of `amp-optimised` and `the-rest` are `cargo test --workspace` and
 # `cargo test -p amp -p bass --profile optimised`, the two steps scripts/check.sh runs whole. With --no-run it only
 # builds, so CI shows what the build takes and what the tests take.
 set -euo pipefail
@@ -44,13 +43,12 @@ beside_the_unit_tests() {
 case "$part" in
     "amp "*) unit_tests -p amp --lib ;;
     "amp-optimised "*) unit_tests -p amp --lib --profile optimised ;;
-    rest)
+    the-rest)
         beside_the_unit_tests -p amp
-        run -p bass
+        run --workspace --exclude amp
         beside_the_unit_tests -p amp --profile optimised
         run -p bass --profile optimised
         ;;
-    others) run --workspace --exclude amp --exclude bass ;;
     *)
         echo "test-part: no part called '$part'" >&2
         exit 2

@@ -27,8 +27,7 @@ fn missing(parts: &[String]) -> Option<String> {
             None => return Some(format!("`{part}` is not `<suite> <k>/<n>`")),
         }
     }
-    whole.sort_unstable();
-    if whole != ["others", "rest"] {
+    if whole != ["the-rest"] {
         return Some(format!("the parts that are not split are {whole:?}"));
     }
     if split.keys().copied().collect::<Vec<_>>() != ["amp", "amp-optimised"] {
@@ -72,23 +71,19 @@ fn test_every_system_runs_every_part() {
 #[test]
 fn test_a_part_left_out_is_found() {
     let list = |parts: &[&str]| parts.iter().map(|part| part.to_string()).collect::<Vec<_>>();
-    let all = ["amp 1/2", "amp 2/2", "amp-optimised 1/1", "rest", "others"];
+    let all = ["amp 1/2", "amp 2/2", "amp-optimised 1/1", "the-rest"];
     assert_eq!(missing(&list(&all)), None);
     for left_out in 0..all.len() {
         let mut parts = list(&all);
         parts.remove(left_out);
         assert!(missing(&parts).is_some(), "without {}", all[left_out]);
     }
-    assert!(
-        missing(&list(&["amp 1/3", "amp 2/3", "amp-optimised 1/1", "rest", "others"])).is_some()
-    );
-    assert!(
-        missing(&list(&["amp 1/2", "amp 1/2", "amp-optimised 1/1", "rest", "others"])).is_some()
-    );
+    assert!(missing(&list(&["amp 1/3", "amp 2/3", "amp-optimised 1/1", "the-rest"])).is_some());
+    assert!(missing(&list(&["amp 1/2", "amp 1/2", "amp-optimised 1/1", "the-rest"])).is_some());
 }
 
 /// The parts together are `cargo test --workspace`, and the amp and the bass on the `optimised`
-/// profile: what `check.sh` runs. The crates `others` leaves out are the ones the other parts run
+/// profile: what `check.sh` runs. The crate `the-rest` leaves out is the one the other parts run
 #[test]
 fn test_the_parts_are_what_the_check_runs() {
     let check = read("scripts/check.sh");
@@ -100,10 +95,9 @@ fn test_the_parts_are_what_the_check_runs() {
         "\"amp \"*) unit_tests -p amp --lib ;;",
         "\"amp-optimised \"*) unit_tests -p amp --lib --profile optimised ;;",
         "beside_the_unit_tests -p amp\n",
-        "run -p bass\n",
+        "run --workspace --exclude amp\n",
         "beside_the_unit_tests -p amp --profile optimised\n",
         "run -p bass --profile optimised\n",
-        "others) run --workspace --exclude amp --exclude bass ;;",
         "run \"$@\" --bins --test '*'\n",
         "run \"$@\" --doc\n",
     ] {
