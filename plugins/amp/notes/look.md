@@ -8,7 +8,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
 - **Rigs:** a plugin made of several components (the Guitar Amp) is the one exception to one
   pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
-  plugin's paint that carries the jack captions, model number, logo and art (no name band), with a wing at each end for the plugin's own controls; and under it one line in signal
+  plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each, and the plate where they meet, `STACK_WIDTH` wide), the pedals behind the cabinet. The pedals stand on the floor beside the
   cabinet, as tall as it. Each mini pedal has a paint of its own. On a strip, a head and mini
@@ -17,8 +17,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
 - **The strip's wings:** the left one holds what comes in and what is picked (input meter,
   Bank, Preset, Save; the tuner display while tuning), the right one what goes out (Output, the
-  output meter, Clip, On, Tuner). Its jack captions read `In` at the left and `Stereo Out` at
-  the right, arrows left to right: the signal runs along the window. Nothing in a wing reaches
+  output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
+  the window. Nothing in a wing reaches
   the band (a test holds it)
 - **The stack is one lane or two** (#177, #474): the first amp's head with the cabinet beside it, and,
   with two amps, under it the second amp's, as tall as the pedals together (`LANE_HEIGHT`). The mode is

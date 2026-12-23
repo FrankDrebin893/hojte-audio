@@ -34,7 +34,7 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   A plugin describes itself with a `PedalStyle`. For a window with several enclosures: `rig`
   (the bare bench), `strip` (shallow enclosure with the jack captions, model number and logo of a pedal,
   and no name band), `slim_strip` (the same at 64 px for a rig whose controls are few: jack sockets
-  with captions under them, the logo with ♥ SUPPORT under it and no model number, no screws) and `mini_pedal` (small enclosure with only a title), each
+  with captions under them, except on the amp's rack strip, which prints none; the logo with ♥ SUPPORT under it and no model number, no screws) and `mini_pedal` (small enclosure with only a title), each
   mini pedal described by a `MiniStyle`; `coupler` and `patch_cable` carry the signal between them
 - `sheet.rs` - the sheet that rises from below and the plus, the cross and the dashed place of a rig's chain
 - `ring.rs` - `lamp_ring`: 32 lamps on a circle round a control, from the top clockwise, for a loop. A `Ring` says what burns: nothing, the first part filled (red while a loop is recorded) or a head with one dimmer lamp behind it (green playing, amber overdubbing). It is a display, never a control; the amp's looper stands its footswitch in it. The looper's three tracks are three round tabs (a lamp in the state's colour with the track's number, a brass ring on the selected one) on the plate's title line; the ring shows the selected track
