@@ -15,7 +15,7 @@ if [[ "${1:-}" == --set ]]; then
     set_name="${2:?--set needs train, heldout or all}"
 fi
 home_pages=(index.html dsp/index.html piano/index.html resources/index.html)
-sub_pages=(resources/chord-progressions/index.html resources/guitar-chords/index.html resources/piano-chords/index.html)
+sub_pages=(resources/chord-progressions/index.html resources/guitar-chords/index.html resources/piano-chords/index.html resources/strumming-trainer/index.html)
 case "$set_name" in
     train) pages=("${home_pages[@]}") ;;
     heldout) pages=("${sub_pages[@]}") ;;

@@ -142,7 +142,7 @@ and `scripts/check-strumming.js` (the Strumming Trainer's `strum.js`: presets, s
 `check.sh quick` then runs `scripts/check-site-tools.js`, the page's tools in a real browser (a step of CI's lint job, which
 installs the pinned `playwright-core` and uses the runner's Google Chrome): it opens the Chord Progressions page from `file://` and
 drives mood, add, repeat, key and mode change, the share link round trip, corrupt links, Play and Stop, the WAV and MIDI downloads and
-the empty row, and loads the two chord atlases; it fails on a `console.error`, a page error, a failed request for a file of the page, or
+the empty row, loads the two chord atlases, and drives the Strumming Trainer (its grid and presets, tempo, the share link, Play and Stop with the audio stubbed, no AudioContext before a tap); it fails on a `console.error`, a page error, a failed request for a file of the page, or
 a `var(--name)` that no linked stylesheet declares (it reads the files, not `document.styleSheets`). It prints one line per step.
 `SITE_DIR` points it at a copy of `site/resources` (how its breakages are tried). It needs Node, `playwright-core` or `playwright`
 (from `NODE_PATH` or the global modules) and Chromium or Chrome; without them it exits 3 and `check.sh` skips it with a line, except
