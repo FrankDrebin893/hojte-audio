@@ -22,6 +22,7 @@ kind:feature|a2eeef|Something new
 kind:bug|d73a4a|Something does not work
 kind:sound|d4a017|How something sounds
 kind:look|bfd4f2|How something looks
+kind:recording|c2410c|Something for the owner to record; the work waits until it is closed
 plugin:amp|7a1f1f|Guitar Amp
 plugin:drums|1f6f6f|Drum Synth
 plugin:pitch-shifter|d9822b|Pitch Shifter

@@ -1,0 +1,48 @@
+name: Something to record
+description: For the project itself - a take that has to be played before other work can start
+labels: ["kind:recording"]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Which plugin
+      options:
+        - Guitar Amp
+        - Drum Synth
+        - Pitch Shifter
+        - Bass Synth
+        - Shimmer Pad
+        - Glass Bells
+        - All of them
+    validations:
+      required: true
+  - type: textarea
+    id: waits
+    attributes:
+      label: What waits for it
+      description: The work that starts once this is recorded, and what the recording decides.
+    validations:
+      required: true
+  - type: textarea
+    id: takes
+    attributes:
+      label: What to record
+      description: One checkbox per take, with what to play, how many times and how long. Say how long it takes in all.
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings, and what must stay the same
+      description: The plugin's settings, the pickup, dry or with the effects, the click.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where to save it
+      description: Close this issue when it is recorded, with the project's name in a comment.
+      value: The REAPER Media folder, with the project saved next to it.
+    validations:
+      required: true
