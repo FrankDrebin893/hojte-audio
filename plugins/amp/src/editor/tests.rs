@@ -1824,14 +1824,14 @@ fn test_the_icons_stand_a_pitch_apart_between_the_preset_display_and_the_output(
 
 /// The plate each of the three opens, where it stands in the window
 fn plate_rects() -> [(&'static str, Rect, Rect); 4] {
-    let preset_plate_width = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (5.0 + 4.0) + 12.0 + 20.0;
+    let preset_plate_width = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (7.0 + 6.0) + 16.0 + 28.0;
     let below = |left: f32, width: f32, height: f32| {
         Rect::from_min_size(Pos2::new(left, PLATE_TOP), vec2(width, height))
     };
     [
         (
             "the preset plate",
-            below(PRESET_X - preset_plate_width / 2.0, preset_plate_width, 260.0),
+            below(PRESET_X - preset_plate_width / 2.0, preset_plate_width, 482.0),
             Rect::from_center_size(Pos2::new(PRESET_X, STRIP_Y), vec2(PRESET_WIDTH, LED_HEIGHT)),
         ),
         (
@@ -1880,7 +1880,7 @@ fn test_each_plate_opens_under_the_control_that_opens_it_and_inside_the_window()
 
 #[test]
 fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
-    let foot = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (5.0 + 4.0) + 12.0;
+    let foot = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (7.0 + 6.0) + 16.0;
     let save = foot - FOOT_SAVE_REACH + 3.0;
     let folder = save - FOOT_BUTTON_SPREAD;
     in_a_row(&[
@@ -1895,10 +1895,61 @@ fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
         ("the Save caption", save - 15.0, save + 15.0),
     ]);
     // The display and the buttons with their captions fit the foot's height
-    const { assert!(20.0 + LED_HEIGHT / 2.0 < FOOT_HEIGHT) };
-    const { assert!(14.0 + 22.0 + 7.0 < FOOT_HEIGHT) };
+    const { assert!(FOOT_NAME_Y + LED_HEIGHT / 2.0 < FOOT_HEIGHT) };
+    const { assert!(FOOT_BUTTON_Y + FOOT_CAPTION_DY + 7.0 < FOOT_HEIGHT) };
     // A name typed fits the display, with the caret
     const { assert!(NEW_PRESET_SHOWN < FOOT_CHARS) };
+}
+
+/// The preset plate's two columns with `presets` rows in the second
+fn preset_columns<'a>(banks: &'a [Row], presets: &'a [Row]) -> [Column<'a>; 2] {
+    [
+        Column { title: "Bank", key: "banks", width: DROP_BANK_WIDTH, rows: banks },
+        Column { title: "Preset", key: "presets", width: DROP_PRESET_WIDTH, rows: presets },
+    ]
+}
+
+// #705: the plate shows ten rows before it scrolls, a shorter list makes it shorter, and a longer
+// one no taller
+#[test]
+fn test_the_preset_plate_shows_ten_rows_before_it_scrolls() {
+    assert_eq!(ui::widgets::DROP_ROWS, 10);
+    assert!(PRESETS.len() > ui::widgets::DROP_ROWS, "the factory bank must scroll");
+    let rows = |count: usize| vec![Row::default(); count];
+    let banks = bank_rows(&[user_presets::FACTORY.to_owned()], user_presets::FACTORY, None);
+    let height = |count: usize| {
+        ui::widgets::drop_panel_size(&preset_columns(&banks, &rows(count)), FOOT_HEIGHT).y
+    };
+    // Ten rows of 30 and nine gaps of 8, the caption (22), the padding (14 twice) and the foot
+    assert_eq!(height(10), 10.0 * 30.0 + 9.0 * 8.0 + 22.0 + 2.0 * 14.0 + FOOT_HEIGHT);
+    assert_eq!(height(10), 482.0);
+    assert_eq!(height(PRESETS.len()), height(10), "more rows scroll, the plate stays as it is");
+    assert_eq!(height(11), height(10));
+    assert!(height(7) < height(10), "a shorter list is a shorter plate");
+}
+
+// #705: a preset name of the longest length the list shows lays out within its row, with the text
+// inset in front of it (the chrome bar stands outside the tape, in its own lane)
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_preset_name_of_the_longest_length_fits_its_row() {
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let harness = harness_of(&params, &setter, None, presets_open);
+    let painter = nih_plug_egui::egui::Painter::new(
+        harness.ctx.clone(),
+        nih_plug_egui::egui::LayerId::background(),
+        Rect::EVERYTHING,
+    );
+    // The widest letter of the mono face, as many of them as a preset name may have
+    let worst = "W".repeat(DROP_PRESET_CHARS);
+    let (width, inset) = ui::widgets::drop_text_width(&painter, &worst);
+    assert!(width + inset <= DROP_PRESET_WIDTH, "{width} + {inset} is over {DROP_PRESET_WIDTH}");
+    let (width, inset) = ui::widgets::drop_text_width(&painter, &"W".repeat(DROP_BANK_CHARS));
+    assert!(width + inset <= DROP_BANK_WIDTH, "{width} + {inset} is over {DROP_BANK_WIDTH}");
+    // The longest name that can be typed for a new preset is shown whole in a row
+    const { assert!(NEW_PRESET_CHARS <= DROP_PRESET_CHARS) };
 }
 
 #[test]

@@ -40,24 +40,24 @@ const STEPPER_BUTTON_GAP: f32 = 9.0;
 
 // The plate that drops out of a display: the space round its columns, the caption over
 // each of them, and its rows of label tape
-const DROP_PADDING: f32 = 10.0;
-const DROP_TITLE_SIZE: f32 = 13.0;
-const DROP_TITLE_HEIGHT: f32 = 18.0;
-const DROP_ROW_HEIGHT: f32 = 22.0;
+const DROP_PADDING: f32 = 14.0;
+const DROP_TITLE_SIZE: f32 = 16.0;
+const DROP_TITLE_HEIGHT: f32 = 22.0;
+const DROP_ROW_HEIGHT: f32 = 30.0;
 // The tape of a row is painted a little over its rectangle, so the rows stand far enough
 // apart for the strips not to overlap
-const DROP_ROW_GAP: f32 = 6.0;
-const DROP_COLUMN_GAP: f32 = 12.0;
-const DROP_TEXT_SIZE: f32 = 13.0;
+const DROP_ROW_GAP: f32 = 8.0;
+const DROP_COLUMN_GAP: f32 = 16.0;
+const DROP_TEXT_SIZE: f32 = 18.0;
 // The lamp of the row that is in use, and where the text starts after it
-const DROP_LAMP_X: f32 = 9.0;
-const DROP_LAMP_RADIUS: f32 = 3.5;
-const DROP_TEXT_X: f32 = 19.0;
+const DROP_LAMP_X: f32 = 13.0;
+const DROP_LAMP_RADIUS: f32 = 5.0;
+const DROP_TEXT_X: f32 = 27.0;
 // The chrome bar of a column that holds more rows than it shows, and the space to it
-const DROP_BAR_WIDTH: f32 = 5.0;
-const DROP_BAR_GAP: f32 = 4.0;
+const DROP_BAR_WIDTH: f32 = 7.0;
+const DROP_BAR_GAP: f32 = 6.0;
 /// The most rows a column of a `drop_panel` shows at once: the rest are scrolled to
-pub const DROP_ROWS: usize = 7;
+pub const DROP_ROWS: usize = 10;
 
 // The row of lamps of a `cents_meter`, on label tape
 const METER_PADDING: f32 = 8.0;
@@ -1212,6 +1212,38 @@ pub struct Picked {
     pub closed: bool,
 }
 
+/// How many rows a `drop_panel` of `columns` shows: its longest column, at most `DROP_ROWS`
+fn drop_rows_shown(columns: &[Column]) -> usize {
+    columns.iter().map(|column| column.rows.len().clamp(1, DROP_ROWS)).max().unwrap_or(1)
+}
+
+/// The height of `shown` rows with the gaps between them
+fn drop_rows_height(shown: usize) -> f32 {
+    shown as f32 * DROP_ROW_HEIGHT + (shown.saturating_sub(1)) as f32 * DROP_ROW_GAP
+}
+
+/// The size of a `drop_panel_with` of `columns` and a foot `footer_height` high
+pub fn drop_panel_size(columns: &[Column], footer_height: f32) -> Vec2 {
+    let lane = DROP_BAR_WIDTH + DROP_BAR_GAP;
+    let inner: f32 = columns.iter().map(|column| column.width + lane).sum::<f32>()
+        + DROP_COLUMN_GAP * columns.len().saturating_sub(1) as f32;
+    vec2(
+        inner + 2.0 * DROP_PADDING,
+        drop_rows_height(drop_rows_shown(columns))
+            + DROP_TITLE_HEIGHT
+            + 2.0 * DROP_PADDING
+            + footer_height,
+    )
+}
+
+/// How wide `text` is as a row of a `drop_panel` sets it (capitals, in the plate's mono face), and
+/// how far into the row its text starts: a row's name fits its column when the width plus the
+/// start is no more than the column's width
+pub fn drop_text_width(painter: &Painter, text: &str) -> (f32, f32) {
+    let galley = layout(painter, &text.to_uppercase(), mono(DROP_TEXT_SIZE), TAPE_TEXT, 0.1);
+    (galley.size().x, DROP_TEXT_X)
+}
+
 /// A plate of label-tape rows that drops out of a display, for picking one of a list too
 /// long to step through: the columns side by side, each under its own caption, on a dark
 /// plate with a chrome edge. `top_center` is the middle of its top edge.
@@ -1237,16 +1269,9 @@ pub fn drop_panel_with(
     footer: impl FnOnce(&mut Ui, Rect),
 ) -> Picked {
     let lane = DROP_BAR_WIDTH + DROP_BAR_GAP;
-    let shown =
-        columns.iter().map(|column| column.rows.len().clamp(1, DROP_ROWS)).max().unwrap_or(1);
-    let rows_height =
-        shown as f32 * DROP_ROW_HEIGHT + (shown.saturating_sub(1)) as f32 * DROP_ROW_GAP;
-    let inner: f32 = columns.iter().map(|column| column.width + lane).sum::<f32>()
-        + DROP_COLUMN_GAP * columns.len().saturating_sub(1) as f32;
-    let size = vec2(
-        inner + 2.0 * DROP_PADDING,
-        rows_height + DROP_TITLE_HEIGHT + 2.0 * DROP_PADDING + footer_height,
-    );
+    let shown = drop_rows_shown(columns);
+    let rows_height = drop_rows_height(shown);
+    let size = drop_panel_size(columns, footer_height);
     let rect = Rect::from_min_size(Pos2::new(top_center.x - size.x / 2.0, top_center.y), size);
 
     let mut picked = Picked::default();
