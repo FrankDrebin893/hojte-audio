@@ -87,8 +87,8 @@ fn test_a_part_left_out_is_found() {
     );
 }
 
-/// The parts are `cargo test --workspace`, and the amp and the bass on the `optimised` profile: what
-/// `check.sh` runs. The crates `others` leaves out are the ones the other parts run
+/// The parts together are `cargo test --workspace`, and the amp and the bass on the `optimised`
+/// profile: what `check.sh` runs. The crates `others` leaves out are the ones the other parts run
 #[test]
 fn test_the_parts_are_what_the_check_runs() {
     let check = read("scripts/check.sh");
