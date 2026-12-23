@@ -54,6 +54,13 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
 
 - `ci.yml` - the tests; its job `Base is main`, which no other job needs, fails a pull request whose base is not `main`
   (one merged into another branch never reaches `main`); `release.yml` - the plugins, on `vX.Y.Z`
+- `test-parts.yml` - the tests of one system, split over machines side by side; `ci.yml` calls it for each system, and its
+  jobs `Test (<os>)` pass when every part did. `test-part.sh <part>` is what a part runs, and `test-shard.sh <k>/<n>` one
+  n-th of a crate's unit tests (`test-test-shard.sh` tests it; `slow-tests.txt` only evens the parts out). A part starts
+  from two caches: the libraries (rust-cache), and the compiler's state of `main` (`target/*/incremental`), so it compiles
+  only what changed. To see how even the parts are, compare the `Test` step of each; when one suite is slower
+  than the others, raise its `<n>` in `ci.yml` (`xtask/tests/ci_parts.rs` holds that no part is missing). GitHub runs
+  about 20 jobs at once, 5 of them Macs: more parts than that wait for each other
 - `rerun-mac.yml` - when a `Test` run ends only because GitHub had no free Mac (the job is cancelled after 15 minutes
   in the queue, with no log), runs that job again, at most four times; a real failure is left red (`scripts/rerun-unacquired.sh`)
 - `piano.yml` - builds the piano viz when `piano/` changes, releases it on `piano-vX.Y.Z`
@@ -225,9 +232,10 @@ prints `== Failed: ...`, its failing lines (`FAILED`, `panicked`, `error`) and t
 That is about 8 lines for a full run instead of about 1,100. A terminal, CI and the commit hook print everything as
 before, and `scripts/check.sh --verbose` (or `CHECK_VERBOSE=1`) forces the full output under an agent.
 `scripts/test-check-quiet.sh` tests it with stub steps and is a step of `check.sh` and CI.
-The tests are compiled lightly optimised (`[profile.test]` in the root `Cargo.toml`, level 1, debug assertions
-still on): unoptimised, the amp's tests alone took 25 minutes on CI, and take under two this way. A test that
-plays sound costs seconds either way, so keep what it plays short. For a quicker build of one test while
+The tests are compiled optimised (`[profile.test]` in the root `Cargo.toml`, level 1, and level 3 for the amp,
+`suite_common` and the libraries; debug assertions still on): unoptimised, the amp's tests alone took 25 minutes on
+CI. A test that plays sound costs seconds either way, so keep what it plays short, play what several checks need
+once, and play many sounds that do not depend on each other with `on_all_cores` (`plugins/amp/src/test_util.rs`). For a quicker build of one test while
 working on it: `CARGO_PROFILE_TEST_OPT_LEVEL=0 cargo test -p <name> <test>`.
 Lints that clash with DSP code are allowed in the root `Cargo.toml`, each with its reason.
 

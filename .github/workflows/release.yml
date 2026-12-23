@@ -26,7 +26,6 @@ env:
 jobs:
   # The tests run beside the build, not before it: a release waits for the slower of the two
   # (the tests), not for their sum. Nothing is published unless both pass on all three systems.
-  # The job is called what ci.yml calls its own, so it starts from the cache `main` left there
   test:
     name: Test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -47,7 +46,11 @@ jobs:
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
       - uses: dtolnay/rust-toolchain@stable
+      # The libraries of ci.yml's part `rest`, the one that builds both profiles too, as `main` left them
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-rest
+          save-if: false
 
       - name: Test
         run: cargo test --workspace --locked
