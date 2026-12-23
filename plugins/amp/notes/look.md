@@ -205,7 +205,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   tuner's display is the same glass
 - **Pick one of many (presets):** the preset display is one click target that opens the preset
   plate (`drop_panel_with`: the banks and presets, a foot with the name display, Folder and Save).
-  There are no step arrows on it. A trailing `*` on the display means a control was moved since
+  #705: the plate's letters are 18 pt, its rows 30 high and its columns 220 and 320 wide, measured so
+  16 and 24 of the widest capitals fit; the looper plate (1.25x) and the rec preset picker (same panel)
+  grew with it. There are no step arrows on it. A trailing `*` on the display means a control was moved since
   loading. Names have at most 15 characters and are our own words. While the tuner is on the
   display is the tuner's and opens nothing
 - **Plates and the sheet** (#259, replacing "a list that drops open is for the preset banks and
@@ -220,7 +222,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   it escape drops the name first. It is drawn after everything else in the window, in a
   foreground layer, so nothing behind it answers a click while it is open, and it is kept inside
   the window. The four plates: presets (under the display, a row of columns of tape rows
-  that show ten rows at a time with a chrome bar and the wheel, #705: 18 pt letters, rows 30 high, columns 220 and 320 wide, measured so 16 and 24 of the widest capitals fit; the looper plate and the rec preset picker (same panel) grew with them, the looper at 1.25x, the metronome's (tempo, tap,
+  that show ten rows at a time with a chrome bar and the wheel), the metronome's (tempo, tap,
   sound, meter, click out, volume, Sync; its switch with a lamp that flashes on the beat is on
   the strip beside the icon), the looper's (a footswitch in a ring of lamps, Stop, Clear, Level; see DESIGN.md, Looper) and the settings' (the cabinet files, picked as on the head, and in
   the standalone program the machine's audio with Apply, MIDI learn and Cancel, three chrome buttons 110 points apart: the audio's choice opens with

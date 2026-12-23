@@ -7,6 +7,9 @@ use nih_plug_egui::egui::{Align2, FontId, Response, Stroke};
 // in the ring over the switch and what a press does next under it; Stop (it reads Mute while the
 // loop plays, Resume while it is muted) and Clear in a column on the left, the Level knob on the
 // right. Every place is from the plate's top left corner
+/// How much larger the looper's plate is drawn than it first was (#705): every place, size and
+/// text size below is its former figure times this. The shared widgets (buttons, lamps, the
+/// stepper's buttons, the ring's lamps) are not scaled: they keep their own size
 pub(super) const LOOPER_SCALE: f32 = 1.25;
 pub(super) const LOOPER_WIDTH: f32 = 500.0 * LOOPER_SCALE;
 pub(super) const LOOPER_HEIGHT: f32 = 312.0 * LOOPER_SCALE;

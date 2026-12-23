@@ -1507,12 +1507,14 @@ fn overlaps(parts: &[(&str, Rect)], plate: Rect) -> Vec<String> {
 #[test]
 fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
     let ring_reach = LOOPER_RING_RADIUS + ui::ring::RING_LAMP_RADIUS;
+    // A caption's half extents were measured at 13 pt: they grow with the text's size
+    let caption_half = |half_width: f32| vec2(half_width, 7.0) * (LOOPER_TEXT_SIZE / 13.0);
     let around = |at: Vec2, half: Vec2| Rect::from_center_size(at.to_pos2(), 2.0 * half);
     let parts = [
         ("the ring", around(LOOPER_RING, Vec2::splat(ring_reach))),
-        ("the stop caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[0]), vec2(24.0, 7.0))),
+        ("the stop caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[0]), caption_half(24.0))),
         ("the stop button", around(vec2(LOOPER_BUTTONS_X, LOOPER_STOP[1]), Vec2::splat(BUTTON))),
-        ("the clear caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), vec2(24.0, 7.0))),
+        ("the clear caption", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), caption_half(24.0))),
         ("the clear button", around(vec2(LOOPER_BUTTONS_X, LOOPER_CLEAR[1]), Vec2::splat(BUTTON))),
         (
             "the level knob and its tape",
@@ -1531,11 +1533,11 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
     let row_parts = [
         ("the metro lamp", around(row(LOOPER_METRO_LED_X), Vec2::splat(LAMP))),
         ("the metro button", around(row(LOOPER_METRO_X), Vec2::splat(BUTTON))),
-        ("the metro caption", around(caption(LOOPER_METRO_X), vec2(26.0, 7.0))),
+        ("the metro caption", around(caption(LOOPER_METRO_X), caption_half(26.0))),
         ("the tempo", stepper_box(LOOPER_TEMPO_X, TEMPO_WIDTH)),
-        ("the tempo caption", around(caption(LOOPER_TEMPO_X), vec2(26.0, 7.0))),
+        ("the tempo caption", around(caption(LOOPER_TEMPO_X), caption_half(26.0))),
         ("the click stepper", stepper_box(LOOPER_CLICK_X, LOOPER_CLICK_WIDTH)),
-        ("the click caption", around(caption(LOOPER_CLICK_X), vec2(24.0, 7.0))),
+        ("the click caption", around(caption(LOOPER_CLICK_X), caption_half(24.0))),
     ];
     // Bars under the Level knob and the Count-in under Clear, a caption over each
     let side = |x: f32| vec2(x, LOOPER_SIDE_Y);
@@ -1545,20 +1547,23 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
             "the bars stepper",
             around(side(LOOPER_BARS_X), vec2(reach(LOOPER_BARS_WIDTH) + BUTTON, 11.0)),
         ),
-        ("the bars caption", around(side_caption(LOOPER_BARS_X), vec2(24.0, 7.0))),
+        ("the bars caption", around(side_caption(LOOPER_BARS_X), caption_half(24.0))),
         (
             "the count-in stepper",
             around(side(LOOPER_COUNT_X), vec2(reach(LOOPER_COUNT_WIDTH) + BUTTON, 11.0)),
         ),
-        ("the count-in caption", around(side_caption(LOOPER_COUNT_X), vec2(34.0, 7.0))),
+        ("the count-in caption", around(side_caption(LOOPER_COUNT_X), caption_half(34.0))),
     ];
     // Undo / Redo and Reverse (#611), a caption over each and Reverse's lamp beside it
     let undo_parts = [
-        ("the undo caption", around(LOOPER_UNDO + vec2(0.0, LOOPER_CAPTION_DY), vec2(18.0, 7.0))),
+        (
+            "the undo caption",
+            around(LOOPER_UNDO + vec2(0.0, LOOPER_CAPTION_DY), caption_half(18.0)),
+        ),
         ("the undo button", around(LOOPER_UNDO, Vec2::splat(BUTTON))),
         (
             "the reverse caption",
-            around(LOOPER_REVERSE + vec2(0.0, LOOPER_CAPTION_DY), vec2(28.0, 7.0)),
+            around(LOOPER_REVERSE + vec2(0.0, LOOPER_CAPTION_DY), caption_half(28.0)),
         ),
         ("the reverse button", around(LOOPER_REVERSE, Vec2::splat(BUTTON))),
         (
@@ -1587,11 +1592,12 @@ fn test_the_looper_plate_stands_clear_of_itself_and_of_its_edges() {
         let gap = nearest.distance(LOOPER_RING.to_pos2()) - ring_reach;
         assert!(gap >= 2.0, "{name} is {gap} from the ring's lamps");
     }
-    // The state's word is in the ring over the switch (74 across), the next action's under
-    // it, both inside the ring's lamps
+    // The state's word is in the ring over the switch, the next action's under it, both inside
+    // the ring's lamps; its half height was 7 at 12 pt and grows with LOOPER_STATE_SIZE
+    const STATE_HALF: f32 = 7.0 * (LOOPER_STATE_SIZE / 12.0);
     const { assert!(-LOOPER_STATE_DY > 37.0 && LOOPER_NEXT_DY > 37.0) };
-    const { assert!(-LOOPER_STATE_DY + 7.0 < LOOPER_RING_RADIUS - 3.6) };
-    const { assert!(LOOPER_NEXT_DY + 7.0 < LOOPER_RING_RADIUS - 3.6) };
+    const { assert!(-LOOPER_STATE_DY + STATE_HALF < LOOPER_RING_RADIUS - 3.6) };
+    const { assert!(LOOPER_NEXT_DY + STATE_HALF < LOOPER_RING_RADIUS - 3.6) };
     // The title is above the ring
     assert!(LOOPER_RING.y - ring_reach > ui::plate::PLATE_TITLE_HEIGHT - 4.0);
 }
@@ -1824,14 +1830,16 @@ fn test_the_icons_stand_a_pitch_apart_between_the_preset_display_and_the_output(
 
 /// The plate each of the three opens, where it stands in the window
 fn plate_rects() -> [(&'static str, Rect, Rect); 4] {
-    let preset_plate_width = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (7.0 + 6.0) + 16.0 + 28.0;
+    // The plate as the drop panel sizes it, with a full ten rows in its columns
+    let rows = vec![Row::default(); ui::widgets::DROP_ROWS];
+    let preset_plate = ui::widgets::drop_panel_size(&preset_columns(&rows, &rows), FOOT_HEIGHT);
     let below = |left: f32, width: f32, height: f32| {
         Rect::from_min_size(Pos2::new(left, PLATE_TOP), vec2(width, height))
     };
     [
         (
             "the preset plate",
-            below(PRESET_X - preset_plate_width / 2.0, preset_plate_width, 482.0),
+            below(PRESET_X - preset_plate.x / 2.0, preset_plate.x, preset_plate.y),
             Rect::from_center_size(Pos2::new(PRESET_X, STRIP_Y), vec2(PRESET_WIDTH, LED_HEIGHT)),
         ),
         (
@@ -1880,7 +1888,10 @@ fn test_each_plate_opens_under_the_control_that_opens_it_and_inside_the_window()
 
 #[test]
 fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
-    let foot = DROP_BANK_WIDTH + DROP_PRESET_WIDTH + 2.0 * (7.0 + 6.0) + 16.0;
+    // The foot is as wide as the plate inside its padding
+    let none: [Row; 0] = [];
+    let foot = ui::widgets::drop_panel_size(&preset_columns(&none, &none), FOOT_HEIGHT).x
+        - 2.0 * ui::widgets::DROP_PADDING;
     let save = foot - FOOT_SAVE_REACH + 3.0;
     let folder = save - FOOT_BUTTON_SPREAD;
     in_a_row(&[

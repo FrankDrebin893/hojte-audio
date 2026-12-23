@@ -40,7 +40,8 @@ const STEPPER_BUTTON_GAP: f32 = 9.0;
 
 // The plate that drops out of a display: the space round its columns, the caption over
 // each of them, and its rows of label tape
-const DROP_PADDING: f32 = 14.0;
+/// The space round a `drop_panel`'s columns, its foot and its caption
+pub const DROP_PADDING: f32 = 14.0;
 const DROP_TITLE_SIZE: f32 = 16.0;
 const DROP_TITLE_HEIGHT: f32 = 22.0;
 const DROP_ROW_HEIGHT: f32 = 30.0;
