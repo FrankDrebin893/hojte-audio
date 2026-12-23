@@ -3,9 +3,9 @@ use crate::looper_preset::{Markers, RecPreset, SavedJam, GRACE, SAME_AS_RIG};
 
 // The Rec preset row of the looper's plate (#589), under the click row: a caption, and a display
 // in the style of the strip's preset display that opens the list of banks and presets
-pub(super) const LOOPER_REC_X: f32 = 250.0;
-pub(super) const LOOPER_REC_CAPTION_Y: f32 = 264.0;
-pub(super) const LOOPER_REC_Y: f32 = 290.0;
+pub(super) const LOOPER_REC_X: f32 = 250.0 * LOOPER_SCALE;
+pub(super) const LOOPER_REC_CAPTION_Y: f32 = 264.0 * LOOPER_SCALE;
+pub(super) const LOOPER_REC_Y: f32 = 290.0 * LOOPER_SCALE;
 pub(super) const REC_CHARS: usize = 26;
 pub(super) const REC_WIDTH: f32 = led_width(REC_CHARS);
 // While the rig is switched for a recording, the window looks again this often to see it end

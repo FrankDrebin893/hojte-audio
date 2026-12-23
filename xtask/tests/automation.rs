@@ -522,6 +522,26 @@ fn test_the_brief_says_what_became_of_the_seed() {
     }
 }
 
+/// A test of a spec's numeric criterion asserts it as written, and `/spec` says what a host's
+/// undo does to a persisted field (retro #688: a click test with a `+ 0.5` tolerance the spec
+/// did not give; undo that restored parameters but not the persisted A/B text)
+#[test]
+fn test_a_numeric_criterion_is_asserted_as_written_and_undo_of_a_persisted_field_is_said() {
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    for phrase in [
+        "asserts it as the spec writes it",
+        "the test holds the measured bound",
+        "with a tolerance or alternative the spec does not give",
+    ] {
+        assert!(next.contains(phrase), "/next lost \"{phrase}\"");
+    }
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    assert!(
+        spec.contains("an undo puts back parameters, never a persisted field"),
+        "/spec **Ids** lost what undo does to a persisted field"
+    );
+}
+
 #[test]
 fn test_a_proof_runs_on_the_pull_requests_own_branch_and_a_scratch_branch_is_deleted() {
     let text = read(".claude/skills/next/SKILL.md");

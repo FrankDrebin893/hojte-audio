@@ -19,7 +19,10 @@ use nih_plug::context::PluginApi;
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::Context;
 
-/// A host that is never asked for anything: no input reaches the knobs
+/// A host that is never asked for anything: no input reaches the knobs, and its setter does
+/// nothing, so a parameter set through it does not change. A test that needs a parameter moved
+/// sets it on the params, or records what the editor sets (`RecordHost` in the amp's editor
+/// tests).
 pub struct NoHost;
 
 impl GuiContext for NoHost {

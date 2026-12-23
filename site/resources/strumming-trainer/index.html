@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strumming Trainer: practise down and up strokes to a click</title>
+<meta name="description" content="Pick a strumming pattern or build your own on an eighth-note grid, then play along to big down and up arrows and a click. Optionally hear the strum on a guitar chord. Free from Højte.">
+<meta property="og:title" content="Strumming Trainer">
+<meta property="og:description" content="A pattern of down and up strokes to play along to: presets, your own grid, a click from 40 to 160 BPM and a strum on a chord.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
+<meta name="theme-color" content="#0c0b0a">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../hojt.css">
+<link rel="stylesheet" href="../resources.css">
+<link rel="stylesheet" href="trainer.css">
+</head>
+<body>
+
+<header class="site-bar">
+  <div class="wrap">
+    <a class="home" href="../../"><img src="../../hojt.svg" width="66" height="34" alt="Højte, home"></a>
+    <nav aria-label="Products">
+      <a class="dsp" href="../../dsp/">Højte DSP</a>
+      <a class="piano" href="../../piano/">Højte Piano</a>
+      <a class="resources" href="../" aria-current="page">Resources</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio/tree/main/site/resources">Source</a>
+    </nav>
+  </div>
+</header>
+
+<div class="tool-top">
+  <div class="wrap">
+    <p class="crumb"><a href="../">Resources</a></p>
+    <div class="titlerow">
+      <h1>Strumming Trainer<small>Down, up, miss</small></h1>
+    </div>
+  </div>
+</div>
+
+<main class="wrap st-bench">
+
+  <section aria-labelledby="st-pat-h">
+    <h2 class="st-hl" id="st-pat-h">Pattern</h2>
+    <div class="st-line" role="group" aria-label="Presets">
+      <span class="st-label">Presets</span>
+      <div class="st-tabs" id="st-presets"></div>
+    </div>
+    <div class="st-line" role="group" aria-label="Beats in the bar">
+      <span class="st-label">Bar</span>
+      <div class="st-tabs" id="st-meters"></div>
+    </div>
+    <div class="st-grid m4" id="st-grid" role="group" aria-label="The bar, one slot for each eighth note. Tap a slot to change it."></div>
+    <p class="st-hint">Tap a slot to change it: miss (the hand moves, no strum), down, up.</p>
+  </section>
+
+  <section class="st-deck" aria-labelledby="st-play-h">
+    <h2 class="st-hl" id="st-play-h">Play along</h2>
+    <div class="st-stage" id="st-stage" aria-hidden="true">
+      <span class="st-arrow" id="st-arrow">&nbsp;</span>
+      <span class="st-count" id="st-count">&nbsp;</span>
+    </div>
+    <div class="st-face">
+      <button type="button" class="st-fs" id="st-play" aria-pressed="false" aria-label="Play"></button>
+      <p class="st-hint" id="st-note" role="status">Press Play and strum along. Start slow.</p>
+    </div>
+    <div class="st-body">
+      <div class="st-field">
+        <label class="st-label" for="st-tempo">Tempo (beats per minute)</label>
+        <div class="st-tempo">
+          <input type="range" id="st-tempo" min="40" max="160" step="1" value="60">
+          <input type="number" id="st-tempo-n" min="40" max="160" step="1" value="60" inputmode="numeric" aria-label="Tempo number">
+        </div>
+      </div>
+      <div class="st-field" role="group" aria-label="Feel and click">
+        <span class="st-label">Feel and click</span>
+        <div class="st-tabs"><button class="st-tab" type="button" id="st-swing"></button><button class="st-tab" type="button" id="st-click"></button></div>
+      </div>
+      <div class="st-field" role="group" aria-label="Sound on a chord">
+        <span class="st-label">Sound</span>
+        <div class="st-tabs">
+          <button class="st-tab" type="button" id="st-chordon"></button>
+          <select id="st-root" aria-label="Chord root"></select>
+          <select id="st-type" aria-label="Chord type"></select>
+        </div>
+      </div>
+      <div class="st-field">
+        <span class="st-label">Share</span>
+        <div class="st-tabs"><button class="st-tab" type="button" id="st-copy"><i class="st-led on"></i><span>Copy link</span></button><span class="st-hint" id="st-copynote" role="status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="about">Strumming is a pattern of down and up strokes on a count of eighth notes: 1 &amp; 2 &amp; 3 &amp; 4 &amp;. Down strokes fall on the numbers, up strokes mostly on the &amp;. A miss is a stroke the hand makes without touching the strings, which keeps the arm moving steadily. Start at 60 beats per minute, get the pattern clean, then speed up a little at a time. Shuffle turns on swing, so the &amp; falls two thirds of the way through the beat. Choose a chord and each stroke sounds it: a down runs from the low string to the high, an up from the high string down, a little lighter. The pattern, bar, tempo, swing and chord live in the address, so a link shares them; nothing else is stored, and the sound is made in your browser. The chord shapes are the beginner shapes of the <a href="../guitar-chords/">Guitar Chord Atlas</a>.</p>
+</main>
+
+<footer class="bottom">
+  <div class="wrap">
+    <nav aria-label="Project">
+      <a href="../">All resources</a>
+      <a href="../chord-progressions/">Chord Progressions</a>
+      <a href="../guitar-chords/">Guitar Chord Atlas</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
+    </nav>
+    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte</a>;
+      the Højte name and logo are not covered by any licence:
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
+  </div>
+</footer>
+
+<script src="../guitar-chords/data.js"></script>
+<script src="../chord-progressions/audio.js"></script>
+<script src="strum.js"></script>
+<script src="trainer.js"></script>
+</body>
+</html>

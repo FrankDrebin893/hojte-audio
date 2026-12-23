@@ -7,48 +7,57 @@ use nih_plug_egui::egui::{Align2, FontId, Response, Stroke};
 // in the ring over the switch and what a press does next under it; Stop (it reads Mute while the
 // loop plays, Resume while it is muted) and Clear in a column on the left, the Level knob on the
 // right. Every place is from the plate's top left corner
-pub(super) const LOOPER_WIDTH: f32 = 500.0;
-pub(super) const LOOPER_HEIGHT: f32 = 312.0;
-pub(super) const LOOPER_RING: Vec2 = vec2(250.0, 116.0);
-pub(super) const LOOPER_RING_RADIUS: f32 = 70.0;
-pub(super) const LOOPER_STATE_DY: f32 = -50.0;
-pub(super) const LOOPER_NEXT_DY: f32 = 54.0;
-pub(super) const LOOPER_BUTTONS_X: f32 = 70.0;
+/// How much larger the looper's plate is drawn than it first was (#705): every place, size and
+/// text size below is its former figure times this. The shared widgets (buttons, lamps, the
+/// stepper's buttons, the ring's lamps) are not scaled: they keep their own size
+pub(super) const LOOPER_SCALE: f32 = 1.25;
+pub(super) const LOOPER_WIDTH: f32 = 500.0 * LOOPER_SCALE;
+pub(super) const LOOPER_HEIGHT: f32 = 312.0 * LOOPER_SCALE;
+pub(super) const LOOPER_RING: Vec2 = vec2(250.0 * LOOPER_SCALE, 116.0 * LOOPER_SCALE);
+pub(super) const LOOPER_RING_RADIUS: f32 = 70.0 * LOOPER_SCALE;
+pub(super) const LOOPER_STATE_DY: f32 = -50.0 * LOOPER_SCALE;
+pub(super) const LOOPER_NEXT_DY: f32 = 54.0 * LOOPER_SCALE;
+pub(super) const LOOPER_BUTTONS_X: f32 = 70.0 * LOOPER_SCALE;
 // Caption, button, for Stop and then Clear
-pub(super) const LOOPER_STOP: [f32; 2] = [62.0, 86.0];
-pub(super) const LOOPER_CLEAR: [f32; 2] = [108.0, 132.0];
-pub(super) const LOOPER_LEVEL: Vec2 = vec2(430.0, 76.0);
-pub(super) const LOOPER_LEVEL_RADIUS: f32 = 26.0;
+pub(super) const LOOPER_STOP: [f32; 2] = [62.0 * LOOPER_SCALE, 86.0 * LOOPER_SCALE];
+pub(super) const LOOPER_CLEAR: [f32; 2] = [108.0 * LOOPER_SCALE, 132.0 * LOOPER_SCALE];
+pub(super) const LOOPER_LEVEL: Vec2 = vec2(430.0 * LOOPER_SCALE, 76.0 * LOOPER_SCALE);
+pub(super) const LOOPER_LEVEL_RADIUS: f32 = 26.0 * LOOPER_SCALE;
+// The text on the plate: the captions and the tape under a stepper, and the state in the ring
+pub(super) const LOOPER_TEXT_SIZE: f32 = 13.0 * LOOPER_SCALE;
+pub(super) const LOOPER_STATE_SIZE: f32 = 12.0 * LOOPER_SCALE;
+pub(super) const LOOPER_TAB_TEXT_SIZE: f32 = 11.0 * LOOPER_SCALE;
 // The click's row under the ring (#450): the metronome's own switch with its lamp, its tempo and
 // the Click stepper (Always, Rec only). A caption over each
-pub(super) const LOOPER_ROW_CAPTION_Y: f32 = 216.0;
-pub(super) const LOOPER_ROW_Y: f32 = 240.0;
-pub(super) const LOOPER_METRO_LED_X: f32 = 30.0;
-pub(super) const LOOPER_METRO_X: f32 = 60.0;
-pub(super) const LOOPER_TEMPO_X: f32 = 158.0;
-pub(super) const LOOPER_CLICK_X: f32 = 340.0;
-pub(super) const LOOPER_CLICK_WIDTH: f32 = 74.0;
+pub(super) const LOOPER_ROW_CAPTION_Y: f32 = 216.0 * LOOPER_SCALE;
+pub(super) const LOOPER_ROW_Y: f32 = 240.0 * LOOPER_SCALE;
+pub(super) const LOOPER_METRO_LED_X: f32 = 30.0 * LOOPER_SCALE;
+pub(super) const LOOPER_METRO_X: f32 = 60.0 * LOOPER_SCALE;
+pub(super) const LOOPER_TEMPO_X: f32 = 158.0 * LOOPER_SCALE;
+pub(super) const LOOPER_CLICK_X: f32 = 340.0 * LOOPER_SCALE;
+pub(super) const LOOPER_CLICK_WIDTH: f32 = 74.0 * LOOPER_SCALE;
 // Bars under the Level knob and the Count-in under Clear (#451), a caption over each: the length
 // of a loop and what is played before it, either side of the ring
-pub(super) const LOOPER_BARS_X: f32 = 430.0;
-pub(super) const LOOPER_BARS_WIDTH: f32 = 50.0;
-pub(super) const LOOPER_COUNT_X: f32 = 70.0;
-pub(super) const LOOPER_COUNT_WIDTH: f32 = 50.0;
-pub(super) const LOOPER_SIDE_CAPTION_Y: f32 = 170.0;
-pub(super) const LOOPER_SIDE_Y: f32 = 192.0;
-// The tabs of the three tracks (#452), on the title's line at the left: the plate has no room to
-// grow, and the ring and the click row fill the rest. Centres from the plate's left, the radius of
-// a tab and of the brass ring round the selected one
-pub(super) const LOOPER_TABS: [f32; 3] = [36.0, 66.0, 96.0];
-pub(super) const LOOPER_TAB_Y: f32 = 19.0;
-pub(super) const LOOPER_TAB_RADIUS: f32 = 8.5;
+pub(super) const LOOPER_BARS_X: f32 = 430.0 * LOOPER_SCALE;
+pub(super) const LOOPER_BARS_WIDTH: f32 = 50.0 * LOOPER_SCALE;
+pub(super) const LOOPER_COUNT_X: f32 = 70.0 * LOOPER_SCALE;
+pub(super) const LOOPER_COUNT_WIDTH: f32 = 50.0 * LOOPER_SCALE;
+pub(super) const LOOPER_SIDE_CAPTION_Y: f32 = 170.0 * LOOPER_SCALE;
+pub(super) const LOOPER_SIDE_Y: f32 = 192.0 * LOOPER_SCALE;
+// The tabs of the three tracks (#452), on the title's line at the left: the ring and the click row
+// fill the rest. Centres from the plate's left, the radius of a tab and of the brass ring round
+// the selected one
+pub(super) const LOOPER_TABS: [f32; 3] =
+    [36.0 * LOOPER_SCALE, 66.0 * LOOPER_SCALE, 96.0 * LOOPER_SCALE];
+pub(super) const LOOPER_TAB_Y: f32 = 19.0 * LOOPER_SCALE;
+pub(super) const LOOPER_TAB_RADIUS: f32 = 8.5 * LOOPER_SCALE;
 // Undo / Redo and Reverse (#611), for the selected track: a chrome button each, its caption over it
 // as Stop and Clear have theirs. Reverse has a lamp beside it, lit while the track plays backwards.
 // The button's place from the plate's top left, and where the caption stands from the button
-pub(super) const LOOPER_UNDO: Vec2 = vec2(150.0, 192.0);
-pub(super) const LOOPER_REVERSE: Vec2 = vec2(344.0, 192.0);
-pub(super) const LOOPER_CAPTION_DY: f32 = -22.0;
-pub(super) const LOOPER_REVERSE_LED_DX: f32 = -30.0;
+pub(super) const LOOPER_UNDO: Vec2 = vec2(150.0 * LOOPER_SCALE, 192.0 * LOOPER_SCALE);
+pub(super) const LOOPER_REVERSE: Vec2 = vec2(344.0 * LOOPER_SCALE, 192.0 * LOOPER_SCALE);
+pub(super) const LOOPER_CAPTION_DY: f32 = -22.0 * LOOPER_SCALE;
+pub(super) const LOOPER_REVERSE_LED_DX: f32 = -30.0 * LOOPER_SCALE;
 // What a button that has nothing to do says when it is hovered
 pub(super) const LOOPER_NO_OVERDUB: &str =
     "Nothing to take back: Undo needs an overdub on this track";
@@ -195,7 +204,7 @@ fn track_tab(
         centre,
         Align2::CENTER_CENTER,
         number.to_string(),
-        FontId::proportional(11.0),
+        FontId::proportional(LOOPER_TAB_TEXT_SIZE),
         if lit { theme::INK } else { theme::SILK },
     );
     response
@@ -300,14 +309,19 @@ pub(super) fn looper_plate(
                 control.select(index);
             }
         }
-        silk_label(ui.painter(), centre + vec2(0.0, LOOPER_STATE_DY), named, 12.0);
-        silk_label(ui.painter(), centre + vec2(0.0, LOOPER_NEXT_DY), next, 12.0);
+        silk_label(ui.painter(), centre + vec2(0.0, LOOPER_STATE_DY), named, LOOPER_STATE_SIZE);
+        silk_label(ui.painter(), centre + vec2(0.0, LOOPER_NEXT_DY), next, LOOPER_STATE_SIZE);
 
-        silk_label(ui.painter(), at(LOOPER_BUTTONS_X, LOOPER_STOP[0]), stop_word(state), 13.0);
+        silk_label(
+            ui.painter(),
+            at(LOOPER_BUTTONS_X, LOOPER_STOP[0]),
+            stop_word(state),
+            LOOPER_TEXT_SIZE,
+        );
         if chrome_button(ui, at(LOOPER_BUTTONS_X, LOOPER_STOP[1]), "looper-stop").clicked() {
             control.stop_track(track);
         }
-        silk_label(ui.painter(), at(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), "Clear", 13.0);
+        silk_label(ui.painter(), at(LOOPER_BUTTONS_X, LOOPER_CLEAR[0]), "Clear", LOOPER_TEXT_SIZE);
         if chrome_button(ui, at(LOOPER_BUTTONS_X, LOOPER_CLEAR[1]), "looper-clear").clicked() {
             control.clear_track(track);
         }
@@ -317,7 +331,12 @@ pub(super) fn looper_plate(
         let undo = rect.min + LOOPER_UNDO;
         let reverse = rect.min + LOOPER_REVERSE;
         ui.add_enabled_ui(take != Take::None, |ui| {
-            silk_label(ui.painter(), undo + vec2(0.0, LOOPER_CAPTION_DY), undo_word(take), 13.0);
+            silk_label(
+                ui.painter(),
+                undo + vec2(0.0, LOOPER_CAPTION_DY),
+                undo_word(take),
+                LOOPER_TEXT_SIZE,
+            );
             let response = chrome_button(ui, undo, "looper-undo");
             if take == Take::None {
                 response.on_disabled_hover_text(LOOPER_NO_OVERDUB);
@@ -327,7 +346,12 @@ pub(super) fn looper_plate(
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
         });
-        silk_label(ui.painter(), reverse + vec2(0.0, LOOPER_CAPTION_DY), "Reverse", 13.0);
+        silk_label(
+            ui.painter(),
+            reverse + vec2(0.0, LOOPER_CAPTION_DY),
+            "Reverse",
+            LOOPER_TEXT_SIZE,
+        );
         rig_led(ui.painter(), reverse + vec2(LOOPER_REVERSE_LED_DX, 0.0), reversed);
         if chrome_button(ui, reverse, "looper-reverse").clicked() {
             control.reverse_track(track);
@@ -348,20 +372,30 @@ pub(super) fn looper_plate(
         let [metro, tempo, click] =
             [LOOPER_METRO_X, LOOPER_TEMPO_X, LOOPER_CLICK_X].map(|x| at(x, LOOPER_ROW_Y));
         let caption = |x: f32| at(x, LOOPER_ROW_CAPTION_Y);
-        silk_label(ui.painter(), caption(LOOPER_METRO_X), "Metro", 13.0);
+        silk_label(ui.painter(), caption(LOOPER_METRO_X), "Metro", LOOPER_TEXT_SIZE);
         rig_led(ui.painter(), at(LOOPER_METRO_LED_X, LOOPER_ROW_Y), click_on);
         if chrome_button(ui, metro, "looper-metro").clicked() {
             set(setter, &params.metronome_on, !click_on);
         }
-        silk_label(ui.painter(), caption(LOOPER_TEMPO_X), "Tempo", 13.0);
+        silk_label(ui.painter(), caption(LOOPER_TEMPO_X), "Tempo", LOOPER_TEXT_SIZE);
         tempo_display(ui, setter, params, tempo, "looper-tempo");
 
         // Click, Bars and Count-in count on the click: with it off they are dimmed, and Bars and
         // Count-in read Free and Off
-        silk_label(ui.painter(), caption(LOOPER_CLICK_X), "Click", 13.0);
+        silk_label(ui.painter(), caption(LOOPER_CLICK_X), "Click", LOOPER_TEXT_SIZE);
         let side = |x: f32| at(x, LOOPER_SIDE_Y);
-        silk_label(ui.painter(), at(LOOPER_BARS_X, LOOPER_SIDE_CAPTION_Y), "Bars", 13.0);
-        silk_label(ui.painter(), at(LOOPER_COUNT_X, LOOPER_SIDE_CAPTION_Y), "Count-in", 13.0);
+        silk_label(
+            ui.painter(),
+            at(LOOPER_BARS_X, LOOPER_SIDE_CAPTION_Y),
+            "Bars",
+            LOOPER_TEXT_SIZE,
+        );
+        silk_label(
+            ui.painter(),
+            at(LOOPER_COUNT_X, LOOPER_SIDE_CAPTION_Y),
+            "Count-in",
+            LOOPER_TEXT_SIZE,
+        );
         let shown_bars = if click_on { params.looper_bars.value() } else { LoopBars::Free };
         let shown_count = if click_on { params.looper_count_in.value() } else { CountIn::Off };
         let way = params.looper_click.value();
@@ -403,7 +437,12 @@ pub(super) fn looper_plate(
         }
 
         // The recording preset (#589): the rig plays it while a loop is recorded
-        silk_label(ui.painter(), at(LOOPER_REC_X, LOOPER_REC_CAPTION_Y), "Rec preset", 13.0);
+        silk_label(
+            ui.painter(),
+            at(LOOPER_REC_X, LOOPER_REC_CAPTION_Y),
+            "Rec preset",
+            LOOPER_TEXT_SIZE,
+        );
         let centre = at(LOOPER_REC_X, LOOPER_REC_Y);
         rec_anchor.set(Rect::from_center_size(centre, vec2(REC_WIDTH, LED_HEIGHT)));
         rec_clicked.set(rec_opener(ui, centre, &RecPreset::of(params), rec_open));

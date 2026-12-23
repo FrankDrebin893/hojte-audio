@@ -274,7 +274,7 @@ var ProgAudio = (function () {
   var api = {
     OPEN_MIDI: OPEN_MIDI, BEATS_PER_BAR: BEATS_PER_BAR, STRUM_S: STRUM_S, SLOW_STRUM_S: SLOW_STRUM_S, LOOKAHEAD_S: LOOKAHEAD_S, TICK_MS: TICK_MS,
     SAMPLE_RATE: SAMPLE_RATE, TAIL_S: TAIL_S, PPQ: PPQ,
-    beatSeconds: beatSeconds, barSeconds: barSeconds, voicing: voicing, strumPlan: strumPlan, plan: plan, pluck: pluck,
+    beatSeconds: beatSeconds, barSeconds: barSeconds, voicing: voicing, strumPlan: strumPlan, plan: plan, pluck: pluck, click: click,
     windowEvents: windowEvents, position: position,
     wavHeader: wavHeader, encodeWav: encodeWav, wavFrames: wavFrames, renderWav: renderWav,
     midiFile: midiFile, vlq: vlq, fileName: fileName, makeEngine: makeEngine
