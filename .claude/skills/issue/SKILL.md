@@ -1,6 +1,6 @@
 ---
 name: issue
-description: File a backlog issue from chat, the same way the GitHub forms do. Use when filing a feature, bug, or sound report issue.
+description: File a backlog issue from chat, the same way the GitHub forms do. Use when filing a feature, bug, sound report or recording issue.
 argument-hint: <what you want, in your own words>
 ---
 
@@ -9,7 +9,8 @@ argument-hint: <what you want, in your own words>
 File one issue in FrankDrebin893/hojte-audio from what Rasmus said: $ARGUMENTS
 
 1. **Kind.** Pick the form it fits: `feature` (something new), `bug` (something does not
-   work) or `sound` (how something sounds). Pick the plugin: `amp`, `drums`,
+   work), `sound` (how something sounds) or `recording` (a take the owner has to record before
+   other work can start). Pick the plugin: `amp`, `drums`,
    `pitch-shifter`, `bass`, `pad`, `bells`, `common` (shared look or DSP), or the area `site`
    or `infra`. If either is unclear, ask.
 2. **Already there?** `gh issue list --state open --search "<key words>"`. If an open issue
@@ -23,7 +24,10 @@ File one issue in FrankDrebin893/hojte-audio from what Rasmus said: $ARGUMENTS
    - feature: Which plugin, What it should do, Why
    - bug: Which plugin, Version, system and host, What you did, What happened, and what you expected
    - sound: Which plugin, Settings, What you hear, and what you would like to hear, Recording or project (optional)
+   - recording: Which plugin, What waits for it, What to record, Settings, and what must stay the same, Where to save it.
+     Everything the player needs is in the issue, one checkbox per take, as few takes as answer the question
 5. **File it** with labels `kind:<kind>` and `plugin:<plugin>` (or `area:<area>`):
    `gh issue create --title "..." --label kind:...,plugin:... --body-file <file>`, then
-   `scripts/move-issue.sh <n> idea`, which sets `state:idea` and puts it on the board.
+   `scripts/move-issue.sh <n> idea`, which sets `state:idea` and puts it on the board. A recording gets no
+   state and is assigned to the owner instead; the issue that needs it gets the sentence `Waits for #<n>` in its body.
 6. Reply with the link and one line on what it says. Do not start on it.

@@ -112,6 +112,24 @@ fn test_waiting_on_the_owner_is_a_label_only_his_own_words_clear() {
     }
 }
 
+/// A take the owner has to record is an issue without a state, that he alone closes: it is on his list,
+/// and no session picks it up or files it as an idea
+#[test]
+fn test_a_recording_waits_for_the_owner() {
+    let form = read(".github/ISSUE_TEMPLATE/recording.yml");
+    assert!(form.contains(r#"labels: ["kind:recording"]"#), "the form sets another label");
+    assert!(read("scripts/sync-labels.sh").contains("kind:recording|"), "the label is not synced");
+    let script = read("scripts/approvals.sh");
+    assert!(script.contains("--label kind:recording"), "the list does not show it");
+    assert!(script.contains("$(waiting; recordings)"), "the list leaves the recordings out");
+    let next = read_flat(".claude/skills/next/SKILL.md");
+    let never = &next[next.find("- **Never:** an active issue").expect("no Never list")..];
+    let never = &never[..never.find("- **Start of a run").expect("the Never list has no end")];
+    for rule in ["`kind:recording`", "Waits for"] {
+        assert!(never.contains(rule), "`/next` may build past a recording: no `{rule}`");
+    }
+}
+
 #[test]
 fn test_next_keeps_the_scope_and_windows_render_rules() {
     let next = read_flat(".claude/skills/next/SKILL.md");

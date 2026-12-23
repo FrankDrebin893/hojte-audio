@@ -5,7 +5,8 @@
 # Only the workflow calls the approving commands, and only for the owner (it checks who acted).
 #
 #   scripts/approvals.sh list              write the list again from the open state:spec issues, and
-#                                          under "Awaiting engineer decision" the issues labelled needs:engineer
+#                                          under "Awaiting engineer decision" the issues labelled needs:engineer,
+#                                          and under "To record" the issues labelled kind:recording
 #   scripts/approvals.sh approve <n|all>…  approve those specs (open and state:spec only)
 #   scripts/approvals.sh ticked            approve what is ticked on the list
 #
@@ -53,11 +54,21 @@ waiting() {
     printf '\n### Awaiting engineer decision\n\nAnswer on the issue (a comment of yours takes it off this list, and the Builder picks it up again):\n\n%s\n' "$lines"
 }
 
+# What the owner is asked to record (`.github/ISSUE_TEMPLATE/recording.yml`). Closing the issue says it
+# is recorded: `/next` leaves alone whatever has `Waits for #<n>` naming it until then.
+recordings() {
+    local lines
+    lines="$(gh issue list --repo "$repo" --state open --label kind:recording --limit 100 \
+        --json number,title,createdAt --jq 'sort_by(.number) | .[] | "- #\(.number) \(.title) · since \(.createdAt[:10])"')"
+    [[ -n "$lines" ]] || return 0
+    printf '\n### To record\n\nClose the issue when it is recorded; the work that waits for it starts then:\n\n%s\n' "$lines"
+}
+
 cmd_list() {
     local specs body n pending
     gh label create needs:engineer --repo "$repo" --color d93f0b \
         --description "Waits for the owner: an answer, a pick or a listen (needs-owner.yml)" > /dev/null 2>&1 || true
-    pending="$(waiting)"
+    pending="$(waiting; recordings)"
     gh label create approval-list --repo "$repo" --color 0e8a16 \
         --description "The list of specs to approve (approve-specs.yml)" --force > /dev/null
     specs="$(gh issue list --repo "$repo" --state open --label state:spec --limit 100 --json number --jq 'sort_by(.number) | .[].number')"
