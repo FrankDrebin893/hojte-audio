@@ -25,8 +25,48 @@ const DETECTOR_RELEASE_MS: f32 = 10.0;
 // The release time is the time the gain takes to fall this far. From there it is zero
 const FLOOR_DB: f32 = -80.0;
 
-// The Gate's More side: three dials, each 0.0 to 1.0 and Off (or Full) at 0.0, so a gate from
-// before plays as it did, to the bit. They are `gate_hum`, `gate_listen` and `gate_floor`.
+// A stop is the hand muting the strings, not a note dying away by itself. What is left ringing
+// after one (open strings, 25 to 35 dB under the playing, for seconds) sits right where the gate
+// opens and closes, and a high-gain amp makes a drone of it. So a stop raises the level the gate
+// opens over to this far under the playing, and closes the usual hysteresis below that...
+const REST_UNDER_DB: f32 = 24.0;
+// ...but never to more than this, so that a quiet note after a loud one opens the gate
+const REST_MAX_DB: f32 = -50.0;
+// The strings are playing again once the level is this far over it
+const REST_OVER_DB: f32 = 6.0;
+// It is a stop when the level is this far under one that falls no faster than a string left alone
+const STOP_DROP_DB: f32 = 15.0;
+const STOP_ALONE_DB_PER_S: f32 = 60.0;
+// How fast the level that is compared falls: only a little between two peaks of the lowest notes
+const STOP_LEVEL_DB_PER_S: f32 = 400.0;
+// How fast the loudness of the playing is forgotten
+const STOP_PLAYING_DB_PER_S: f32 = 3.0;
+
+// The guitar's own noise (hum, buzz, hiss) is what stands still: the peaks of this many blocks this
+// long in a row lie within `NOISE_SPREAD_DB`, and the later half is as loud as the earlier. Playing
+// never does: over two seconds of it the peaks lie 4.3 dB apart at the least, measured on real
+// takes, while hum with hiss on it stays within 2.5 dB
+const NOISE_BLOCKS: usize = 50;
+const NOISE_BLOCK_MS: f32 = 40.0;
+const NOISE_SPREAD_DB: f32 = 3.3;
+const NOISE_TREND_DB: f32 = 1.0;
+// Hum is known sooner, by this many blocks in a row that are the same one period of the mains
+// earlier (50 or 60 Hz) and again `MAINS_LAG_S` earlier: what is not may have this share of the
+// energy. No note of a guitar in tune is on a multiple of the mains that closely
+const MAINS_BLOCKS: usize = 8;
+const MAINS_LAG_S: f32 = 0.1;
+const MAINS_LEFT: f32 = 0.09;
+// Louder than this it is not taken for noise, however still
+const NOISE_MAX_DB: f32 = -40.0;
+// Whatever the threshold says, the gate opens and closes at least this far over the noise's
+// peaks...
+const NOISE_OPEN_DB: f32 = 6.0;
+const NOISE_CLOSE_DB: f32 = 3.0;
+// ...until something this far under them is heard: then they were not the noise, or it is gone
+const NOISE_GONE_DB: f32 = 5.0;
+
+// The Gate's More side: three dials, each 0.0 to 1.0 and Off (or Full) at 0.0, where they change
+// nothing. They are `gate_hum`, `gate_listen` and `gate_floor`.
 
 // Under this a dial is Off
 const MORE_OFF: f32 = 0.01;
@@ -35,33 +75,23 @@ const MORE_OFF: f32 = 0.01;
 // 60 Hz in its second. What the mains really is, within a percent of that, it follows by itself
 const MAINS_HZ: [f32; 2] = [50.0, 60.0];
 // How much of each period's difference the learned hum takes in, per period of the mains: it
-// is 40 dB down after about 16 periods (0.3 s). It learns only while the playing is quiet
+// is 40 dB down after about 16 periods (0.3 s)
 const HUM_LEARN: f32 = 0.25;
-// It stops learning while the playing is this many times louder than the hum it has learned, so
-// that a note, whose partials sit exactly on a multiple of the mains now and then (the A string's
-// 550 Hz is the 11th of 50 Hz), is never learned and taken out. It sees the level over this long
-// a fall, which the 20 ms of a period of the mains does not move
-const HUM_FREEZE_OVER: f32 = 1.6;
-const HUM_LEVEL_FALL_MS: f32 = 150.0;
-// While it is not learning, the playing it allows grows by 6 dB in this long (up to this many
-// times), so that a hum that grew is not left out of the learning for good
-const HUM_LEVEL_CREEP_S: f32 = 10.0;
-const HUM_LEVEL_CREEP_MAX: f32 = 16.0;
-// Before it knows a hum (its level is under `HUM_KNOWN`) it learns from what is under
-// `HUM_BOOT`: hum is never that loud at the input, a note always is
-const HUM_BOOT: f32 = 0.01;
-const HUM_KNOWN: f32 = 0.0005;
-// ...for this many periods of the hum at the least, however loud it has learned it to be, because
-// the level of a hum half learned says little of how loud it is
-const HUM_BOOT_PERIODS: f32 = 15.0;
+// It learns only while nothing is played, so that a string left ringing is never taken for hum: the
+// input has to be nothing but noise as `NoiseFloor` hears it, and to be no louder than this many
+// times that noise's peaks, which ends the learning on the first sample of a note
+const HUM_LEARN_UNDER: f32 = 1.2;
+// While it is not learning, the mains drifts away from what it learned, the high harmonics first,
+// and a hum taken out late is a hum put in. So it is trusted in full this long, then less and less
+// until it is out of the signal this long after, and learned anew in the next pause
+const HUM_TRUST_S: f32 = 1.5;
+const HUM_FORGET_S: f32 = 3.0;
 // The mains is never on its 50.000 Hz: the period it locks to follows what the hum does, by this
 // share of how far the hum came in ahead of or behind the learned one in a period, within this
 // share of the dial's frequency either way
 const HUM_TRACK: f32 = 0.15;
 const HUM_TRACK_RANGE: f32 = 0.01;
 // ...but only once it has this many periods of the hum, before that its shape is still forming
-const HUM_TRACK_UNDER: f32 = 1.15;
-const HUM_TRACK_CALM: f32 = 8.0;
 const HUM_TRACK_AFTER: f32 = 8.0;
 // The cancelled signal goes in and out by a crossfade this long, so switching does not click
 const HUM_FADE_MS: f32 = 20.0;
@@ -141,6 +171,12 @@ pub struct Gate {
     hum_mix: f32,
     hum_step: f32,
 
+    // What is not playing: what rings on after a stop, and the guitar's own noise
+    stop: Stop,
+    // How far under the level that opens the gate it closes, as a gain
+    hysteresis: f32,
+    noise: NoiseFloor,
+
     // Peak level of the detector signal
     level: f32,
     level_release: f32,
@@ -175,6 +211,9 @@ impl Gate {
             hum_wanted: false,
             hum_mix: 0.0,
             hum_step: 1.0,
+            stop: Stop::new(),
+            hysteresis: db_to_gain(-HYSTERESIS_DB),
+            noise: NoiseFloor::new(),
             level: 0.0,
             level_release: 1.0,
             open: false,
@@ -192,6 +231,8 @@ impl Gate {
         self.hold_len = (HOLD_MS * 0.001 * sample_rate).round() as u32;
         self.level_release = smoothing_coeff(DETECTOR_RELEASE_MS, sample_rate);
         self.hum_step = 1.0 / (HUM_FADE_MS * 0.001 * sample_rate).max(1.0);
+        self.stop.set_sample_rate(sample_rate);
+        self.noise.set_sample_rate(sample_rate);
         // Made here, not on the audio thread: room for the longest period of the mains
         self.hum.size_for(sample_rate);
         // The filter and the learned hum are made for the rate again
@@ -209,6 +250,8 @@ impl Gate {
         self.open = false;
         self.hold = 0;
         self.gain = self.closed_gain;
+        self.stop.reset();
+        self.noise.reset();
         self.listen.reset();
         self.hum.reset();
         self.hum_mix = 0.0;
@@ -300,6 +343,7 @@ impl Gate {
             self.open = true;
             self.hold = self.hold_len;
             self.level = 0.0;
+            self.stop.reset();
             return;
         }
 
@@ -321,6 +365,7 @@ impl Gate {
             };
             let heard =
                 if self.listening { self.listen.process(heard as f64) as f32 } else { heard };
+            self.noise.process(heard);
             let heard = heard.abs();
             if heard > self.level {
                 self.level = heard;
@@ -328,10 +373,18 @@ impl Gate {
                 self.level += self.level_release * (heard - self.level) + ANTI_DENORMAL;
             }
 
-            if !self.on
-                || self.level >= self.open_level
-                || (self.open && self.level >= self.close_level)
-            {
+            // What the strings leave ringing after a stop, and the guitar's own noise, are not
+            // playing, wherever the threshold is
+            let after_stop = self.stop.process(heard);
+            let mut open_level = self.open_level.max(self.noise.open_level).max(after_stop);
+            let mut close_level =
+                self.close_level.max(self.noise.close_level).max(after_stop * self.hysteresis);
+            if hum_target > 0.0 && !self.listening {
+                // The hum that is taken out comes back when it is forgotten: that is no playing
+                open_level = open_level.max(self.hum.noise.open_level);
+                close_level = close_level.max(self.hum.noise.close_level);
+            }
+            if !self.on || self.level >= open_level || (self.open && self.level >= close_level) {
                 self.open = true;
                 self.hold = self.hold_len;
             } else if self.hold > 0 {
@@ -361,15 +414,217 @@ impl Gate {
     }
 }
 
+/// Tells a stop (the hand on the strings) from a note that dies away, so that what is left ringing
+/// after a stop is not taken for playing
+struct Stop {
+    // Peak levels that fall ever slower: the level now, the least a string left alone would be at,
+    // and the loudness of the playing. What each is multiplied by per sample while it falls
+    now: f32,
+    alone: f32,
+    playing: f32,
+    now_fall: f32,
+    alone_fall: f32,
+    playing_fall: f32,
+    // The constants above as gains
+    drop: f32,
+    under: f32,
+    max: f32,
+    over: f32,
+    // The level that opens the gate after a stop, 0.0 while the strings are playing
+    level: f32,
+}
+
+impl Stop {
+    fn new() -> Self {
+        Self {
+            now: 0.0,
+            alone: 0.0,
+            playing: 0.0,
+            now_fall: 0.0,
+            alone_fall: 0.0,
+            playing_fall: 0.0,
+            drop: db_to_gain(-STOP_DROP_DB),
+            under: db_to_gain(-REST_UNDER_DB),
+            max: db_to_gain(REST_MAX_DB),
+            over: db_to_gain(REST_OVER_DB),
+            level: 0.0,
+        }
+    }
+
+    fn set_sample_rate(&mut self, sample_rate: f32) {
+        self.now_fall = db_to_gain(-STOP_LEVEL_DB_PER_S / sample_rate);
+        self.alone_fall = db_to_gain(-STOP_ALONE_DB_PER_S / sample_rate);
+        self.playing_fall = db_to_gain(-STOP_PLAYING_DB_PER_S / sample_rate);
+    }
+
+    fn reset(&mut self) {
+        self.now = 0.0;
+        self.alone = 0.0;
+        self.playing = 0.0;
+        self.level = 0.0;
+    }
+
+    /// The level that opens the gate after a stop, 0.0 while the strings are playing
+    fn process(&mut self, heard: f32) -> f32 {
+        self.now = heard.max(self.now * self.now_fall + ANTI_DENORMAL);
+        self.alone = heard.max(self.alone * self.alone_fall + ANTI_DENORMAL);
+        self.playing = heard.max(self.playing * self.playing_fall + ANTI_DENORMAL);
+        if self.level > 0.0 {
+            if self.now >= self.level * self.over {
+                self.level = 0.0;
+            }
+        } else if self.now < self.alone * self.drop {
+            let level = (self.playing * self.under).min(self.max);
+            if self.now < level {
+                self.level = level;
+            }
+        }
+        self.level
+    }
+}
+
+/// Finds the noise the guitar makes by itself, by its standing still, so that it neither opens the
+/// gate nor holds it open where the threshold is set under it
+struct NoiseFloor {
+    // The peaks of the last blocks, oldest at `at`, and the block being heard
+    peaks: [f32; NOISE_BLOCKS],
+    at: usize,
+    peak: f32,
+    left: u32,
+    block_len: u32,
+    // What was heard over the last `MAINS_LAG_S`, and how many samples back a period of 50 and of
+    // 60 Hz is
+    past: Vec<f32>,
+    now: usize,
+    lags: [usize; 2],
+    // The energy of the block, what is left of it after taking away what was heard each of the lags
+    // and all of `past` earlier, and how many blocks in a row it was hum
+    energy: f32,
+    changed: [f32; 2],
+    changed_long: f32,
+    hum_blocks: usize,
+    // Whether nothing but noise was heard in the blocks up to now
+    still: bool,
+    // The noise's peak level and where the gate opens and closes over it, 0.0 while there is none
+    level: f32,
+    open_level: f32,
+    close_level: f32,
+}
+
+impl NoiseFloor {
+    fn new() -> Self {
+        Self {
+            peaks: [0.0; NOISE_BLOCKS],
+            at: 0,
+            peak: 0.0,
+            left: 1,
+            block_len: 1,
+            past: vec![0.0],
+            now: 0,
+            lags: [0; 2],
+            energy: 0.0,
+            changed: [0.0; 2],
+            changed_long: 0.0,
+            hum_blocks: 0,
+            still: false,
+            level: 0.0,
+            open_level: 0.0,
+            close_level: 0.0,
+        }
+    }
+
+    /// Not on the audio thread: it makes room for what it compares with
+    fn set_sample_rate(&mut self, sample_rate: f32) {
+        self.past.clear();
+        self.past.resize((MAINS_LAG_S * sample_rate).round() as usize, 0.0);
+        self.lags = MAINS_HZ.map(|hz| (sample_rate / hz).round() as usize);
+        self.block_len = ((NOISE_BLOCK_MS * 0.001 * sample_rate).round() as u32).max(1);
+    }
+
+    fn reset(&mut self) {
+        self.peaks = [0.0; NOISE_BLOCKS];
+        self.at = 0;
+        self.peak = 0.0;
+        self.left = self.block_len;
+        self.past.fill(0.0);
+        self.now = 0;
+        self.energy = 0.0;
+        self.changed = [0.0; 2];
+        self.changed_long = 0.0;
+        self.hum_blocks = 0;
+        self.still = false;
+        self.set_level(0.0);
+    }
+
+    fn set_level(&mut self, level: f32) {
+        self.level = level;
+        self.open_level = level * db_to_gain(NOISE_OPEN_DB);
+        self.close_level = level * db_to_gain(NOISE_CLOSE_DB);
+    }
+
+    fn process(&mut self, heard: f32) {
+        let len = self.past.len();
+        for (changed, lag) in self.changed.iter_mut().zip(self.lags) {
+            let at = if self.now >= lag { self.now - lag } else { self.now + len - lag };
+            let change = heard - self.past[at];
+            *changed += change * change;
+        }
+        let change = heard - self.past[self.now];
+        self.changed_long += change * change;
+        self.energy += heard * heard;
+        self.past[self.now] = heard;
+        self.now = if self.now + 1 == len { 0 } else { self.now + 1 };
+
+        self.peak = self.peak.max(heard.abs());
+        self.left -= 1;
+        if self.left == 0 {
+            self.end_block();
+        }
+    }
+
+    fn end_block(&mut self) {
+        let peak = std::mem::take(&mut self.peak);
+        self.left = self.block_len;
+        self.peaks[self.at] = peak;
+        self.at = (self.at + 1) % NOISE_BLOCKS;
+
+        let left = MAINS_LEFT * std::mem::take(&mut self.energy);
+        let [at_50, at_60] = std::mem::take(&mut self.changed);
+        let hum = std::mem::take(&mut self.changed_long) < left && at_50.min(at_60) < left;
+        self.hum_blocks = if hum { (self.hum_blocks + 1).min(MAINS_BLOCKS) } else { 0 };
+
+        // From the newest block back: as many as it takes for hum, or all of them
+        let blocks = if self.hum_blocks == MAINS_BLOCKS { MAINS_BLOCKS } else { NOISE_BLOCKS };
+        let (mut low, mut high) = (f32::MAX, 0.0f32);
+        let mut halves = [0.0f32; 2];
+        for back in 1..=blocks {
+            let peak = self.peaks[(self.at + NOISE_BLOCKS - back) % NOISE_BLOCKS];
+            low = low.min(peak);
+            high = high.max(peak);
+            halves[usize::from(back > blocks / 2)] += peak;
+        }
+        let [later, earlier] = halves;
+        self.still = low > 0.0
+            && high <= db_to_gain(NOISE_MAX_DB)
+            && high <= low * db_to_gain(NOISE_SPREAD_DB)
+            && earlier.max(later) <= earlier.min(later) * db_to_gain(NOISE_TREND_DB);
+        if self.still {
+            self.set_level(high);
+        } else if peak < self.level * db_to_gain(-NOISE_GONE_DB) {
+            self.set_level(0.0);
+        }
+    }
+}
+
 /// The hum of the mains as it is learned: its waveform over one period of the mains, however many
 /// harmonics it has, kept in bins and nudged a little towards what comes in at each phase of it, so
-/// that what is the same every period (the hum) stays and what is not (the playing) averages out.
-/// There is one for what the detector hears and one for the signal (they have different gains), on
-/// one clock: the learned hum is taken out of what comes in, every harmonic of it, and the comb
-/// that makes has teeth under two hertz wide, so a note is not coloured. It learns only while the
-/// playing is quiet next to the hum it knows, follows a mains that is not quite where the dial
-/// says by shortening or lengthening the period, and where the period is not a whole number of
-/// samples the phase between two bins is interpolated
+/// that what is the same every period (the hum) stays and what is not averages out. There is one
+/// for what the detector hears and one for the signal (they have different gains), on one clock:
+/// the learned hum is taken out of what comes in, every harmonic of it. It learns only while
+/// nothing is played, so a note is neither learned nor coloured, and what it learned fades out
+/// again under long playing, before the mains has drifted off it. It follows a mains that is not
+/// quite where the dial says by shortening or lengthening the period, and where the period is not a
+/// whole number of samples the phase between two bins is interpolated
 struct HumCanceller {
     // The waveforms, with room for the longest period of the mains the dial reaches
     detector: Vec<f32>,
@@ -379,18 +634,12 @@ struct HumCanceller {
     at: f32,
     // The periods learned since it started
     learned: f32,
-    // The level of what the detector hears (the peaks, falling over `HUM_LEVEL_FALL_MS`), and the
-    // level of the hum it has learned: it learns while the first is not over `HUM_FREEZE_OVER`
-    // times the second
-    level: f32,
-    hum_level: f32,
-    allow: f32,
-    // Periods in a row heard as hum alone, and whether this one has been so far
-    calm: f32,
-    calm_now: bool,
-    // Per sample: how far the levels fall, and how far `allow` creeps up (a multiplier)
-    fall: f32,
-    creep: f32,
+    // Whether what comes in, the hum with it, stands still: nobody is playing
+    noise: NoiseFloor,
+    // How much of the learned hum is taken out: over 1.0 all of it. What it loses a sample while
+    // not learning, and where it starts from
+    trust: f32,
+    trust_step: f32,
     // The period the dial asked for, and over the period so far: how much the hum's shape came in
     // off the learned one (error times the learned shape's slope) and the slope's size
     nominal: f32,
@@ -399,6 +648,9 @@ struct HumCanceller {
 }
 
 impl HumCanceller {
+    // 1.0 is reached after `HUM_TRUST_S` and 0.0 after `HUM_FORGET_S`
+    const TRUST: f32 = HUM_FORGET_S / (HUM_FORGET_S - HUM_TRUST_S);
+
     fn new() -> Self {
         Self {
             detector: Vec::new(),
@@ -406,13 +658,9 @@ impl HumCanceller {
             period: 0.0,
             at: 0.0,
             learned: 0.0,
-            level: 0.0,
-            hum_level: 0.0,
-            allow: 1.0,
-            calm: 0.0,
-            calm_now: true,
-            fall: 1.0,
-            creep: 1.0,
+            noise: NoiseFloor::new(),
+            trust: 0.0,
+            trust_step: 0.0,
             nominal: 0.0,
             drift: 0.0,
             slope: 0.0,
@@ -429,8 +677,8 @@ impl HumCanceller {
         self.period = 0.0;
         self.nominal = 0.0;
         self.at = 0.0;
-        self.fall = 1.0 / (HUM_LEVEL_FALL_MS * 0.001 * sample_rate).max(1.0);
-        self.creep = 2.0f32.powf(1.0 / (HUM_LEVEL_CREEP_S * sample_rate).max(1.0));
+        self.noise.set_sample_rate(sample_rate);
+        self.trust_step = Self::TRUST / (HUM_FORGET_S * sample_rate);
     }
 
     /// Locks to a mains of `hz`, knowing nothing of its hum
@@ -441,16 +689,18 @@ impl HumCanceller {
 
     /// Forgets the hum
     fn reset(&mut self) {
+        self.noise.reset();
+        self.period = self.nominal;
+        self.forget();
+    }
+
+    /// Forgets the hum's shape, not its frequency
+    fn forget(&mut self) {
         self.detector.fill(0.0);
         self.signal.fill(0.0);
         self.at = 0.0;
         self.learned = 0.0;
-        self.level = 0.0;
-        self.hum_level = 0.0;
-        self.allow = 1.0;
-        self.calm = 0.0;
-        self.calm_now = true;
-        self.period = self.nominal;
+        self.trust = 0.0;
         self.drift = 0.0;
         self.slope = 0.0;
     }
@@ -462,6 +712,19 @@ impl HumCanceller {
         if self.period < 2.0 {
             return (heard, signal);
         }
+        self.noise.process(heard);
+        let learning = self.noise.still && heard.abs() <= HUM_LEARN_UNDER * self.noise.level;
+        if learning {
+            if self.trust <= 0.0 {
+                self.forget();
+            }
+            self.trust = Self::TRUST;
+        } else if self.trust <= 0.0 {
+            return (heard, signal);
+        } else {
+            self.trust -= self.trust_step;
+        }
+
         let bins = (self.period.ceil() as usize).min(self.detector.len());
         let low = self.at as usize;
         let high = if low + 1 >= bins { 0 } else { low + 1 };
@@ -469,37 +732,12 @@ impl HumCanceller {
         let (own, next) = (1.0 - share, share);
         let est_heard = self.detector[low] * own + self.detector[high] * next;
         let est_signal = self.signal[low] * own + self.signal[high] * next;
-        let left_heard = heard - est_heard;
-        let left_signal = signal - est_signal;
-
-        // Whether the playing is over the hum: if so, nothing is learned. A hum it does not know
-        // yet is learned from what is no louder than a hum can be
-        let size = heard.abs();
-        if size > self.level {
-            self.level = size;
-        } else {
-            self.level += self.fall * (size - self.level);
-        }
-        let known = est_heard.abs();
-        if known > self.hum_level {
-            self.hum_level = known;
-        } else {
-            self.hum_level += self.fall * (known - self.hum_level);
-        }
-        if self.level > HUM_TRACK_UNDER * self.hum_level {
-            self.calm_now = false;
-        }
-        let learning = if self.hum_level < HUM_KNOWN || self.learned < HUM_BOOT_PERIODS {
-            self.level <= HUM_BOOT
-        } else {
-            self.level <= HUM_FREEZE_OVER * self.allow * self.hum_level
-        };
         if learning {
-            self.allow = 1.0;
+            let left_heard = heard - est_heard;
+            let left_signal = signal - est_signal;
             // How far the hum is off the learned one: it came in this far ahead (in samples) if
             // the error is that times the learned shape's slope
             let slope = self.detector[high] - self.detector[low];
-            // ... judged only from what is hum alone
             self.drift += left_heard * slope;
             self.slope += slope * slope;
             self.detector[low] += HUM_LEARN * own * left_heard;
@@ -507,7 +745,6 @@ impl HumCanceller {
             self.signal[low] += HUM_LEARN * own * left_signal;
             self.signal[high] += HUM_LEARN * next * left_signal;
         } else {
-            self.allow = (self.allow * self.creep).min(HUM_LEVEL_CREEP_MAX);
             self.drift = 0.0;
             self.slope = 0.0;
         }
@@ -515,11 +752,11 @@ impl HumCanceller {
         self.at += 1.0;
         if self.at >= self.period {
             self.at -= self.period;
-            self.learned += 1.0;
-            self.calm = if self.calm_now { self.calm + 1.0 } else { 0.0 };
-            self.calm_now = true;
+            if learning {
+                self.learned += 1.0;
+            }
             // A shorter period than the one learned shows as the hum coming in ahead
-            if self.learned > HUM_TRACK_AFTER && self.calm >= HUM_TRACK_CALM && self.slope > 1e-18 {
+            if self.learned > HUM_TRACK_AFTER && self.slope > 1e-18 {
                 let ahead = (self.drift / self.slope).clamp(-2.0, 2.0);
                 self.period = (self.period - HUM_TRACK * ahead).clamp(
                     self.nominal * (1.0 - HUM_TRACK_RANGE),
@@ -529,7 +766,8 @@ impl HumCanceller {
             self.drift = 0.0;
             self.slope = 0.0;
         }
-        (left_heard, left_signal)
+        let trust = self.trust.clamp(0.0, 1.0);
+        (heard - trust * est_heard, signal - trust * est_signal)
     }
 }
 
@@ -1032,8 +1270,8 @@ pub mod tests {
         assert_eq!(&out[4800..], &input[4800..]);
     }
 
-    /// Hum over the threshold, a whole buzz of it, holds the gate open after a note. With Hum on
-    /// the gate does not hear it: it closes before the note and after it, and opens on the note
+    /// Hum over the threshold, a whole buzz of it, does not hold the gate open, with Hum or
+    /// without: it closes before the note and after it, and opens on the note
     #[test]
     fn test_hum_does_not_hold_the_gate_open() {
         // Peaks about -46 dBFS at the mains, with the buzz on top: over -60 dBFS everywhere
@@ -1059,19 +1297,19 @@ pub mod tests {
                 })
                 .collect::<Vec<f32>>()
         };
-        // Without Hum it never closes, or opens again on the note: it was open for the hum
-        let trace = play(0.0);
-        assert_eq!(*trace.last().unwrap(), 1.0);
-        assert!(trace[48_000..144_000].iter().all(|&gain| gain == 1.0));
-        // With Hum it has closed before the note, opens on it and has closed again after it
-        let trace = play(hum_dial(50.0));
-        assert_eq!(trace[48_000..144_000].last().copied(), Some(0.0), "closed before the note");
-        assert!(trace[144_000..148_000].contains(&1.0), "it opened on the note");
-        assert_eq!(*trace.last().unwrap(), 0.0, "closed after it");
+        for dial in [0.0, hum_dial(50.0)] {
+            let trace = play(dial);
+            assert!(
+                trace[at(0.7)..144_000].iter().all(|&gain| gain == 0.0),
+                "closed before the note"
+            );
+            assert!(trace[144_000..148_000].contains(&1.0), "it opened on the note");
+            assert_eq!(*trace.last().unwrap(), 0.0, "closed after it");
+        }
     }
 
-    /// Hum just over the closing level keeps the gate open after a note; with Listen the
-    /// detector does not hear it, and the gate closes
+    /// Hum just over the closing level is known for hum a third of a second after a note; with
+    /// Listen the detector never hears it, and the gate closes sooner
     #[test]
     fn test_listen_lets_the_gate_close_over_hum_that_would_hold_it_open() {
         // 50 and 100 Hz at about -50 dBFS peak: over where the gate closes (-63 dBFS)
@@ -1092,13 +1330,188 @@ pub mod tests {
             let trace = gain_trace(&mut gate, &input);
             (trace[..4800].to_vec(), trace[28_800..].to_vec())
         };
-        // Without Listen the hum holds the gate open once a note has opened it
-        let (_, after) = play(0.0);
-        assert_eq!(*after.last().unwrap(), 1.0);
+        let closed = |trace: &[f32]| trace.iter().position(|&gain| gain == 0.0).unwrap();
+        let (_, without) = play(0.0);
         // With Listen near 300 Hz it closes after the note, and was closed before it
         let (before, after) = play(listen_dial(300.0));
         assert!(before.iter().all(|&gain| gain == 0.0));
         assert_eq!(*after.last().unwrap(), 0.0);
+        assert!(closed(&after) < closed(&without), "{} {}", closed(&after), closed(&without));
+    }
+
+    /// A string at `level` that loses `db_per_s`
+    fn string(freq: f32, level: f32, db_per_s: f32, seconds: f32) -> Vec<f32> {
+        let len = (seconds * SAMPLE_RATE) as usize;
+        let mut tone = mix(&[(freq, 0.7 * level), (2.0 * freq, 0.3 * level)], len);
+        for (index, sample) in tone.iter_mut().enumerate() {
+            *sample *= db_to_gain(-db_per_s * index as f32 / SAMPLE_RATE);
+        }
+        tone
+    }
+
+    fn add(to: &mut [f32], from: usize, what: &[f32]) {
+        for (sum, sample) in to[from..].iter_mut().zip(what) {
+            *sum += sample;
+        }
+    }
+
+    fn at(seconds: f32) -> usize {
+        (seconds * SAMPLE_RATE) as usize
+    }
+
+    /// The strings are stopped by the hand, and the open ones ring on for seconds, over the
+    /// threshold: the gate closes on the stop and stays closed. A note that fades to the same level
+    /// by itself is let through down to the threshold
+    #[test]
+    fn test_what_rings_on_after_a_stop_does_not_hold_the_gate_open() {
+        for threshold_db in [-80.0, -63.0] {
+            // A chord at -26 dBFS for a second, stopped in 50 ms, over open strings at -58 dBFS
+            let mut input = string(196.0, db_to_gain(-26.0), 6.0, 1.0);
+            let stopping = input.len();
+            input.extend(
+                string(196.0, db_to_gain(-32.0), 600.0, 0.05)
+                    .iter()
+                    .copied()
+                    .chain(vec![0.0; at(3.0)]),
+            );
+            let ringing: Vec<f32> = [82.41, 146.8, 246.9]
+                .map(|freq| string(freq, db_to_gain(-68.0), 2.0, 4.0))
+                .iter()
+                .fold(vec![0.0; at(4.0)], |mut sum, string| {
+                    add(&mut sum, 0, string);
+                    sum
+                });
+            add(&mut input, 0, &ringing);
+            let trace = gain_trace(&mut new_gate(threshold_db, 90.0), &input);
+            assert!(trace[at(0.01)..stopping].iter().all(|&gain| gain == 1.0));
+            let after = &trace[stopping + at(0.4)..];
+            assert!(after.iter().all(|&gain| gain == 0.0), "{threshold_db} dB: open after a stop");
+        }
+
+        // The same chord left to fade: open until it is under the threshold
+        let input = string(196.0, db_to_gain(-26.0), 12.0, 4.0);
+        let trace = gain_trace(&mut new_gate(-63.0, 90.0), &input);
+        assert!(trace[at(0.01)..at(3.0)].iter().all(|&gain| gain == 1.0));
+    }
+
+    /// After a stop a note opens the gate as fast as before, also one 20 dB quieter than what was
+    /// stopped, and rings out as long as it would have
+    #[test]
+    fn test_a_quiet_note_after_a_stop_opens_the_gate_and_rings_out() {
+        let mut input = string(110.0, db_to_gain(-20.0), 6.0, 1.0);
+        input.extend(vec![0.0; at(0.5)]);
+        let from = input.len();
+        input.extend(string(330.0, db_to_gain(-40.0), 12.0, 3.0));
+        let trace = gain_trace(&mut new_gate(-63.0, 90.0), &input);
+        assert_eq!(trace[from - 1], 0.0);
+        let plain = gain_trace(&mut new_gate(-63.0, 90.0), &input[from..]);
+        let opened = |trace: &[f32]| trace.iter().position(|&gain| gain == 1.0).unwrap();
+        assert!(opened(&trace[from..]) <= opened(&plain) + at(0.001));
+        let last = |trace: &[f32]| trace.iter().rposition(|&gain| gain == 1.0).unwrap();
+        assert!(last(&trace[from..]) >= at(1.8), "closed after {}", last(&trace[from..]));
+        assert_eq!(last(&trace[from..]), last(&plain));
+    }
+
+    /// Palm mutes, and notes picked quietly and evenly for seconds, are playing, not noise,
+    /// whatever the string: the A strings are what repeats most like the mains does
+    #[test]
+    fn test_quiet_even_picking_is_not_taken_for_noise() {
+        for freq in [82.41, 98.0, 110.0, 146.83, 196.0, 220.0, 246.94, 329.63, 440.0] {
+            let mut input = vec![0.0; at(6.0)];
+            let mut pick = 0.0;
+            while pick < 5.8 {
+                let from = at(pick);
+                input[from..].fill(0.0);
+                add(&mut input, from, &string(freq, db_to_gain(-44.0), 30.0, 0.25));
+                pick += 0.25;
+            }
+            let trace = gain_trace(&mut new_gate(-60.0, 90.0), &input);
+            let open = &trace[at(0.05)..at(5.7)];
+            assert!(open.iter().all(|&gain| gain == 1.0), "{freq} Hz closes the gate");
+            // One of them left to ring
+            let one = string(freq, db_to_gain(-44.0), 4.0, 3.0);
+            let trace = gain_trace(&mut new_gate(-60.0, 90.0), &one);
+            assert!(trace[at(0.01)..at(2.9)].iter().all(|&gain| gain == 1.0), "{freq} Hz, held");
+        }
+    }
+
+    /// Hiss over the threshold shuts the gate once it has stood still for two seconds, and hum far
+    /// sooner, at either mains; a note over them opens it, and it closes soon after the note
+    #[test]
+    fn test_the_guitars_own_noise_shuts_the_gate_wherever_the_threshold_is() {
+        let len = at(8.0);
+        for (name, noise, known) in [
+            ("hiss", hiss(-72.0, len), 3.5),
+            ("50 Hz", buzz(50.0, 40, 0.002, len), 0.6),
+            ("60 Hz", buzz(60.0, 40, 0.002, len), 0.6),
+            (
+                "hum and hiss",
+                {
+                    let mut both = buzz(50.02, 40, 0.002, len);
+                    add(&mut both, 0, &hiss(-76.0, len));
+                    both
+                },
+                0.6,
+            ),
+        ] {
+            let mut input = noise;
+            add(&mut input, at(5.0), &string(196.0, 0.05, 40.0, 1.5));
+            let trace = gain_trace(&mut new_gate(-80.0, 90.0), &input);
+            assert!(trace[at(known)..at(5.0)].iter().all(|&gain| gain == 0.0), "{name} before");
+            assert_eq!(trace[at(5.01)], 1.0, "{name}: the note opens it");
+            assert_eq!(trace[at(5.3)], 1.0, "{name}: the note is held");
+            assert!(trace[at(6.7)..].iter().all(|&gain| gain == 0.0), "{name} after");
+        }
+    }
+
+    /// Hum does not learn strings that ring on in a pause, which it then would put into the playing
+    #[test]
+    fn test_hum_does_not_learn_strings_that_ring_on() {
+        let input: Vec<f32> = [(82.41, -60.0), (110.0, -62.0), (246.94, -64.0)]
+            .map(|(freq, level)| string(freq, db_to_gain(level), 3.0, 4.0))
+            .iter()
+            .fold(vec![0.0; at(4.0)], |mut sum, string| {
+                add(&mut sum, 0, string);
+                sum
+            });
+        let mut gate = new_gate(-100.0, 100.0);
+        gate.set_more(hum_dial(50.0), 0.0, 0.0);
+        let out = run(&mut gate, &input);
+        assert_eq!(out[480..], input[480..]);
+    }
+
+    /// Under long playing the mains drifts off what Hum learned: it lets go of it, and never puts
+    /// in more than there was
+    #[test]
+    fn test_hum_never_adds_noise_under_long_playing() {
+        let len = at(14.0);
+        // A second of 50 Hz, then 50.06 Hz under a note for 10 s, then a pause
+        let mut phase = 0.0f64;
+        let hum: Vec<f32> = (0..len)
+            .map(|index| {
+                phase += if index < at(1.0) { 50.0 } else { 50.06 } / SAMPLE_RATE as f64;
+                (1..=30)
+                    .map(|n| 0.002 / n as f64 * (std::f64::consts::TAU * n as f64 * phase).sin())
+                    .sum::<f64>() as f32
+            })
+            .collect();
+        let note = string(330.0, 0.1, 1.0, 10.0);
+        let mut input = hum.clone();
+        add(&mut input, at(1.0), &note);
+        let mut gate = new_gate(-100.0, 100.0);
+        gate.set_more(hum_dial(50.0), 0.0, 0.0);
+        let mut left = run(&mut gate, &input);
+        let inverse: Vec<f32> = note.iter().map(|sample| -sample).collect();
+        add(&mut left, at(1.0), &inverse);
+        let against =
+            |from: f32, to: f32| rms_db(&left[at(from)..at(to)]) - rms_db(&hum[at(from)..at(to)]);
+        assert!(against(1.01, 1.1) < -10.0, "{} dB just after it is learned", against(1.01, 1.1));
+        for second in 1..11 {
+            let more = against(second as f32 + 0.01, second as f32 + 1.0);
+            assert!(more < 1.0, "{more} dB in second {second}");
+        }
+        assert!(against(4.1, 11.0).abs() < 0.01, "it is let go of");
+        assert!(against(12.5, 14.0) < -30.0, "learned anew: {} dB", against(12.5, 14.0));
     }
 
     /// A note still opens the gate through Listen, fast, a low one by its upper partials
@@ -1150,8 +1563,9 @@ pub mod tests {
         assert_eq!(plain.gain(), more.gain());
     }
 
-    /// The bench's gate (`amp_bench --gate-thresh-db`) is the chain's: it takes the hiss between notes out
-    /// of what the amp plays, and its gain trace is the gain the gate has on those samples
+    /// The bench's gate (`amp_bench --gate-thresh-db`) is the chain's: it takes the hiss between
+    /// notes out of what the amp plays, and its gain trace is the gain the gate has on those
+    /// samples
     #[test]
     fn test_the_bench_gates_the_take_as_the_chain_does() {
         use crate::bench::{gate_gain_trace, parse_amp_name, render_buffer, RenderConfig};

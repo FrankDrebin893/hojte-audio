@@ -110,7 +110,9 @@ The reasons behind choices that the code alone does not explain. What it does is
 ## Pedals
 
 - Gate: hard, 3 dB hysteresis, 0.5 ms opening ramp, 40 ms hold, no lookahead, its detector
-  reads before the input gain. Preset gates: -54 dB is the highest threshold that leaves palm
+  reads before the input gain. One threshold cannot both shut on open strings that ring after a
+  stop (-55 dBFS on a real guitar) and let a note fade to -63, so the gate tells the two apart by
+  how fast the level fell, and knows hum and hiss by their standing still. Preset gates: -54 dB is the highest threshold that leaves palm
   mutes at -30 dBFS alone; release, not threshold, sets how tight the rests are
 - Drive: 720 Hz high-pass (each voicing its own) into a soft clipper with the dry signal
   added back, in the oversampled region before the preamp. That holds up to Drive 6; above it
