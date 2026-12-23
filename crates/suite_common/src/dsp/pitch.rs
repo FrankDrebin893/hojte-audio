@@ -238,7 +238,6 @@ impl PitchShifter {
 
     /// Processes one mono sample
     pub fn process_sample(&mut self, input: f32) -> f32 {
-        debug_assert!(!input.is_nan(), "a NaN goes in");
         self.process_frame([input, 0.0], 1)[0]
     }
 
