@@ -20,6 +20,16 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - `NoiseFloor`: what stands still is noise. Hum is known by repeating after one period of 50 or 60 Hz and after 100 ms for eight 40 ms
     blocks (0.4 s with the buffer; no string of a tuned guitar does both), hiss by two seconds of peaks within 3.3 dB. The gate opens 6 dB
     and closes 3 dB over its peaks, until something 5 dB under them is heard
+  - `Squeal` (#755): a pickup squeal (the speaker's sound back into the pickup) is loud, steady and pure, and the level alone takes it for playing. The
+    detector hears the dry signal (before Hum and Listen) through a 12 kHz low-pass, at the gate's own (oversampled) rate, and every 10 ms
+    looks at the last 20 ms: the frequency from the zero crossings and the share of the energy at that one frequency (a quadrature
+    correlation, only when the window is over -66 dBFS). Four looks in a row at least 95 % pure, over 1.4 kHz (the 24th fret is near 1.32 kHz),
+    within 28 Hz of each other and not 3 dB falling make a squeal; the gate then closes in 5 ms (`SQUEAL_CLOSE_MS`, not Release) and is held shut
+    until the level has fallen under the reopening level (3 dB under the squeal, never over 12 dB under the playing before it, never under the
+    gate's closing level), after which anything over it lifts the hold and the gate opens as before. Always on with the gate, no control; the
+    window is sized in `set_sample_rate`. A squeal under 1.4 kHz and string feedback are left alone on purpose (at the pickup a held note
+    looks the same). `chain/tests/squeal.rs` holds it, with a closed loop (Thunder, Gain 7, a delay and a 2.7 kHz resonance) that stays loud
+    in the rests without the detector
 - The gate's More side (`gate.rs`: `GateSettings::hum`, `listen`, `floor`; the plate is drawn for the always-first gate under
   `more::GATE_SLOT`, the 17th place among the views, and `own_knob` gives its three knobs): all Off at 0.0. Hum is a `HumCanceller`: a
   synchronous average of one period of the mains (50 or 60 Hz, the dial's two halves, `hum_hz`), kept in bins for the detector and for the

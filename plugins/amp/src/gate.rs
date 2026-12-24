@@ -8,7 +8,7 @@ pub const GATE_THRESHOLD_DB: [f32; 2] = [-80.0, -20.0];
 pub const GATE_RELEASE_MS: [f32; 2] = [20.0, 500.0];
 
 // From closed to fully open. Short enough to keep the pick attack, long enough not to click
-const ATTACK_MS: f32 = 0.5;
+pub(crate) const ATTACK_MS: f32 = 0.5;
 
 // How long the gate stays open after the level has fallen below where it closes
 const HOLD_MS: f32 = 40.0;
@@ -64,6 +64,41 @@ const NOISE_OPEN_DB: f32 = 6.0;
 const NOISE_CLOSE_DB: f32 = 3.0;
 // ...until something this far under them is heard: then they were not the noise, or it is gone
 const NOISE_GONE_DB: f32 = 5.0;
+
+// A pickup squeal: a loud, pure tone high over what a guitar plays, that the speaker puts back into
+// the pickup. The level alone takes it for playing and holds the gate open for good (`Squeal`)
+//
+// What the detector hears is the dry signal brought down to this, so the zero crossings are
+// those of the tone and not of what rides on it
+const SQUEAL_LOW_PASS_HZ: f32 = 12000.0;
+// Every hop it looks at the last window: the frequency from the zero crossings and how much of the
+// energy is at that one frequency
+const SQUEAL_WINDOW_MS: f32 = 20.0;
+const SQUEAL_HOP_MS: f32 = 10.0;
+// It is a squeal when this many looks in a row are at least this pure (a share of the energy),
+// over this frequency (the highest fretted note on 24 frets is near 1.32 kHz), within this many
+// Hz of one another, over this level, and the level has not fallen by more than this since the
+// look before
+const SQUEAL_LOOKS: u32 = 4;
+const SQUEAL_PURITY: f32 = 0.95;
+const SQUEAL_MIN_HZ: f32 = 1400.0;
+const SQUEAL_SPREAD_HZ: f32 = 28.0;
+const SQUEAL_MIN_DB: f32 = -66.0;
+const SQUEAL_FALL_DB: f32 = 3.0;
+// ...and, as a second condition the spec does not give (a Departure of the pull request), the
+// periods between the zero crossings may differ by no more than this share of their mean: a look
+// that fails it is not measured for purity at all, which also spares the cost of that second look
+// where it is plainly not a tone
+const SQUEAL_REGULAR: f64 = 0.25;
+// The gate closes this fast on a squeal, whatever Release says
+const SQUEAL_CLOSE_MS: f32 = 5.0;
+// It stays shut until the level has fallen under the reopening level, and from then on anything
+// over it lifts the hold: the level of the squeal less the first of these, and never more than the
+// second under the loudness of the playing before the squeal
+const SQUEAL_REOPEN_UNDER_DB: f32 = 3.0;
+const SQUEAL_REOPEN_PLAYING_DB: f32 = 12.0;
+// How fast the loudness of the playing falls, as `STOP_PLAYING_DB_PER_S` does
+const SQUEAL_PLAYING_DB_PER_S: f32 = STOP_PLAYING_DB_PER_S;
 
 // The Gate's More side: three dials, each 0.0 to 1.0 and Off (or Full) at 0.0, where they change
 // nothing. They are `gate_hum`, `gate_listen` and `gate_floor`.
@@ -176,6 +211,9 @@ pub struct Gate {
     // How far under the level that opens the gate it closes, as a gain
     hysteresis: f32,
     noise: NoiseFloor,
+    // A pickup squeal, and the gain the gate closes by a sample on one
+    squeal: Squeal,
+    squeal_fall: f32,
 
     // Peak level of the detector signal
     level: f32,
@@ -214,6 +252,8 @@ impl Gate {
             stop: Stop::new(),
             hysteresis: db_to_gain(-HYSTERESIS_DB),
             noise: NoiseFloor::new(),
+            squeal: Squeal::new(),
+            squeal_fall: 0.0,
             level: 0.0,
             level_release: 1.0,
             open: false,
@@ -233,6 +273,8 @@ impl Gate {
         self.hum_step = 1.0 / (HUM_FADE_MS * 0.001 * sample_rate).max(1.0);
         self.stop.set_sample_rate(sample_rate);
         self.noise.set_sample_rate(sample_rate);
+        self.squeal.set_sample_rate(sample_rate);
+        self.squeal_fall = db_to_gain(FLOOR_DB / (SQUEAL_CLOSE_MS * 0.001 * sample_rate).max(1.0));
         // Made here, not on the audio thread: room for the longest period of the mains
         self.hum.size_for(sample_rate);
         // The filter and the learned hum are made for the rate again
@@ -244,6 +286,13 @@ impl Gate {
         self.reset();
     }
 
+    /// Takes the squeal detector out, to hear what it changes
+    #[cfg(test)]
+    pub fn without_squeal(mut self) -> Self {
+        self.squeal.enabled = false;
+        self
+    }
+
     /// Closed, as after a long silence
     pub fn reset(&mut self) {
         self.level = 0.0;
@@ -252,6 +301,7 @@ impl Gate {
         self.gain = self.closed_gain;
         self.stop.reset();
         self.noise.reset();
+        self.squeal.reset();
         self.listen.reset();
         self.hum.reset();
         self.hum_mix = 0.0;
@@ -300,6 +350,10 @@ impl Gate {
     /// `threshold_db` is the level in dBFS that opens the gate; `release_ms` the time it
     /// takes to close. Switched off, the gate opens and stays open
     pub fn set(&mut self, on: bool, threshold_db: f32, release_ms: f32) {
+        if on && !self.on {
+            // It heard nothing while the gate was off
+            self.squeal.reset();
+        }
         self.on = on;
         self.open_level = db_to_gain(threshold_db);
         self.close_level = db_to_gain(threshold_db - HYSTERESIS_DB);
@@ -344,6 +398,7 @@ impl Gate {
             self.hold = self.hold_len;
             self.level = 0.0;
             self.stop.reset();
+            self.squeal.reset();
             return;
         }
 
@@ -356,7 +411,8 @@ impl Gate {
             // Coming in: it learns the hum from nothing, not from what it held when it went out
             self.hum.reset();
         }
-        for (&heard, sample) in detector.iter().zip(signal.iter_mut()) {
+        for (&dry, sample) in detector.iter().zip(signal.iter_mut()) {
+            let heard = dry;
             // The learned hum is out of what the detector hears and out of the signal
             let (heard, cleaned) = if hum_target > 0.0 || self.hum_mix > 0.0 {
                 self.hum.process(heard, *sample)
@@ -373,6 +429,9 @@ impl Gate {
                 self.level += self.level_release * (heard - self.level) + ANTI_DENORMAL;
             }
 
+            // A pickup squeal is not playing either: the gate is held shut on it
+            let squealing = self.on && self.squeal.process(dry, self.level, self.close_level);
+
             // What the strings leave ringing after a stop, and the guitar's own noise, are not
             // playing, wherever the threshold is
             let after_stop = self.stop.process(heard);
@@ -384,7 +443,13 @@ impl Gate {
                 open_level = open_level.max(self.hum.noise.open_level);
                 close_level = close_level.max(self.hum.noise.close_level);
             }
-            if !self.on || self.level >= open_level || (self.open && self.level >= close_level) {
+            if squealing {
+                self.open = false;
+                self.hold = 0;
+            } else if !self.on
+                || self.level >= open_level
+                || (self.open && self.level >= close_level)
+            {
                 self.open = true;
                 self.hold = self.hold_len;
             } else if self.hold > 0 {
@@ -396,7 +461,7 @@ impl Gate {
             if self.open {
                 self.gain = (self.gain + self.attack_step).min(1.0);
             } else if self.gain > closed {
-                self.gain *= self.release_factor;
+                self.gain *= if squealing { self.squeal_fall } else { self.release_factor };
                 if self.gain < closed.max(floor) {
                     self.gain = closed;
                 }
@@ -480,6 +545,219 @@ impl Stop {
             }
         }
         self.level
+    }
+}
+
+/// Finds a pickup squeal: the speaker's sound coming back into the pickup as one loud, steady,
+/// pure tone high over any note of a guitar. It looks at the dry signal, not at what the gate
+/// opens on, and says that the gate is to be held shut until the squeal has stopped
+struct Squeal {
+    sample_rate: f32,
+    // A test can take the detector out
+    enabled: bool,
+    low_pass: Biquad,
+    // The last window, written round and round, twice over (a sample at `at` and at `at` plus the
+    // window), so that the window is one slice from `at` on: the oldest sample is at `at`
+    ring: Vec<f32>,
+    window: usize,
+    at: usize,
+    hop: usize,
+    to_look: usize,
+    // Looks in a row that could be a squeal, the frequencies they spanned and the level of the last
+    looks: u32,
+    lowest_hz: f32,
+    highest_hz: f32,
+    last_peak: f32,
+    // The last look found a pure tone: what it hears is no playing
+    pure: bool,
+    // Written to since the last reset
+    dirty: bool,
+    // The loudness of the playing: the level, left out while a pure tone is heard, falling slowly
+    playing: f32,
+    playing_fall: f32,
+    min_peak: f32,
+    fall: f32,
+    // Held shut, until the level has fallen under `reopen` and has then come over it again
+    shut: bool,
+    armed: bool,
+    reopen: f32,
+}
+
+impl Squeal {
+    fn new() -> Self {
+        Self {
+            sample_rate: 44100.0,
+            enabled: true,
+            low_pass: Biquad::new(),
+            ring: Vec::new(),
+            window: 0,
+            at: 0,
+            hop: 1,
+            to_look: 1,
+            looks: 0,
+            lowest_hz: 0.0,
+            highest_hz: 0.0,
+            last_peak: 0.0,
+            pure: false,
+            dirty: false,
+            playing: 0.0,
+            playing_fall: 1.0,
+            min_peak: db_to_gain(SQUEAL_MIN_DB),
+            fall: db_to_gain(-SQUEAL_FALL_DB),
+            shut: false,
+            armed: false,
+            reopen: 0.0,
+        }
+    }
+
+    /// Makes the window here, not on the audio thread
+    fn set_sample_rate(&mut self, sample_rate: f32) {
+        self.sample_rate = sample_rate;
+        let window = (SQUEAL_WINDOW_MS * 0.001 * sample_rate).round().max(8.0) as usize;
+        self.window = window;
+        self.ring.clear();
+        self.ring.resize(2 * window, 0.0);
+        self.hop = (SQUEAL_HOP_MS * 0.001 * sample_rate).round().max(1.0) as usize;
+        self.playing_fall = db_to_gain(-SQUEAL_PLAYING_DB_PER_S / sample_rate);
+        self.low_pass.set(BiquadCoeffs::lowpass(SQUEAL_LOW_PASS_HZ, LISTEN_Q, sample_rate));
+        self.reset();
+    }
+
+    fn reset(&mut self) {
+        if !self.dirty {
+            return;
+        }
+        self.dirty = false;
+        self.low_pass.reset();
+        self.ring.iter_mut().for_each(|sample| *sample = 0.0);
+        self.at = 0;
+        self.to_look = self.hop;
+        self.looks = 0;
+        self.last_peak = 0.0;
+        self.pure = false;
+        self.playing = 0.0;
+        self.shut = false;
+        self.armed = false;
+    }
+
+    /// Hears a sample of the dry signal, with the level the gate has measured and the level it
+    /// closes at. Whether the gate is to be held shut
+    fn process(&mut self, dry: f32, level: f32, floor: f32) -> bool {
+        if !self.enabled {
+            return false;
+        }
+        self.dirty = true;
+        let low = self.low_pass.process(dry as f64) as f32;
+        self.ring[self.at] = low;
+        self.ring[self.at + self.window] = low;
+        self.at += 1;
+        if self.at == self.window {
+            self.at = 0;
+        }
+        self.playing *= self.playing_fall;
+        if !self.pure {
+            self.playing = self.playing.max(level);
+        }
+        self.to_look -= 1;
+        if self.to_look == 0 {
+            self.to_look = self.hop;
+            self.look(level);
+        }
+
+        if self.shut {
+            // Not a rule of the spec (a Departure of the pull request): under the gate's own
+            // closing level nothing needs holding any more, so the reopening level is lifted to it
+            let reopen = self.reopen.max(floor);
+            if !self.armed {
+                self.armed = level < reopen;
+            } else if level > reopen {
+                self.shut = false;
+                self.looks = 0;
+            }
+        }
+        self.shut
+    }
+
+    /// The frequency from the zero crossings of the window, and the share of its energy that is at
+    /// that frequency
+    fn look(&mut self, level: f32) {
+        let window = self.window;
+        let heard = &self.ring[self.at..self.at + window];
+        let mut peak = 0.0f32;
+        let mut energy = 0.0f64;
+        let mut crossings = 0u32;
+        let (mut first, mut last) = (0.0f64, 0.0f64);
+        let mut before = 0.0f32;
+        let (mut shortest, mut longest) = (f64::MAX, 0.0f64);
+        for (index, &x) in heard.iter().enumerate() {
+            peak = peak.max(x.abs());
+            energy += (x as f64) * (x as f64);
+            if index > 0 && before < 0.0 && x >= 0.0 {
+                // Where the line between the two samples crosses zero
+                let time = (index - 1) as f64 + (-before / (x - before)) as f64;
+                if crossings == 0 {
+                    first = time;
+                } else {
+                    shortest = shortest.min(time - last);
+                    longest = longest.max(time - last);
+                }
+                last = time;
+                crossings += 1;
+            }
+            before = x;
+        }
+
+        let mut hz = 0.0;
+        let mut pure = false;
+        // A tone's periods are all alike; noise, which is most of what is heard, is told at once
+        let regular = longest - shortest
+            <= SQUEAL_REGULAR * (last - first) / crossings.saturating_sub(1).max(1) as f64;
+        if peak >= self.min_peak && crossings >= 3 && last > first && regular {
+            hz = ((crossings - 1) as f64 / (last - first) * self.sample_rate as f64) as f32;
+            if hz >= SQUEAL_MIN_HZ && hz < self.sample_rate * 0.5 {
+                // The energy at that one frequency, against all of it: 1.0 for a sine
+                let step = std::f64::consts::TAU * hz as f64 / self.sample_rate as f64;
+                let (sin, cos) = step.sin_cos();
+                let (mut re, mut im) = (1.0f64, 0.0f64);
+                let (mut sum_re, mut sum_im) = (0.0f64, 0.0f64);
+                for &x in heard {
+                    sum_re += x as f64 * re;
+                    sum_im += x as f64 * im;
+                    (re, im) = (re * cos - im * sin, re * sin + im * cos);
+                }
+                let at_hz = 2.0 * (sum_re * sum_re + sum_im * sum_im) / (window as f64 * energy);
+                pure = at_hz >= SQUEAL_PURITY as f64;
+            }
+        }
+        self.pure = pure;
+        if !pure {
+            self.looks = 0;
+            return;
+        }
+
+        let continues = self.looks > 0
+            && peak >= self.last_peak * self.fall
+            && hz.max(self.highest_hz) - hz.min(self.lowest_hz) <= SQUEAL_SPREAD_HZ;
+        if continues {
+            self.looks += 1;
+            self.lowest_hz = self.lowest_hz.min(hz);
+            self.highest_hz = self.highest_hz.max(hz);
+        } else {
+            self.looks = 1;
+            self.lowest_hz = hz;
+            self.highest_hz = hz;
+        }
+        self.last_peak = peak;
+
+        if self.looks >= SQUEAL_LOOKS && !self.shut {
+            self.shut = true;
+            self.armed = false;
+            let mut reopen = level * db_to_gain(-SQUEAL_REOPEN_UNDER_DB);
+            if self.playing > 0.0 {
+                reopen = reopen.min(self.playing * db_to_gain(-SQUEAL_REOPEN_PLAYING_DB));
+            }
+            self.reopen = reopen;
+        }
     }
 }
 
