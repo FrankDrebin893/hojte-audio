@@ -16,7 +16,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   hand had stopped the chord, which Thunder at Gain 7 plays 8 dB under the playing:
   - `Stop`: a fall of 15 dB under a level that falls 60 dB a second is a hand on the strings. The gate then opens only over 24 dB under
     the playing before it (never more than -50 dBFS, `REST_MAX_DB`, so a quiet note after a loud one opens it) and closes 3 dB lower, until
-    the level is 6 dB over that. A note that fades by itself never meets it and closes at the threshold as before
+    the level is 6 dB over that. A note that fades by itself never meets it and closes at the threshold as before. After a stop, once
+    the level is 40 dB under the playing (`STOP_HOLD_UNDER_DB`), the hold is 10 ms (`STOP_HOLD_MS`), not 40: a high-gain amp plays the hold as
+    hum about as loud as the note. Without the 40 dB fast palm mutes are chopped (`test_fast_palm_mutes_are_held_together_however_loud`):
+    between two of them the level falls by less
+  - `LateGate`: the pitch pedal in front of the amp plays 5 to 43 ms later than the gate, so what it gives out was let through that much
+    earlier and hum was heard after the gate had shut. Right behind the pedal the chain turns the signal down by what the gate has closed
+    since (its gain now over its gain a lag ago, never over 1), so it is as quiet as without the pedal. Not done behind a Delay or Reverb in
+    front of the amp that plays: their repeats and tail are to ring on after the gate. The Pitch Shifter plugin in front of the amp needs
+    none of it: the gate hears what it gives out
   - `NoiseFloor`: what stands still is noise. Hum is known by repeating after one period of 50 or 60 Hz and after 100 ms for eight 40 ms
     blocks (0.4 s with the buffer; no string of a tuned guitar does both), hiss by two seconds of peaks within 3.3 dB. The gate opens 6 dB
     and closes 3 dB over its peaks, until something 5 dB under them is heard

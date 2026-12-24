@@ -77,6 +77,16 @@ impl Pitch {
         self.idle
     }
 
+    /// How far what the pedal gives out lags what goes in, in samples of the rate it runs at: 0
+    /// while it is off or shifts by nothing
+    pub fn lag(&self, settings: &PitchSettings) -> usize {
+        if self.idle || settings.semitones == 0 {
+            0
+        } else {
+            self.shifter.latency_samples()
+        }
+    }
+
     /// In front of the amp: one channel, at the amp's oversampled rate
     pub fn process_mono(&mut self, settings: &PitchSettings, block: &mut [f32]) {
         if self.idle && !settings.on {
@@ -180,6 +190,10 @@ impl Effect for PitchEffect {
 
     fn is_idle(&self) -> bool {
         self.front.is_idle() && self.back.iter().all(Pitch::is_idle)
+    }
+
+    fn front_lag(&self, settings: &PitchSettings) -> usize {
+        self.front.lag(settings)
     }
 
     fn process_front(&mut self, settings: &PitchSettings, block: &mut [f32]) {

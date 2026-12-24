@@ -114,6 +114,25 @@ macro_rules! effects {
                 }
             }
 
+            /// Whether the pedal goes on sounding after its input has stopped
+            pub fn has_tail(&self) -> bool {
+                match self {
+                    $(Body::$kind(effect) => Effect::has_tail(effect),)*
+                }
+            }
+
+            /// How far the pedal lags in front of the amp; settings of another kind are no block
+            pub fn front_lag(&self, settings: &BlockSettings) -> usize {
+                match (self, settings) {
+                    $(
+                        (Body::$kind(effect), BlockSettings::$kind(settings)) => {
+                            Effect::front_lag(effect, settings)
+                        }
+                        (Body::$kind(_), _) => 0,
+                    )*
+                }
+            }
+
             /// `set_up` for a pedal on its own parameters. Does not allocate
             pub fn set_up_home(&mut self, zone: Zone, rates: Rates) {
                 match self {

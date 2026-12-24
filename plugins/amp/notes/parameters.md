@@ -14,7 +14,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Input (`in_gain`) | -24 to +24 dB | 0 dB | Gain in front of everything except the gate's detector |
 | Gate (`gate_on`) | on / off | on | Noise gate on the input |
 | Gate Threshold (`gate_thresh`) | -80 to -20 dB | -60 dB | Input level that opens the gate (closes 3 dB lower); after a stop, and over steady hum or hiss, the gate sets it higher by itself (`pedals.md`) |
-| Gate Release (`gate_release`) | 20-500 ms | 100 ms | Time to close after a 40 ms hold |
+| Gate Release (`gate_release`) | 20-500 ms | 100 ms | Time to close after a 40 ms hold (10 ms once stopped strings are 40 dB under the playing) |
 | Gate Hum, Listen, Floor (`gate_hum`, `gate_listen`, `gate_floor`) | Off, 0.1-10.0 (Hum: Off, then 50 Hz in the lower half and 60 Hz in the upper) | Off, Off, Full (0.0) | The Gate's More side, the three ids before the Delay's (a second Gate block: `slot<n>_m1` to `_m3`). Hum: learns the mains hum and all its harmonics and takes it out of the signal and the detector, 50 or 60 Hz; Listen: a 12 dB/octave high-pass on the detector, 100 Hz to 1 kHz; Floor: the gate closes to -60 dB (0.1) up to -6 dB (10.0) instead of all the way |
 | Comp (`comp_on`) | on / off | off | Compressor pedal |
 | Comp Sustain (`comp_sustain`) | 0.0-10.0 | 5.0 | How much it evens out: threshold and ratio together |

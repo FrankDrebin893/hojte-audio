@@ -1,6 +1,6 @@
 use crate::dsp::filters::{Biquad, BiquadCoeffs, ANTI_DENORMAL};
 use crate::dsp::{db_to_gain, smoothing_coeff};
-use crate::effect::{Effect, EffectSettings, Rates, OVERSAMPLED_CHUNK};
+use crate::effect::{Effect, EffectSettings, Rates, CHUNK, OVERSAMPLED_CHUNK};
 use crate::order::Zone;
 
 // The limits of the gate's settings. The parameters in `lib.rs` take their ranges from these
@@ -12,6 +12,12 @@ pub(crate) const ATTACK_MS: f32 = 0.5;
 
 // How long the gate stays open after the level has fallen below where it closes
 const HOLD_MS: f32 = 40.0;
+// ...and this long once the hand has stopped the strings (`Stop`) and the level is this far under
+// the playing: there is no note left to hold on for, and a high-gain amp plays what is held as hum
+// nearly as loud as the note was. Between fast palm mutes the level does not fall that far, however
+// quietly they are played, so they are held together as before
+const STOP_HOLD_MS: f32 = 10.0;
+const STOP_HOLD_UNDER_DB: f32 = 40.0;
 
 // The gate closes this far below the level that opens it, so a note that fades through the
 // threshold does not open and close it over and over. Hiss that stays between the two keeps
@@ -188,6 +194,7 @@ pub struct Gate {
     release_factor: f32,
     release_ms: f32,
     hold_len: u32,
+    stop_hold_len: u32,
 
     // Where the gate rests when closed: 0.0, or the gain of the Floor dial
     closed_gain: f32,
@@ -240,6 +247,7 @@ impl Gate {
             release_factor: 0.0,
             release_ms: f32::NAN,
             hold_len: 0,
+            stop_hold_len: 0,
             closed_gain: 0.0,
             listen: Biquad::new(),
             listen_hz: 0.0,
@@ -269,6 +277,7 @@ impl Gate {
         self.sample_rate = sample_rate;
         self.attack_step = 1.0 / (ATTACK_MS * 0.001 * sample_rate).max(1.0);
         self.hold_len = (HOLD_MS * 0.001 * sample_rate).round() as u32;
+        self.stop_hold_len = (STOP_HOLD_MS * 0.001 * sample_rate).round() as u32;
         self.level_release = smoothing_coeff(DETECTOR_RELEASE_MS, sample_rate);
         self.hum_step = 1.0 / (HUM_FADE_MS * 0.001 * sample_rate).max(1.0);
         self.stop.set_sample_rate(sample_rate);
@@ -391,6 +400,25 @@ impl Gate {
 
     /// Follows `detector` and turns `signal` down. Both the same length
     pub fn process(&mut self, detector: &[f32], signal: &mut [f32]) {
+        self.process_with(detector, signal, |_, _| {});
+    }
+
+    /// `process` that leaves the gain of every sample in `gains`, for what plays the signal later
+    /// than the gate (`LateGate`). All the same length
+    pub fn process_telling(&mut self, detector: &[f32], signal: &mut [f32], gains: &mut [f32]) {
+        debug_assert_eq!(signal.len(), gains.len());
+        // What `process_with` says nothing about it leaves open
+        gains.fill(1.0);
+        self.process_with(detector, signal, |index, gain| gains[index] = gain);
+    }
+
+    #[inline]
+    fn process_with(
+        &mut self,
+        detector: &[f32],
+        signal: &mut [f32],
+        mut tell: impl FnMut(usize, f32),
+    ) {
         debug_assert_eq!(detector.len(), signal.len());
         if !self.on && self.gain == 1.0 && self.hum_mix == 0.0 {
             // Nothing to do, and switching it on finds it open with the whole hold ahead
@@ -411,7 +439,7 @@ impl Gate {
             // Coming in: it learns the hum from nothing, not from what it held when it went out
             self.hum.reset();
         }
-        for (&dry, sample) in detector.iter().zip(signal.iter_mut()) {
+        for (index, (&dry, sample)) in detector.iter().zip(signal.iter_mut()).enumerate() {
             let heard = dry;
             // The learned hum is out of what the detector hears and out of the signal
             let (heard, cleaned) = if hum_target > 0.0 || self.hum_mix > 0.0 {
@@ -453,7 +481,10 @@ impl Gate {
                 self.open = true;
                 self.hold = self.hold_len;
             } else if self.hold > 0 {
-                self.hold -= 1;
+                if after_stop > 0.0 && self.level < self.stop.playing * self.stop.silent {
+                    self.hold = self.hold.min(self.stop_hold_len);
+                }
+                self.hold = self.hold.saturating_sub(1);
             } else {
                 self.open = false;
             }
@@ -475,6 +506,79 @@ impl Gate {
                 *sample += self.hum_mix * (cleaned - *sample);
             }
             *sample *= self.gain;
+            tell(index, self.gain);
+        }
+    }
+}
+
+/// Closes the gate on time behind an effect that plays the guitar later than it came (the pitch
+/// shifter, by up to 43 ms). What such an effect gives out at a moment went through the gate that
+/// much earlier: while the gate closes it is still to be closed, and what the strings and the
+/// pickup make after a stop is heard for as long as the effect lags. This turns it down by what the
+/// gate has closed since, so it is as quiet as the gate is now. Opening is left alone: the gate is
+/// open before the note comes out of the effect
+pub(crate) struct LateGate {
+    // The gate's gain at the last samples, at the host's rate, the newest just before `at`
+    past: Vec<f32>,
+    at: usize,
+}
+
+impl LateGate {
+    /// The longest an effect may lag, in ms
+    const MOST_MS: f32 = 60.0;
+
+    pub fn new() -> Self {
+        Self { past: vec![1.0], at: 0 }
+    }
+
+    /// Makes room for the longest lag. Not on the audio thread
+    pub fn set_sample_rate(&mut self, sample_rate: f32) {
+        self.past.clear();
+        self.past.resize((Self::MOST_MS * 0.001 * sample_rate).ceil() as usize + CHUNK, 1.0);
+        self.at = 0;
+    }
+
+    pub fn reset(&mut self) {
+        self.past.fill(1.0);
+        self.at = 0;
+    }
+
+    /// Takes in the gate's gain for the samples of a chunk
+    pub fn push(&mut self, gains: &[f32]) {
+        for &gain in gains {
+            self.past[self.at] = gain;
+            self.at = if self.at + 1 == self.past.len() { 0 } else { self.at + 1 };
+        }
+    }
+
+    /// Turns down `block`, the chunk pushed last as it leaves an effect that lags by `lag` samples
+    /// of the host's rate. The block runs `factor` times as fast
+    pub fn process(&self, lag: usize, factor: usize, block: &mut [f32]) {
+        let room = self.past.len();
+        let len = block.len() / factor;
+        let lag = lag.min(room.saturating_sub(len + 1));
+        // The share of a sample: what the gate is at over what it was at, never over 1
+        let share = |back: usize| {
+            let now = self.past[(self.at + 2 * room - back) % room];
+            let then = self.past[(self.at + 2 * room - back - lag) % room];
+            if now >= then && now > 0.0 {
+                1.0
+            } else if now > 0.0 {
+                now / then
+            } else {
+                0.0
+            }
+        };
+        let step = 1.0 / factor as f32;
+        let mut before = share(len + 1);
+        for (index, samples) in block.chunks_mut(factor).enumerate() {
+            let next = share(len - index);
+            if before != 1.0 || next != 1.0 {
+                for (part, sample) in samples.iter_mut().enumerate() {
+                    *sample *= before + (next - before) * (part + 1) as f32 * step;
+                }
+            }
+            before = next;
         }
     }
 }
@@ -495,6 +599,7 @@ struct Stop {
     under: f32,
     max: f32,
     over: f32,
+    silent: f32,
     // The level that opens the gate after a stop, 0.0 while the strings are playing
     level: f32,
 }
@@ -512,6 +617,7 @@ impl Stop {
             under: db_to_gain(-REST_UNDER_DB),
             max: db_to_gain(REST_MAX_DB),
             over: db_to_gain(REST_OVER_DB),
+            silent: db_to_gain(-STOP_HOLD_UNDER_DB),
             level: 0.0,
         }
     }
@@ -1125,7 +1231,7 @@ impl Effect for Gate {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::test_util::{peak, pluck, set_rms_db, sine, Noise, Pluck};
+    use crate::test_util::{palm_mutes, peak, pluck, set_rms_db, sine, to_db, Noise, Pluck};
 
     const SAMPLE_RATE: f32 = 48000.0;
 
@@ -1670,6 +1776,107 @@ pub mod tests {
         let input = string(196.0, db_to_gain(-26.0), 12.0, 4.0);
         let trace = gain_trace(&mut new_gate(-63.0, 90.0), &input);
         assert!(trace[at(0.01)..at(3.0)].iter().all(|&gain| gain == 1.0));
+    }
+
+    /// Once the strings are stopped there is no note left to hold on for: the gate starts to close
+    /// `STOP_HOLD_MS` after the level is `STOP_HOLD_UNDER_DB` under the playing. A note that fades
+    /// by itself is held on for `HOLD_MS` as before
+    #[test]
+    fn test_a_stop_is_not_held_on_for_as_long_as_a_note_that_fades() {
+        // From the level at `close_db` until the gate moves, in ms
+        let held_ms = |input: &[f32], close_db: f32| {
+            let mut gate = new_gate(-63.0, 90.0);
+            let mut under = None;
+            for (index, &sample) in input.iter().enumerate() {
+                let mut one = [1.0];
+                gate.process(&[sample], &mut one);
+                if index < at(0.1) || gate.level >= db_to_gain(close_db) {
+                    under = None;
+                } else if under.is_none() {
+                    under = Some(index);
+                }
+                if index > at(0.1) && one[0] < 1.0 {
+                    return (index - under.unwrap()) as f32 / SAMPLE_RATE * 1000.0;
+                }
+            }
+            panic!("the gate never closed");
+        };
+        let mut stopped = string(82.41, db_to_gain(-20.0), 6.0, 0.5);
+        stopped.extend(string(82.41, db_to_gain(-23.0), 300.0, 0.5));
+        let held = held_ms(&stopped, to_db(peak(&stopped)) - STOP_HOLD_UNDER_DB - 1.5);
+        assert!(held <= STOP_HOLD_MS + 0.1, "Held for {held} ms after a stop");
+
+        let held = held_ms(&string(330.0, db_to_gain(-40.0), 30.0, 2.0), -63.0 - HYSTERESIS_DB);
+        assert!((held - HOLD_MS).abs() < 1.0, "Held for {held} ms after a note that faded");
+    }
+
+    /// Fast palm mutes are stops too, but there is a next one to hold on for: the gate stays open
+    /// through a bar of them at any loudness
+    #[test]
+    fn test_fast_palm_mutes_are_held_together_however_loud() {
+        let mutes = palm_mutes(SAMPLE_RATE, 1.2);
+        for peak_db in [-12.0, -16.0, -20.0, -24.0, -30.0] {
+            let scale = db_to_gain(peak_db) / peak(&mutes);
+            let input: Vec<f32> = mutes.iter().map(|&sample| sample * scale).collect();
+            let trace = gain_trace(&mut new_gate(-63.0, 90.0), &input);
+            assert!(trace[at(0.01)..].iter().all(|&gain| gain == 1.0), "{peak_db} dBFS: chopped");
+        }
+    }
+
+    /// Behind an effect that lags, the signal has the gain the gate had then: it is brought to the
+    /// one the gate has now, at any lag, block and rate, also where Floor keeps the gate from
+    /// closing
+    #[test]
+    fn test_the_late_gate_brings_a_late_signal_to_the_gain_of_now() {
+        for closed in [0.0f32, 0.1] {
+            // Open, closing over 0.1 s, closed, then open again within a millisecond
+            let gains: Vec<f32> = (0..at(0.4))
+                .map(|index| {
+                    let seconds = index as f32 / SAMPLE_RATE;
+                    if seconds < 0.1 {
+                        1.0
+                    } else if seconds < 0.3 {
+                        let gain = db_to_gain(-800.0 * (seconds - 0.1));
+                        if gain < 1e-4 {
+                            closed
+                        } else {
+                            gain.max(closed)
+                        }
+                    } else {
+                        (closed + (seconds - 0.3) * 1000.0).min(1.0)
+                    }
+                })
+                .collect();
+            for (lag, factor) in [(0, 4), (511, 4), (2047, 4), (511, 1)] {
+                let mut late = LateGate::new();
+                late.set_sample_rate(SAMPLE_RATE);
+                let mut heard: Vec<f32> = Vec::new();
+                for (chunk, now) in gains.chunks(CHUNK).enumerate() {
+                    late.push(now);
+                    let mut block: Vec<f32> = (0..now.len() * factor)
+                        .map(|index| {
+                            let index = chunk * CHUNK + index / factor;
+                            if index < lag {
+                                1.0
+                            } else {
+                                gains[index - lag]
+                            }
+                        })
+                        .collect();
+                    late.process(lag, factor, &mut block);
+                    heard.extend(block.iter().skip(factor - 1).step_by(factor));
+                }
+                for (index, (&heard, &now)) in heard.iter().zip(&gains).enumerate() {
+                    let then = if index < lag { 1.0 } else { gains[index - lag] };
+                    // Never louder than it came: a gate that opens is not opened again
+                    let wanted = now.min(then);
+                    assert!(
+                        (heard - wanted).abs() < 1e-4,
+                        "Lag {lag}, {factor}x, sample {index}: {heard}, not {wanted}"
+                    );
+                }
+            }
+        }
     }
 
     /// After a stop a note opens the gate as fast as before, also one 20 dB quieter than what was

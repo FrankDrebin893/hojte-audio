@@ -120,6 +120,18 @@ pub trait Effect {
     /// Whether nothing of earlier input is left to hear (a pedal with no tail is always idle)
     fn is_idle(&self) -> bool;
 
+    /// Whether the pedal goes on sounding after its input has stopped (repeats, a hall), which
+    /// the gate in front of it is not to cut off
+    fn has_tail(&self) -> bool {
+        false
+    }
+
+    /// How far what the pedal gives out in front of the amp lags what goes in, in samples of
+    /// the oversampled rate, which the chain makes up for behind the gate; 0 where it does not
+    fn front_lag(&self, _settings: &Self::Settings) -> usize {
+        0
+    }
+
     /// Passes on what is not read at every call (the drive's dials and switch over the next
     /// `steps` samples of the oversampled rate, the gate's), `None` where the block is not
     /// there: everything off. `snap` where nothing is heard of the pedal yet
