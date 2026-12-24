@@ -61,8 +61,11 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
   only what changed. To see how even the parts are, compare the `Test` step of each; when one suite is slower
   than the others, raise its `<n>` in `ci.yml` (`xtask/tests/ci_parts.rs` holds that no part is missing). GitHub runs
   20 jobs at once, and the 5 Mac parts count while they wait for a Mac: more parts than are there now wait for each other
-- `rerun-mac.yml` - when a `Test` run ends only because GitHub had no free Mac (the job is cancelled after 15 minutes
-  in the queue, with no log), runs that job again, at most four times; a real failure is left red (`scripts/rerun-unacquired.sh`)
+- `rerun-mac.yml` - GitHub cancels a Mac job that got no Mac in 15 minutes. A pull request does not wait for one: its
+  `Test (macos-latest)` passes with a warning that names the parts that were not tested, and still fails when a part ran
+  and failed (`scripts/mac-verdict.sh`). When a `Test` run on `main` ends without a Mac, this workflow runs the missing
+  parts again, at most 20 times; a real failure is left red (`scripts/rerun-unacquired.sh`). A release needs its own Mac
+  tests to pass, with no exception (`release.yml`)
 - `piano.yml` - builds the piano viz when `piano/` changes, releases it on `piano-vX.Y.Z`
 - `pages.yml` - publishes `site/`; `approval-guard.yml` - takes `state:approved` off anyone but the owner
 - `sound.yml` - what a plugin's reports say changed against `main`

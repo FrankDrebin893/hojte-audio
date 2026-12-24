@@ -224,6 +224,11 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-wait-check.sh
 
+      # The verdict on the Mac tests when a part never got a Mac, with a stub gh: a real failure still fails
+      - name: Test the Mac verdict
+        if: needs.changes.outputs.code == 'true'
+        run: bash scripts/test-mac-verdict.sh
+
       # The re-run of a job that never got a Mac (rerun-mac.yml), with a stub gh: a real failure is left alone
       - name: Test the Mac re-run
         if: needs.changes.outputs.code == 'true'
@@ -292,23 +297,40 @@ jobs:
           WANTED: ${{ needs.changes.outputs.code == 'true' && 'success' || 'skipped' }}
         run: '[ "$RESULT" = "$WANTED" ] || { echo "::error::The parts of this system ended as $RESULT, not $WANTED"; exit 1; }'
 
+  # GitHub is short of Macs at times, and a pull request must not wait for that to end: a part that never got a Mac
+  # is a warning here (scripts/mac-verdict.sh). One that ran and failed fails this check, like on the other systems
   test-macos:
     name: Test (macos-latest)
     needs: [changes, macos]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read # the jobs of this run
+      checks: read # why GitHub cancelled one
+      contents: read
     steps:
       - name: Changed files passed
         shell: bash
         env:
           RESULT: ${{ needs.changes.result }}
         run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
-      - name: Every part passed
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.code == 'true' && needs.macos.result != 'success'
+        with:
+          sparse-checkout: scripts
+      - name: Every part passed or never got a Mac
         shell: bash
         env:
           RESULT: ${{ needs.macos.result }}
           WANTED: ${{ needs.changes.outputs.code == 'true' && 'success' || 'skipped' }}
-        run: '[ "$RESULT" = "$WANTED" ] || { echo "::error::The parts of this system ended as $RESULT, not $WANTED"; exit 1; }'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = "$WANTED" ]; then exit 0; fi
+          if [ "$WANTED" = success ]; then scripts/mac-verdict.sh "$RUN"; exit; fi
+          echo "::error::The parts of this system ended as $RESULT, not $WANTED"
+          exit 1
 
   test-linux:
     name: Test (ubuntu-latest)

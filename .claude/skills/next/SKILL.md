@@ -234,6 +234,11 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      back to step 1 and take the one that was waiting. Never poll, never merge by hand. A red
      check that Auto-fix cannot mend, or no merge after 3 hours, is reported like a question
      and the issues behind it are left for the next run
+   - **The Mac on `main`.** A pull request merges without its Mac tests when GitHub had no free Mac, and `main` runs them
+     afterwards. So once per run read the latest finished `Test` run on `main`
+     (`gh api "repos/FrankDrebin893/hojte-audio/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=1"
+     --jq '.workflow_runs[0].id'`, then its jobs as in step 5). A job `macos-latest / <part>` that says `failure` is a bug
+     on `main`: file it with `/issue`, unless an open issue has it, and name it in the report. `cancelled` only means no Mac
    - **Overlap.** If the next issue touches files of a pull request still open, wait for that
      one to merge first (previous bullet); an issue that touches none of them is started at
      once, so independent sub-issues do not wait for each other. Two open pull requests that both change
