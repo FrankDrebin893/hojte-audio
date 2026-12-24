@@ -55,7 +55,8 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
 - `ci.yml` - the tests; its job `Base is main`, which no other job needs, fails a pull request whose base is not `main`
   (one merged into another branch never reaches `main`); `release.yml` - the plugins, on `vX.Y.Z`
 - `test-parts.yml` - the tests of one system, split over machines side by side; `ci.yml` calls it for each system, and its
-  jobs `Test (<os>)` pass when every part did. `test-part.sh <part>` is what a part runs, and `test-shard.sh <k>/<n>` one
+  jobs `Test (<os>)` pass when every part did (the Mac's has one exception, see `rerun-mac.yml`). `test-part.sh <part>` is
+  what a part runs, and `test-shard.sh <k>/<n>` one
   n-th of a crate's unit tests (`test-test-shard.sh` tests it; `slow-tests.txt` only evens the parts out). A part starts
   from two caches: the libraries (rust-cache), and the compiler's state of `main` (`target/*/incremental`), so it compiles
   only what changed. To see how even the parts are, compare the `Test` step of each; when one suite is slower
@@ -63,9 +64,10 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
   20 jobs at once, and the 5 Mac parts count while they wait for a Mac: more parts than are there now wait for each other
 - `rerun-mac.yml` - GitHub cancels a Mac job that got no Mac in 15 minutes. A pull request does not wait for one: its
   `Test (macos-latest)` passes with a warning that names the parts that were not tested, and still fails when a part ran
-  and failed (`scripts/mac-verdict.sh`). When a `Test` run on `main` ends without a Mac, this workflow runs the missing
-  parts again, at most 20 times; a real failure is left red (`scripts/rerun-unacquired.sh`). A release needs its own Mac
-  tests to pass, with no exception (`release.yml`)
+  and failed, also when a re-run of it got no Mac (`scripts/mac-verdict.sh`). When a `Test` run on `main` ends without a
+  Mac, this workflow runs the missing parts again, at most 20 times or until newer code is merged, whose own run tests
+  it all; a real failure is left red (`scripts/rerun-unacquired.sh`). A release needs its own Mac tests to pass, with no
+  exception (`release.yml`)
 - `piano.yml` - builds the piano viz when `piano/` changes, releases it on `piano-vX.Y.Z`
 - `pages.yml` - publishes `site/`; `approval-guard.yml` - takes `state:approved` off anyone but the owner
 - `sound.yml` - what a plugin's reports say changed against `main`

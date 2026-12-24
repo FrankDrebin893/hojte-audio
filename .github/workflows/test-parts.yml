@@ -1,7 +1,8 @@
 name: Test parts
 
 # The tests of one system, split over machines side by side. ci.yml calls it once per system, and its
-# jobs `Test (<os>)`, the names `main`'s protection asks for, pass when every part here did.
+# jobs `Test (<os>)`, the names `main`'s protection asks for, pass when every part here did (the Mac's also when a
+# part never got a Mac: scripts/mac-verdict.sh).
 #
 # The parts of a system together are `cargo test --workspace` and `cargo test -p amp -p bass --profile
 # optimised`, which scripts/check.sh runs whole; xtask/tests/ci_parts.rs holds that nothing is left out. Every

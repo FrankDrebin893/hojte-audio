@@ -7,8 +7,9 @@
 # them, passes when a part never got its Mac (scripts/mac-verdict.sh); GitHub runs it again with them.
 #
 # It leaves a run alone, and exits 0, when any other job failed or was cancelled (a real failure stays red),
-# when the run has been re-run MAX_RERUNS times already, or when its branch has moved on (the newer
-# commit has a run of its own, and a re-run in the same concurrency group could cancel that one).
+# when the run has been re-run MAX_RERUNS times already, or when its branch has moved on to other code (the newer
+# commit has a run of its own, and a re-run in the same concurrency group could cancel that one). Newer commits
+# that change only light paths (light-paths.txt) test nothing on a Mac, so they do not stop it.
 #
 #   REPO=<owner>/<name> scripts/rerun-unacquired.sh <run id>             re-run it if that is all
 #   REPO=<owner>/<name> scripts/rerun-unacquired.sh <run id> --dry-run   only say what it would do
@@ -39,7 +40,12 @@ done <<< "$bad"
 
 # The branch as a query value: a name may hold a slash or a `#`. A deleted branch has no tip
 tip="$(gh api -X GET "repos/$head_repo/commits" -f sha="$branch" -f per_page=1 --jq '.[0].sha' 2> /dev/null || true)"
-[[ "$tip" == "$sha" ]] || leave "$branch has moved on from ${sha:0:8}"
+if [[ "$tip" != "$sha" ]]; then
+    newer=""
+    [[ -z "$tip" ]] || newer="$(gh api "repos/$head_repo/compare/$sha...$tip" --jq '.files[].filename')" || newer=""
+    code="$(grep -vEf "$(dirname "$0")/light-paths.txt" <<< "$newer" || true)"
+    [[ -n "$newer" && -z "$code" ]] || leave "$branch has moved on from ${sha:0:8}"
+fi
 
 if [[ "${2:-}" == --dry-run ]]; then
     echo "Run $run would be re-run: no free Mac (attempt $attempt)"
