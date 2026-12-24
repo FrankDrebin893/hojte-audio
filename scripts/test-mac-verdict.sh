@@ -23,8 +23,8 @@ fi
 
 # A `gh api` that answers as GitHub does, in JSON, and applies the script's own --jq. An attempt's jobs are a file of
 # lines "<id> <conclusion> <name>"; the run's own are those of the last. Job 7 never got a Mac, job 8 was cancelled by
-# hand, and job 6 never got a Mac either, but GitHub says so only when asked the second time.
-# It does not answer about job 9
+# hand, and job 6 never got a Mac either, but GitHub says so only when asked the sixth time,
+# about a minute later. It does not answer about job 9
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" << 'STUB'
 #!/usr/bin/env bash
@@ -37,7 +37,8 @@ last="$(find "$RUN_DIR" -name 'attempt-*' | wc -l)"
 case "$2" in
 repos/me/repo/check-runs/7/annotations) note "$no_mac" ;;
 repos/me/repo/check-runs/6/annotations)
-    if [[ -f "$RUN_DIR/asked" ]]; then note "$no_mac"; else touch "$RUN_DIR/asked"; echo '[]' | jq -r "$filter"; fi
+    echo asked >> "$RUN_DIR/asked"
+    if (($(wc -l < "$RUN_DIR/asked") > 5)); then note "$no_mac"; else echo '[]' | jq -r "$filter"; fi
     ;;
 repos/me/repo/check-runs/8/annotations) note "The operation was canceled." ;;
 repos/me/repo/check-runs/9/annotations) exit 1 ;;
@@ -99,6 +100,8 @@ check "a failure of another part, mended" 0 "1 passed, 1 never got a Mac" \
     "1 failure macos-latest / amp 1/2"$'\n'"$no_mac" "$ok"$'\n'"$no_mac"
 check "a failure, then a pass" 0 "1 passed, 0 never got a Mac" "$failed" "1 success macos-latest / the-rest"
 check "a failure, a pass, then no Mac" 0 "0 passed, 1 never got a Mac" "$failed" "1 success macos-latest / the-rest" "$no_mac"
+check "a first attempt that never came to the Mac parts" 0 "1 passed, 1 never got a Mac" \
+    "$linux" "$ok"$'\n'"$no_mac"
 check "an earlier attempt GitHub does not name" 1 "did not say" down "$no_mac"
 
 echo "mac-verdict.sh: all cases pass"

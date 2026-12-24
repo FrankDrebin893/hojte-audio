@@ -54,7 +54,7 @@ ran_before() {
     local n jobs conclusion name
     for ((n = $2 - 1; n > 0; n--)); do
         jobs="$(parts_of "runs/$run/attempts/$n")" || return 1
-        [[ -n "$jobs" ]] || return 1
+        [[ -n "$jobs" ]] || continue # it ended before the Mac parts were made
         while IFS=$'\t' read -r _ _ conclusion name; do
             [[ "$name" == "$1" ]] || continue
             case "$conclusion" in

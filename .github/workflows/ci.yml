@@ -7,9 +7,10 @@ on:
 
 # A newer push to a pull request cancels the run of the older one. A run on `main` is never
 # cancelled: each merge gets its own verdict (a cancelled run hides a merge that broke `main`),
-# and its jobs save the build cache every pull request starts from
+# and its jobs save the build cache every pull request starts from. So each commit there is a group
+# of its own: a group holds one waiting run, and a third merge would cancel the second one's
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

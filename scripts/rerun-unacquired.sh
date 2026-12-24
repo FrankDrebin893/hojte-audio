@@ -8,7 +8,7 @@
 #
 # It leaves a run alone, and exits 0, when any other job failed or was cancelled (a real failure stays red),
 # when the run has been re-run MAX_RERUNS times already, or when its branch has moved on to other code (the newer
-# commit has a run of its own, and a re-run in the same concurrency group could cancel that one). Newer commits
+# commit has a run of its own, which on a pull request a re-run could cancel). Newer commits
 # that change only light paths (light-paths.txt) test nothing on a Mac, so they do not stop it.
 #
 #   REPO=<owner>/<name> scripts/rerun-unacquired.sh <run id>             re-run it if that is all
