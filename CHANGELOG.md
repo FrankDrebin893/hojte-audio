@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The preset display on the strip is about 40% longer (37 characters), the preset plate is wider, and the name you type when saving a preset has more room. A name with spaces now works in REAPER, which keeps the space bar for play and stop: while a name is being typed, the foot of the plate has a **Space** button that types one. On Windows the name is also typed into a hidden native text field, which REAPER leaves alone, so the space bar itself types a space there and does not start or stop playback while you name a preset or a bank.
+
 ### Pitch Shifter
 
 - Less boomy down, less thin up. A guitar's fundamental gets weaker as the notes get lower, and the shifter did not follow that: a note moved down kept the strong fundamental of the higher note, and a note moved up kept the weak one of the lower note. Now it takes on the low end of the note it lands on. On a modelled low E string, moved from the open E up 4 and 6 semitones and from 4 and 6 semitones above down to it, the fundamental was 2 to 4.5 dB off the string played at the fret the note is moved to, and is now 0.5 to 2 dB off (at 44.1 and 48 kHz). The level, the latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp is the same

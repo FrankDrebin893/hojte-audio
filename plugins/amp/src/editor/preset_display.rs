@@ -4,7 +4,7 @@ use super::*;
 // is listed in the second
 pub(super) const BANK_COLUMN: usize = 0;
 pub(super) const DROP_BANK_WIDTH: f32 = 220.0;
-pub(super) const DROP_PRESET_WIDTH: f32 = 320.0;
+pub(super) const DROP_PRESET_WIDTH: f32 = 430.0;
 pub(super) const DROP_BANK_CHARS: usize = 16;
 pub(super) const DROP_PRESET_CHARS: usize = 24;
 // The row at the end of the banks that makes one, and how long a name typed on it may be
@@ -12,9 +12,12 @@ pub(super) const NEW_BANK_ROW: &str = "+ New Bank";
 pub(super) const NEW_BANK_CHARS: usize = 14;
 // The foot of the preset plate: the name display, where a new preset is named, and Save beside it
 pub(super) const FOOT_HEIGHT: f32 = 60.0;
-pub(super) const FOOT_CHARS: usize = 24;
+pub(super) const FOOT_CHARS: usize = 31;
 pub(super) const FOOT_SAVE_REACH: f32 = 35.0;
 pub(super) const FOOT_BUTTON_SPREAD: f32 = 56.0;
+// The Space button beside Folder, for a host that keeps the space bar for itself (REAPER's play
+// and stop): it puts a space into the name being typed
+pub(super) const FOOT_SPACE_SPREAD: f32 = 2.0 * FOOT_BUTTON_SPREAD;
 // Where, from the foot's top, the name display's middle and the buttons' stand, and a button's
 // caption under it
 pub(super) const FOOT_NAME_Y: f32 = 30.0;
@@ -288,6 +291,17 @@ impl PresetDisplay<'_> {
                 let pressed = chrome_button(ui, save, "save-preset").clicked();
                 if click.clicked() || pressed {
                     self.save_pressed(&dir, factory, &user, view, now);
+                }
+                // A host that keeps the space bar (REAPER: play and stop) never lets the key reach
+                // the name, so a name being typed has a button that types the space
+                if let Some(typing) = view.saving.as_mut() {
+                    let at = save - vec2(FOOT_SPACE_SPREAD, 0.0);
+                    silk_label(ui.painter(), at + vec2(0.0, FOOT_CAPTION_DY), "Space", 11.0);
+                    let button = chrome_button(ui, at, "preset-space")
+                        .on_hover_text("Types a space, for a host that keeps the space bar");
+                    if button.clicked() && typing.chars().count() < NEW_PRESET_CHARS {
+                        typing.push(' ');
+                    }
                 }
                 // The folder the presets of the bank are kept in: hovered it says where, and a click
                 // opens it, to rename, move, copy or throw them away. The factory bank has no folder,

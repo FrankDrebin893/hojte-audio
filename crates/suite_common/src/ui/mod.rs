@@ -36,6 +36,7 @@ pub mod host_keys;
 pub mod icons;
 pub mod learn;
 pub mod led;
+pub mod native_edit;
 pub mod plate;
 pub mod raster;
 pub mod ring;

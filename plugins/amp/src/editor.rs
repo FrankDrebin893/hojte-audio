@@ -121,7 +121,7 @@ const INPUT_CAPSULE_RIGHT: f32 = INPUT_KNOB.x + KNOB_REACH + 14.0;
 
 // The preset display: the bank and the name of the preset in one window, with a marker at its
 // right end that says it opens. Wide enough for the longest bank and name.
-const PRESET_CHARS: usize = 26;
+const PRESET_CHARS: usize = 37;
 const PRESET_WIDTH: f32 = led_width(PRESET_CHARS);
 const PRESET_CAPSULE_LEFT: f32 = INPUT_CAPSULE_RIGHT + 14.0;
 const PRESET_X: f32 = PRESET_CAPSULE_LEFT + 14.0 + PRESET_WIDTH / 2.0;
@@ -1837,6 +1837,8 @@ fn draw(
     view: &mut View,
     shared: &Shared,
 ) {
+    // A name typed in a native field is ended when nobody asked for it last frame
+    ui::native_edit::sweep(ctx);
     let line_width = Line::of_chain(&params.chain.get()).width();
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
