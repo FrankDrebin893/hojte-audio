@@ -86,10 +86,9 @@
         <h3>Features</h3>
         <ul class="points">
           <li>Drag pedals to reorder the chain, or add and remove effects directly from the gaps between them</li>
-          <li>Built-in tuner, metronome, input/output meters, and a three-track looper with a dedicated recording tone preset</li>
+          <li>Built-in tuner, metronome, input/output meters, and a three-track looper with a dedicated recording tone preset, Undo and Redo of the last overdub, and Reverse</li>
           <li>Seventeen built-in cabinets with five mic voicings, or load your own WAV impulse responses from <code>Documents/Hojt Audio/Cabinets</code></li>
           <li>Includes 49 factory presets organized into banks, with user presets saved to <code>Documents/Hojt Audio/Presets</code></li>
-          <li>An A/B switch beside the preset display compares two whole sounds without saving a preset for each try; Copy puts one side over the other</li>
           <li>Map MIDI footcontrollers and expression pedals via MIDI learn in Settings, or use the wah in Auto mode</li>
           <li>Runs as a DAW plugin or standalone app with low-latency live monitoring</li>
         </ul>
@@ -135,7 +134,7 @@
         <tr><td>Gain, Bass, Mid, Treble, Presence, Master</td><td class="v">0.0 to 10.0</td><td>Standard amp tone stack and gain controls</td></tr>
         <tr><td>Output</td><td class="v">-30 to +6 dB</td><td>Master output level, with a clip indicator and input/output meters</td></tr>
         <tr><td>Width</td><td class="v">Off, 0.1 to 10</td><td>Spreads the finished sound into a wide stereo image, as if two takes were panned left and right. The low end stays in the middle, and folded to mono the sound stays the same</td></tr>
-        <tr><td>Gate: Threshold, Release</td><td class="v">-80 to -20 dB, 20 to 500 ms</td><td>Input noise gate with an open-state indicator LED</td></tr>
+        <tr><td>Gate: Threshold, Release</td><td class="v">-80 to -20 dB, 20 to 500 ms</td><td>Input noise gate with an open-state indicator LED. It shuts on the noise between phrases, on mains hum and hiss, and on a pickup squeal, with no extra dial</td></tr>
         <tr><td>Comp: Sustain, Level</td><td class="v">0.0 to 10.0</td><td>Compressor pedal. Level 5 matches unity gain</td></tr>
         <tr><td>Fuzz: Fuzz, Tone</td><td class="v">0.0 to 10.0</td><td>Fuzz pedal in front of the amp, gain-matched to bypass</td></tr>
         <tr><td>Pitch: Semitones, Blend, Tracking</td><td class="v">-12 to +12 st, 0 to 100 %, 2 to 50 ms</td><td>Pitch shifter for drop tunings or harmonies. Adds a few milliseconds of latency when active</td></tr>
@@ -150,6 +149,7 @@
         <tr><td>EQ: Low, Mid, High, Freq</td><td class="v">±12 dB (5 is flat), 200 Hz to 5 kHz</td><td>Low and high shelves at 100 Hz and 4 kHz plus a sweepable mid band</td></tr>
         <tr><td>EQ Low Cut, EQ High Cut</td><td class="v">Off, 0.1 to 10.0</td><td>12 dB/octave high-pass (30 Hz to 400 Hz) and low-pass (16 kHz down to 2 kHz) filters on the EQ's extra side</td></tr>
         <tr><td>Delay: Time, Feedback, Mix</td><td class="v">20 to 1000 ms, 0 to 90 %, 0 to 100 %</td><td>Stereo delay</td></tr>
+        <tr><td>Delay: Tap</td><td class="v">button</td><td>Tap it in time with the music: two or more taps set Delay Time to the beat you tapped (with Sync on, to the chosen note at that tempo)</td></tr>
         <tr><td>Delay: Sync</td><td class="v">on / off</td><td>Locks Delay Time to DAW subdivisions: 1/4, 1/8 dotted, 1/8, 1/8 triplet, or 1/16</td></tr>
         <tr><td>Tremolo: Sync</td><td class="v">on / off</td><td>Locks Tremolo Rate to DAW subdivisions: 1/4, 1/8 dotted, 1/8, 1/8 triplet, or 1/16</td></tr>
         <tr><td>Delay Low Cut, High Cut, Ducker</td><td class="v">Off, 0.1 to 10.0 each</td><td>Filters and ducking on the Delay's extra menu (•••): Low Cut (170 Hz to 800 Hz) and High Cut (4 kHz down to 1 kHz) shape the repeats without affecting dry signal, and Ducker attenuates repeats by 3 to 24 dB while you play</td></tr>
@@ -318,7 +318,7 @@
 
     <div class="cols with-shot">
       <figure class="shot">
-        <img src="../img/shimmer-pad.png" loading="lazy" width="660" height="600" alt="Shimmer Pad plugin window showing twelve knobs and footswitches for Chorus and Shimmer">
+        <img src="../img/shimmer-pad.png" loading="lazy" width="660" height="600" alt="Shimmer Pad plugin window showing thirteen knobs and footswitches for Chorus and Shimmer">
       </figure>
       <div>
         <h3>What it is</h3>
@@ -351,6 +351,7 @@
         <tr><td>Space: Shimmer</td><td class="v">0 to 60 %</td><td>Amount of octave-up feedback in the reverb tail</td></tr>
         <tr><td>Chorus, Shimmer</td><td class="v">on / off</td><td>Footswitches for Chorus and Shimmer (fades out smoothly when switched off)</td></tr>
         <tr><td>Hold</td><td class="v">on / off</td><td>Holds released notes indefinitely, matching sustain pedal (CC 64)</td></tr>
+        <tr><td>Bend</td><td class="v">1 to 12 st</td><td>Pitch-bend wheel range up and down</td></tr>
       </table>
       </div>
     </details>
@@ -365,7 +366,7 @@
 
     <div class="cols with-shot">
       <figure class="shot">
-        <img src="../img/glass-bells.png" loading="lazy" width="660" height="600" alt="Glass Bells plugin window showing ten knobs and footswitches for Delay, Sync, and Reverb">
+        <img src="../img/glass-bells.png" loading="lazy" width="660" height="600" alt="Glass Bells plugin window showing eleven knobs and footswitches for Delay, Sync, and Reverb">
       </figure>
       <div>
         <h3>What it is</h3>
@@ -394,6 +395,7 @@
         <tr><td>Delay: Time, Feedback, Mix</td><td class="v">50 to 1500 ms, 0 to 90 %, 0 to 100 %</td><td>Stereo ping-pong delay</td></tr>
         <tr><td>Reverb: Decay, Mix</td><td class="v">0.5 to 20 s, 0 to 100 %</td><td>Hall reverb</td></tr>
         <tr><td>Delay, Reverb</td><td class="v">on / off</td><td>Footswitches for Delay and Reverb</td></tr>
+        <tr><td>Bend</td><td class="v">1 to 12 st</td><td>Pitch-bend wheel range up and down</td></tr>
       </table>
       </div>
     </details>

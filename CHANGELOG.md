@@ -5,9 +5,7 @@ GitHub release.
 
 ## Unreleased
 
-### Guitar Amp
-
-- The preset display on the strip is about 40% longer (37 characters), the preset plate is wider, and the name you type when saving a preset has more room. A name with spaces now works in REAPER, which keeps the space bar for play and stop: while a name is being typed, the foot of the plate has a **Space** button that types one. On Windows the name is also typed into a hidden native text field, which REAPER leaves alone, so the space bar itself types a space there and does not start or stop playback while you name a preset or a bank.
+## 0.10.0
 
 ### Pitch Shifter
 
@@ -21,6 +19,7 @@ GitHub release.
 
 ### Guitar Amp
 
+- The preset display on the strip is about 40% longer (37 characters), the preset plate is wider, and the name you type when saving a preset has more room. A name with spaces now works in REAPER, which keeps the space bar for play and stop: while a name is being typed, the foot of the plate has a **Space** button that types one. On Windows the name is also typed into a hidden native text field, which REAPER leaves alone, so the space bar itself types a space there and does not start or stop playback while you name a preset or a bank.
 - The Gate shuts on the noise between phrases, with no dial to set. It now hears the difference between a note that fades and strings you have stopped with your hand: open strings that hum on after a stop no longer hold it open, while a note left to ring fades out down to the threshold as before. It also knows mains hum (50 or 60 Hz, in about half a second) and steady hiss (in two seconds) for what they are, and stays shut over them even with Threshold set below them. On real single-coil takes through Thunder at Gain 7 the time the noise was heard in the pauses halved, from 33.6 to 16.3 of 60 seconds, and the peak of the pick attack is unchanged. Every saved sound with the Gate on gets this
 - Less hum after a stopped note, most of all with the Pitch pedal on. The Pitch pedal plays a little later than the guitar, and used to sound on after the Gate had shut; now it goes quiet with it. And when you stop the strings and the level has fallen 40 dB under your playing, the Gate starts to close after 10 ms instead of 40. On a real take of muted riffing at 4 semitones down through Thunder (Tracking 15 ms), the noise after each stop is heard for 53 ms instead of 71, at Tracking 50 ms for 63 instead of 105, and with the pedal off for 46 instead of 56. Fast palm mutes are held together and a note left to ring fades out as before, the pick attack is unchanged, and there is no new dial. Every saved sound with the Gate on gets this
 - The Gate shuts on a pickup squeal. When the pickup squeals through a loud speaker, the gate used to take the squeal for playing and stay open on it, and raising the Threshold over it shut out quiet playing. Now a high, steady, pure tone over about 1.4 kHz (and over -66 dBFS) shuts the gate within 80 ms (it closes in 5 ms, whatever Release says), and it stays shut until something about as loud as the squeal is played (or the squeal stops and anything over its level is played). Notes and chords sound as they did, to the bit, and there is no new dial: a player who wants the squeal switches the Gate off. A squeal under 1.4 kHz, and a string that feeds back on a held note, are not caught. In a modelled loop (Thunder, Gain 7, Threshold -63 dBFS, the speaker's sound back into the pickup through a 2.7 kHz resonance) the amp played on at -18 dB through the rests between notes; with this it is silent in them
