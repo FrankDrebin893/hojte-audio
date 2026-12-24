@@ -220,9 +220,12 @@ fn voiced(voicing: FuzzVoicing, fuzz: f32, tone: f32) -> FuzzSettings {
 /// Loudness of the voicing against Smooth's, in LU, for a guitar at the level the pedal was
 /// matched at
 fn against_smooth(voicing: FuzzVoicing, fuzz: f32, tone: f32, recording: &[f32]) -> f32 {
-    let smooth = run(&voiced(FuzzVoicing::Smooth, fuzz, tone), recording);
-    let other = run(&voiced(voicing, fuzz, tone), recording);
-    loudness_lufs(&[&other], SAMPLE_RATE) - loudness_lufs(&[&smooth], SAMPLE_RATE)
+    voiced_lufs(voicing, fuzz, tone, recording)
+        - voiced_lufs(FuzzVoicing::Smooth, fuzz, tone, recording)
+}
+
+fn voiced_lufs(voicing: FuzzVoicing, fuzz: f32, tone: f32, recording: &[f32]) -> f32 {
+    loudness_lufs(&[&run(&voiced(voicing, fuzz, tone), recording)], SAMPLE_RATE)
 }
 
 /// Seconds the output takes to fall from 20 dB to 60 dB under its loudest 10 ms, from the RMS
@@ -286,10 +289,12 @@ const SMOOTH_HASH: u64 = 15369266307492953030;
 #[test]
 fn test_every_voicing_is_as_loud_as_smooth() {
     let recording = at_rms_db(&guitar_di(SAMPLE_RATE), PEDAL_DI_DB);
-    for voicing in VOICINGS {
-        for fuzz in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            for tone in [0.0, 0.5, 1.0] {
-                let heard = against_smooth(voicing, fuzz, tone, &recording);
+    for fuzz in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        for tone in [0.0, 0.5, 1.0] {
+            // Played once for the three voicings held against it
+            let smooth = voiced_lufs(FuzzVoicing::Smooth, fuzz, tone, &recording);
+            for voicing in VOICINGS {
+                let heard = voiced_lufs(voicing, fuzz, tone, &recording) - smooth;
                 assert!(
                     heard.abs() < 0.3,
                     "{voicing:?} Fuzz {} Tone {}: {heard:+.2} LU against Smooth",

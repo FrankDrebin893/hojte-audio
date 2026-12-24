@@ -10,6 +10,7 @@ pub fn db_to_gain(db: f32) -> f32 {
     10.0f32.powf(db / 20.0)
 }
 
+#[inline]
 pub fn lerp(from: f32, to: f32, position: f32) -> f32 {
     from + (to - from) * position
 }
@@ -58,15 +59,18 @@ impl Ramp {
     }
 
     /// Where the value is now
+    #[inline]
     pub fn value(&self) -> f32 {
         self.value
     }
 
     /// Where the value is going
+    #[inline]
     pub fn target(&self) -> f32 {
         self.target
     }
 
+    #[inline]
     pub fn next(&mut self) -> f32 {
         if self.remaining > 0 {
             self.remaining -= 1;

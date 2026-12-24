@@ -134,8 +134,8 @@ quiet_steps() {
 
 # The expected times of the long steps, in minutes, written once: the start line of a step (STEP_EXPECT) and the
 # cold-target message both read them. Measured in scripts/README.md, Testing; "about", since the suite grows.
-EXPECT_TEST_WARM_MIN=11
-EXPECT_OPT_WARM_MIN=8
+EXPECT_TEST_WARM_MIN=5
+EXPECT_OPT_WARM_MIN=5
 EXPECT_COLD_MIN=30
 
 step_number=0
@@ -247,15 +247,20 @@ amp_notes() {
 # line counts when it holds a comment: trimmed it starts with //, or it holds a // with an even number of " before it.
 # Characters, not bytes: UTF-8 continuation bytes are dropped before the count, so Git Bash on Windows counts the same.
 long_lines() {
-    local ref="${1:-${CHECK_BASE:-origin/main}}" base hits f
+    local ref="${1:-${CHECK_BASE:-origin/main}}" base added hits f
     base="$(git merge-base "$ref" HEAD 2> /dev/null)" ||
         base="$(git rev-parse --verify --quiet "$ref^{commit}" 2> /dev/null)" || base=""
     if [[ -z "$base" ]]; then
         echo "== No base to compare with: skipping the long-line check"
         return 0
     fi
+    # On its own, so that a diff that fails is not read as one without lines: CI's checkout fetches the contents then
+    if ! added="$(git diff -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" -- '*.rs')"; then
+        echo "check.sh: git diff against $base failed: the long-line check did not run" >&2
+        return 1
+    fi
     hits="$({
-        git diff -U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ "$base" -- '*.rs'
+        printf '%s\n' "$added"
         while IFS= read -r f; do
             [[ -f "$f" ]] || continue
             printf '+++ b/%s\n@@ -0,0 +1 @@\n' "$f"
@@ -573,6 +578,7 @@ full() {
     step bash scripts/test-update-snapshots.sh
     step bash scripts/test-edit-hook.sh
     step bash scripts/test-scorecard.sh
+    step bash scripts/test-test-shard.sh
     tracks_tests
     step python3 -I scripts/test-corpus.py
     echo "== All of CI's steps pass$(skipped_note)"

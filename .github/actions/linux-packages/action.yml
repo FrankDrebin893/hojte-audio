@@ -1,0 +1,43 @@
+name: Linux packages from the cache
+description: >-
+  Installs the packages of the caller's `apt-get install -y` line from the .deb files an earlier run kept. The
+  package server now and then takes minutes to answer, and no job has minutes. Without a cache it installs nothing,
+  and leaves the files of the caller's own `apt-get install` where they are kept from
+
+inputs:
+  workflow:
+    description: The file in .github/workflows whose first `apt-get install -y` line is asked for
+    required: true
+outputs:
+  installed:
+    description: "`true` when the packages are there and the caller has nothing left to do"
+    value: ${{ steps.install.outputs.installed }}
+
+runs:
+  using: composite
+  steps:
+    # What a package needs beside itself depends on what the runner's image has, so on its version
+    - id: key
+      shell: bash
+      env:
+        WORKFLOW: .github/workflows/${{ inputs.workflow }}
+      run: |
+        list="$(grep -m1 'apt-get install -y' "$WORKFLOW" | sed 's/.*apt-get install -y *//')"
+        echo "key=debs-$ImageOS-$ImageVersion-$(sha256sum <<< "$list" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        sudo mkdir -p /opt/debs/partial
+        echo 'Dir::Cache::archives "/opt/debs/"; Binary::apt-get::APT::Keep-Downloaded-Packages "true"; Acquire::Retries "3"; Acquire::http::Timeout "20";' |
+          sudo tee /etc/apt/apt.conf.d/99-kept-debs > /dev/null
+        # The manual pages are indexed again after every install, which nothing here reads
+        sudo rm -f /var/lib/man-db/auto-update
+
+    - uses: actions/cache@v4
+      with:
+        path: /opt/debs/*.deb
+        key: ${{ steps.key.outputs.key }}
+
+    - id: install
+      shell: bash
+      run: |
+        if compgen -G '/opt/debs/*.deb' > /dev/null && sudo dpkg --install /opt/debs/*.deb; then
+          echo "installed=true" >> "$GITHUB_OUTPUT"
+        fi

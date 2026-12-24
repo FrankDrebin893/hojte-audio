@@ -25,10 +25,12 @@ pub fn asym_clip_pair(inputs: [f32; 2], positive: f32, negative: f32) -> [f32; 2
 
 /// Gain stage curve: unit slope through zero, then bends towards `positive` above and
 /// `-negative` below. Smooth everywhere, also where the two halves meet
+#[inline]
 pub fn asym_clip(x: f32, positive: f32, negative: f32) -> f32 {
     asym_curve(x as f64, positive as f64, negative as f64) as f32
 }
 
+#[inline]
 fn asym_curve(x: f64, positive: f64, negative: f64) -> f64 {
     let ratio = x / if x >= 0.0 { positive } else { negative };
     x / (1.0 + ratio * ratio).sqrt()
@@ -36,6 +38,7 @@ fn asym_curve(x: f64, positive: f64, negative: f64) -> f64 {
 
 /// Integral of `asym_curve` from zero, and the integral of that
 #[cfg(test)]
+#[inline]
 fn asym_integral(x: f64, positive: f64, negative: f64) -> f64 {
     AsymLimits::new(positive, negative).integral(x)
 }
@@ -65,6 +68,7 @@ fn fast_ln(x: f64) -> f64 {
 }
 
 #[cfg(test)]
+#[inline]
 fn asym_second_integral(x: f64, positive: f64, negative: f64) -> f64 {
     AsymLimits::new(positive, negative).second_integral(x)
 }
@@ -90,11 +94,13 @@ impl AsymLimits {
         }
     }
 
+    #[inline]
     fn curve(&self, x: f64) -> f64 {
         asym_curve(x, self.positive, self.negative)
     }
 
     /// Integral of `asym_curve` from zero
+    #[inline]
     fn integral(&self, x: f64) -> f64 {
         let side = (x < 0.0) as usize;
         let ratio = x * self.inverse[side];
@@ -102,6 +108,7 @@ impl AsymLimits {
     }
 
     /// Integral of `integral` from zero
+    #[inline]
     fn second_integral(&self, x: f64) -> f64 {
         let side = (x < 0.0) as usize;
         let limit = if side == 0 { self.positive } else { self.negative };
@@ -149,10 +156,12 @@ impl AsymLimits {
 
 /// Power stage curve: symmetric, nearly straight at low levels, then a firm ceiling at 1.0
 #[cfg(test)]
+#[inline]
 pub fn power_clip(x: f32) -> f32 {
     power_curve(x as f64) as f32
 }
 
+#[inline]
 fn power_curve(x: f64) -> f64 {
     if x.abs() < POWER_CLIP_CORNER {
         x - x * x * x * (4.0 / 27.0)
@@ -162,6 +171,7 @@ fn power_curve(x: f64) -> f64 {
 }
 
 /// Integral of `power_curve` from zero
+#[inline]
 fn power_integral(x: f64) -> f64 {
     if x.abs() < POWER_CLIP_CORNER {
         let square = x * x;
@@ -175,6 +185,7 @@ fn power_integral(x: f64) -> f64 {
 /// to the same ceiling of 1.0, which it reaches at `2.0 - knee`. A note that stays under
 /// the knee is not touched at all; only what goes over it, the attack of a string picked
 /// hard, is rounded off
+#[inline]
 fn kneed_curve(x: f64, knee: f64) -> f64 {
     let level = x.abs();
     let corner = 2.0 - knee;
@@ -189,6 +200,7 @@ fn kneed_curve(x: f64, knee: f64) -> f64 {
 }
 
 /// Integral of `kneed_curve` from zero
+#[inline]
 fn kneed_integral(x: f64, knee: f64) -> f64 {
     let level = x.abs();
     let corner = 2.0 - knee;
@@ -205,6 +217,7 @@ fn kneed_integral(x: f64, knee: f64) -> f64 {
 
 /// Limiter for the output: leaves everything below the knee untouched, then bends smoothly
 /// towards 1.0
+#[inline]
 pub fn output_clip(x: f32) -> f32 {
     let level = x.abs();
     if level <= OUTPUT_CLIP_KNEE {
@@ -230,6 +243,7 @@ impl Averager {
         Self { last_input: 0.0, last_integral: 0.0 }
     }
 
+    #[inline]
     fn process(&mut self, input: f64, integral: f64, curve: impl Fn(f64) -> f64) -> f64 {
         let step = input - self.last_input;
         let output = if step.abs() > MIN_STEP {
@@ -302,10 +316,12 @@ impl AsymClipper {
         }
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         self.step(input as f64) as f32
     }
 
+    #[inline]
     fn step(&mut self, input: f64) -> f64 {
         let output =
             if self.second_order { self.second_order(input) } else { self.first_order(input) };
@@ -352,6 +368,7 @@ impl AsymClipper {
         outputs
     }
 
+    #[inline]
     fn first_order(&mut self, input: f64) -> f64 {
         let integral = self.limits.integral(input);
         let step = input - self.last_input;
@@ -364,6 +381,7 @@ impl AsymClipper {
         output
     }
 
+    #[inline]
     fn second_order(&mut self, input: f64) -> f64 {
         let limits = &self.limits;
         let second = limits.second_integral(input);
@@ -441,6 +459,7 @@ impl FineClipper {
         self.reset(other.last_input as f32);
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         let input = input as f64;
         // The two steps as a pair: see `AsymClipper::process_pair`
@@ -458,6 +477,7 @@ impl FineClipper {
 /// to a firm `ceiling` it never reaches: `knee + width * u / sqrt(1 + u * u)` with `u` the
 /// distance past the knee in widths, `width = ceiling - knee`. A sharper knee and a firmer
 /// ceiling than `asym_curve`, which bends from the first sample
+#[inline]
 pub fn hard_clip(x: f32, knee: f32, ceiling: f32) -> f32 {
     HardLimits::new(knee as f64, ceiling as f64).curve(x as f64) as f32
 }
@@ -484,18 +504,21 @@ impl HardLimits {
         (below, past, u, (1.0 + u * u).sqrt())
     }
 
+    #[inline]
     fn curve(&self, x: f64) -> f64 {
         let (below, _, u, root) = self.parts(x.abs());
         (below + if u > 0.0 { self.width * u / root } else { 0.0 }).copysign(x)
     }
 
     /// Integral of `curve` from zero: even
+    #[inline]
     fn integral(&self, x: f64) -> f64 {
         let (below, past, _, root) = self.parts(x.abs());
         0.5 * below * below + self.knee * past + self.width * self.width * (root - 1.0)
     }
 
     /// Integral of `integral` from zero: odd
+    #[inline]
     fn second_integral(&self, x: f64) -> f64 {
         let (below, past, u, root) = self.parts(x.abs());
         let (knee, width) = (self.knee, self.width);
@@ -550,6 +573,7 @@ impl HardClipper {
         self.last_quotient = self.limits.integral(rest);
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         let input = input as f64;
         let limits = &self.limits;
@@ -587,6 +611,7 @@ impl HardClipper {
     }
 
     /// Two samples: what two calls of `process` give, to the bit
+    #[inline]
     pub fn process_pair(&mut self, inputs: [f32; 2]) -> [f32; 2] {
         [self.process(inputs[0]), self.process(inputs[1])]
     }
@@ -615,6 +640,7 @@ impl PowerClipper {
         self.averager = Averager::new();
     }
 
+    #[inline]
     pub fn process(&mut self, input: f32) -> f32 {
         let input = input as f64;
         let knee = self.knee;

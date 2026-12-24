@@ -1,0 +1,105 @@
+name: Test parts
+
+# The tests of one system, split over machines side by side. ci.yml calls it once per system, and its
+# jobs `Test (<os>)`, the names `main`'s protection asks for, pass when every part here did.
+#
+# The parts of a system together are `cargo test --workspace` and `cargo test -p amp -p bass --profile
+# optimised`, which scripts/check.sh runs whole; xtask/tests/ci_parts.rs holds that nothing is left out. Every
+# part builds what it runs by itself: that takes less time than waiting for a build and handing it on.
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: The runner
+        type: string
+        required: true
+      parts:
+        description: >-
+          A JSON list. `amp <k>/<n>` is one n-th of the amp's unit tests, by far the longest;
+          `amp-optimised <k>/<n>` the same on the `optimised` profile; `the-rest` what else the amp has and the
+          bass, both ways, and every other crate
+        type: string
+        required: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    runs-on: ${{ inputs.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    defaults:
+      run:
+        shell: bash # the Windows runner's default is PowerShell
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
+      # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card
+      - uses: ./.github/actions/linux-packages
+        id: packages
+        if: runner.os == 'Linux'
+        with:
+          workflow: test-parts.yml
+      - name: Install Linux packages
+        if: runner.os == 'Linux' && steps.packages.outputs.installed != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
+
+      # Where cargo keeps the libraries' sources. A Windows runner's C: is slow with many small files, and D:, where
+      # the checkout is, is not
+      - name: Cargo's folder on the fast disk
+        if: runner.os == 'Windows'
+        run: echo 'CARGO_HOME=D:\cargo' >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        id: rust
+
+      # `amp 2/3` and `amp 1/3` build the same, so they share a cache, which the first of them saves. The build
+      # settings are part of its name (the rust-cache action leaves them out): libraries built with others are of no use
+      - name: Name the cache
+        id: cache
+        run: |
+          settings="$(sed -n '/^\[profile/,/^\[workspace/{/^ *#/d;p;}' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          echo "key=${PART%% *}-$settings" >> "$GITHUB_OUTPUT"
+          case "$PART" in *" "*) [[ "$PART" == *" 1/"* ]] && save=true || save=false ;; *) save=true ;; esac
+          echo "save=$save" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ steps.cache.outputs.key }}
+          save-if: ${{ steps.cache.outputs.save }}
+
+      # What the compiler knew of our own crates when `main` was last built: it compiles again only what a change
+      # touches, which is most of the time a part had. rust-cache keeps the libraries and never this. A branch
+      # saves it only when there is none. Each merge leaves some 3 GB of it, of the 10 GB GitHub keeps for a
+      # repository: it drops what was not read for longest, so the older ones of these before the libraries
+      - name: Restore the compiler's state
+        id: state
+        uses: actions/cache/restore@v4
+        with:
+          path: target/*/incremental
+          key: compiler-state-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-${{ github.sha }}
+          restore-keys: compiler-state-${{ runner.os }}-${{ steps.cache.outputs.key }}-${{ steps.rust.outputs.cachekey }}-
+
+      - name: Build
+        env:
+          CARGO_INCREMENTAL: 1 # rust-cache sets it to 0
+        run: scripts/test-part.sh --no-run "$PART"
+      - name: Test
+        env:
+          CARGO_INCREMENTAL: 1
+        run: scripts/test-part.sh "$PART"
+
+      - name: Save the compiler's state
+        if: steps.cache.outputs.save == 'true' && (github.ref == 'refs/heads/main' || steps.state.outputs.cache-matched-key == '')
+        uses: actions/cache/save@v4
+        with:
+          path: target/*/incremental
+          key: ${{ steps.state.outputs.cache-primary-key }}

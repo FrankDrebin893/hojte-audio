@@ -194,7 +194,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      `main` the same way. Auto-merge goes on while that run goes, never after it: GitHub offers auto-merge only on a pull
      request that cannot merge yet, so it refuses one whose required checks have all passed (`clean`). Turn it on when both
      `Base is main` and `Changed files` say `success` and each `Test (<os>)` and `Format and clippy` has no conclusion yet
-     (`queued` or `in_progress`), never `skipped`. Until `Changed files` has a conclusion (about a minute), wait for it with
+     (`queued` or `in_progress`; a `Test (<os>)` that is not in the list yet counts as that: GitHub adds it when the
+     parts of that system, `<os> / amp 1/2` and so on, have ended), never `skipped`. Until `Changed files` has a conclusion (about a minute), wait for it with
      Monitor: an until-loop on the jobs read above, every 15 s, at most 5 minutes. A required job that says `failure` or
      `cancelled` goes to the builder (Auto-fix), with no auto-merge. When every required job already says `success`, start a
      new run and read its jobs as above: `update-branch` when `mergeable_state` is `behind` or `main` has moved since the
@@ -283,7 +284,7 @@ What every sub-session is asked to do, for issue `<n>`:
   the gate is `scripts/check.sh quick` plus `cargo test -p <touched crates>` (and `-p suite_common` when it changed),
   and CI's `Test` is the proof of the rest. Warm: the full `scripts/check.sh`, once, in the background
 - A gate that cannot finish: after 30 minutes of one full `scripts/check.sh` with no finished test step, stop
-  waiting (a run that works takes about 20 minutes, so a shorter limit kills healthy runs). Kill it (`TaskStop`), run
+  waiting (a run that works takes about 11 minutes warm and 30 cold, so a shorter limit kills healthy runs). Kill it (`TaskStop`), run
   `scripts/check.sh quick` and the touched crates' tests, say in the pull request that the full gate did not finish and
   CI's `Test` is the only proof, and post a "Progress" comment (step 7) with "Next: full gate owed, CI is
   the proof"; the orchestrator's review reads that line

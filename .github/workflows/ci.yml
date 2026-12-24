@@ -31,9 +31,13 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       skills: ${{ steps.diff.outputs.skills }}
     steps:
+      # The whole history, but only the names of its files, not their contents (over 1 GB of them, which took
+      # one to three minutes and every other job waits for this one), and of this commit only scripts/
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
 
       - name: Is it only docs?
         id: diff
@@ -79,179 +83,255 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: '[ "$BASE_REF" = main ] || { echo "::error::This pull request goes to $BASE_REF, not main: retarget it to main (a stacked pull request waits for its parent)"; exit 1; }'
 
-  test:
-    name: Test (${{ matrix.os }})
+  # The tests, split over machines side by side: one machine took 10 to 23 minutes for them, this takes under
+  # three, and a Mac up to three and a half after a change in the amp. With empty caches (a new Cargo.lock, compiler
+  # or build setting) it is up to ten. What each part is stands in test-parts.yml. The number of parts per system
+  # keeps every part about as long as the others: when one grows past the rest, raise the `<n>` of its suite. GitHub
+  # gives 20 machines at once, and the five Mac parts count from the moment they wait: 8 Windows, 6 Linux and `lint`
+  # are the 15 that are left, and one more waits a minute and a half for the first of them to end
+  windows:
+    name: windows-latest
     needs: changes
-    if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    steps:
-      # A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
-      # alone" does so on purpose), this job still runs and fails here, instead of being skipped
-      - name: Changed files passed
-        shell: bash # the Windows runner's default is PowerShell
-        env:
-          RESULT: ${{ needs.changes.result }}
-        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/test-parts.yml
+    with:
+      os: windows-latest
+      parts: '["amp 1/4", "amp 2/4", "amp 3/4", "amp 4/4", "amp-optimised 1/3", "amp-optimised 2/3", "amp-optimised 3/3", "the-rest"]'
 
+  macos:
+    name: macos-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/test-parts.yml
+    with:
+      os: macos-latest
+      parts: '["amp 1/2", "amp 2/2", "amp-optimised 1/2", "amp-optimised 2/2", "the-rest"]'
+
+  linux:
+    name: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/test-parts.yml
+    with:
+      os: ubuntu-latest
+      parts: '["amp 1/3", "amp 2/3", "amp 3/3", "amp-optimised 1/2", "amp-optimised 2/2", "the-rest"]'
+
+  # The scripts' own tests, on Linux
+  scripts:
+    name: Scripts
+    # After `lint`, though it needs nothing of it: GitHub gives some 20 machines at once, and the parts of the
+    # tests take longer than these two after each other
+    needs: [changes, lint]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/checkout@v4
 
-      # mesa-vulkan-drivers: lavapipe, the software Vulkan driver the editors' snapshot
-      # tests draw with (suite_common::ui::snapshot), on a runner without a graphics card.
       # python3-numpy, -scipy, -soundfile: what the tracks' tests import (scripts/test-tracks.sh), from apt so the
       # system python3 that `python3 -I` runs sees them. Every job installs this one list, which scripts/check.sh
       # reads (xtask/tests/check_mirrors_ci.rs)
+      - uses: ./.github/actions/linux-packages
+        id: packages
+        if: needs.changes.outputs.code == 'true'
+        with:
+          workflow: ci.yml
       - name: Install Linux packages
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true' && steps.packages.outputs.installed != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers python3-numpy python3-scipy python3-soundfile
 
-      - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code == 'true'
-      - uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.code == 'true'
-
-      - name: Test
-        if: needs.changes.outputs.code == 'true'
-        run: cargo test --workspace --locked
-
       # Only the skills changed: the tests that read them (approval rules, release cycle)
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code != 'true' && needs.changes.outputs.skills == 'true' && runner.os == 'Linux'
       - name: Test the skills' guards
-        if: needs.changes.outputs.code != 'true' && needs.changes.outputs.skills == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code != 'true' && needs.changes.outputs.skills == 'true'
         # A subset of `cargo test --workspace`, which scripts/check.sh runs; a block, so
         # check_mirrors_ci does not ask the script for the same step twice
         run: |
           cargo test -p xtask --locked
 
-      # The clippers' two-at-a-time path is only compiled in optimised x86-64 builds, and the
-      # bass's cost bound only means something optimised. The `optimised` profile is `release`
-      # without the link-time optimisation, which no test is about (root Cargo.toml)
-      - name: Test the amp and the bass, optimised
-        if: needs.changes.outputs.code == 'true'
-        run: cargo test -p amp -p bass --profile optimised --locked
-
       # The Linux zip's install.sh into a temporary HOME, and out again (shellcheck on it too)
       - name: Test the Linux install script
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-linux-install.sh
 
       # The macOS package's build script, over stand-ins for Apple's tools (the real build is in release.yml)
       - name: Test the macOS package script
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-macos-pkg.sh
 
       # The script that moves the nih-plug fork's pin, on a temporary copy of the files it edits
       - name: Test the nih-plug pin script
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-pin-nih-plug.sh
 
       # How scripts/check.sh and the `changes` job share one list of light paths (scripts/light-paths.txt)
       - name: Test the light-paths check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-light.sh
 
       # The disk-space check a full scripts/check.sh run starts with, over a stubbed df
       - name: Test the disk-space check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-space.sh
 
       # The seed build cache scripts/seed-target.sh makes for a cloud session, over a stub cargo
       - name: Test the seed-target script
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-seed-target.sh
 
       # The target-directory check a full run starts with (refuses a CARGO_TARGET_DIR outside the checkout)
       - name: Test the target-directory check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-target.sh
 
       # The amp notes check's failure paths, over copies of the router and notes
       - name: Test the amp notes check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-notes.sh
 
       # The long-line check's cases, in a scratch repository
       - name: Test the long-line check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-long-lines.sh
 
       # The browser check's skip path (no Node package: skipped; CI set: fails)
       - name: Test the site browser check
-        if: runner.os == 'Linux'
         run: bash scripts/test-check-site-tools.sh
 
       # The quiet mode of scripts/check.sh under an agent (one line a step, the tail of a failure), with stub steps
       - name: Test the quiet check
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-quiet.sh
 
       # `scripts/check.sh fmt` formats a misformatted file, in a temporary workspace
       - name: Test the fmt mode
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-fmt.sh
 
       # The test steps' toolchain and the cpio skip of scripts/check.sh, with a fake rustup
       - name: Test the check toolchain
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-toolchain.sh
 
       # The Stop hook of the page check judges the hook's own working directory
       - name: Test the page hook
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-page-hook.sh
 
       # The wait for a gate (scripts/wait-check.sh): exit 0, 1, 2 and 3, with stub logs
       - name: Test the gate wait
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-wait-check.sh
 
       # The re-run of a job that never got a Mac (rerun-mac.yml), with a stub gh: a real failure is left alone
       - name: Test the Mac re-run
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-rerun-unacquired.sh
 
       # A report that takes minutes, started with a log wait-check.sh waits for (scripts/run-report.sh)
       - name: Test the report run
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-run-report.sh
 
       # Where a changed snapshot render differs (scripts/snapshot-diff.py), in a scratch repository
       - name: Test the snapshot diff
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-snapshot-diff.sh
 
       # The script that regenerates a plugin's snapshots whole (scripts/update-snapshots.sh), with a stub cargo
       - name: Test the snapshot update script
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-update-snapshots.sh
 
       # The hook that refuses a heredoc rewrite of a tracked file (scripts/check.sh edit-hook), with stub tool calls
       - name: Test the edit hook
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-edit-hook.sh
 
       # The improvement loop's harness: scripts/scorecard.sh, scorecard-compare.py and the rule that a scorecard change comes alone
       - name: Test the scorecard harness
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-scorecard.sh
 
       # Every tracks/*/test-score.py (scripts/test-tracks.sh). The Python packages a track's tests import are in the
       # Linux packages above (a pip install is refused or lands in the user's site, which -I ignores); with CI set, a
       # missing one fails instead of skipping
       - name: Test the tracks' scorecards
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-tracks.sh
 
       # The private corpus tools (scripts/corpus.py), on small made-up audio
       - name: Test the corpus tools
-        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true'
         run: python3 -I scripts/test-corpus.py
+
+      # The split of the tests over machines (test-parts.yml): every test in one part, with a stub cargo
+      - name: Test the split of the tests
+        if: needs.changes.outputs.code == 'true'
+        run: bash scripts/test-test-shard.sh
+
+  # The names `main`'s protection asks for. Each passes when every part of its system did, or when nothing had to
+  # be tested. A skipped required check counts as passed: when `changes` fails (its step "A scorecard change comes
+  # alone" does so on purpose) or a part does, these still run and fail here, instead of being skipped
+  test-windows:
+    name: Test (windows-latest)
+    needs: [changes, windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Changed files passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+      - name: Every part passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.windows.result }}
+          WANTED: ${{ needs.changes.outputs.code == 'true' && 'success' || 'skipped' }}
+        run: '[ "$RESULT" = "$WANTED" ] || { echo "::error::The parts of this system ended as $RESULT, not $WANTED"; exit 1; }'
+
+  test-macos:
+    name: Test (macos-latest)
+    needs: [changes, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Changed files passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+      - name: Every part passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.macos.result }}
+          WANTED: ${{ needs.changes.outputs.code == 'true' && 'success' || 'skipped' }}
+        run: '[ "$RESULT" = "$WANTED" ] || { echo "::error::The parts of this system ended as $RESULT, not $WANTED"; exit 1; }'
+
+  test-linux:
+    name: Test (ubuntu-latest)
+    needs: [changes, linux, scripts]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Changed files passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::Changed files did not pass ($RESULT): the checks below did not run"; exit 1; }'
+      - name: Every part passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.linux.result }}
+          WANTED: ${{ needs.changes.outputs.code == 'true' && 'success' || 'skipped' }}
+        run: '[ "$RESULT" = "$WANTED" ] || { echo "::error::The parts of this system ended as $RESULT, not $WANTED"; exit 1; }'
+      - name: The scripts passed
+        shell: bash
+        env:
+          RESULT: ${{ needs.scripts.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::The scripts ended as $RESULT"; exit 1; }'
 
   lint:
     name: Format and clippy
@@ -270,9 +350,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the long-line check reads the lines added since the base
+          filter: blob:none # git fetches the few file contents that check compares by itself
 
-      - name: Install Linux packages
+      - uses: ./.github/actions/linux-packages
+        id: packages
         if: needs.changes.outputs.code == 'true'
+        with:
+          workflow: ci.yml
+      - name: Install Linux packages
+        if: needs.changes.outputs.code == 'true' && steps.packages.outputs.installed != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers python3-numpy python3-scipy python3-soundfile
@@ -330,7 +416,8 @@ jobs:
   # there, and a hook that cannot pass stops every commit. Not a required check
   lint-windows:
     name: Clippy (Windows)
-    needs: changes
+    needs: [changes, lint] # after `lint` for the same reason as `scripts`
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

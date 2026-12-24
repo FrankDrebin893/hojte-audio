@@ -33,10 +33,27 @@ strip = "symbols"
 # took 25 minutes on CI, at level 1 under two. Debug assertions and overflow checks stay on, so a
 # test still catches what it caught; only `--release` turns them off (and compiles the clippers'
 # SSE2 path, plugins/amp/src/dsp/pair.rs). Line tables keep the line numbers of a backtrace.
-# For a quick unoptimised build of one test: CARGO_PROFILE_TEST_OPT_LEVEL=0 cargo test ...
 [profile.test]
 opt-level = 1
 debug = "line-tables-only"
+# As many pieces as without incremental compilation, which CI and a developer's machine both use here.
+# Its own 256 leave the DSP in too small pieces to be optimised well
+codegen-units = 16
+# Rust otherwise optimises the pieces of a crate a second time across each other (its own thin LTO, on
+# without being asked for): a fifth of the amp's build, for nothing its tests play faster by
+lto = "off"
+
+# The amp's tests play by far the most sound: at level 3 it takes a third less time than at level 1,
+# and the build is as long. The checks above stay on here too
+[profile.test.package.amp]
+opt-level = 3
+
+[profile.test.package.suite_common]
+opt-level = 3
+
+# The libraries are built once and cached, so only the first build is longer for it
+[profile.test.package."*"]
+opt-level = 3
 
 # What the tests and the sound reports run when they have to be optimised (`cargo test --profile
 # optimised`): `release` without the link-time optimisation. Each test binary is linked on its own,
@@ -46,7 +63,8 @@ debug = "line-tables-only"
 # the byte. What ships is still built with `--release`.
 [profile.optimised]
 inherits = "release"
-lto = false
+lto = "off"
+codegen-units = 16 # as `release`, in an incremental build too
 
 [profile.profiling]
 inherits = "release"

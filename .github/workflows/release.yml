@@ -26,7 +26,6 @@ env:
 jobs:
   # The tests run beside the build, not before it: a release waits for the slower of the two
   # (the tests), not for their sum. Nothing is published unless both pass on all three systems.
-  # The job is called what ci.yml calls its own, so it starts from the cache `main` left there
   test:
     name: Test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -46,8 +45,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers
 
+      # As in test-parts.yml: its cache is only found with the same folder
+      - name: Cargo's folder on the fast disk
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo 'CARGO_HOME=D:\cargo' >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
+      # The libraries of ci.yml's part `the-rest`, the one that builds both profiles too, as `main` left them: the
+      # name is the one test-parts.yml gives them
+      - name: Name the cache
+        id: cache
+        shell: bash
+        run: |
+          settings="$(sed -n '/^\[profile/,/^\[workspace/{/^ *#/d;p;}' Cargo.toml | git hash-object --stdin | cut -c1-8)"
+          echo "key=the-rest-$settings" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ steps.cache.outputs.key }}
+          save-if: false
 
       - name: Test
         run: cargo test --workspace --locked

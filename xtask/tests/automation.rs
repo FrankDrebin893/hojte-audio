@@ -566,10 +566,15 @@ fn test_the_brief_says_what_became_of_the_seed() {
 fn test_a_failed_changed_files_fails_the_required_jobs() {
     let ci = read(".github/workflows/ci.yml");
     let ci_jobs = jobs(&ci);
-    for name in ["Test (", "Format and clippy"] {
+    for name in [
+        "Test (windows-latest)",
+        "Test (macos-latest)",
+        "Test (ubuntu-latest)",
+        "Format and clippy",
+    ] {
         let job = ci_jobs
             .iter()
-            .find(|j| j.contains(&format!("name: {name}")))
+            .find(|j| j.contains(&format!("    name: {name}\n")))
             .unwrap_or_else(|| panic!("ci.yml has no job named `{name}`"));
         assert!(
             job.contains("if: ${{ !cancelled() }}"),
@@ -581,7 +586,7 @@ fn test_a_failed_changed_files_fails_the_required_jobs() {
         );
         assert!(
             job.contains("shell: bash"),
-            "`{name}`: the step `Changed files passed` is bash, and the Windows runner defaults to PowerShell"
+            "`{name}`: the step `Changed files passed` is bash, and a Windows runner defaults to PowerShell"
         );
     }
 }

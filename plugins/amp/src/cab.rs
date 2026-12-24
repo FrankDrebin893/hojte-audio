@@ -432,7 +432,8 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
     let mut sums = [0.0f32; LANES];
     let (a_chunks, a_rest) = a.as_chunks::<LANES>();
     let (b_chunks, b_rest) = b.as_chunks::<LANES>();
-    for (a_chunk, b_chunk) in a_chunks.iter().zip(b_chunks) {
+    for chunk in 0..a_chunks.len().min(b_chunks.len()) {
+        let (a_chunk, b_chunk) = (&a_chunks[chunk], &b_chunks[chunk]);
         for lane in 0..LANES {
             sums[lane] += a_chunk[lane] * b_chunk[lane];
         }

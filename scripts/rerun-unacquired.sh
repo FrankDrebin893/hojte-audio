@@ -3,6 +3,9 @@
 # free Mac: after 15 minutes in the queue it cancels such a job, which then has no log, and says so in
 # an annotation ("not acquired by Runner"). `.github/workflows/rerun-mac.yml` calls it.
 #
+# The Mac tests are several jobs (`macos-latest / <part>`, test-parts.yml), and `Test (macos-latest)` is the
+# verdict on them: it fails when one never got its Mac, which is not a failure of its own.
+#
 # It leaves a run alone, and exits 0, when any other job failed or was cancelled (a real failure stays red),
 # when the run has been re-run MAX_RERUNS times already, or when its branch has moved on (the newer
 # commit has a run of its own, and a re-run in the same concurrency group could cancel that one).
@@ -28,11 +31,16 @@ bad="$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
     --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | [.id, .conclusion, .name] | @tsv')"
 [[ -n "$bad" ]] || leave "no job failed"
 
+waiting=0
 while IFS=$'\t' read -r id conclusion name; do
+    # `Test (macos-latest)` only says how the Mac parts ended, and is run again with them
+    [[ "$name" != "Test (macos"*")" || "$conclusion" != failure ]] || continue
     [[ "$name" == *macos* && "$conclusion" == cancelled ]] || leave "'$name' ended as $conclusion"
     notes="$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')"
     [[ "$notes" == *"not acquired by Runner"* ]] || leave "'$name' was cancelled for another reason"
+    waiting=$((waiting + 1))
 done <<< "$bad"
+((waiting > 0)) || leave "no job was left without a Mac"
 
 # The branch as a query value: a name may hold a slash or a `#`. A deleted branch has no tip
 tip="$(gh api -X GET "repos/$head_repo/commits" -f sha="$branch" -f per_page=1 --jq '.[0].sha' 2> /dev/null || true)"
