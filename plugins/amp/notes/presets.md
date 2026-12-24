@@ -62,7 +62,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the bank showing (empty with none loaded). Enter or a second press of Save keeps it, escape
   drops it and writes nothing, closing the plate drops it too. A name may hold spaces (#264):
   `type_into` takes a space that arrives as text, and one that arrives only as the space bar's
-  key press (a host that keeps the key for play and stop), and a test holds both. The name kept as it stands writes over the
+  key press (a host that keeps the key for play and stop), and a test holds both. A host that never lets the key through at all (REAPER) is served by the foot's Space button, which pushes a space into the name being typed. The name kept as it stands writes over the
   preset loaded; any other is the file name, `<name>.preset`, with a number added when it is
   taken. A name with nothing left once the characters a file name cannot hold are taken out is
   one nobody gave, and is `<name> 2.preset` (the next free number) named after the preset the
