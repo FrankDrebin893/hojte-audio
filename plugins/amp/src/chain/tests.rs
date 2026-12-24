@@ -35,6 +35,7 @@ mod dial_reach;
 mod drive_reach;
 mod flat_and_velvet;
 mod pocket_and_solid;
+mod squeal;
 mod width;
 
 const SAMPLE_RATE: f32 = 48000.0;
@@ -250,7 +251,8 @@ fn aliasing_db_with(settings: &AmpSettings, freq_hz: f32) -> f64 {
 fn aliasing_db_at(settings: &AmpSettings, freq_hz: f32, sample_rate: f32) -> f64 {
     let len = (0.75 * sample_rate) as usize;
     let input = sine(freq_hz, 0.178, sample_rate, len);
-    let output = run(settings, &input, sample_rate);
+    // The gate off: a steady pure tone is what it shuts on as a pickup squeal (#755)
+    let output = run(&AmpSettings { gate_on: false, ..*settings }, &input, sample_rate);
     fit_partials(&output[len / 3..], sample_rate, &harmonics_of(freq_hz, sample_rate)).1
 }
 
@@ -275,7 +277,8 @@ fn zipper_db(dial: &str, freq_hz: f32, sweep_s: f32, sample_rate: f32) -> f32 {
     let mut chain = new_chain(sample_rate);
     for (index, block) in output.chunks_mut(CHUNK).enumerate() {
         let position = (index * CHUNK) as f32 / len as f32;
-        let mut settings = with_amp(Amp::Clear, 0.0);
+        // The gate off: a steady pure tone is what it shuts on as a pickup squeal (#755)
+        let mut settings = AmpSettings { gate_on: false, ..with_amp(Amp::Clear, 0.0) };
         match dial {
             "bass" => settings.bass = position,
             "mid" => settings.mid = position,
@@ -1365,7 +1368,9 @@ fn test_tone_dials_move_their_bands() {
     // Quiet and with little gain, so the amp is close to linear
     let level = |settings: &AmpSettings, freq_hz: f32| {
         let input = sine(freq_hz, 0.01, SAMPLE_RATE, 9600);
-        to_db(rms(&run(settings, &input, SAMPLE_RATE)[4800..]))
+        // The gate off: a steady pure tone is what it shuts on as a pickup squeal (#755)
+        let settings = AmpSettings { gate_on: false, ..*settings };
+        to_db(rms(&run(&settings, &input, SAMPLE_RATE)[4800..]))
     };
     let base = with_gain(0.2);
 
@@ -2802,7 +2807,9 @@ fn test_pedal_pushing_clear_stays_under_the_safety_clip_once_the_power_stage_has
     for (gain, drive, tone, level) in [(0.5, 0.3, 0.5, 0.8), (0.3, 1.0, 1.0, 1.0)] {
         let settings = with_drive(Amp::Clear, gain, drive, tone, level);
         for freq_hz in [220.0, ALIAS_TONES_HZ[1]] {
-            let output = run(&settings, &sine(freq_hz, 0.178, sample_rate, len), sample_rate);
+            // The gate off: a steady pure tone is what it shuts on as a pickup squeal (#755)
+            let ungated = AmpSettings { gate_on: false, ..settings };
+            let output = run(&ungated, &sine(freq_hz, 0.178, sample_rate, len), sample_rate);
             let top = peak(&output[len / 3..]);
             assert!(
                 top < OUTPUT_CLIP_KNEE,
