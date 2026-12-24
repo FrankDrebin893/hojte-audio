@@ -85,8 +85,10 @@ const SQUEAL_MIN_HZ: f32 = 1400.0;
 const SQUEAL_SPREAD_HZ: f32 = 28.0;
 const SQUEAL_MIN_DB: f32 = -66.0;
 const SQUEAL_FALL_DB: f32 = 3.0;
-// ...and, to spare the cost of the second look where it is plainly not a tone, the periods between
-// the zero crossings may differ by no more than this share of their mean
+// ...and, as a second condition the spec does not give (a Departure of the pull request), the
+// periods between the zero crossings may differ by no more than this share of their mean: a look
+// that fails it is not measured for purity at all, which also spares the cost of that second look
+// where it is plainly not a tone
 const SQUEAL_REGULAR: f64 = 0.25;
 // The gate closes this fast on a squeal, whatever Release says
 const SQUEAL_CLOSE_MS: f32 = 5.0;
@@ -663,7 +665,8 @@ impl Squeal {
         }
 
         if self.shut {
-            // Under the gate's own closing level nothing needs holding any more
+            // Not a rule of the spec (a Departure of the pull request): under the gate's own
+            // closing level nothing needs holding any more, so the reopening level is lifted to it
             let reopen = self.reopen.max(floor);
             if !self.armed {
                 self.armed = level < reopen;

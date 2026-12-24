@@ -107,6 +107,49 @@ fn test_notes_and_chords_come_out_to_the_bit_as_without_the_detector() {
     }
 }
 
+/// A squeal with noise on it, as a real one has: every 20 ms look of it is at least 95 % pure
+/// (measured here, not assumed), and the regularity test of the zero crossings in `Squeal::look`
+/// must not turn it away, so the gate shuts
+#[test]
+fn test_a_squeal_with_noise_on_it_that_is_still_95_percent_pure_shuts_the_gate() {
+    for rate in [44_100.0f32, 48_000.0] {
+        let hz = 2500.0;
+        let tone = squeal(rate, hz, -40.0, 1.0);
+        let amplitude = 10.0f32.powf(-40.0 / 20.0);
+        // Uniform noise from a fixed generator, rms 0.17 of the tone's rms
+        let mut state = 12345u32;
+        let noise = move || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0
+        };
+        let mut noise = noise;
+        let size = amplitude * 0.707 * 0.17 * 3.0f32.sqrt();
+        let input: Vec<f32> = tone.iter().map(|&x| x + size * noise()).collect();
+
+        // The purity of each 20 ms window at the squeal's own frequency, as `look` measures it
+        let window = at(rate, 0.02);
+        for chunk in input.chunks_exact(window) {
+            let (mut re, mut im, mut energy) = (0.0f64, 0.0f64, 0.0f64);
+            for (n, &x) in chunk.iter().enumerate() {
+                let angle = std::f64::consts::TAU * hz as f64 * n as f64 / rate as f64;
+                re += x as f64 * angle.cos();
+                im += x as f64 * angle.sin();
+                energy += (x as f64) * (x as f64);
+            }
+            let pure = 2.0 * (re * re + im * im) / (window as f64 * energy);
+            assert!(pure >= 0.95, "{rate} Hz: the window is only {pure} pure");
+        }
+
+        let mut padded = vec![0.0; at(rate, 0.1)];
+        let start = padded.len();
+        padded.extend(input);
+        let trace = gains(&mut gate_at(rate), &padded);
+        let shut = trace[start..].iter().rposition(|&gain| gain > 0.0).unwrap() + 1;
+        assert!(shut < at(rate, 0.08), "{rate} Hz: shut after {} s", shut as f32 / rate);
+        assert!(trace[start + shut..].iter().all(|&gain| gain == 0.0), "{rate} Hz: opened again");
+    }
+}
+
 #[test]
 fn test_a_quiet_squeal_under_minus_66_dbfs_is_left_alone() {
     let rate = 48_000.0;
