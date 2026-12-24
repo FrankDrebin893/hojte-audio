@@ -821,6 +821,10 @@ impl Effect for ReverbEffect {
         self.front.is_idle() && self.back.is_idle()
     }
 
+    fn has_tail(&self) -> bool {
+        true
+    }
+
     fn process_front(&mut self, settings: &ReverbSettings, block: &mut [f32]) {
         if settings.on || !self.front.is_idle() {
             mono_through_stereo(block, |l, r| self.front.process(settings, l, r));

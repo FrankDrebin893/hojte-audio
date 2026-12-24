@@ -12,7 +12,7 @@ use crate::effect::{Rates, CHUNK, OVERSAMPLED_CHUNK};
 use crate::effects::{home_settings, kind_of, BlockSettings, Body};
 use crate::eq::match_curve::{Listener, SpectrumReading};
 use crate::extras::Pool;
-use crate::gate::{Gate, GATE_RELEASE_MS, GATE_THRESHOLD_DB};
+use crate::gate::{Gate, LateGate, GATE_RELEASE_MS, GATE_THRESHOLD_DB};
 use crate::lamps::LampReading;
 use crate::layout::{Layout, Voice};
 use crate::order::{Pedal, Zone};
@@ -165,6 +165,8 @@ pub struct AmpChain {
 
     in_gain: Ramp,
     gate: Gate,
+    // Shuts the gate on time behind the pitch pedal, which plays later than it
+    late_gate: LateGate,
     oversampler: Oversampler,
     // The effects stand in this order, and are set up for the side of the amp they are on.
     // And the layout the settings ask for
@@ -264,6 +266,7 @@ impl AmpChain {
             wanted_amp: Amp::Roar,
             in_gain: Ramp::new(1.0),
             gate: Gate::new(),
+            late_gate: LateGate::new(),
             oversampler: Oversampler::new(),
             layout: Layout::default(),
             wanted_layout: Layout::default(),
@@ -332,6 +335,7 @@ impl AmpChain {
         self.factor = factor_for(sample_rate);
         self.oversampler.set_factor(self.factor);
         self.gate.set_sample_rate(sample_rate);
+        self.late_gate.set_sample_rate(sample_rate);
         // The pedals that stand on either side are made for both: only the one of the side
         // the pedal is on is run, so a pedal that changes sides allocates nothing
         let rates = self.rates();
@@ -683,6 +687,7 @@ impl AmpChain {
 
     fn reset_stages(&mut self) {
         self.gate.reset();
+        self.late_gate.reset();
         // What is idle in them is left alone (`Effect::rest`): an idle effect has nothing left
         // to be heard already. Clearing its lines would only cost time, and this is also
         // called on the audio thread, when Bypass has faded
@@ -1077,11 +1082,15 @@ impl AmpChain {
                 *sample *= share;
             }
         }
-        self.gate.process(&heard[..len], &mut signal[..len]);
+        let mut gains = [1.0f32; CHUNK];
+        self.gate.process_telling(&heard[..len], &mut signal[..len], &mut gains[..len]);
+        self.late_gate.push(&gains[..len]);
 
         let mut oversampled = [0.0f32; OVERSAMPLED_CHUNK];
         let high = &mut oversampled[..len * self.factor];
         self.oversampler.upsample(&signal[..len], high);
+        // Repeats and tails ring on after the gate has shut: behind them it is not shut again
+        let mut rings_on = false;
         for index in 0..self.layout.front().len() {
             let voice = self.layout.front()[index];
             let (effect, settings) = Self::effect_of(
@@ -1092,6 +1101,11 @@ impl AmpChain {
                 voice,
             );
             effect.process_front(settings, high);
+            rings_on |= effect.has_tail() && (settings.is_on() || !effect.is_idle());
+            let lag = effect.front_lag(settings) / self.factor;
+            if lag > 0 && !rings_on {
+                self.late_gate.process(lag, self.factor, high);
+            }
         }
         // The second amp hears what the first one hears
         let second_runs = self.second.runs();
