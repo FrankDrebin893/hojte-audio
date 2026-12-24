@@ -173,6 +173,7 @@ would have to guess gets questions and `needs:reporter`, and no spec until the r
 - `main` is protected: a pull request merges only when `Test` on all three systems and
   `Format and clippy` pass, for admins too, and nothing is pushed to it directly. A check
   that is renamed in `ci.yml` must be renamed in the protection as well, or nothing merges.
+  `Test (macos-latest)` passes with a warning when GitHub had no free Mac; `main` tests those parts again (`rerun-mac.yml`).
   `Sound` is not required: it only runs when a plugin changed
   A change that only touches the page (`site/`, `site-sources/`, `site-design/`) and its Node checks
   (`scripts/check-guitar-chords.js`, `check-progressions.js`, `check-strumming.js`, `check-site-tools.js`), markdown anywhere,

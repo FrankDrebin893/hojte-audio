@@ -572,6 +572,7 @@ full() {
     step bash scripts/test-check-toolchain.sh
     step bash scripts/test-page-hook.sh
     step bash scripts/test-wait-check.sh
+    step bash scripts/test-mac-verdict.sh
     step bash scripts/test-rerun-unacquired.sh
     step bash scripts/test-run-report.sh
     step bash scripts/test-snapshot-diff.sh

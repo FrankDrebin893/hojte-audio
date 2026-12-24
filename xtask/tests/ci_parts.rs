@@ -119,6 +119,8 @@ fn test_the_required_jobs_read_the_parts() {
         assert!(block.contains(&format!("RESULT: ${{{{ needs.{job}.result }}}}")), "{os}");
         assert!(ci.contains(&format!("  {job}:\n    name: {os}\n")), "{os} has no parts");
     }
+    // Only the Mac's reads why a part has no result, and only to pass one that never got a Mac
+    assert_eq!(ci.matches("scripts/mac-verdict.sh \"$RUN\"").count(), 1);
     assert!(
         ci.contains("RESULT: ${{ needs.scripts.result }}"),
         "nothing reads how the scripts ended"
