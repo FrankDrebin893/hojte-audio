@@ -7,7 +7,7 @@ GitHub release.
 
 ### Guitar Amp
 
-- The preset display on the strip is about 40% longer (37 characters), the preset plate is wider, and the name you type when saving a preset has more room. A name with spaces now works in REAPER, which keeps the space bar for play and stop: while a name is being typed, the foot of the plate has a **Space** button that types one.
+- The preset display on the strip is about 40% longer (37 characters), the preset plate is wider, and the name you type when saving a preset has more room. A name with spaces now works in REAPER, which keeps the space bar for play and stop: while a name is being typed, the foot of the plate has a **Space** button that types one. On Windows the name is also typed into a hidden native text field, which REAPER leaves alone, so the space bar itself types a space there and does not start or stop playback while you name a preset or a bank.
 
 ### Pitch Shifter
 

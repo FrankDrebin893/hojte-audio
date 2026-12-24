@@ -1467,7 +1467,9 @@ pub fn type_on_tape(
     let tape = Rect::from_center_size(center, vec2(width, STEPPER_TAPE_HEIGHT));
     // Focusable, or egui takes the focus back in the same frame and nothing is ever typed
     let response = ui.interact(tape, Id::new("typed-tape"), Sense::focusable_noninteractive());
-    ask_for_keyboard(&response, text);
+    if !super::native_edit::active() {
+        ask_for_keyboard(&response, text);
+    }
     type_into(ui, text, max_chars)
 }
 
@@ -1479,6 +1481,11 @@ pub fn type_on_tape(
 /// space bar, and a host may keep it for play and stop: #264) is still a space in the name: a
 /// press of the key that came with no space of text in the same frame is taken as the space.
 pub fn type_into(ui: &Ui, text: &mut String, max_chars: usize) -> Option<Typed> {
+    // Where a native text field can hold the keyboard, the host (REAPER) leaves even the space bar
+    // to it (`native_edit`)
+    if let Some(end) = super::native_edit::take(ui.ctx(), text, max_chars) {
+        return end;
+    }
     let mut end = None;
     ui.input(|input| {
         let mut spaces_as_text = 0usize;

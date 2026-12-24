@@ -1837,6 +1837,8 @@ fn draw(
     view: &mut View,
     shared: &Shared,
 ) {
+    // A name typed in a native field is ended when nobody asked for it last frame
+    ui::native_edit::sweep(ctx);
     let line_width = Line::of_chain(&params.chain.get()).width();
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
