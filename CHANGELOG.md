@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+### Guitar Amp
+
+- The EQ's Match a tone, which had no control yet, is removed: its curve and amount are gone, and a project saved with 0.10.0 still opens, with the EQ on its three bands and cuts as before
+
 ## 0.10.0
 
 ### Pitch Shifter

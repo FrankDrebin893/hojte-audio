@@ -193,12 +193,6 @@ pub struct GuitarAmpParams {
     #[persist = "chain-order"]
     pub legacy_order: slots::LegacyOrder,
 
-    /// The EQ's Match curve (#625): the gain of each of its twenty-one third-octave bells, in
-    /// dB, set by the editor from a recording. Not a parameter: a curve cannot be automated.
-    /// The audio thread reads it with the dials; `eq_match_amt` says how much of it is applied
-    #[persist = "eq_match_curve"]
-    pub eq_match_curve: eq::match_curve::StoredMatch,
-
     #[id = "bypass"]
     pub bypass: BoolParam,
 
@@ -626,11 +620,6 @@ pub struct GuitarAmpParams {
     #[id = "trem_note"]
     pub trem_note: EnumParam<NoteValue>,
 
-    /// How much of the EQ's Match curve is applied (#625), 0.0 to 10.0 as a dial. After every
-    /// other parameter, so none moves
-    #[id = "eq_match_amt"]
-    pub eq_match_amt: FloatParam,
-
     /// Width (#612): the finished sound spread into stereo, Off at 0.0 (`width::Widener`). After
     /// every other parameter, so none moves. Part of a sound: presets hold it
     #[id = "width"]
@@ -682,7 +671,6 @@ impl Default for GuitarAmpParams {
             looper_preset: std::sync::Mutex::new(String::new()),
             looper_jam: std::sync::Mutex::new(None),
             legacy_order,
-            eq_match_curve: eq::match_curve::StoredMatch::new(),
             dial_memory: DialMemory::new([
                 defaults.gain,
                 defaults.bass,
@@ -954,7 +942,6 @@ impl Default for GuitarAmpParams {
             reverb_high_cut: cut_param("Reverb High Cut", defaults.reverb.tail_high_cut),
             trem_sync: BoolParam::new("Tremolo Sync", false),
             trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
-            eq_match_amt: dial_param("EQ Match Amount", defaults.eq.match_amount),
             width: cut_param("Width", defaults.width),
         }
     }
@@ -1059,8 +1046,6 @@ impl GuitarAmpParams {
                 high: self.eq_high.value(),
                 low_cut: self.eq_low_cut.value(),
                 high_cut: self.eq_high_cut.value(),
-                match_curve: self.eq_match_curve.get(),
-                match_amount: self.eq_match_amt.value(),
             },
             wah: WahSettings {
                 on: self.wah_on.value(),
@@ -2583,11 +2568,8 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
-        // Width (#612) comes after the EQ's Match amount (#625)
+        // Width (#612) comes after the Tremolo's Sync
         assert_eq!(ids[ids.len() - 1], "width");
-        ids.truncate(ids.len() - 1);
-        // The EQ's Match amount (#625) comes before it
-        assert_eq!(ids[ids.len() - 1], "eq_match_amt");
         ids.truncate(ids.len() - 1);
         // The Tremolo's Sync (#604) comes before it, after the Reverb's More side
         assert_eq!(ids[ids.len() - 2..], ["trem_sync", "trem_note"]);

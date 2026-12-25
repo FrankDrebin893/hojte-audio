@@ -19,7 +19,6 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/delay.rs`, `src/reverb.rs` - Stereo delay; stereo reverb (8-line feedback delay network)
 - `src/comp.rs` - Compressor pedal
 - `src/eq.rs` - EQ pedal: Low cut and High cut, Low and High shelves, Mid bell with a sweepable centre (`Eq`, `EqSettings`); its tests are in `src/eq/tests.rs`
-- `src/eq/match_curve.rs` - Match a tone (#625): the 21 third-octave bands from 80 Hz to 8 kHz, the band-pass bank that measures a sound's spectrum (`Spectrum`, the audio thread's `Listener` and the editor's `SpectrumReading`), the curve of 21 bells worked out from two spectra (`MatchCurve::between`) and the saved curve with one step of Undo (`StoredMatch`, `eq_match_curve`); its tests, the round trip and the held-out stand-in among them, are in `src/eq/match_curve/tests.rs`
 - `src/width.rs` - Width (#612): `Widener`, the finished pair spread into stereo in front of the
   Output level, the mono fold flat by construction; `gains` is the law. Its scorecard tests and
   `width_report` are in `chain/tests/width.rs`
