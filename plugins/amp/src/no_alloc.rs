@@ -278,7 +278,6 @@ fn test_process_with_the_click_on_its_own_output_allocates_nothing() {
 #[test]
 fn test_the_eq_allocates_nothing() {
     use crate::chain::AmpSettings;
-    use crate::eq::match_curve::MatchCurve;
     use crate::eq::EqSettings;
     use crate::order::{ChainOrder, Pedal, Zone};
     for sample_rate in [44_100.0, 192_000.0] {
@@ -288,17 +287,8 @@ fn test_the_eq_allocates_nothing() {
             let order = ChainOrder::default().moved(Pedal::Eq, zone, 0);
             let mut left = vec![0.0f32; host::BLOCKS[0]];
             let mut right = vec![0.0f32; host::BLOCKS[0]];
-            // Match (#625): a curve on every band, and the amp's sound listened to (and the
-            // reading cleared and started again) while it plays
-            let curve =
-                MatchCurve { db: std::array::from_fn(|band| (band as f32 * 1.7).sin() * 8.0) };
-            let reading = chain.spectrum_reading();
-            reading.start();
             host::assert_allocates_nothing("The EQ", || {
                 for block in 0..300 {
-                    if block % 100 == 99 {
-                        reading.start();
-                    }
                     let len = host::BLOCKS[block % host::BLOCKS.len()];
                     for i in 0..len {
                         left[i] = (i as f32 * 0.0144).sin() * 0.5;
@@ -315,8 +305,6 @@ fn test_the_eq_allocates_nothing() {
                             high: dial,
                             low_cut: dial,
                             high_cut: 1.0 - dial,
-                            match_curve: curve,
-                            match_amount: dial,
                         },
                         _ => EqSettings {
                             on: block % 2 == 0,
@@ -326,8 +314,6 @@ fn test_the_eq_allocates_nothing() {
                             high: 0.0,
                             low_cut: 0.6,
                             high_cut: dial,
-                            match_curve: curve,
-                            match_amount: 1.0,
                         },
                     };
                     let settings =
@@ -661,7 +647,6 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high: 1.0 - dial,
             low_cut: dial,
             high_cut: 1.0 - dial,
-            ..EqSettings::default()
         }),
         EffectKind::Chorus => {
             BlockSettings::Chorus(ChorusSettings { on, rate_hz: 0.1 + 5.0 * dial, depth: dial })

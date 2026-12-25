@@ -10,7 +10,6 @@ use crate::dsp::shaper::{output_clip, OUTPUT_CLIP_KNEE};
 use crate::dsp::{curve, db_to_gain, smoothing_coeff, Ramp};
 use crate::effect::{Rates, CHUNK, OVERSAMPLED_CHUNK};
 use crate::effects::{home_settings, kind_of, BlockSettings, Body};
-use crate::eq::match_curve::{Listener, SpectrumReading};
 use crate::extras::Pool;
 use crate::gate::{Gate, LateGate, GATE_RELEASE_MS, GATE_THRESHOLD_DB};
 use crate::lamps::LampReading;
@@ -248,10 +247,6 @@ pub struct AmpChain {
 
     // What the editor's lamps show: left there at the end of every block
     lamps: Arc<LampReading>,
-    // What the EQ's Match hears (#625): the amp's finished sound, in front of the pedals behind
-    // the cabinet, so what an EQ there has made of it is never what it listens to. Does nothing
-    // until the editor asks
-    listener: Listener,
     // Whether a sample of this block was over the knee of the safety clip
     clipped: bool,
 }
@@ -311,7 +306,6 @@ impl AmpChain {
             tuner_mute: Ramp::new(1.0),
             tuner_fade_steps: 1,
             lamps: Arc::new(LampReading::new()),
-            listener: Listener::new(),
             clipped: false,
         };
         chain.set_sample_rate(44100.0);
@@ -330,7 +324,6 @@ impl AmpChain {
         self.order_fade_len = ((ORDER_FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
         self.tuner_fade_steps = ((TUNER_FADE_MS * 0.001 * sample_rate).round() as u32).max(1);
         self.tuner.set_sample_rate(sample_rate);
-        self.listener.set_sample_rate(sample_rate);
 
         self.factor = factor_for(sample_rate);
         self.oversampler.set_factor(self.factor);
@@ -671,13 +664,6 @@ impl AmpChain {
     /// Whether the gate is open and the output clips, for the editor
     pub fn lamp_reading(&self) -> Arc<LampReading> {
         self.lamps.clone()
-    }
-
-    /// What the amp plays as Match hears it, for the editor: it gathers nothing until
-    /// `SpectrumReading::start`
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn spectrum_reading(&self) -> Arc<SpectrumReading> {
-        self.listener.reading()
     }
 
     /// What the tuner hears, for the editor
@@ -1171,7 +1157,6 @@ impl AmpChain {
         }
         let [wide_left, wide_right] = &mut wide;
         let (wide_left, wide_right) = (&mut wide_left[..len], &mut wide_right[..len]);
-        self.listener.listen(wide_left);
         for index in 0..self.layout.back().len() {
             let voice = self.layout.back()[index];
             let (effect, settings) = Self::effect_of(

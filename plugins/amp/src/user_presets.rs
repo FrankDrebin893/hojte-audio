@@ -782,10 +782,7 @@ pub(crate) mod tests {
 
     // The parameters a preset leaves alone: the player's gain staging, and the switches
     // that are not part of the sound
-    const LEFT_ALONE: [&str; 18] = [
-        // The EQ's Match amount (#625) goes with its curve, which the project keeps and a preset
-        // does not (a recording is the player's own file), so a preset holds neither
-        "eq_match_amt",
+    const LEFT_ALONE: [&str; 17] = [
         "bypass",
         "in_gain",
         "out_level",

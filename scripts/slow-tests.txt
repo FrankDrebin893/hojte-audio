@@ -23,7 +23,6 @@
 7 chain::tests::width::test_width_keeps_the_scorecard_at_every_setting
 7 mods::tests::test_sounds_the_same_at_every_sample_rate
 7 fuzz::tests::test_it_is_about_as_loud_as_switched_off
-7 eq::match_curve::tests::test_on_takes_it_was_not_found_on_the_band_delta_falls_to_at_most_half
 6 chain::tests::test_snap_keeps_the_attack_better_than_every_other_amp
 6 chain::tests::test_the_four_new_amps_are_as_loud_as_the_old_six
 6 chain::tests::test_cabinet_dials_stay_about_as_loud
