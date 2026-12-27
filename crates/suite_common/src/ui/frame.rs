@@ -195,6 +195,8 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
 /// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
 pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
 const SLIM_RADIUS: f32 = 16.0;
+/// How far the picture of the amp's strip reaches under its rectangle
+const RACK_LIP: f32 = 8.0;
 /// How far the jacks of a `slim_strip` stand in from the left and the right edge of its face, and
 /// down from its top
 pub const SLIM_JACK_X: f32 = 54.0;
@@ -263,12 +265,20 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     let is_amp = style.art == Some(super::artwork::AMP);
     let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
     if is_amp {
-        // The strip runs to the window's edges like the board at the bottom: the sprite's rack
-        // ears are painted past them, where the window clips them off
-        const EARS: f32 = 44.0;
+        // The plate runs to the window's edges, over the room behind it: it throws a soft shadow
+        // down the wall, and the picture's last rows are the plate's own lower edge
+        painter.add(
+            egui::Shadow {
+                offset: [0, 10],
+                blur: 44,
+                spread: 0,
+                color: Color32::from_black_alpha(170),
+            }
+            .as_shape(rect, 0.0),
+        );
         super::artwork::paint_sprite(
             painter,
-            rect.expand2(vec2(EARS, 0.0)),
+            rect.with_max_y(rect.bottom() + RACK_LIP),
             super::artwork::RACK_STRIP,
         );
     } else {

@@ -8,6 +8,8 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 - `make_badge.py` - Draws the Højte badge: `site/hojt.svg`, `site/favicon.svg` and, with `--png`, the social image,
   the apple touch icon and `favicon-32.png` (headless Chrome), from Bebas Neue's outlines and the spacing rules
   written at its top (needs fontTools); `make-icon.py` takes its geometry
+- `amp-room.py` - Renders the room the Guitar Amp stands in and the plate of its strip in 3D, with Blender's Cycles from
+  PyPI (`bpy`); how to install it, and the places it shares with the editor, are written at its top
 - `make-icon.py` - Makes the standalone amp's icon, `plugins/amp/assets/amp.ico`, from the badge's geometry, one
   drawing per size (16 to 256); `make-icon.py <out.ico>` also writes a PNG per size beside it, for looking
 - `screenshots.ps1` - Takes the page's screenshots (`site/img/`) of the standalone windows, on Windows

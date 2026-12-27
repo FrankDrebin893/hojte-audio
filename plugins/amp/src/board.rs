@@ -16,13 +16,15 @@
 //! (`editor::Fit`). What lives in the window is only where the blocks are drawn while one is
 //! held or gliding to its place.
 
-use nih_plug_egui::egui::{vec2, Color32, Id, Painter, Pos2, Rect, Stroke, StrokeKind, Ui};
+use nih_plug_egui::egui::{
+    vec2, Color32, Id, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, StrokeKind, Ui,
+};
 use suite_common::ui::{self, theme, BENCH_MARGIN, PLUG_Y};
 
 use crate::bank::{self, Kept, Sheet};
 use crate::editor::{
-    Jacks, Pedals, LANE_CAB_GAP, LANE_CAB_WIDTH, LANE_HEAD_WIDTH, PEDAL_HEIGHT, PEDAL_TOP,
-    PEDAL_WIDTH, STACK_HEIGHT, STACK_TOP,
+    Jacks, Pedals, CONSOLE_FOOT, LANE_CAB_GAP, LANE_CAB_WIDTH, LANE_HEAD_WIDTH, LANE_HEIGHT,
+    PEDAL_HEIGHT, PEDAL_TOP, PEDAL_WIDTH, STACK_HEIGHT, STACK_TOP, TOP_BOARD_BEHIND,
 };
 use crate::order::Zone;
 use crate::slots::{Block, Chain, EffectKind, StoredChain, MAX_AMPS, MAX_SLOTS};
@@ -377,18 +379,14 @@ pub fn board(
         ui.ctx().request_repaint();
     }
 
-    // 1. Handcrafted dark-anodized & walnut floorboard deck centered below
-    paint_floorboard_deck(ui.painter(), board_window, &shown, &board.lefts);
+    // 1. What runs behind and under the console, before the amps
+    let behind = pedals.stack_geometry(center_x, window.y + STACK_TOP);
+    hidden_cables(ui.painter(), board_window, center_x, &shown, &board.lefts, behind);
 
-    // 2. Rear-routed orthogonal cables drawn BEFORE the credenza stack so vertical runs
-    //    to Amp 2 pass cleanly behind the Mix Console Bar and walnut shelf
-    let pre_jacks = pedals.stack_geometry(center_x, window.y + STACK_TOP);
-    rear_cables(ui.painter(), board_window, &shown, &board.lefts, pre_jacks);
-
-    // 3. Upper credenza stack (Amp Head(s), Cabinet(s), Walnut Shelf, Horizontal Mix Bar)
+    // 2. The amps and cabinets on the console, and the mixer's controls in its front
     let jacks = pedals.stack(ui, center_x, window.y + STACK_TOP);
 
-    // 4. Floorboard pedals (held piece last so it floats above the others and the cables)
+    // 3. The pedals on the floor (held piece last so it floats above the others and the cables)
     let in_turn = shown
         .pieces
         .iter()
@@ -411,6 +409,9 @@ pub fn board(
         );
         if Some(piece) == held {
             rect = ui::lifted(ui.painter(), rect);
+        }
+        if !matches!(piece, Piece::Slot { .. } | Piece::Stack) {
+            stands_on_the_floor(ui.painter(), rect);
         }
         let (face, grip_id) = match piece {
             Piece::Gate => (pedals.gate(ui, rect), None),
@@ -636,31 +637,14 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     ui::plus_button(ui, plus, SLOT_PLUS_RADIUS, &format!("slot-{zone:?}"), !full).clicked()
 }
 
-/// Paints what the floor of the window carries under the pedals: the pre/post divider bar. The
-/// pedals stand on the window's own full-width floor (the studio wall's), with no box of their
-/// own round them
-fn paint_floorboard_deck(
-    painter: &Painter,
-    board_window: Pos2,
-    _shown: &Line,
-    lefts: &[f32; KEYS],
-) {
-    let top = board_window.y + PEDAL_TOP - 20.0;
-    let bottom = board_window.y + PEDAL_TOP + PEDAL_HEIGHT + 20.0;
-
-    // Brushed champagne-brass pre/post divider bar centered between Pre-Amp and Post-Cab sections
-    let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH / 2.0;
-    let bar = Rect::from_min_max(
-        Pos2::new(div_x - 2.5, top + 18.0),
-        Pos2::new(div_x + 2.5, bottom - 18.0),
-    );
-    painter.rect_filled(bar, 2.0, Color32::from_rgb(192, 172, 142));
-    painter.line_segment(
-        [bar.left_top() + vec2(1.0, 2.0), bar.left_bottom() + vec2(1.0, -2.0)],
-        Stroke::new(1.0_f32, Color32::from_rgb(236, 222, 198)),
-    );
-    for ry in [bar.top() + 5.0, bar.bottom() - 5.0] {
-        painter.circle_filled(Pos2::new(div_x, ry), 2.0, Color32::from_rgb(44, 32, 24));
+/// The shadows a pedal throws on the floor: a wide one falling right as the room's light does, and
+/// a tight one
+fn stands_on_the_floor(painter: &Painter, rect: Rect) {
+    for (inset, radius, offset, blur, alpha) in
+        [(4.0, 14.0, [22, 14], 36, 170), (3.0, 12.0, [7, 6], 12, 210), (2.0, 11.0, [2, 3], 4, 230)]
+    {
+        let shadow = Shadow { offset, blur, spread: 0, color: Color32::from_black_alpha(alpha) };
+        painter.add(shadow.as_shape(rect.shrink(inset), radius));
     }
 }
 
@@ -760,35 +744,6 @@ fn draw_swept_braided_cable(painter: &Painter, points: &[Pos2]) {
     ));
 }
 
-fn draw_mic_return_cable(painter: &Painter, points: &[Pos2]) {
-    // Slightly slimmer balanced studio mic/line cable (same tidy dark-charcoal studio loom)
-    let pts = swept_polyline(points, 16.0);
-    let shadow_far: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.8, 3.0)).collect();
-    painter.add(nih_plug_egui::egui::Shape::line(
-        shadow_far,
-        Stroke::new(7.4_f32, Color32::from_black_alpha(48)),
-    ));
-    let shadow_near: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.4, 1.8)).collect();
-    painter.add(nih_plug_egui::egui::Shape::line(
-        shadow_near,
-        Stroke::new(5.6_f32, Color32::from_black_alpha(105)),
-    ));
-    painter.add(nih_plug_egui::egui::Shape::line(
-        pts.clone(),
-        Stroke::new(4.6_f32, Color32::from_rgb(24, 21, 19)),
-    ));
-    painter.add(nih_plug_egui::egui::Shape::line(
-        pts.clone(),
-        Stroke::new(2.6_f32, Color32::from_rgb(52, 47, 43)),
-    ));
-    draw_braid_ticks(painter, &pts, 5.5, 1.2, Color32::from_rgba_unmultiplied(116, 104, 92, 42));
-    let sheen: Vec<Pos2> = pts.iter().map(|&p| p + vec2(0.0, -0.9)).collect();
-    painter.add(nih_plug_egui::egui::Shape::line(
-        sheen,
-        Stroke::new(0.9_f32, Color32::from_rgba_unmultiplied(238, 226, 208, 48)),
-    ));
-}
-
 fn draw_steel_plug(painter: &Painter, at: Pos2, dx: f32, dy: f32) {
     let horiz = dx.abs() > dy.abs();
     // Rubber strain-relief boot tapering into the cable
@@ -864,142 +819,74 @@ fn draw_speaker_bridge(painter: &Painter, from: Pos2, to: Pos2) {
     }
 }
 
-fn draw_shelf_grommet(painter: &Painter, x: f32, shelf_top: f32, shelf_bottom: f32) {
-    for y in [shelf_top + 1.2, shelf_bottom - 1.2] {
-        let flange = Rect::from_center_size(Pos2::new(x, y), vec2(13.0, 3.8));
-        painter.rect_filled(flange, 1.5, Color32::from_rgb(52, 44, 38));
-        painter.rect_stroke(
-            flange,
-            1.5,
-            Stroke::new(0.9_f32, Color32::from_rgb(186, 166, 134)),
-            StrokeKind::Inside,
-        );
-    }
-}
+/// How far into the gap in the middle of the pedals the two cables go up, from the pedal each comes
+/// from
+const CABLE_IN_GAP: f32 = 34.0;
+/// How far from the console's middle a cable may go up under it
+const CONSOLE_REACH: f32 = 1060.0;
+/// How far left of a head its cable comes up from behind the console
+const HEAD_CABLE_GAP: f32 = 26.0;
+/// How far down from the console's lower edge a cable comes out of its shadow
+const UNDER_CONSOLE: f32 = 44.0;
 
-fn draw_cable_clip(painter: &Painter, at: Pos2) {
-    // Tidy pro studio P-clip saddle clamp with brass mounting screw
-    let clip = Rect::from_center_size(at, vec2(10.0, 11.0));
-    painter.rect_filled(clip.translate(vec2(0.5, 1.8)), 2.5, Color32::from_black_alpha(90));
-    painter.rect_filled(clip, 2.5, Color32::from_rgb(32, 28, 25));
-    painter.rect_stroke(
-        clip,
-        2.5,
-        Stroke::new(1.0_f32, Color32::from_rgb(138, 122, 102)),
-        StrokeKind::Inside,
-    );
-    painter.circle_filled(at, 1.8, Color32::from_rgb(204, 184, 148));
-    painter.circle_filled(at, 0.7, Color32::from_rgb(44, 34, 26));
-}
-
-/// Zero-crossing 4-stage architectural routing behind shelf & modular pod rail.
-fn rear_cables(
+/// The cables that are seen in part: from the last pedal in front of the amps up under the console,
+/// from under it down to the first pedal behind the cabinets, and up from behind the console into
+/// each head. What happens between is inside the console. Where the line's gap is not in front of
+/// the console (a long line, or one scrolled aside) the cable runs along the floor to it
+fn hidden_cables(
     painter: &Painter,
     board_window: Pos2,
+    center_x: f32,
     shown: &Line,
     lefts: &[f32; KEYS],
     jacks: Jacks,
 ) {
     let plug_y = board_window.y + PEDAL_TOP + PLUG_Y;
-    let deck_top = board_window.y + PEDAL_TOP - 20.0;
-    let pod_bot = crate::editor::mix::pod_bottom(jacks.mix_bar);
-    let bus_y = ((pod_bot + deck_top) * 0.5 + 10.0).round();
-    let mic_ch_y = ((jacks.shelf_bottom + (jacks.mix_bar.top() + 8.0)) * 0.5).round();
-
-    let before = shown.pieces[shown.stack - 1];
-    let pre_x = board_window.x + lefts[before.key()] + before.width();
-    let div_x = board_window.x + lefts[Piece::Stack.key()] + STACK_WIDTH * 0.5;
-    let rise_x = (pre_x + div_x) * 0.5;
-
-    let turn1_x = (jacks.vis_heads[0].left() - 28.0).min(jacks.mix_bar.left() - 24.0);
-    let in_ch_y = if turn1_x > rise_x { bus_y - 8.0 } else { bus_y };
-    let out_ch_y = if turn1_x > rise_x { bus_y + 8.0 } else { bus_y };
-
-    // 1. Pre-amp Send -> Amp 1 IN (and clean Y-split -> Amp 2 IN in dual mode)
-    draw_swept_braided_cable(
-        painter,
-        &[
-            Pos2::new(pre_x, plug_y),
-            Pos2::new(rise_x, plug_y),
-            Pos2::new(rise_x, in_ch_y),
-            Pos2::new(turn1_x, in_ch_y),
-            Pos2::new(turn1_x, jacks.inputs[0].y),
-            jacks.inputs[0],
-        ],
-    );
-    if (rise_x - turn1_x).abs() > 260.0 {
-        draw_cable_clip(painter, Pos2::new((rise_x + turn1_x) * 0.5, in_ch_y));
-    }
-
-    if jacks.lanes > 1 {
-        let turn2_x = (jacks.vis_cabs[0].right() + jacks.vis_heads[1].left()) * 0.5;
-        let (low_x, high_x) = if turn1_x <= rise_x { (turn1_x, rise_x) } else { (rise_x, turn1_x) };
-        let junction = if turn2_x > low_x + 8.0 && turn2_x < high_x - 8.0 {
-            let j = Pos2::new(turn2_x, in_ch_y);
-            draw_swept_braided_cable(
-                painter,
-                &[j, Pos2::new(turn2_x, jacks.inputs[1].y), jacks.inputs[1]],
-            );
-            j
+    let foot = board_window.y + CONSOLE_FOOT;
+    let floor = painter.with_clip_rect(painter.clip_rect().with_min_y(foot));
+    let up = |plug_x: f32, x: f32, along: f32| {
+        // A gap past the console's end takes the cable well in under it, never a step at its edge
+        let off = x - center_x;
+        let into = if off.abs() <= CONSOLE_REACH {
+            x
         } else {
-            let split = Pos2::new(rise_x, in_ch_y);
-            draw_swept_braided_cable(
-                painter,
-                &[
-                    split,
-                    Pos2::new(turn2_x, in_ch_y),
-                    Pos2::new(turn2_x, jacks.inputs[1].y),
-                    jacks.inputs[1],
-                ],
-            );
-            split
+            center_x + (CONSOLE_REACH - 60.0) * off.signum()
         };
-        // Machined champagne-brass T-junction / Y-splitter collar
-        painter.circle_filled(junction, 6.0, Color32::from_rgb(40, 28, 22));
-        painter.circle_filled(junction, 3.8, Color32::from_rgb(204, 186, 158));
-        painter.circle_filled(junction, 1.5, Color32::from_rgb(28, 20, 16));
-    }
-
-    // 3. Cab(s) -> Shelf Grommet -> Open Mic Corridor -> Top-Edge XLR Ports
-    let ports = crate::editor::mix::mic_return_ports(jacks.mix_bar, jacks.lanes > 1);
-    for lane in 0..jacks.lanes {
-        let vis_cab = jacks.vis_cabs[lane];
-        if vis_cab != Rect::NOTHING {
-            let cx = vis_cab.center().x;
-            let port = ports[lane];
-            draw_mic_return_cable(
-                painter,
-                &[
-                    Pos2::new(cx, jacks.shelf_bottom),
-                    Pos2::new(cx, mic_ch_y),
-                    Pos2::new(port.x, mic_ch_y),
-                    port,
-                ],
-            );
+        let mut way = vec![Pos2::new(plug_x, plug_y), Pos2::new(x, plug_y)];
+        if into != x {
+            way.extend([Pos2::new(x, along), Pos2::new(into, along)]);
         }
-    }
-
-    // 4. Mixer Bottom OUT Collar -> Post-Cab First Pedal
+        way.push(Pos2::new(into, foot - 40.0));
+        draw_swept_braided_cable(&floor, &way);
+        // Out from the dark under the console, not from its lip
+        let mut dark = Mesh::default();
+        for (y, alpha) in [(foot, 225), (foot + UNDER_CONSOLE, 0)] {
+            for side in [-4.0, 4.0] {
+                dark.colored_vertex(Pos2::new(into + side, y), Color32::from_black_alpha(alpha));
+            }
+        }
+        dark.add_triangle(0, 1, 2);
+        dark.add_triangle(1, 2, 3);
+        floor.add(Shape::mesh(dark));
+    };
+    let before = shown.pieces[shown.stack - 1];
+    let pre = board_window.x + lefts[before.key()] + before.width();
+    up(pre, pre + CABLE_IN_GAP, foot + 24.0);
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
-        let post_x = board_window.x + lefts[after.key()];
-        let drop_x = (div_x + post_x) * 0.5;
-        draw_swept_braided_cable(
-            painter,
-            &[
-                Pos2::new(jacks.output.x, pod_bot),
-                Pos2::new(jacks.output.x, out_ch_y),
-                Pos2::new(drop_x, out_ch_y),
-                Pos2::new(drop_x, plug_y),
-                Pos2::new(post_x, plug_y),
-            ],
-        );
-        if (jacks.output.x - drop_x).abs() > 260.0 {
-            draw_cable_clip(painter, Pos2::new((jacks.output.x + drop_x) * 0.5, out_ch_y));
-        }
+        let post = board_window.x + lefts[after.key()];
+        up(post, post - CABLE_IN_GAP, foot + 36.0);
+    }
+
+    // Down behind the top board, at its back edge
+    let edge = board_window.y + STACK_TOP + LANE_HEIGHT - TOP_BOARD_BEHIND + 1.0;
+    let wall = painter.with_clip_rect(painter.clip_rect().with_max_y(edge));
+    for lane in 0..jacks.lanes {
+        let (jack, x) = (jacks.inputs[lane], jacks.vis_heads[lane].left() - HEAD_CABLE_GAP);
+        draw_swept_braided_cable(&wall, &[Pos2::new(x, edge + 40.0), Pos2::new(x, jack.y), jack]);
     }
 }
 
-/// Foreground couplers, amp input plugs, speaker bridges, and shelf pass-through grommets.
+/// What is seen in front: couplers, plugs, and the cable from each head to its cabinet.
 fn signal(
     painter: &Painter,
     board_window: Pos2,
@@ -1040,22 +927,14 @@ fn signal(
         draw_steel_plug(painter, inp, -1.0, 0.0);
 
         if vis_head != Rect::NOTHING && vis_cab != Rect::NOTHING {
-            // 2. Speaker Bridge Head -> Cab aligned to panel jack midline & flush to visible boxes
+            // Speaker Bridge Head -> Cab aligned to panel jack midline & flush to visible boxes
             let spk_y = inp.y.clamp(vis_cab.top() + 30.0, vis_cab.bottom() - 28.0);
             draw_speaker_bridge(
                 painter,
                 Pos2::new(vis_head.right() - 1.0, spk_y),
                 Pos2::new(vis_cab.left() + 1.0, spk_y),
             );
-            // Machined pewter shelf pass-through grommet directly under each cab
-            draw_shelf_grommet(painter, vis_cab.center().x, jacks.shelf_top, jacks.shelf_bottom);
         }
-    }
-    let turn1_x = (jacks.vis_heads[0].left() - 28.0).min(jacks.mix_bar.left() - 24.0);
-    draw_shelf_grommet(painter, turn1_x, jacks.shelf_top, jacks.shelf_bottom);
-    if jacks.lanes > 1 {
-        let turn2_x = (jacks.vis_cabs[0].right() + jacks.vis_heads[1].left()) * 0.5;
-        draw_shelf_grommet(painter, turn2_x, jacks.shelf_top, jacks.shelf_bottom);
     }
     if let Some(&after) = shown.pieces.get(shown.stack + 1) {
         draw_steel_plug(painter, Pos2::new(left_of(after), plug_y), -1.0, 0.0);

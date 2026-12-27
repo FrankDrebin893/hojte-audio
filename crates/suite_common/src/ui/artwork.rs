@@ -4,7 +4,7 @@
 //! drawn, generated: anything that ends up as an RGBA PNG). A picture is scaled to cover the
 //! top face, cut to its rounded corners and kept as a texture. Nothing else knows how it was made.
 
-use nih_plug_egui::egui::{Color32, ColorImage, Painter, Rect, TextureHandle, Vec2};
+use nih_plug_egui::egui::{Color32, ColorImage, Painter, Pos2, Rangef, Rect, TextureHandle, Vec2};
 
 use super::raster::{blit, cached, rounded_box};
 
@@ -92,10 +92,10 @@ pub const CAB_2X12_VINTAGE: &[u8] = include_bytes!("../../assets/art/cabs/cab_2x
 pub const CAB_1X12_HUSH: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x12_hush.png");
 pub const CAB_FILE_CAB: &[u8] = include_bytes!("../../assets/art/cabs/cab_file_cab.png");
 
-/// Photorealistic studio UI plates (center mix plate, top rack strip, and studio wall)
-pub const MIX_PLATE: &[u8] = include_bytes!("../../assets/art/ui/mix_plate.png");
+/// The plate of the amp's strip, and the room its rig stands in: a console along a plaster wall.
+/// Both are rendered in 3D by `scripts/amp-room.py`, which knows where the editor stands the amps
 pub const RACK_STRIP: &[u8] = include_bytes!("../../assets/art/ui/rack_strip.png");
-pub const STUDIO_WALL: &[u8] = include_bytes!("../../assets/art/ui/studio_wall.png");
+pub const AMP_ROOM: &[u8] = include_bytes!("../../assets/art/ui/amp_room.png");
 
 struct Picture {
     width: usize,
@@ -279,6 +279,150 @@ pub fn paint_sprite(painter: &Painter, rect: Rect, png_bytes: &'static [u8]) {
     blit(painter, &texture, rect);
 }
 
+/// How far out from the ends of a room's picture its shade has nearly its full depth
+const SHADE_REACH: f32 = 1200.0;
+/// The part of a room's picture, up from its foot, over which it fades into the dark
+const ROOM_FADE: f32 = 0.42;
+
+/// Paint a picture of a room behind a rig: at its own size with its top edge along the top of
+/// `rect` and its middle over `rect`'s, so what stands in the room keeps its place however wide the
+/// window is. Wider than the picture, the room goes on as its own reflection, seen through the
+/// outer `margin` at each end, which holds nothing but wall and floor. Under the picture's foot it
+/// is `under`, which the picture fades into
+pub fn paint_room(
+    painter: &Painter,
+    rect: Rect,
+    png_bytes: &'static [u8],
+    margin: f32,
+    under: Color32,
+) {
+    use nih_plug_egui::egui::{Mesh, Shape};
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let size = texture.size_vec2();
+    let picture = Rect::from_min_size(Pos2::new(rect.center().x - size.x / 2.0, rect.top()), size);
+    painter.rect_filled(rect, 0.0, under);
+    let mut mesh = Mesh::with_texture(texture.id());
+    for (place, columns) in room_tiles(picture, rect.x_range(), margin) {
+        let uv = Rect::from_x_y_ranges(0.0..=1.0, 0.0..=1.0)
+            .with_min_x(columns[0])
+            .with_max_x(columns[1]);
+        mesh.add_rect_with_uv(place, uv, Color32::WHITE);
+    }
+    painter.add(Shape::mesh(mesh));
+    // The room falls into shade once over the whole window, from where its repeated ends begin
+    let mut shade = Mesh::default();
+    for (edge, away) in [(picture.left() + margin, -1.0), (picture.right() - margin, 1.0)] {
+        let first = shade.vertices.len() as u32;
+        for (step, alpha) in [(0.0, 0), (0.4, 60), (1.0, 110), (4.0, 150)] {
+            let x = edge + away * step * SHADE_REACH;
+            shade.colored_vertex(Pos2::new(x, rect.top()), Color32::from_black_alpha(alpha));
+            shade.colored_vertex(Pos2::new(x, rect.bottom()), Color32::from_black_alpha(alpha));
+        }
+        for at in (first..first + 6).step_by(2) {
+            shade.add_triangle(at, at + 1, at + 2);
+            shade.add_triangle(at + 1, at + 2, at + 3);
+        }
+    }
+    painter.add(Shape::mesh(shade));
+    // Into the dark towards the picture's foot, only where the window is that high
+    let foot = picture.bottom();
+    let mut fade = Mesh::default();
+    for (y, color) in [(foot - size.y * ROOM_FADE, Color32::TRANSPARENT), (foot, under)] {
+        fade.colored_vertex(Pos2::new(rect.left(), y), color);
+        fade.colored_vertex(Pos2::new(rect.right(), y), color);
+    }
+    fade.add_triangle(0, 1, 2);
+    fade.add_triangle(1, 2, 3);
+    painter.add(Shape::mesh(fade));
+}
+
+/// The pieces a room over `reach` is painted in, each with the columns of the picture it shows (0
+/// to 1, the first larger than the second where it is seen in reverse): the picture, then its outer
+/// `margin` turned over at each end and back again until `reach` is covered. Each piece starts on
+/// the column the last one ended on
+fn room_tiles(picture: Rect, reach: Rangef, margin: f32) -> Vec<(Rect, [f32; 2])> {
+    let share = margin / picture.width();
+    let mut tiles = vec![(picture, [0.0, 1.0])];
+    let (mut left, mut right) = (picture.left(), picture.right());
+    // From the end of the picture inwards, and then outwards again
+    let mut from = 0.0;
+    while left > reach.min || right < reach.max {
+        let to = share - from;
+        let rows = picture.y_range();
+        tiles.push((Rect::from_x_y_ranges(left - margin..=left, rows), [to, from]));
+        tiles.push((Rect::from_x_y_ranges(right..=right + margin, rows), [1.0 - from, 1.0 - to]));
+        left -= margin;
+        right += margin;
+        from = to;
+    }
+    tiles
+}
+
+/// The shadow a thing throws where it stands: `alpha` deep inside `rect`, fading over `soft` to
+/// either side of its edges. It may be flatter than it is soft, where egui's own `Shadow` lays its
+/// corners over each other and shows dark lines
+pub fn paint_contact_shadow(painter: &Painter, rect: Rect, soft: f32, alpha: u8) {
+    use nih_plug_egui::egui::{Mesh, Shape};
+    const STEPS: usize = 8;
+    // Lines across the fade at both ends of a side, and how deep the shadow is on each
+    let lines = |low: f32, high: f32| -> Vec<(f32, f32)> {
+        let rise = |at: f32| {
+            let t = (at / (2.0 * soft) + 0.5).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let middle = (low + high) / 2.0;
+        let start = low - soft;
+        let first = (0..=STEPS)
+            .map(|step| start + (middle.min(low + soft) - start) * step as f32 / STEPS as f32);
+        let half: Vec<f32> = first.collect();
+        let other = half.iter().rev().map(|at| low + high - at);
+        half.iter().copied().chain(other).map(|at| (at, rise(at - low) * rise(high - at))).collect()
+    };
+    let (columns, rows) = (lines(rect.left(), rect.right()), lines(rect.top(), rect.bottom()));
+    let mut mesh = Mesh::default();
+    for (y, down) in &rows {
+        for (x, across) in &columns {
+            let color = Color32::from_black_alpha((f32::from(alpha) * down * across) as u8);
+            mesh.colored_vertex(Pos2::new(*x, *y), color);
+        }
+    }
+    let wide = columns.len() as u32;
+    for row in 0..rows.len() as u32 - 1 {
+        for column in 0..wide - 1 {
+            let at = row * wide + column;
+            mesh.add_triangle(at, at + 1, at + wide);
+            mesh.add_triangle(at + 1, at + wide, at + wide + 1);
+        }
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
+/// The reflection of a sprite drawn in `rect` in the polished top it stands on: upside down from
+/// `floor` down, gone `depth` further on
+pub fn paint_reflection(
+    painter: &Painter,
+    rect: Rect,
+    png_bytes: &'static [u8],
+    floor: f32,
+    depth: f32,
+    strength: u8,
+) {
+    use nih_plug_egui::egui::{epaint::Vertex, Mesh, Shape};
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let foot = (floor - rect.top()) / rect.height();
+    let mut mesh = Mesh::with_texture(texture.id());
+    for (y, v, alpha) in [(floor, foot, strength), (floor + depth, foot - depth / rect.height(), 0)]
+    {
+        for (x, u) in [(rect.left(), 0.0), (rect.right(), 1.0)] {
+            let color = Color32::from_white_alpha(alpha);
+            mesh.vertices.push(Vertex { pos: Pos2::new(x, y), uv: Pos2::new(u, v), color });
+        }
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(1, 2, 3);
+    painter.add(Shape::mesh(mesh));
+}
+
 /// Blit a pre-rendered RGBA PNG sprite clipped to `clip_rect` with `offset` and `scale` around `clip_rect`'s centre.
 pub fn paint_sprite_region_shifted(
     painter: &Painter,
@@ -344,6 +488,30 @@ pub fn sprite_opaque_bounds(png_bytes: &'static [u8]) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A window wider than the picture of the room shows no seam and no gap: the pieces cover it
+    // from end to end, and where two meet they show the same column of the picture
+    #[test]
+    fn test_a_room_goes_on_past_its_picture_without_a_seam() {
+        for width in [2600.0, 3600.0, 3601.0, 5800.0, 9000.0] {
+            let picture = Rect::from_min_size(
+                Pos2::new(width / 2.0 - 1800.0, 0.0),
+                Vec2::new(3600.0, 1400.0),
+            );
+            let mut tiles = room_tiles(picture, Rangef::new(0.0, width), 380.0);
+            tiles.sort_by(|(a, _), (b, _)| a.left().total_cmp(&b.left()));
+            assert!(tiles[0].0.left() <= 0.0, "{width}: bare at the left");
+            assert!(tiles[tiles.len() - 1].0.right() >= width, "{width}: bare at the right");
+            for pair in tiles.windows(2) {
+                let ((a, shown_a), (b, shown_b)) = (pair[0], pair[1]);
+                assert!(
+                    (a.right() - b.left()).abs() < 0.01,
+                    "{width}: a gap between {a:?} and {b:?}"
+                );
+                assert!((shown_a[1] - shown_b[0]).abs() < 1e-5, "{width}: a seam at {}", b.left());
+            }
+        }
+    }
 
     /// Every `.png` under `dir`, as a path relative to `assets/art/` with `/` separators.
     fn pictures_in(dir: &std::path::Path, prefix: &str, found: &mut Vec<String>) {
