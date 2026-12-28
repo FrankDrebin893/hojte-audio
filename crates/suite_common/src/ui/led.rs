@@ -57,6 +57,19 @@ fn paint_text(painter: &Painter, window: Rect, text: &str, chars: usize, color: 
     }
 }
 
+/// Every letter a name can hold, in the readout's face and size: laid out once so each is in the
+/// font's texture before somebody types it (a letter first met while typing, such as a Q on a
+/// plate that has never shown one, came out as a blank)
+pub fn warm_up(ctx: &nih_plug_egui::egui::Context, size: f32) {
+    let letters: String = (' '..='~').chain("ÆØÅ".chars()).collect();
+    ctx.fonts(|fonts| {
+        fonts.layout_no_wrap(letters.to_uppercase(), mono(size), INK);
+    });
+}
+
+/// The readout's own size, for `warm_up`
+pub const READOUT_SIZE: f32 = TEXT_SIZE;
+
 /// A display of `chars` characters centred on `center` showing `text`, which is cut off at its
 /// right end if it is longer. The text starts at the left, so a name being typed grows to the
 /// right. Returns the window, for the caller's buttons and clicks
@@ -65,6 +78,52 @@ pub fn led_display(painter: &Painter, center: Pos2, chars: usize, text: &str) ->
     paint_window(painter, window);
     paint_text(painter, window, &text.to_uppercase(), chars, INK);
     window
+}
+
+/// What a name being typed shows on a `led_display`: the caret, or the selection from `start` to
+/// `end` (places between characters), as `led_edit` paints them
+const SELECTION: Color32 = Color32::from_rgb(52, 98, 132);
+
+/// A display of `chars` characters showing the name `text` as it is being typed: the selection
+/// behind the letters and the caret, blinking, where the field's own caret stands
+/// (`selection`: `(start, end)` in characters, equal for a caret alone)
+pub fn led_edit(
+    painter: &Painter,
+    center: Pos2,
+    chars: usize,
+    text: &str,
+    selection: (usize, usize),
+    blink_on: bool,
+) -> Rect {
+    let window = Rect::from_center_size(center, vec2(led_width(chars), LED_HEIGHT));
+    paint_window(painter, window);
+    let (start, end) = (selection.0.min(selection.1), selection.0.max(selection.1));
+    let edge = |place: usize| window.left() + PAD_X + place.min(chars) as f32 * CHAR_WIDTH;
+    let (top, bottom) = (window.top() + 6.0, window.bottom() - 6.0);
+    if start < end {
+        painter.rect_filled(
+            Rect::from_min_max(Pos2::new(edge(start), top), Pos2::new(edge(end), bottom)),
+            1.0,
+            SELECTION,
+        );
+    }
+    paint_text(painter, window, &text.to_uppercase(), chars, INK);
+    if blink_on || start < end {
+        let x = edge(end);
+        painter.rect_filled(
+            Rect::from_min_max(Pos2::new(x - 1.0, top), Pos2::new(x + 1.0, bottom)),
+            0.0,
+            INK,
+        );
+    }
+    window
+}
+
+/// Which place between characters, 0 to `count`, a click at `x` on a `led_display` of
+/// `chars` characters centred on `center_x` is nearest
+pub fn led_place_at(center_x: f32, chars: usize, count: usize, x: f32) -> usize {
+    let left = center_x - led_width(chars) / 2.0 + PAD_X;
+    (((x - left) / CHAR_WIDTH).round().max(0.0) as usize).min(count)
 }
 
 /// How far a note is from in tune, as the needle of `tuner_display`: the brightness, 0 to 1, of
@@ -139,6 +198,19 @@ fn blend_color(from: Color32, to: Color32, share: f32) -> Color32 {
     let mix =
         |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * share.clamp(0.0, 1.0)).round() as u8;
     Color32::from_rgb(mix(from.r(), to.r()), mix(from.g(), to.g()), mix(from.b(), to.b()))
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+
+    #[test]
+    fn a_click_on_a_name_takes_the_nearest_place_and_stays_inside_it() {
+        let at = |x| led_place_at(led_width(10) / 2.0, 10, 4, x);
+        assert_eq!(at(0.0), 0);
+        assert_eq!(at(PAD_X + 1.6 * CHAR_WIDTH), 2);
+        assert_eq!(at(PAD_X + 9.0 * CHAR_WIDTH), 4);
+    }
 }
 
 #[cfg(test)]

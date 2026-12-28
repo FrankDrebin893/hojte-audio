@@ -1191,6 +1191,9 @@ pub struct Row {
     pub dim: bool,
     /// What is typed goes on this row, so it asks egui for the keyboard (see `type_into`)
     pub typing: bool,
+    /// For a typing row: where the caret, or the selection `(start, end)`, stands in `text`, as
+    /// places between characters (the end of the name when nothing says otherwise)
+    pub caret: Option<(usize, usize)>,
 }
 
 /// One column of a `drop_panel`: its caption, its rows, and how wide its tape is
@@ -1324,13 +1327,14 @@ pub fn drop_panel_with(
                     let response = ui.interact(
                         tape.expand2(vec2(0.0, TAPE_HIT_GROW)),
                         Id::new(("drop-row", id_source, index, at)),
-                        Sense::click(),
+                        if row.typing { Sense::click_and_drag() } else { Sense::click() },
                     );
                     if row.typing {
                         ask_for_keyboard(&response, &row.text);
+                        place_caret(ui, &response, &painter, tape, &row.text);
                     }
                     drop_row(&painter, tape, row, response.hovered());
-                    if response.clicked() && !row.dim {
+                    if response.clicked() && !row.dim && !row.typing {
                         picked.row = Some((index, at));
                     }
                 }
@@ -1403,11 +1407,111 @@ fn drop_row(painter: &Painter, tape: Rect, row: &Row, hovered: bool) {
     // A name longer than the tape is cut off at its edge, not drawn over the plate
     let inside = painter.with_clip_rect(tape);
     let galley = layout(&inside, &row.text.to_uppercase(), mono(DROP_TEXT_SIZE), color, 0.1);
-    inside.galley(
-        Pos2::new(tape.left() + DROP_TEXT_X, tape.center().y - galley.size().y / 2.0),
-        galley,
-        color,
-    );
+    let origin = Pos2::new(tape.left() + DROP_TEXT_X, tape.center().y - galley.size().y / 2.0);
+    if let (true, Some((a, b))) = (row.typing, row.caret) {
+        let (start, end) = (a.min(b), a.max(b));
+        let (left, right) = (place_x(&inside, &row.text, start), place_x(&inside, &row.text, end));
+        let (top, bottom) = (tape.top() + 3.0, tape.bottom() - 3.0);
+        if start < end {
+            inside.rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(origin.x + left, top),
+                    Pos2::new(origin.x + right, bottom),
+                ),
+                1.0,
+                Color32::from_rgba_unmultiplied(110, 170, 220, 110),
+            );
+        }
+        // Blinking, but kept lit while a selection is shown
+        let lit = (inside.ctx().input(|input| input.time) * 1.9) as i64 % 2 == 0;
+        if lit || start < end {
+            inside.rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(origin.x + right - 1.0, top),
+                    Pos2::new(origin.x + right + 1.0, bottom),
+                ),
+                0.0,
+                color,
+            );
+        }
+    }
+    inside.galley(origin, galley, color);
+}
+
+/// The size a row of a `drop_panel` sets its text in, for `led::warm_up`
+pub const DROP_READOUT_SIZE: f32 = DROP_TEXT_SIZE;
+
+/// How far from the start of a row's text the place `place` (between characters) is, as the
+/// row sets its text
+fn place_x(painter: &Painter, text: &str, place: usize) -> f32 {
+    if place == 0 {
+        return 0.0;
+    }
+    let prefix: String = text.chars().take(place).collect::<String>().to_uppercase();
+    layout(painter, &prefix, mono(DROP_TEXT_SIZE), TAPE_TEXT, 0.1).size().x
+}
+
+/// The place between characters, 0 to the length of `text`, nearest to `x` (from the start of
+/// the text) in a row
+fn place_at(painter: &Painter, text: &str, x: f32) -> usize {
+    let count = text.chars().count();
+    let mut best = (0, f32::MAX);
+    for place in 0..=count {
+        let gap = (place_x(painter, text, place) - x).abs();
+        if gap < best.1 {
+            best = (place, gap);
+        }
+    }
+    best.0
+}
+
+/// A press on a row that is being typed in puts the caret there, a drag from it selects, and a
+/// double click selects it all: the native field's caret follows, so what the row shows is
+/// where the keys act
+fn place_caret(ui: &Ui, response: &Response, painter: &Painter, tape: Rect, text: &str) {
+    let anchor_id = Id::new(("typed-anchor", response.id));
+    let place = |at: Pos2| place_at(painter, text, at.x - (tape.left() + DROP_TEXT_X));
+    if response.double_clicked() {
+        super::native_edit::select(0, text.chars().count());
+        return;
+    }
+    let Some(at) = response.interact_pointer_pos() else { return };
+    if !response.is_pointer_button_down_on() {
+        return;
+    }
+    let here = place(at);
+    let pressed = ui.input(|input| input.pointer.primary_pressed());
+    let anchor = if pressed {
+        ui.data_mut(|data| data.insert_temp(anchor_id, here));
+        here
+    } else {
+        ui.data(|data| data.get_temp(anchor_id)).unwrap_or(here)
+    };
+    super::native_edit::select(anchor, here);
+}
+
+/// Makes the same of a press on the display of a name: `window` is the display, `chars` how many
+/// characters it holds, `text` the name in it
+pub fn place_caret_on_led(ui: &Ui, response: &Response, window: Rect, chars: usize, text: &str) {
+    let count = text.chars().count();
+    let anchor_id = Id::new(("typed-anchor", response.id));
+    if response.double_clicked() {
+        super::native_edit::select(0, count);
+        return;
+    }
+    let Some(at) = response.interact_pointer_pos() else { return };
+    if !response.is_pointer_button_down_on() {
+        return;
+    }
+    let here = super::led_place_at(window.center().x, chars, count, at.x);
+    let pressed = ui.input(|input| input.pointer.primary_pressed());
+    let anchor = if pressed {
+        ui.data_mut(|data| data.insert_temp(anchor_id, here));
+        here
+    } else {
+        ui.data(|data| data.get_temp(anchor_id)).unwrap_or(here)
+    };
+    super::native_edit::select(anchor, here);
 }
 
 /// The chrome bar at the right of a column that holds more rows than it shows

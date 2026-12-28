@@ -33,6 +33,42 @@ pub fn take(ctx: &Context, text: &mut String, max_chars: usize) -> Option<Option
     }
 }
 
+/// Where the caret and the selection of the name in the native field stand, as places between
+/// characters: `(start, end)`, equal for a caret alone. `None` when no field is in use
+pub fn selection() -> Option<(usize, usize)> {
+    #[cfg(windows)]
+    {
+        imp::selection()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Puts the caret, or the selection from `anchor` to `focus`, in the native field (a click or a
+/// drag on the name). Does nothing without a field
+pub fn select(anchor: usize, focus: usize) {
+    #[cfg(windows)]
+    imp::select(anchor, focus);
+    #[cfg(not(windows))]
+    let _ = (anchor, focus);
+}
+
+/// Types `text` into the native field at the caret, over what is selected, as a key would
+/// (the Space button). `false` when no field is in use and the caller must do it itself
+pub fn insert(text: &str) -> bool {
+    #[cfg(windows)]
+    {
+        imp::insert(text)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = text;
+        false
+    }
+}
+
 /// Is a native field holding the keyboard for a name
 pub fn active() -> bool {
     #[cfg(windows)]
@@ -71,9 +107,13 @@ mod imp {
     const WS_CHILD: u32 = 0x4000_0000;
     const WS_VISIBLE: u32 = 0x1000_0000;
     const ES_AUTOHSCROLL: u32 = 0x0080;
+    const WM_GETDLGCODE: u32 = 0x0087;
+    const DLGC_WANTALLKEYS: isize = 0x0004;
     const WM_KEYDOWN: u32 = 0x0100;
     const WM_CHAR: u32 = 0x0102;
+    const EM_GETSEL: u32 = 0x00B0;
     const EM_SETSEL: u32 = 0x00B1;
+    const EM_REPLACESEL: u32 = 0x00C2;
     const EM_SETLIMITTEXT: u32 = 0x00C5;
     const VK_RETURN: usize = 0x0D;
     const VK_ESCAPE: usize = 0x1B;
@@ -117,6 +157,8 @@ mod imp {
         text: String,
         /// The last frame (pass) that asked for it
         seen: u64,
+        /// The selection at the end of the last frame, in characters of `text`
+        selection: (usize, usize),
     }
 
     static FIELD: Mutex<Option<Field>> = Mutex::new(None);
@@ -128,7 +170,14 @@ mod imp {
 
     unsafe extern "system" fn proc_(hwnd: Hwnd, msg: u32, w: usize, l: isize) -> isize {
         match (msg, w) {
-            (WM_KEYDOWN, VK_RETURN) => {
+            // A host's dialog takes enter (and escape) for itself unless the field says it
+            // wants every key (`host_keys`)
+            (WM_GETDLGCODE, _) => {
+                let asked = CallWindowProcW(PREVIOUS.load(Ordering::SeqCst), hwnd, msg, w, l);
+                return asked | DLGC_WANTALLKEYS;
+            }
+            // Either message of enter ends the name: a host may hand on only one of them
+            (WM_KEYDOWN | WM_CHAR, VK_RETURN) => {
                 DONE.store(true, Ordering::SeqCst);
                 return 0;
             }
@@ -136,8 +185,8 @@ mod imp {
                 CANCELLED.store(true, Ordering::SeqCst);
                 return 0;
             }
-            // The characters of those keys: a single-line control would beep at them
-            (WM_CHAR, VK_RETURN | VK_ESCAPE) => return 0,
+            // The character of escape: a single-line control would beep at it
+            (WM_CHAR, VK_ESCAPE) => return 0,
             _ => {}
         }
         CallWindowProcW(PREVIOUS.load(Ordering::SeqCst), hwnd, msg, w, l)
@@ -167,9 +216,71 @@ mod imp {
     fn write(hwnd: Hwnd, text: &str) {
         unsafe {
             SetWindowTextW(hwnd, wide(text).as_ptr());
-            // The caret at the end
-            SendMessageW(hwnd, EM_SETSEL, usize::MAX, -1);
+            // The caret at the end (-1, -1 would only drop the selection and leave the caret in
+            // front of the new text)
+            let end = text.encode_utf16().count();
+            SendMessageW(hwnd, EM_SETSEL, end, end as isize);
         }
+    }
+
+    /// The characters of `text` that `units` UTF-16 units of the control's text cover
+    fn chars_in(text: &str, units: usize) -> usize {
+        let mut used = 0;
+        for (count, letter) in text.chars().enumerate() {
+            if used >= units {
+                return count;
+            }
+            used += letter.len_utf16();
+        }
+        text.chars().count()
+    }
+
+    /// The UTF-16 units that the first `chars` characters of `text` take in the control
+    fn units_in(text: &str, chars: usize) -> usize {
+        text.chars().take(chars).map(char::len_utf16).sum()
+    }
+
+    /// Where the control's caret and selection stand, in characters of `text`
+    fn read_selection(hwnd: Hwnd, text: &str) -> (usize, usize) {
+        let (mut start, mut end) = (0u32, 0u32);
+        unsafe {
+            SendMessageW(
+                hwnd,
+                EM_GETSEL,
+                &mut start as *mut u32 as usize,
+                &mut end as *mut u32 as isize,
+            );
+        }
+        (chars_in(text, start as usize), chars_in(text, end as usize))
+    }
+
+    pub fn selection() -> Option<(usize, usize)> {
+        lock().as_ref().map(|field| field.selection)
+    }
+
+    pub fn select(anchor: usize, focus: usize) {
+        let mut guard = lock();
+        let Some(field) = guard.as_mut() else { return };
+        let count = field.text.chars().count();
+        let (anchor, focus) = (anchor.min(count), focus.min(count));
+        unsafe {
+            SendMessageW(
+                field.hwnd,
+                EM_SETSEL,
+                units_in(&field.text, anchor),
+                units_in(&field.text, focus) as isize,
+            );
+        }
+        field.selection = (anchor.min(focus), anchor.max(focus));
+    }
+
+    pub fn insert(text: &str) -> bool {
+        let guard = lock();
+        let Some(field) = guard.as_ref() else { return false };
+        unsafe {
+            SendMessageW(field.hwnd, EM_REPLACESEL, 1, wide(text).as_ptr() as isize);
+        }
+        true
     }
 
     fn destroy(field: Field) {
@@ -224,7 +335,8 @@ mod imp {
         DONE.store(false, Ordering::SeqCst);
         CANCELLED.store(false, Ordering::SeqCst);
         write(hwnd, text);
-        Some(Field { hwnd, parent, text: text.to_owned(), seen })
+        let end = text.chars().count();
+        Some(Field { hwnd, parent, text: text.to_owned(), seen, selection: (end, end) })
     }
 
     pub fn active() -> bool {
@@ -284,6 +396,7 @@ mod imp {
             }
         }
         field.text = text.clone();
+        field.selection = read_selection(field.hwnd, &field.text);
         let end = if CANCELLED.swap(false, Ordering::SeqCst) {
             Some(Typed::Cancelled)
         } else if DONE.swap(false, Ordering::SeqCst) {
