@@ -45,8 +45,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      names a "Check: ..." issue that is now closed, read that issue's last comment: the result is
      the answer, and the issue is buildable again, with that result taken into the spec (a failed
      probe means the spec's stated fallback). Only an open `needs:engineer` is a block
-   - **Never:** an active issue; one labelled `needs:engineer`; one labelled `kind:recording` (the owner records it and
-     closes it, no session does; its takes are named in its last comment. When it was closed as not planned, the issue that
+   - **Never:** an active issue; one labelled `needs:engineer`; one labelled `kind:recording` (the owner records it; it is
+     closed by him, or by the session he gave the take to; its takes are named in its last comment. When it was closed as not planned, the issue that
      waited for it gets `needs:engineer` and the question what to do without the take, once: when the owner has
      answered that on the issue, it is built with the answer); one whose body has a sentence
      `Waits for ...` while any issue number in that sentence (`#190`, `#170`) is still open; a

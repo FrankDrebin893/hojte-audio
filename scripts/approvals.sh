@@ -62,7 +62,7 @@ recordings() {
     lines="$(gh issue list --repo "$repo" --state open --label kind:recording --author FrankDrebin893 --limit 100 \
         --json number,title,createdAt --jq 'sort_by(.number) | .[] | "- #\(.number) \(.title) · since \(.createdAt[:10])"')"
     [[ -n "$lines" ]] || return 0
-    printf '\n### To record\n\nClose the issue when it is recorded; the work that waits for it starts then:\n\n%s\n' "$lines"
+    printf '\n### To record\n\nClose the issue when it is recorded, or say so in chat; the work that waits for it starts then:\n\n%s\n' "$lines"
 }
 
 cmd_list() {
