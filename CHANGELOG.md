@@ -5,6 +5,10 @@ GitHub release.
 
 ## Unreleased
 
+## 1.0.0
+
+The first 1.0 of Højte DSP: six free plugins and standalones for Windows, macOS and Linux.
+
 ### Guitar Amp
 
 - Naming a preset or a bank works like any text field: the caret and the selection you see are the ones the keys act on, so Delete, Backspace, the arrows, Home and End, Shift and Ctrl selection, Ctrl+A and copy, cut and paste all land where they show. A click puts the caret in the name, a drag selects, a double click selects it all, and the Space button types at the caret. Enter keeps the name and Escape drops it; Save keeps it too, and a click on the name while it is typed no longer keeps it
