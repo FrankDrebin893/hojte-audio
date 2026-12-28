@@ -67,7 +67,7 @@ pub use icons::{
     amps_glyphs, amps_icon, icon_switch, Icon, IconSwitch, AMPS_GLYPH_GAP, AMPS_GLYPH_SIZE,
     AMPS_TALL,
 };
-pub use led::{led_display, led_width, tuner_display, LED_HEIGHT};
+pub use led::{led_display, led_edit, led_place_at, led_width, tuner_display, LED_HEIGHT};
 pub use plate::{plate, Close};
 pub use raster::{Grille, KnobCap, Plate, Tolex};
 pub use ring::{lamp_ring, Ring, RING_AMBER, RING_GREEN, RING_LAMPS, RING_RED};
@@ -85,8 +85,20 @@ pub use widgets::{
     level_meter_wide, lit_level_lamps, menu_stepper, nameplate_opener, nameplate_opener_reach,
     nameplate_opener_sized, nameplate_stepper, nameplate_stepper_sized, paint_small_footswitch,
     panel_caption, panel_knob, panel_knob_bare, panel_knob_rect, panel_knob_studio, param_knob,
-    param_knob_as, param_knob_with, param_switch, print_label, rig_led, rocker, scroll_bar,
-    signal_lamp, silk_frame, silk_label, small_footswitch, stepper, type_into, type_on_tape,
-    value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step, Typed, LEVEL_MIN_DB,
-    SCROLL_BAR_THICKNESS,
+    param_knob_as, param_knob_with, param_switch, place_caret_on_led, print_label, rig_led, rocker,
+    scroll_bar, signal_lamp, silk_frame, silk_label, small_footswitch, stepper, type_into,
+    type_on_tape, value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step, Typed,
+    LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
 };
+
+/// Puts every letter a name can hold into the font's texture, once, in the first frame: call it
+/// from the editor's draw. A letter that is first laid out while somebody types it can come out
+/// as a blank on the display
+pub fn warm_glyphs(ctx: &nih_plug_egui::egui::Context) {
+    let done = nih_plug_egui::egui::Id::new("glyphs-warmed");
+    if !ctx.data(|data| data.get_temp::<bool>(done)).unwrap_or(false) {
+        led::warm_up(ctx, led::READOUT_SIZE);
+        led::warm_up(ctx, widgets::DROP_READOUT_SIZE);
+        ctx.data_mut(|data| data.insert_temp(done, true));
+    }
+}

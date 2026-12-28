@@ -9,11 +9,12 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, PoisonError};
 use suite_common::ui::{
-    self, chrome_button, drop_panel_with, led_display, led_stepper, led_width,
-    nameplate_opener_sized, panel_knob, param_knob, param_switch, print_label, rig_led,
-    signal_lamp, silk_label, stepper, theme, tuner_display, type_into, type_on_tape, Beat, Column,
-    MiniStyle, Motif, Ornament, PedalStyle, Pick, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
-    SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
+    self, chrome_button, drop_panel_with, led_display, led_edit, led_stepper, led_width,
+    nameplate_opener_sized, native_edit, panel_knob, param_knob, param_switch, place_caret_on_led,
+    print_label, rig_led, signal_lamp, silk_label, stepper, theme, tuner_display, type_into,
+    type_on_tape, Beat, Column, MiniStyle, Motif, Ornament, PedalStyle, Pick, Row, Step, Typed,
+    BENCH_MARGIN, LED_HEIGHT, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH,
+    SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::Line;
@@ -1741,6 +1742,7 @@ fn draw(
 ) {
     // A name typed in a native field is ended when nobody asked for it last frame
     ui::native_edit::sweep(ctx);
+    ui::warm_glyphs(ctx);
     let line_width = Line::of_chain(&params.chain.get()).width();
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));

@@ -23,10 +23,8 @@ pub(super) const FOOT_SPACE_SPREAD: f32 = 2.0 * FOOT_BUTTON_SPREAD;
 pub(super) const FOOT_NAME_Y: f32 = 30.0;
 pub(super) const FOOT_BUTTON_Y: f32 = 18.0;
 pub(super) const FOOT_CAPTION_DY: f32 = 28.0;
-// How long a name typed for a new preset may be, and how much of it the display has room for
-// (the caret takes one place)
+// How long a name typed for a new preset may be: the display has room for all of it, and the caret
 pub(super) const NEW_PRESET_CHARS: usize = 24;
-pub(super) const NEW_PRESET_SHOWN: usize = FOOT_CHARS - 1;
 
 /// The preset display and the Save button beside it
 pub(super) struct PresetDisplay<'a> {
@@ -268,20 +266,27 @@ impl PresetDisplay<'_> {
                     Some(Typed::Cancelled) => view.saving = None,
                     None => {}
                 }
-                let shown = match (&view.saving, view.note) {
+                let window = Rect::from_center_size(name, vec2(width, LED_HEIGHT));
+                let click = ui.interact(window, Id::new("foot-name"), Sense::click_and_drag());
+                match (&view.saving, view.note) {
                     (Some(typing), _) => {
-                        let skip = typing.chars().count().saturating_sub(NEW_PRESET_SHOWN);
-                        format!("{}_", typing.chars().skip(skip).collect::<String>())
+                        // The caret and the selection are the field's own, so the keys act where
+                        // they are drawn; a press or a drag here puts them there
+                        let count = typing.chars().count();
+                        place_caret_on_led(ui, &click, window, FOOT_CHARS, typing);
+                        let caret = native_edit::selection().unwrap_or((count, count));
+                        let blink = (ui.input(|input| input.time) * 1.9) as i64 % 2 == 0;
+                        led_edit(ui.painter(), name, FOOT_CHARS, typing, caret, blink);
                     }
-                    (None, Some((note, until))) if now < until => note.to_owned(),
+                    (None, Some((note, until))) if now < until => {
+                        led_display(ui.painter(), name, FOOT_CHARS, note);
+                    }
                     (None, _) => {
                         view.note = None;
-                        self.shown_name(factory, &user, &view.bank)
+                        let shown = self.shown_name(factory, &user, &view.bank);
+                        led_display(ui.painter(), name, FOOT_CHARS, &shown);
                     }
-                };
-                let window = Rect::from_center_size(name, vec2(width, LED_HEIGHT));
-                let click = ui.interact(window, Id::new("foot-name"), Sense::click());
-                led_display(ui.painter(), name, FOOT_CHARS, &shown);
+                }
                 if click.hovered() {
                     ui.painter().rect_filled(window, 6.0, Color32::from_white_alpha(14));
                 }
@@ -289,7 +294,10 @@ impl PresetDisplay<'_> {
                     Pos2::new(foot.right() - FOOT_SAVE_REACH + 3.0, foot.top() + FOOT_BUTTON_Y);
                 silk_label(ui.painter(), save + vec2(0.0, FOOT_CAPTION_DY), "Save", 11.0);
                 let pressed = chrome_button(ui, save, "save-preset").clicked();
-                if click.clicked() || pressed {
+                // A click on the name starts naming; while a name is typed it places the caret, and
+                // Save (or enter) keeps the name
+                let started = click.clicked() && view.saving.is_none();
+                if started || pressed {
                     self.save_pressed(&dir, factory, &user, view, now);
                 }
                 // A host that keeps the space bar (REAPER: play and stop) never lets the key reach
@@ -300,7 +308,11 @@ impl PresetDisplay<'_> {
                     let button = chrome_button(ui, at, "preset-space")
                         .on_hover_text("Types a space, for a host that keeps the space bar");
                     if button.clicked() && typing.chars().count() < NEW_PRESET_CHARS {
-                        typing.push(' ');
+                        // At the caret, over what is selected, as the key would; without a
+                        // native field the space goes on the end
+                        if !native_edit::insert(" ") {
+                            typing.push(' ');
+                        }
                     }
                 }
                 // The folder the presets of the bank are kept in: hovered it says where, and a click
@@ -326,12 +338,10 @@ impl PresetDisplay<'_> {
         }
 
         match picked.row {
-            // The row at the end of the banks takes a name for a new one. Clicked again it
-            // keeps the name as it stands, so a bank can be made without the keyboard
+            // The row at the end of the banks takes a name for a new one. Clicked while it is
+            // being named, it puts the caret there (the row is a text field); enter keeps the name
             Some((BANK_COLUMN, row)) if row == banks.len() => {
-                if menu.naming.is_some() {
-                    self.make_bank(&mut menu, presets_dir.as_deref(), view, now, ui);
-                } else {
+                if menu.naming.is_none() {
                     menu.naming = Some(String::new());
                 }
             }
@@ -489,8 +499,16 @@ pub(super) fn bank_rows(banks: &[String], listed: &str, naming: Option<&str>) ->
         })
         .collect();
     rows.push(match naming {
-        // The name as it is typed, with the caret after it. That row takes the keyboard
-        Some(name) => Row { text: format!("{name}_"), lit: true, dim: false, typing: true },
+        // The name as it is typed; the row draws the caret and the selection. It takes the keyboard
+        Some(name) => Row {
+            text: name.to_owned(),
+            lit: true,
+            typing: true,
+            caret: Some(
+                native_edit::selection().unwrap_or((name.chars().count(), name.chars().count())),
+            ),
+            ..Row::default()
+        },
         None => Row { text: NEW_BANK_ROW.to_owned(), ..Row::default() },
     });
     rows

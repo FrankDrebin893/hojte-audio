@@ -1961,7 +1961,7 @@ fn test_the_preset_plates_foot_holds_the_name_the_folder_and_save_apart() {
     const { assert!(FOOT_NAME_Y + LED_HEIGHT / 2.0 < FOOT_HEIGHT) };
     const { assert!(FOOT_BUTTON_Y + FOOT_CAPTION_DY + 7.0 < FOOT_HEIGHT) };
     // A name typed fits the display, with the caret
-    const { assert!(NEW_PRESET_SHOWN < FOOT_CHARS) };
+    const { assert!(NEW_PRESET_CHARS < FOOT_CHARS) };
 }
 
 /// The preset plate's two columns with `presets` rows in the second
@@ -2739,9 +2739,10 @@ fn test_the_list_holds_every_bank_and_the_row_that_makes_one() {
     // The bank that is listed is the lit one, and nothing else
     assert_eq!(rows.iter().filter(|row| row.lit).count(), 1);
     assert!(rows[1].lit);
-    // While a bank is being named, its row holds what is typed with the caret after it
+    // While a bank is being named, its row holds what is typed, with the caret at its end
     let naming = bank_rows(&banks, user_presets::MINE, Some("Jaz"));
-    assert_eq!(naming[2].text, "Jaz_");
+    assert_eq!(naming[2].text, "Jaz");
+    assert_eq!(naming[2].caret, Some((3, 3)));
     assert!(naming[2].lit);
 }
 
