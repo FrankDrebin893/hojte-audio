@@ -1,7 +1,7 @@
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{
-    emath::TSTransform, vec2, Color32, Context, CursorIcon, Id, LayerId, Order, Pos2, Rect, Sense,
-    Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
+    emath::TSTransform, vec2, Color32, Context, CursorIcon, Id, LayerId, Order, Painter, Pos2,
+    Rect, Sense, Shadow, Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
 };
 use nih_plug_egui::resizable_window::ResizableWindow;
 use nih_plug_egui::{create_egui_editor, EguiState};
@@ -61,8 +61,10 @@ const MIN_HEIGHT: u32 = (WINDOW_HEIGHT as f32 * MIN_ZOOM) as u32 + 1;
 const FALLBACK_SCREEN_WIDTH: u32 = 1920;
 const RESIZE_ID: &str = "amp-resize";
 
-// Cozy Home Studio layout: 1U strip at top, hero Amp+Cab credenza shelf in the middle,
-// horizontal Mix Console Bar flush beneath the shelf, and all pedals on a floorboard below
+// The rig stands before a backdrop (`ui::artwork::AMP_ROOM`): the strip across the top, the amps
+// and their cabinets on a long walnut console, the mixer's controls on the panel in the console's
+// front, and the pedals on the charcoal before it. The console is part of the picture, which
+// `scripts/amp-room.py` renders round these places: whoever moves one renders the room again
 const STRIP_HEIGHT: f32 = SLIM_STRIP_HEIGHT;
 pub(crate) const STACK_TOP: f32 = BENCH_MARGIN + STRIP_HEIGHT + 40.0;
 pub(crate) const LANE_HEAD_WIDTH: f32 = 588.0;
@@ -71,12 +73,24 @@ pub(crate) const LANE_CAB_WIDTH: f32 = 294.0;
 pub(crate) const LANE_CAB_HEIGHT: f32 = 294.0;
 pub(crate) const LANE_CAB_GAP: f32 = 32.0;
 pub(crate) const AMP_PAIR_GAP: f32 = 56.0;
-pub(crate) const SHELF_HEIGHT: f32 = 24.0;
-pub(crate) const SHELF_GAP: f32 = 18.0;
+/// From the amps' feet down over the console's top board and its front edge, and on to the control
+/// panel's face
+pub(crate) const TOP_BOARD_HEIGHT: f32 = 24.0;
+pub(crate) const PANEL_GAP: f32 = 18.0;
+/// The top board seen from a little above: behind the amps' feet up to its back edge, and before
+/// them
+pub(crate) const TOP_BOARD_BEHIND: f32 = 16.0;
+const TOP_BOARD_BEFORE: f32 = 15.0;
+/// The console's lower edge, where the cables come out from under it, down from the window's top
+pub(crate) const CONSOLE_FOOT: f32 = 661.0;
+/// The outer part of the room's picture at each end that is only wall and ground
+const ROOM_MARGIN: f32 = 380.0;
+/// What the ground fades into where a window is higher than the picture
+const ROOM_FLOOR: Color32 = Color32::from_rgb(38, 36, 36);
 pub(crate) const MIX_BAR_WIDTH: f32 = 1340.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 142.0;
 pub(crate) const PEDAL_TOP: f32 =
-    STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP + MIX_BAR_HEIGHT + 72.0;
+    STACK_TOP + LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP + MIX_BAR_HEIGHT + 72.0;
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
@@ -221,7 +235,7 @@ const DIALS: [&str; 6] = ["Gain", "Bass", "Mid", "Treble", "Presence", "Master"]
 // that plays through it (`looks::cab_look`), with the lane's choice on a nameplate at its foot. The lanes end at a black plate where the signal meets, with the Blend fader
 // between the two, and what both share: Mic, Res, the microphone, the cabinets' switch and the
 // one output jack. Positions are from the stack's top left corner
-pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP + MIX_BAR_HEIGHT;
+pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP + MIX_BAR_HEIGHT;
 // On a lane's head, from the panel's top left corner: the dials in a row, the lane's name,
 // under the jack
 const LANE_JACK_X: f32 = 28.0;
@@ -229,7 +243,7 @@ const LANE_DIAL_FIRST_X: f32 = 86.0;
 const LANE_DIAL_SPACING: f32 = 62.0;
 const LANE_DIAL_RADIUS: f32 = 15.0;
 // A cabinet's nameplate, centred across the visible cabinet and this far up from its foot
-// (matching where the baked `OWN` badge sits, always clear of the shelf below)
+// (matching where the baked `OWN` badge sits)
 const CAB_PLATE_WIDTH: f32 = 80.0;
 const CAB_PLATE_FOOT: f32 = 34.0;
 const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
@@ -304,18 +318,14 @@ pub(crate) fn lane_top(_two: bool, _lane: usize) -> f32 {
     0.0
 }
 
-/// Where the patch cables go into the stack: the head inputs, active lane count,
-/// the horizontal mix bar's output jack, and the mix bar rect.
+/// Where the cables meet the stack: each head's input jack, where the heads and cabinets are seen,
+/// and how many lanes there are
 #[derive(Clone, Copy)]
 pub(crate) struct Jacks {
     pub(crate) inputs: [Pos2; 2],
     pub(crate) vis_heads: [Rect; 2],
     pub(crate) vis_cabs: [Rect; 2],
-    pub(crate) shelf_top: f32,
-    pub(crate) shelf_bottom: f32,
     pub(crate) lanes: usize,
-    pub(crate) output: Pos2,
-    pub(crate) mix_bar: Rect,
 }
 
 /// Where a block's values are kept: in its pedal's own parameters (the gate that is always
@@ -860,8 +870,8 @@ impl Pedals<'_> {
         (*look, style, head, vis_head, cab, vis_cab)
     }
 
-    /// Pre-computes the amp stack jack positions and mix bar rect so rear cables can be routed
-    /// behind the shelf and mix bar before the stack is drawn.
+    /// Where the stack's jacks and enclosures will be, for the cables that are drawn before it,
+    /// behind it
     pub(crate) fn stack_geometry(&self, center_x: f32, top_y: f32) -> Jacks {
         let two = self.params.amp2_on.value();
         let lanes = if two { 2 } else { 1 };
@@ -870,15 +880,11 @@ impl Pedals<'_> {
         let start_x = center_x - total_w / 2.0;
 
         let mut inputs = [Pos2::ZERO; 2];
-        let mut heads = [Rect::NOTHING; 2];
-        let mut cabs = [Rect::NOTHING; 2];
         let mut vis_heads = [Rect::NOTHING; 2];
         let mut vis_cabs = [Rect::NOTHING; 2];
         for lane in 0..lanes {
             let origin = Pos2::new(start_x + lane as f32 * (pair_w + AMP_PAIR_GAP), top_y);
-            let (look, _, head, vis_head, cab, vis_cab) = self.lane_rects(origin, lane == 1);
-            heads[lane] = head;
-            cabs[lane] = cab;
+            let (look, _, head, vis_head, _, vis_cab) = self.lane_rects(origin, lane == 1);
             vis_heads[lane] = vis_head;
             vis_cabs[lane] = vis_cab;
             inputs[lane] = if let Some(layout) = look.head.baked_layout {
@@ -889,144 +895,18 @@ impl Pedals<'_> {
             };
         }
 
-        let shelf_top = top_y + LANE_HEIGHT;
-        let shelf_bottom = shelf_top + SHELF_HEIGHT;
-        let bar_y = shelf_bottom + SHELF_GAP;
-        let mix_bar = Rect::from_min_size(
-            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_y),
-            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
-        );
-        let output = mix::output_jack_pos(mix_bar, two);
-        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
+        Jacks { inputs, vis_heads, vis_cabs, lanes }
     }
 
-    /// Draws the Fjord Slate studio credenza centered at `center_x`:
-    /// horizontal amp(s) + cabinet(s) sitting flush on a brushed-pewter & smoked-ash shelf,
-    /// with the Split-Island Modular Pod Console mounted beneath the shelf.
+    /// Draws the amps and their cabinets side by side on the console, centred at `center_x`, and
+    /// the mixer's controls on the panel in its front. The console itself is in the picture of the
+    /// room
     pub(crate) fn stack(&self, ui: &mut Ui, center_x: f32, top_y: f32) -> Jacks {
         let two = self.params.amp2_on.value();
         let lanes = if two { 2 } else { 1 };
         let pair_w = LANE_HEAD_WIDTH + LANE_CAB_GAP + LANE_CAB_WIDTH;
         let total_w = if two { 2.0 * pair_w + AMP_PAIR_GAP } else { pair_w };
         let start_x = center_x - total_w / 2.0;
-
-        // Solid oiled-walnut floating studio shelf drawn behind/under the flush-seated enclosures
-        let shelf_top = top_y + LANE_HEIGHT;
-        let shelf_bottom = shelf_top + SHELF_HEIGHT;
-        let shelf_w = (total_w + 104.0).max(MIX_BAR_WIDTH + 96.0);
-        let shelf = Rect::from_min_size(
-            Pos2::new(center_x - shelf_w / 2.0, shelf_top),
-            vec2(shelf_w, SHELF_HEIGHT),
-        );
-        {
-            let p = ui.painter();
-            // Layered soft architectural cast shadow onto the warm plaster wall below
-            for (dy, spread, alpha) in
-                [(13.0, 2.0, 22), (9.0, 1.0, 38), (6.0, 0.0, 62), (3.0, -1.0, 95)]
-            {
-                p.rect_filled(
-                    shelf.expand2(vec2(spread, 0.0)).translate(vec2(0.0, dy)),
-                    3.5,
-                    Color32::from_black_alpha(alpha),
-                );
-            }
-            // Subtle dark underside recess shadow strip (gives the floating shelf physical depth)
-            p.rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(shelf.left() + 8.0, shelf.bottom() - 2.0),
-                    Pos2::new(shelf.right() - 8.0, shelf.bottom() + 2.5),
-                ),
-                1.5,
-                Color32::from_rgba_unmultiplied(28, 16, 10, 175),
-            );
-            // Main solid-walnut slab base
-            p.rect_filled(shelf, 2.5, Color32::from_rgb(108, 66, 36));
-
-            // 1. Lit upper tabletop surface (top 5pt — where the amp & cab sit)
-            let top_plane =
-                Rect::from_min_max(shelf.min, Pos2::new(shelf.right(), shelf.top() + 5.0));
-            p.rect_filled(top_plane, 2.0, Color32::from_rgb(164, 114, 70));
-            // Rear wall contact shadow along the very back edge of the top surface
-            p.line_segment(
-                [shelf.left_top() + vec2(2.0, 0.5), shelf.right_top() + vec2(-2.0, 0.5)],
-                nih_plug_egui::egui::Stroke::new(
-                    1.0_f32,
-                    Color32::from_rgba_unmultiplied(68, 40, 22, 160),
-                ),
-            );
-            // Warm sunlit chamfer catchlight along the front upper lip
-            p.line_segment(
-                [shelf.left_top() + vec2(2.0, 4.8), shelf.right_top() + vec2(-2.0, 4.8)],
-                nih_plug_egui::egui::Stroke::new(1.2_f32, Color32::from_rgb(212, 162, 112)),
-            );
-
-            // 2. Vertical milled-hardwood front face with gentle top-to-bottom curvature shading
-            let face_bands = [
-                (5.5, 9.0, Color32::from_rgb(138, 86, 48)),
-                (9.0, 13.5, Color32::from_rgb(122, 74, 40)),
-                (13.5, 18.0, Color32::from_rgb(104, 62, 33)),
-                (18.0, 21.0, Color32::from_rgb(84, 48, 25)),
-            ];
-            for (y0, y1, col) in face_bands {
-                p.rect_filled(
-                    Rect::from_min_max(
-                        Pos2::new(shelf.left() + 1.0, shelf.top() + y0),
-                        Pos2::new(shelf.right() - 1.0, shelf.top() + y1),
-                    ),
-                    0.0,
-                    col,
-                );
-            }
-
-            // Subtle organic horizontal walnut grain fibers across the front face
-            let grain_strokes: &[(f32, f32, f32, Color32)] = &[
-                (7.2, 0.02, 0.38, Color32::from_rgba_unmultiplied(186, 128, 76, 52)),
-                (7.8, 0.44, 0.88, Color32::from_rgba_unmultiplied(72, 38, 18, 56)),
-                (10.4, 0.08, 0.54, Color32::from_rgba_unmultiplied(64, 34, 16, 68)),
-                (11.2, 0.58, 0.96, Color32::from_rgba_unmultiplied(178, 122, 72, 46)),
-                (13.2, 0.01, 0.42, Color32::from_rgba_unmultiplied(168, 112, 64, 42)),
-                (14.5, 0.24, 0.78, Color32::from_rgba_unmultiplied(58, 30, 14, 72)),
-                (16.6, 0.05, 0.62, Color32::from_rgba_unmultiplied(154, 100, 56, 38)),
-                (17.4, 0.50, 0.98, Color32::from_rgba_unmultiplied(54, 28, 13, 68)),
-            ];
-            for &(dy, f0, f1, col) in grain_strokes {
-                let x0 = shelf.left() + shelf.width() * f0;
-                let x1 = shelf.left() + shelf.width() * f1;
-                p.line_segment(
-                    [Pos2::new(x0, shelf.top() + dy), Pos2::new(x1, shelf.top() + dy)],
-                    nih_plug_egui::egui::Stroke::new(1.0_f32, col),
-                );
-            }
-
-            // Subtle darker end-grain bevel at left and right ends of the timber slab
-            for ex in [shelf.left() + 1.0, shelf.right() - 5.0] {
-                p.rect_filled(
-                    Rect::from_min_max(
-                        Pos2::new(ex, shelf.top() + 5.0),
-                        Pos2::new(ex + 4.0, shelf.bottom() - 3.0),
-                    ),
-                    0.5,
-                    Color32::from_rgba_unmultiplied(46, 24, 12, 70),
-                );
-            }
-
-            // 3. Lower chamfered underside lip
-            p.rect_filled(
-                Rect::from_min_max(Pos2::new(shelf.left(), shelf.bottom() - 3.0), shelf.max),
-                2.0,
-                Color32::from_rgb(62, 34, 18),
-            );
-            // Crisp dark-espresso outline framing the entire slab cleanly against the studio wall
-            p.rect_stroke(
-                shelf,
-                2.5,
-                nih_plug_egui::egui::Stroke::new(
-                    1.0_f32,
-                    Color32::from_rgba_unmultiplied(48, 26, 14, 150),
-                ),
-                StrokeKind::Inside,
-            );
-        }
 
         let mut inputs = [Pos2::ZERO; 2];
         let mut vis_heads = [Rect::NOTHING; 2];
@@ -1043,16 +923,18 @@ impl Pedals<'_> {
             self.cabs.set([self.cabs.get()[0], Rect::NOTHING]);
         }
 
-        // Split-Island Modular Pod Console mounted below the shelf + upper mic corridor
-        let mix_bar = Rect::from_min_size(
-            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, shelf_bottom + SHELF_GAP),
-            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
+        let panel_top = top_y + LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP;
+        self.mix_plate(
+            ui,
+            Rect::from_min_size(
+                Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, panel_top),
+                vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
+            ),
         );
-        let output = self.mix_plate(ui, mix_bar);
         for jack in &inputs[..lanes] {
             jack_socket(ui, *jack);
         }
-        Jacks { inputs, vis_heads, vis_cabs, shelf_top, shelf_bottom, lanes, output, mix_bar }
+        Jacks { inputs, vis_heads, vis_cabs, lanes }
     }
 
     /// The first amp's cabinet choice: the amp's own, a built-in one or a file
@@ -1070,17 +952,10 @@ impl Pedals<'_> {
         let (panel, print) = (look.head.panel, look.head.print);
         let on = !params.bypass.value();
 
-        // Soft 4-step feathered contact shadow hugging the shelf directly under the visible head
-        let shelf_y = origin.y + LANE_HEIGHT;
-        for (h, pad, alpha) in [(16.0, 2.0, 14), (11.0, 4.0, 26), (7.0, 6.0, 48), (4.0, 8.0, 82)] {
-            ui.painter().rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(vis_head.left() + pad, shelf_y - h),
-                    Pos2::new(vis_head.right() - pad, shelf_y + 1.0),
-                ),
-                4.0,
-                Color32::from_black_alpha(alpha),
-            );
+        let floor = origin.y + LANE_HEIGHT;
+        stands_on_the_console(ui.painter(), vis_head, floor);
+        if let Some(art) = look.head.artwork {
+            ui::artwork::paint_reflection(ui.painter(), head, art, floor, TOP_BOARD_BEFORE, SHINE);
         }
         let head_activity = if on { self.activity } else { ui::AmpActivity::IDLE };
         let faces = ui::amp_head_live(ui, head, &look.head, on, head_activity);
@@ -1185,17 +1060,11 @@ impl Pedals<'_> {
             jack
         };
 
-        // The cabinet it plays through (flush-seated on shelf with feathered contact shadow)
+        // The cabinet it plays through
         let chosen = if second { params.cabinet_second.choice() } else { self.chosen() };
-        for (h, pad, alpha) in [(16.0, 2.0, 14), (11.0, 4.0, 26), (7.0, 6.0, 48), (4.0, 8.0, 82)] {
-            ui.painter().rect_filled(
-                Rect::from_min_max(
-                    Pos2::new(vis_cab.left() + pad, shelf_y - h),
-                    Pos2::new(vis_cab.right() - pad, shelf_y + 1.0),
-                ),
-                4.0,
-                Color32::from_black_alpha(alpha),
-            );
+        stands_on_the_console(ui.painter(), vis_cab, floor);
+        if let Some(art) = style.artwork {
+            ui::artwork::paint_reflection(ui.painter(), cab, art, floor, TOP_BOARD_BEFORE, SHINE);
         }
         let cab_activity =
             if on && params.cab_on.value() { self.activity } else { ui::AmpActivity::IDLE };
@@ -1263,6 +1132,39 @@ impl Pedals<'_> {
         }
         (jack, vis_head, vis_cab)
     }
+}
+
+/// How strongly the console's lacquer reflects what stands on it
+const SHINE: u8 = 24;
+
+/// The shadows an enclosure throws from where it is seen, `vis`, with its feet at `floor`: a wide
+/// one on the wall behind it, falling right as the room's light does, and a soft and a tight one on
+/// the console's top board
+fn stands_on_the_console(painter: &Painter, vis: Rect, floor: f32) {
+    let shadow = |painter: &Painter, rect: Rect, radius, offset, blur, spread, alpha| {
+        let color = Color32::from_black_alpha(alpha);
+        painter.add(Shadow { offset, blur, spread, color }.as_shape(rect, radius));
+    };
+    let clip = painter.clip_rect();
+    let wall = painter.with_clip_rect(clip.with_max_y(floor - TOP_BOARD_BEHIND + 2.0));
+    // From below its handle, so that nothing of it stands over the body: the light is from above
+    let body = vis.with_min_y(vis.top() + vis.height() * 0.24);
+    shadow(&wall, body, 14.0, [38, 42], 64, 0, 120);
+    let board = painter.with_clip_rect(clip.intersect(Rect::from_x_y_ranges(
+        clip.x_range(),
+        floor - TOP_BOARD_BEHIND..=floor + TOP_BOARD_BEFORE,
+    )));
+    let foot = Rect::from_x_y_ranges(vis.left() + 6.0..=vis.right() - 6.0, floor - 9.0..=floor);
+    ui::artwork::paint_contact_shadow(
+        &board,
+        foot.translate(vec2(8.0, 3.0)).expand(3.0),
+        16.0,
+        110,
+    );
+    ui::artwork::paint_contact_shadow(&board, foot, 7.0, 120);
+    // Darkest close under the body, over the whole of the board between its feet
+    let under = foot.with_min_y(floor - TOP_BOARD_BEHIND - 8.0).with_max_y(floor - 3.0);
+    ui::artwork::paint_contact_shadow(&board, under, 9.0, 150);
 }
 
 /// A jack socket: the nut a patch cable's plug goes into
@@ -1845,8 +1747,10 @@ fn draw(
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
     ui::rig(ctx, |ui, window| {
-        // Calm dark studio wall + floorboard backdrop
-        ui::artwork::paint_sprite(ui.painter(), ui.max_rect(), ui::artwork::STUDIO_WALL);
+        // The room, whose middle is the window's as the stack's is, whatever the line is scrolled
+        // to
+        let room = Rect::from_min_size(window, vec2(fit.visible, ui.max_rect().height()));
+        ui::artwork::paint_room(ui.painter(), room, ui::artwork::AMP_ROOM, ROOM_MARGIN, ROOM_FLOOR);
         // The update runs with every frame of the window whether it is painted
         // or not, so this costs two atomic reads per frame, and a repaint only
         // when a lamp changes

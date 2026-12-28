@@ -393,6 +393,23 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The gate's `OPEN` lamp is its own small lamp: a half-lit pedal LED was built and rejected
   because at 30 % the lens is about the colour of the paint
 - Rigs use `rig_led` (black socket, darker unlit lens): a plain unlit `led` disappears on dark paint
+- **The room (2026-12).** The background was a flat grey wall with orange slats, the amps stood on the edge of a
+  thin board that nothing held up, and the mixer hung under it as a row of boxes with cables looped round them. Three
+  rooms were drawn with the real window over them: a walnut console before a green wall in the sun, a flight
+  case before a red stage curtain, and a wide sill under a window over a fjord. The console was built: it is the one that every
+  covering (black, cream, tweed, blue) stands out from, and the one that pulls least from the controls. The curtain
+  swallows the tweed and red-brown amps; the view draws the eye. What all three share, and what mended the look, is a
+  thing with depth for the amps to stand on and to hold the mixer, one light over everything, and cables that go where cables go,
+  behind the furniture. The room is a rendered picture and not egui shapes, because soft light on plaster and
+  wood is what made it look like a place, and it costs one texture
+- **From a living room to a backdrop.** The console stayed; what was round it was built three times. An olive wall in
+  low sun with dim lamps looked like a sad basement. A sunny morning, with a sage wall, a window's light, lit lamps and
+  oak boards, was bright, but the green fought the strip's red, the pedals floated on boards seen in perspective and a
+  living room is a strong opinion for a plugin to have. Then a plain wall over charcoal, drawn in cream, in dark red
+  and in warm grey: cream was picked, since the red becomes the accent and it is the brightest. The lighter wall
+  showed black that was baked into the pictures, at the ends of seven amps' handles and the corners of every pedal:
+  it was cut away
+- The strip across the top is a dark oxblood plate from the same light; its place and controls did not change
 
 ## Not yet exercised
 

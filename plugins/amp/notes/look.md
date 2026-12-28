@@ -10,8 +10,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
   plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
-  with its cabinet each, and the plate where they meet, `STACK_WIDTH` wide), the pedals behind the cabinet. The pedals stand on the floor beside the
-  cabinet, as tall as it. Each mini pedal has a paint of its own. On a strip, a head and mini
+  with its cabinet each) on a console against the wall, the pedals behind the cabinet. The pedals stand on the floor in front
+  of the console, in one row under the amps. Each mini pedal has a paint of its own. On a strip, a head and mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
   on dark paint), beside or above the switch. A mini pedal holds two knobs of radius 24 side by
   side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
@@ -20,26 +20,18 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
   the window. Nothing in a wing reaches
   the band (a test holds it)
-- **The stack is one lane or two** (#177, #474): the first amp's head with the cabinet beside it, and,
-  with two amps, under it the second amp's, as tall as the pedals together (`LANE_HEIGHT`). The mode is
-  `amp2_on`, switched by the `Amps` icon at the top of the plate (`ui::amps_icon`: two small amp-head
-  drawings in a silk frame, one or two lit; one click flips it). With one amp the first lane stands in the
-  middle of the stack's height (`lane_top`), with no empty slot drawn, the plate has no Blend frame, the
-  input cable goes into its one jack and one coupler joins it to the plate; a second amp makes the
-  first move up and takes the lower half. Amp 2's dials, cabinet and Blend keep their values while hidden. Each lane has a head
-  that looks as its amp (below), a nameplate, six dials of radius 15, and a line under the dials
-  with the lane's name (`Amp 1`, `Amp 2`); the second lane has no `On` of its own, the icon is it. The cabinet beside it (`LANE_CAB_WIDTH`, 210 wide since #446) looks as the cabinet
-  that plays through that amp and has no control plate; its choice is a nameplate at its foot
-  (a `nameplate_opener` on brushed chrome: the name and one chrome button at its right, #448), and
-  a double-click on the cabinet, or that button, opens the cabinets' drawer (below). With two amps both input jacks take the guitar (a cable links
-  them), and each lane ends at a black plate, `MIX_WIDTH` wide, through a coupler. The
-  plate holds, from the top: the `Amps` icon (both modes), with two amps `Blend` over a `crossfader` (`ui::crossfader`: `Amp 1` at the
-  top of the slot, `Amp 2` at the bottom, the value on label tape under it), the Mic and Res
-  knobs (radius 17), the `Mic Type` stepper, the output jack with its `Out` caption, at the
-  height of the pedals' plugs, and the Cab switch with its LED and caption. Mic, Res, Mic Type
-  and Cab act on both amps' cabinets. The first lane's cabinet drawer offers the amp's
-  own, the built-in cabinets and the files; the second's its own and the built-in ones (`cabinet2`,
-  never a file)
+- **The stack is one lane or two** (#177, #474), side by side on the console (**The room**, below): each lane is a
+  head (`LANE_HEAD_WIDTH`) with the cabinet that plays through that amp at its right (`LANE_CAB_WIDTH`). With one amp its lane
+  stands alone in the middle of the console, with no empty slot drawn. Amp 2's dials, cabinet and Blend keep their values
+  while hidden. The cabinet has no control plate: its choice is a nameplate at its foot (a `nameplate_opener` on
+  brushed chrome: the name and one chrome button at its right, #448), and a double-click on the cabinet, or that button,
+  opens the cabinets' drawer (below). The first lane's drawer offers the amp's own, the built-in cabinets and the
+  files; the second's its own and the built-in ones (`cabinet2`, never a file)
+- **The mixer** (`editor/mix.rs`) is one row on the panel in the console's front, `MIX_BAR_WIDTH` wide, in groups with
+  engraved lines between them, left to right: `Amps` (`ui::amps_icon`, two small heads, one or two lit; one click
+  switches `amp2_on`; with one amp also `Add Amp 2`), with two amps `Blend`, a `crossfader` from Amp 1 to Amp 2, then `Mic`,
+  `Res`, the `Mic Type` stepper and the `Cabs` switch with its LED. Mic, Res, Mic Type and Cabs act on both
+  amps' cabinets. The second amp has no `On` of its own, the Amps icon is it
 - **Head and cabinet:** each amp has a head of its own (`looks.rs`, drawn by `ui::amp_head`),
   which changes the moment another amp is picked:
 
@@ -107,7 +99,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   does not change the look: its LED says so. A new built-in cabinet needs a look in
   `SPEAKER_CABS` (a test walks `SPEAKERS`), and no two built-in looks share covering, grille
   and speakers (the last three, from #562, have pictures since #565: `1X12 SEAL` black with grey-mauve corners, `2X12 VINT` oxblood with a wheat cloth and a wood strip along the top, `1X12 HUSH` charcoal felt with a dark foam grille, none with a nameplate: the editor draws the name). Every cabinet is the same size (a lane's, `LANE_CAB_WIDTH` wide and
-  as tall as the lane); its controls are not on it but on its lane's head and the shared plate
+  as tall as the lane); its controls are not on it but on its lane's head and the mixer's panel
   (above)
 - **Pedal art:** every mini pedal has its own `PAINT_*` and its own `Motif`, all on one theme
   per rig (the Guitar Amp: northern weather and nature). Two coats and a print: a large motif
@@ -155,12 +147,39 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (`title_grip`); while it is held it is drawn `lifted` and last, the others glide to make
   room, and it lands in the nearest place it may have. No arrows, menus or lists. A pedal
   that cannot be moved has no grip
-- **The signal between the pieces** is drawn on the bench: a `coupler` between two pedals that
-  stand side by side, a `patch_cable` from the last pedal in front of the amp into the head's
-  input jack and one from the cabinet's output jack to the first pedal behind it. They follow
-  a pedal that is dragged; a pedal that is held has no couplers. The stack never leaves its
-  place among the pedals, and glides with it when a pedal changes sides. Objects on the bench,
-  not print: silk triangles still mean signal direction at the jacks only
+- **The room** (2026-12, replacing the flat wall, the thin shelf and the mixer that hung under it): the rig stands
+  before one lit backdrop, a picture (`artwork::AMP_ROOM`, 3600 by 1900) that `scripts/amp-room.py` renders in 3D and
+  `ui::artwork::paint_room` puts behind everything: a plain cream plaster wall, a long walnut console before it, and
+  matt charcoal under the pedals. The strip's plate comes from the same script. These hold:
+  - The amps stand on a surface with depth, never on the edge of a board: the console's top is seen from a little
+    above, 16 points behind their feet and 15 before. `stands_on_the_console` throws their shadow on the wall and on
+    the top (`paint_contact_shadow`: egui's `Shadow` leaves dark lines at the corners of a thing flatter than its blur), and `paint_reflection` a faint reflection in the lacquer. A pedal throws its own on the floor
+  - The mixer's controls (`mix_plate`) are on the panel in the console's front, which is in the picture; the editor
+    draws only the controls and the engraved lines between the groups, no plates of its own
+  - It is a backdrop for the rig and not somebody's living room: no window, no lamps, no skirting, no floorboards
+  - The wall's colour goes with the strip's red, which is the one strong colour of the window. Green fought it
+  - Under the pedals is one even dark surface with no line that runs into the distance. The pedals are seen from
+    straight above, and floated over boards that were seen from the front
+  - The light comes from the upper left, so every shadow falls right and down and none stands above what throws it.
+    The wall is bright, never a basement: an earlier dark one was turned down for that
+  - The picture is drawn at its own size with its middle over the window's, so the console stays under the amps at
+    every width; wider, the wall and ground go on as their own reflection (`room_tiles`), and a window higher than
+    the picture fades into the charcoal's own colour. Nothing but even wall and ground may be in its outer 380 points
+    (`ROOM_MARGIN`): no object, no blotch, which would be seen twice. The script evens the light
+    there (`even_ends`) and `paint_room` lays one shade over the whole window from where they begin
+  - A picture that stands in the room is cut to its own edge: black left round a pedal's corners or a handle's ends
+    was hidden by a dark wall and shows on this one. Look at a new one on a light ground
+  - The places in the script and the ones in `editor.rs` (`STACK_TOP`, `LANE_HEIGHT`, `TOP_BOARD_HEIGHT`,
+    `PANEL_GAP`, `MIX_BAR_*`, `CONSOLE_FOOT`) are the same places: move one, render the room again
+  - After a change, `LOOK_OUT=/tmp/look cargo test -p amp --lib look_shots -- --ignored` draws the window with light and
+    dark amps, one and two, and in every shape a window has. Look at them all
+- **The signal between the pieces:** a `coupler` between two pedals that stand side by side. The other cables are
+  seen only where they would be (`hidden_cables`): from the last pedal in front of the amps up under the console and
+  from under it down to the first pedal behind the cabinets, both in the gap in the middle of the pedals, and up
+  from behind the console into each head's input jack. Where that gap is not in front of the console (a long line
+  scrolled aside) the cable runs along the floor to it. They follow a pedal that is dragged; a pedal that is held has
+  no couplers. Never a cable across the wall or over the furniture, but for the
+  short lead from a head to the cabinet beside it
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
