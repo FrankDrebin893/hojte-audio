@@ -276,6 +276,57 @@ fn test_the_editor_looks_as_it_did() {
     harness_of(&params, &setter, None, |_| {}).render_check("editor");
 }
 
+/// Pictures of the window for somebody to look at, not a check, written to the folder `LOOK_OUT`
+/// names: light and dark amps, one and two, and the room behind them in every shape a window has
+///
+///     LOOK_OUT=/tmp/look cargo test -p amp --lib look_shots -- --ignored
+#[test]
+#[ignore = "draws pictures to look at"]
+#[cfg(target_os = "linux")]
+fn look_shots() {
+    let out = std::path::PathBuf::from(std::env::var("LOOK_OUT").expect("LOOK_OUT names a folder"));
+    std::fs::create_dir_all(&out).unwrap();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let save = |name: &str, mut harness: Harness| {
+        harness.run_ok();
+        harness.render().unwrap().save(out.join(format!("{name}.png"))).unwrap();
+    };
+    let rig = |amp, second: Option<Amp>| GuitarAmpParams {
+        amp: EnumParam::new("Amp", amp),
+        amp2: EnumParam::new("Amp 2", second.unwrap_or(Amp::Clear)),
+        amp2_on: BoolParam::new("Amp 2", second.is_some()),
+        ..GuitarAmpParams::default()
+    };
+    for (name, amp, second) in [
+        ("one-thunder", Amp::Thunder, None),
+        ("one-clear", Amp::Clear, None),
+        ("two-roar-glow", Amp::Roar, Some(Amp::Glow)),
+        ("two-velvet-pocket", Amp::Velvet, Some(Amp::Pocket)),
+    ] {
+        save(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
+    }
+    let params = rig(Amp::Song, Some(Amp::Solid));
+    let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
+    for (name, width, height) in [
+        ("window-default", DEFAULT_WIDTH, default_height),
+        ("window-smallest", MIN_WIDTH, MIN_HEIGHT),
+        ("window-wide", 2600, MIN_HEIGHT),
+        ("window-high", DEFAULT_WIDTH, 1300),
+    ] {
+        save(name, line_harness(width, height, &params, &setter, 0.0).0);
+    }
+    // The longest line, from both its ends, and one with every pedal in front of the amps
+    params.chain.put(sixteen_blocks());
+    save("sixteen", line_harness(DEFAULT_WIDTH, default_height, &params, &setter, 0.0).0);
+    save("sixteen-scrolled", line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 9999.0).0);
+    use EffectKind::*;
+    params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
+    save("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    params.chain.put(Chain::empty());
+    save("no-pedals", harness_of(&params, &setter, None, |_| {}));
+}
+
 // The logo and the ♥ SUPPORT under it are one block, centred on the strip's line like the
 // capsules beside them, and as high as the capsules (`STRIP_Y` plus and minus 30)
 #[test]
@@ -2525,10 +2576,10 @@ const PILOT: f32 = 10.0;
 #[test]
 fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
     const {
-        assert!(STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + MIX_BAR_HEIGHT < PEDAL_TOP);
+        assert!(STACK_TOP + LANE_HEIGHT + TOP_BOARD_HEIGHT + MIX_BAR_HEIGHT < PEDAL_TOP);
     }
     assert_eq!(PEDAL_TOP + PEDAL_HEIGHT + 36.0, WINDOW_HEIGHT as f32);
-    // Head and cabinet stand side-by-side on the walnut shelf, clear of each other
+    // Head and cabinet stand side by side on the console, clear of each other
     let cab_left = LANE_HEAD_WIDTH + LANE_CAB_GAP;
     in_a_row(&[
         ("the head", 0.0, LANE_HEAD_WIDTH),
@@ -3641,7 +3692,7 @@ fn test_one_amp_stands_in_the_middle_of_the_stack_and_two_fill_it() {
 #[cfg(target_os = "linux")]
 fn amps_icon_at(params: &GuitarAmpParams) -> Pos2 {
     let bar_left = WINDOW_WIDTH as f32 / 2.0 - MIX_BAR_WIDTH / 2.0;
-    let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
+    let bar_top = STACK_TOP + LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP;
     let mix_bar =
         Rect::from_min_size(Pos2::new(bar_left, bar_top), vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT));
     mix::amps_icon_rect(mix_bar, params.amp2_on.value()).center()
@@ -3701,7 +3752,6 @@ fn pixel_at(image: &nih_plug_egui::egui::ColorImage, at: Pos2) -> Color32 {
 #[test]
 #[cfg(target_os = "linux")]
 fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
-    use suite_common::ui::theme::{CHROME, CHROME_DARK};
     for two in [false, true] {
         let params =
             GuitarAmpParams { amp2_on: BoolParam::new("Amp 2", two), ..GuitarAmpParams::default() };
@@ -3755,19 +3805,6 @@ fn test_the_jacks_and_the_cables_stand_where_the_layout_says_in_both_modes() {
             assert!(!plugged(empty), "no second jack with one amp at {empty:?}");
             assert!(!near(pixel_at(&image, empty), cable_core, 12));
         }
-        // The plate's output jack, in both
-        let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
-        let mix_bar = Rect::from_min_size(
-            Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
-            vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),
-        );
-        let out = mix::output_jack_pos(mix_bar, two);
-        assert_eq!(pixel_at(&image, out), CHROME_DARK, "two {two}: the output jack");
-        assert!(
-            near(pixel_at(&image, out + vec2(5.0, 0.0)), CHROME, 6),
-            "two {two}: the output jack ring"
-        );
     }
 }
 
@@ -3783,7 +3820,7 @@ fn test_the_blend_fader_is_there_with_two_amps_and_gone_with_one() {
         let setter = ParamSetter::new(&host);
         let (mut harness, _) = bank_harness(&params, &setter);
         let center_x = WINDOW_WIDTH as f32 / 2.0;
-        let bar_top = STACK_TOP + LANE_HEIGHT + SHELF_HEIGHT + SHELF_GAP;
+        let bar_top = STACK_TOP + LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP;
         let mix_bar = Rect::from_min_size(
             Pos2::new(center_x - MIX_BAR_WIDTH / 2.0, bar_top),
             vec2(MIX_BAR_WIDTH, MIX_BAR_HEIGHT),

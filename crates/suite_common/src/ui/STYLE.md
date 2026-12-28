@@ -68,7 +68,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   nothing of the picture shows behind them). The pictures are compiled into each plugin, and
   `cargo xtask check-art` fails a bundle that does not carry its pictures: a plugin without its art was
   built from other sources than this checkout's. Made by `scripts/make-art.py`, a two-ink screen print
-  (halftone, misregistration, paper dropout), or replaced by a painted or generated PNG at the same path
+  (halftone, misregistration, paper dropout), or replaced by a painted or generated PNG at the same path.
+  `paint_room` puts a picture of a room behind a rig `paint_contact_shadow` the shadow under a thing and `paint_reflection` a sprite's reflection (the amp's; `plugins/amp/notes/look.md`, The room)
 - `hardware.rs` - Lit footswitch, indicator light, label tape, the paper of the name band
 - `led.rs` - The built-in display: flat near-black glass with a hairline border and a faint lit top
   edge, and a readout in Plex Mono in cool white, capitals from the left, no dot grid and no glow

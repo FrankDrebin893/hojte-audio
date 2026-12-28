@@ -147,19 +147,17 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `LooperSettings`, `LooperControl`, `State`). The audio and its commands (milestone 1) and, from
   milestone 2, the plate under the strip's looper icon (`editor/looper.rs`, `looper_plate`, ring picked on #280); `src/looper/tracks_tests.rs` - the tests of tracks 2 and 3 (#452); `src/looper/kept.rs` - the kept copy of a track and `Take`, for Undo and Redo (#611), and `src/looper/undo_tests.rs` its tests; `src/looper/reverse.rs` - Reverse, a track's read direction and its crossfade (#611), and `src/looper/reverse_tests.rs` its tests
 
-- `src/editor/` - the editor's plates, each a child module of `editor.rs`, moved out of it unchanged (#378): `looper.rs`, `metronome.rs`, `settings.rs`, `mix.rs` (the plate where the two lanes meet), `more.rs` (a pedal's More side, #480: the icon, the plate, `PedalView`, the session's `Views`), `preset_display.rs` (the preset display and its bank and preset lists; not `presets.rs`, which is the factory presets), and `tests.rs`
+- `src/editor/` - the editor's plates, each a child module of `editor.rs`, moved out of it unchanged (#378): `looper.rs`, `metronome.rs`, `settings.rs`, `mix.rs` (the mixer's controls on the console's panel), `more.rs` (a pedal's More side, #480: the icon, the plate, `PedalView`, the session's `Views`), `preset_display.rs` (the preset display and its bank and preset lists; not `presets.rs`, which is the factory presets), and `tests.rs`
 - `src/editor.rs` - egui GUI (the signal line in a layer 584 high and as wide as the chain, 3501 for today's twelve pedals; opened scaled to the screen up to 3501 x 584 or 1876 x 313 on a 1920 x 1080 screen, resizable freely from 1301 x 293 by its corner handle, scaled to fit between 0.5 and 1.0 and scrolled sideways below that, `Fit`): the slim oxblood strip
   across the top (64 px) with the input (meter and Input gain), the preset display that opens
   the bank and preset plate, or the tuner display in its place, the metronome, looper, tuner and
   settings icons in the middle, and the output (knob, meter, Clip) with the model and logo at
   its right; the plates that open under it (`View.plate`: presets, metronome, looper, settings); the stack (two lanes, one per amp: its head
-  with nameplate and dials, and the cabinet it plays through beside it; the plate where they meet
-  with the Blend fader); each of the thirteen pedals in its own paint with its own art
+  with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each of the thirteen pedals in its own paint with its own art
 - `src/looks.rs` - What each amp's head looks like: a `Look` (its `HeadStyle` and knob cap) per
   amp, in the order of `Amp::ALL`. The sound stays in `amp/model.rs`
 - `src/board.rs` - The signal line under the strip, from the chain model (`Line`): the gate, the
-  blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers and
-  patch cables between them, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the bank, the dashed place a dragged card opens, the cross on a block's corner that takes it out, and the two dashed sides of an empty chain (#272)
+  blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers between them, the cables that go under the console, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the bank, the dashed place a dragged card opens, the cross on a block's corner that takes it out, and the two dashed sides of an empty chain (#272)
 - `src/editor/drawer.rs` - The picker drawer (#447): the bank's kind of sheet with cards that hold a miniature, a name and
   a mark for each lane that plays it; the amps' (`show_amps`), the cabinets' (`show_cabs`, #448: files, a `?` card, an `Open folder` card, rows that scroll). `View.drawer` holds the open one
 - `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line
