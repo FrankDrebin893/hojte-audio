@@ -272,7 +272,7 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
                 offset: [0, 6],
                 blur: 72,
                 spread: 0,
-                color: Color32::from_rgba_unmultiplied(16, 30, 20, 120),
+                color: Color32::from_rgba_unmultiplied(34, 22, 14, 120),
             }
             .as_shape(rect, 0.0),
         );

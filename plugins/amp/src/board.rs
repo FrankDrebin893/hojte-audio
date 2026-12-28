@@ -613,8 +613,8 @@ fn open(sheet: &mut Option<Sheet>, from: (Zone, usize), now: f64, kept: Option<K
 fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     let painter = ui.painter();
     let ink = theme::SILK.gamma_multiply(0.45);
-    // Shaded, so that what is printed in it reads on the light boards of the floor
-    painter.rect_filled(rect.shrink(2.0), 8.0, Color32::from_black_alpha(155));
+    // A shade darker than the charcoal it lies on, like a tray for the block that goes there
+    painter.rect_filled(rect.shrink(2.0), 8.0, Color32::from_black_alpha(70));
     ui::dashed_frame(painter, rect.shrink(2.0), ink);
     if !empty {
         painter.rect_filled(rect.shrink(2.0), 6.0, ui::BRASS.gamma_multiply(0.07));

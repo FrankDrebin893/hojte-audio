@@ -148,27 +148,27 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   room, and it lands in the nearest place it may have. No arrows, menus or lists. A pedal
   that cannot be moved has no grip
 - **The room** (2026-12, replacing the flat wall, the thin shelf and the mixer that hung under it): the rig stands
-  in one lit room, a picture (`artwork::AMP_ROOM`, 3600 by 1900) that `scripts/amp-room.py` renders in 3D and
-  `ui::artwork::paint_room` puts behind everything: sage green plaster in bright morning sun with
-  the shadow of leaves in it, a long walnut console along the wall, oak boards on the floor. The strip's plate comes from the same script. These hold:
+  before one lit backdrop, a picture (`artwork::AMP_ROOM`, 3600 by 1900) that `scripts/amp-room.py` renders in 3D and
+  `ui::artwork::paint_room` puts behind everything: a plain cream plaster wall, a long walnut console before it, and
+  matt charcoal under the pedals. The strip's plate comes from the same script. These hold:
   - The amps stand on a surface with depth, never on the edge of a board: the console's top is seen from a little
     above, 16 points behind their feet and 15 before. `stands_on_the_console` throws their shadow on the wall and on
     the top (`paint_contact_shadow`: egui's `Shadow` leaves dark lines at the corners of a thing flatter than its blur), and `paint_reflection` a faint reflection in the lacquer. A pedal throws its own on the floor
   - The mixer's controls (`mix_plate`) are on the panel in the console's front, which is in the picture; the editor
     draws only the controls and the engraved lines between the groups, no plates of its own
-  - The light comes from the upper left, so every shadow falls right and down. The room is bright and
-    uplifting, never a basement: an earlier dark one was turned down for that. Its lamps are lit opal glass, each with a
-    pool of light on the wall and no shadow; the sun leaves them out. The floor has the morning on it too, in every
-    shape of the window, and no shadow stands above what throws it
+  - It is a backdrop for the rig and not somebody's living room: no window, no lamps, no skirting, no floorboards
+  - The wall's colour goes with the strip's red, which is the one strong colour of the window. Green fought it
+  - Under the pedals is one even dark surface with no line that runs into the distance. The pedals are seen from
+    straight above, and floated over boards that were seen from the front
+  - The light comes from the upper left, so every shadow falls right and down and none stands above what throws it.
+    The wall is bright, never a basement: an earlier dark one was turned down for that
   - The picture is drawn at its own size with its middle over the window's, so the console stays under the amps at
-    every width; wider, the wall and floor go on as their own reflection (`room_tiles`), and a window higher than
-    the picture fades into the brown of the floor. Nothing but even wall and floor may be in its outer 380 points
-    (`ROOM_MARGIN`): no lamp, no floor joint, no blotch, which would be seen twice. The script evens the light
+    every width; wider, the wall and ground go on as their own reflection (`room_tiles`), and a window higher than
+    the picture fades into the charcoal's own colour. Nothing but even wall and ground may be in its outer 380 points
+    (`ROOM_MARGIN`): no object, no blotch, which would be seen twice. The script evens the light
     there (`even_ends`) and `paint_room` lays one shade over the whole window from where they begin
   - A picture that stands in the room is cut to its own edge: black left round a pedal's corners or a handle's ends
-    was hidden by a dark room and shows in this one. Look at a new one on a light ground
-  - No floor joint behind the pedals either, where it runs into the captions of the empty places,
-    which have a shaded ground so that they read on the boards
+    was hidden by a dark wall and shows on this one. Look at a new one on a light ground
   - The places in the script and the ones in `editor.rs` (`STACK_TOP`, `LANE_HEIGHT`, `TOP_BOARD_HEIGHT`,
     `PANEL_GAP`, `MIX_BAR_*`, `CONSOLE_FOOT`) are the same places: move one, render the room again
   - After a change, `LOOK_OUT=/tmp/look cargo test -p amp --lib look_shots -- --ignored` draws the window with light and
@@ -178,7 +178,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   from under it down to the first pedal behind the cabinets, both in the gap in the middle of the pedals, and up
   from behind the console into each head's input jack. Where that gap is not in front of the console (a long line
   scrolled aside) the cable runs along the floor to it. They follow a pedal that is dragged; a pedal that is held has
-  no couplers. Never a cable across the wall or over the furniture
+  no couplers. Never a cable across the wall or over the furniture, but for the
+  short lead from a head to the cabinet beside it
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure

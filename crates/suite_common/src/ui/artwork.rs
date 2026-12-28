@@ -313,7 +313,7 @@ pub fn paint_room(
     let mut shade = Mesh::default();
     for (edge, away) in [(picture.left() + margin, -1.0), (picture.right() - margin, 1.0)] {
         let first = shade.vertices.len() as u32;
-        for (step, alpha) in [(0.0, 0), (0.4, 10), (1.0, 26), (4.0, 55)] {
+        for (step, alpha) in [(0.0, 0), (0.4, 5), (1.0, 14), (4.0, 36)] {
             let x = edge + away * step * SHADE_REACH;
             shade.colored_vertex(Pos2::new(x, rect.top()), Color32::from_black_alpha(alpha));
             shade.colored_vertex(Pos2::new(x, rect.bottom()), Color32::from_black_alpha(alpha));

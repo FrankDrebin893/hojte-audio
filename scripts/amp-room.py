@@ -17,7 +17,7 @@ drawn in perspective. The amps stand at 462 (`STACK_TOP` + `LANE_HEIGHT`), on th
 higher than the design size (`WIDE`, `HIGH`), for a longer line and a taller window.
 """
 
-import math, os, random, sys
+import math, os, sys
 
 import bpy
 from mathutils import Vector
@@ -290,17 +290,17 @@ def render(out, pct, samples, exposure=0, look="None"):
 
 def room(out, pct, sm):
     s = reset()
-    world(srgb("#dfe9f5"), 0.2)
+    world(srgb("#f3ece4"), 0.22)
     walnut = wood("walnut", "#5b371f", "#80552f", "#9f7044", "X", 0.38, coat=0.25)
     walnutZ = wood("walnutz", "#63402a", "#80573a", "#946a48", "Z", 0.42, coat=0.15)
     brass = mat("brass", "#b08a4e", 0.28, 1)
     black = mat("black", "#15120f", 0.45)
     steel = mat("steel", "#201b18", 0.5, 0.4)
-    # Wood seen from above and close, where a clear coat would only mirror the green wall
+    # Wood seen from above and close, where a clear coat would only mirror the wall
     board = wood("board", "#744526", "#976139", "#b27c4e", "X", 0.55, coat=0.0)
     board.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.2
-    # wall: limewashed plaster, sage green
-    wall = mat("wall", "#668c77", 0.92)
+    # backdrop: plain limewashed plaster, cream, which the red strip and every amp stand out from
+    wall = mat("wall", "#ccb698", 0.92)
     n = N(wall)
     v = n.coords((1, 1, 1), kind="World")
     a = n.noise(v, 0.55, 8, 0.62, 0.6)
@@ -314,40 +314,38 @@ def room(out, pct, sm):
     calm.inputs[1].default_value = 12.0
     calm.inputs[2].default_value = 16.5
     n.l(away.outputs[0], calm.inputs[0])
-    even = n.n("ShaderNodeMix", data_type="FLOAT")
-    n.l(calm.outputs[0], even.inputs[0])
-    n.l(a, even.inputs[2])
-    even.inputs[3].default_value = 0.45
-    a = even.outputs[0]
+
+    def evened(pattern, level):
+        even = n.n("ShaderNodeMix", data_type="FLOAT")
+        n.l(calm.outputs[0], even.inputs[0])
+        n.l(pattern, even.inputs[2])
+        even.inputs[3].default_value = level
+        return even.outputs[0]
+
+    a, b, rough = evened(a, 0.45), evened(b, 0.55), evened(n.noise(v, 2.2, 10, 0.72), 0.5)
     n.l(
         n.mul(
-            n.ramp(a, [(0.28, "#547a66"), (0.5, "#668c77"), (0.74, "#7c9f89")]),
-            n.ramp(b, [(0.3, "#e2e4de"), (0.65, "#ffffff")]),
+            n.ramp(a, [(0.28, "#bda68a"), (0.5, "#ccb698"), (0.74, "#d9c5a9")]),
+            n.ramp(b, [(0.3, "#ece6dd"), (0.65, "#ffffff")]),
         ),
         n.b.inputs["Base Color"],
     )
-    n.bump(n.noise(v, 2.2, 10, 0.72), 0.35, 0.05)
+    n.bump(rough, 0.35, 0.05)
     WY = 4.7
     box("wall", -40, 40, WY, WY + 0.3, Z(1100), 6, wall, 0)
     FZ = Z(700)
-    # skirting
-    box("skirt", -40, 40, WY - 0.12, WY, FZ, FZ + 0.55, mat("sk", "#5f8570", 0.5), 0.03)
-    # floor: calm oak planks running to the wall
-    oak = wood("oak", "#6c4a2f", "#876241", "#9f7752", "X", 0.6, coat=0.05)
-    # A board's end is seen only below the pedals and away from the picture's outer ends: behind the pedals it would
-    # run into what is printed there, and in the outer ends it would be mirrored
-    y = WY
-    random.seed(3)
-    d = 1.05
-    while y > -21:
-        near = D / (D + y - d)
-        ends = [-40]
-        if EYE + (700 - EYE) * near > 1100:
-            ends.append((random.random() * 2 - 1) * 11 / near)
-        ends.append(40)
-        for x, to in zip(ends, ends[1:]):
-            box("p", x, to - 0.005, y - d + 0.03, y, FZ - 0.2, FZ, oak, 0)
-        y -= d
+    # What the pedals lie on: one matt charcoal surface. No boards and no other line that runs into the distance: the
+    # pedals are seen from straight above, and would float over a floor that is seen from the front
+    ground = mat("ground", "#202124", 0.8)
+    n = N(ground)
+    v = n.coords((1, 1, 1), kind="World")
+    n.l(
+        n.ramp(n.noise(v, 9, 6, 0.8), [(0.35, "#191a1c"), (0.65, "#25262a")]),
+        n.b.inputs["Base Color"],
+    )
+    n.bump(n.noise(v, 26, 4, 0.7), 0.25, 0.02)
+    n.b.inputs["Specular IOR Level"].default_value = 0.25
+    ground = box("ground", -40, 40, -21, WY, FZ - 0.2, FZ, ground, 0)
     # the console
     L, R = 255, 2505
     top = pbox("top", L - 12, R + 12, 478, 497, -0.10, 4.2, board, 0.045, 4)
@@ -376,143 +374,33 @@ def room(out, pct, sm):
         for yy in (0.5, 3.4):
             cyl("leg", X(q), yy, (Z(662) + FZ) / 2, 0.085, abs(FZ - Z(662)), walnutZ, r2=0.13)
             cyl("tip", X(q), yy, FZ + 0.05, 0.09, 0.1, brass)
-    # two opal globes that hang in front of the wall, lit: darker towards their rims, each with a pool of its light on
-    # the plaster and no shadow
-    glow = bpy.data.materials.new("glow")
-    glow.use_nodes = True
-    g = glow.node_tree.nodes["Principled BSDF"]
-    g.inputs["Emission Color"].default_value = (*srgb("#ffbd58"), 1)
-    g.inputs["Base Color"].default_value = (*srgb("#b89058"), 1)
-    g.inputs["Roughness"].default_value = 0.35
-    rim = glow.node_tree.nodes.new("ShaderNodeLayerWeight")
-    rim.inputs[0].default_value = 0.45
-    dim = glow.node_tree.nodes.new("ShaderNodeMapRange")
-    dim.inputs[3].default_value = 3.2
-    dim.inputs[4].default_value = 0.3
-    glow.node_tree.links.new(rim.outputs["Facing"], dim.inputs[0])
-    glow.node_tree.links.new(dim.outputs[0], g.inputs["Emission Strength"])
-
-    def globe(px, py, r, yy):
-        k = (D + yy) / D
-        x = X(px) * k
-        z = Z(EYE) + (Z(py) - Z(EYE)) * k
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=r, location=(x, yy, z))
-        o = bpy.context.object
-        o.name = "globe"
-        o.scale.x = 0.91  # the picture draws it out sideways this far from its middle
-        bpy.ops.object.shade_smooth()
-        o.data.materials.append(glow)
-        o.visible_shadow = False
-        pool = bpy.data.lights.new("pool", "POINT")
-        pool.energy = 420
-        pool.color = srgb("#ffb56a")
-        pool.shadow_soft_size = 0.2
-        po = bpy.data.objects.new("pool", pool)
-        s.collection.objects.link(po)
-        k = (D + WY) / (D + yy)  # straight before the spot of the wall that the globe is seen against
-        po.location = (x * k, WY - 0.9, Z(EYE) + (z - Z(EYE)) * k)
-        po.visible_camera = False
-        po.visible_glossy = False
-        for part in (
-            cyl("rod", x, yy, z + r + 4, 0.022, 8, brass),
-            cyl("cap", x, yy, z + r + 0.03, 0.16, 0.14, brass),
-        ):
-            part.visible_shadow = False
-        return x, z
-
-    globe(182, 300, 0.62, 3.2)
-    globe(2578, 214, 0.62, 3.2)
-    # morning sun through a window, across the wall
-    sun = bpy.data.lights.new("sun", "SUN")
-    sun.energy = 20
-    sun.color = srgb("#ffd9a0")
-    sun.angle = math.radians(0.28)
-    so = bpy.data.objects.new("sun", sun)
-    s.collection.objects.link(so)
-    dirv = Vector((0.62, 0.60, -0.36)).normalized()
-    so.rotation_euler = dirv.to_track_quat("-Z", "Y").to_euler()
-    # The globes shine by themselves: the sun's edge across one makes it a disc of plaster
-    shaded = bpy.data.collections.new("not in the sun")
-    for o in s.collection.objects:
-        if o.name.startswith("globe"):
-            shaded.objects.link(o)
-    so.light_linking.receiver_collection = shaded
-    for link in shaded.collection_objects:
-        link.light_linking.link_state = "EXCLUDE"
-    # gobo: a plane near the camera side with a window cut out, panes given on the wall
-    goY = -30.0
-
-    def on_gobo(x, z):  # wall point back along the sun to the gobo plane
-        t = (WY - goY) / dirv.y
-        return x - dirv.x * t, z - dirv.z * t
-
-    gm = mat("gobo", "#000000", 1)
-    SH = 0.42
-
-    def bar(x0, x1, z0, z1):
-        pts = []
-        for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1)):
-            a = on_gobo(x + SH * (z + 2.5), z)
-            pts.append((a[0], goY, a[1]))
-        me = bpy.data.meshes.new("g")
-        me.from_pydata(pts, [], [(0, 1, 2, 3)])
-        o = bpy.data.objects.new("g", me)
-        s.collection.objects.link(o)
-        me.materials.append(gm)
-        o.visible_camera = False
-        o.visible_diffuse = False
-        o.visible_glossy = False
-
-    wx0, wx1, wz0, wz1 = -11.5, 11.0, -5.6, 1.5
-    bar(-90, wx0, -60, 60)
-    bar(wx1, 90, -60, 60)
-    bar(wx0, wx1, wz1, 60)
-    bar(wx0, wx1, -60, wz0)
-    for i in range(1, 5):
-        c = wx0 + (wx1 - wx0) * i / 5
-        bar(c - 0.13, c + 0.13, wz0, wz1)
-    bar(wx0, wx1, -2.6, -2.36)
-    # Branches of a tree outside: their leaves throw a shadow in the sun at the right
-    rnd = random.Random(4)
-
-    def leaf(cx, cz, long, wide, turn):
-        pts = []
-        for i in range(24):
-            t = i / 24 * 2 * math.pi
-            u, w = math.cos(t) * long / 2, math.sin(t) * wide / 2 * (1 - 0.45 * math.cos(t))
-            x = cx + u * math.cos(turn) - w * math.sin(turn)
-            z = cz + u * math.sin(turn) + w * math.cos(turn)
-            p = on_gobo(x, z)
-            pts.append((p[0], goY + 0.05, p[1]))
-        me = bpy.data.meshes.new("leaf")
-        me.from_pydata(pts, [], [tuple(range(24))])
-        o = bpy.data.objects.new("leaf", me)
-        s.collection.objects.link(o)
-        me.materials.append(gm)
-        o.visible_camera = o.visible_diffuse = o.visible_glossy = False
-
-    for bx, bz, turn, count in ((9.9, 0.9, -2.62, 12), (10.9, -1.0, -2.85, 10), (8.0, 2.0, -2.3, 8)):
-        x, z = bx, bz
-        for i in range(count):
-            x0, z0 = x, z
-            x += math.cos(turn) * 0.46
-            z += math.sin(turn) * 0.46
-            leaf((x + x0) / 2, (z + z0) / 2, 0.56, 0.07, turn)
-            turn += rnd.uniform(-0.05, 0.12)
-            a = turn + (-1 if i % 2 else 1) * rnd.uniform(0.55, 0.95)
-            long = rnd.uniform(1.0, 1.35) * (1 - 0.35 * i / count)
-            leaf(x + math.cos(a) * long / 2, z + math.sin(a) * long / 2, long, long * 0.34, a)
-        leaf(x + math.cos(turn) * 0.45, z + math.sin(turn) * 0.45, 0.9, 0.3, turn)
-    area("key", (-7, -13, 8), (0, 0, -6), 7, 3700, "#fff2e2")
-    area("fill", (9, -15, 4), (2, 0, -6), 12, 1700, "#f0eee6")
-    # Under the console, down on the floor, so what is behind its legs is a floor in shadow and not a hole
+    # a wide, soft light on the wall behind the amps, which darkens gently towards the sides
+    halo = bpy.data.lights.new("halo", "SPOT")
+    halo.energy = 5000
+    halo.color = srgb("#ffe2bd")
+    halo.spot_size = math.radians(58)
+    halo.spot_blend = 1.0
+    halo.shadow_soft_size = 3
+    ho = bpy.data.objects.new("halo", halo)
+    s.collection.objects.link(ho)
+    ho.location = (-3, -16, 9)
+    ho.rotation_euler = (Vector((0, WY, -1.5)) - ho.location).to_track_quat("-Z", "Y").to_euler()
+    ho.visible_glossy = False
+    area("key", (-7, -13, 8), (0, 0, -6), 7, 3000, "#fff0de")
+    area("fill", (9, -15, 4), (2, 0, -6), 12, 1500, "#f4ece2")
+    # Under the console, down on the ground, so what is behind its legs is a ground in shadow and not a hole
     area("under", (0, 1.9, Z(665)), (0, 1.9, FZ), 21, 14, "#ffcf9c", 3.0)
-    # The morning on the boards too, from above and before the pedals
-    area("boards", (0, -9, FZ + 11), (0, -7, FZ), 26, 1300, "#ffe8c8")
+    # On the ground, from above and before the pedals
+    area("ground", (0, -9, FZ + 11), (0, -7, FZ), 26, 1100, "#f6efec")
     # Low and from the front, on the doors and the legs, which the top board shades from the key light
-    area("front", (0, -9, FZ + 1.6), (0, 0.5, Z(620)), 24, 480, "#ffe0bc", 1.2)
-    area("washT", (0, 2.6, 2.0), (0, WY, -3.5), 24, 560, "#ffedd0", 1.2)
-    render(out, pct, sm, 0.2, "AgX - High Contrast")
+    front = area("front", (0, -9, FZ + 1.6), (0, 0.5, Z(620)), 24, 480, "#ffe0bc", 1.2)
+    # which leaves the ground out: the edge of its cone would lie across it
+    spared = bpy.data.collections.new("not lit from the front")
+    spared.objects.link(ground)
+    spared.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    front.light_linking.receiver_collection = spared
+    area("washT", (0, 2.6, 2.0), (0, WY, -3.5), 24, 420, "#ffe6c8", 1.2)
+    render(out, pct, sm, 0.28, "AgX - High Contrast")
     even_ends(out)
 
 

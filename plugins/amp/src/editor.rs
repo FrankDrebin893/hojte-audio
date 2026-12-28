@@ -60,9 +60,9 @@ const MIN_HEIGHT: u32 = (WINDOW_HEIGHT as f32 * MIN_ZOOM) as u32 + 1;
 const FALLBACK_SCREEN_WIDTH: u32 = 1920;
 const RESIZE_ID: &str = "amp-resize";
 
-// The rig stands in a room (`ui::artwork::AMP_ROOM`): the strip across the top, the amps and their
-// cabinets on a long walnut console along the wall, the mixer's controls on the panel in the
-// console's front, and the pedals on the floor before it. The console is part of the picture, which
+// The rig stands before a backdrop (`ui::artwork::AMP_ROOM`): the strip across the top, the amps
+// and their cabinets on a long walnut console, the mixer's controls on the panel in the console's
+// front, and the pedals on the charcoal before it. The console is part of the picture, which
 // `scripts/amp-room.py` renders round these places: whoever moves one renders the room again
 const STRIP_HEIGHT: f32 = SLIM_STRIP_HEIGHT;
 pub(crate) const STACK_TOP: f32 = BENCH_MARGIN + STRIP_HEIGHT + 40.0;
@@ -82,10 +82,10 @@ pub(crate) const TOP_BOARD_BEHIND: f32 = 16.0;
 const TOP_BOARD_BEFORE: f32 = 15.0;
 /// The console's lower edge, where the cables come out from under it, down from the window's top
 pub(crate) const CONSOLE_FOOT: f32 = 661.0;
-/// The outer part of the room's picture at each end that is only wall and floor
+/// The outer part of the room's picture at each end that is only wall and ground
 const ROOM_MARGIN: f32 = 380.0;
-/// What the floor fades into where a window is higher than the picture
-const ROOM_FLOOR: Color32 = Color32::from_rgb(82, 55, 36);
+/// What the ground fades into where a window is higher than the picture
+const ROOM_FLOOR: Color32 = Color32::from_rgb(38, 36, 36);
 pub(crate) const MIX_BAR_WIDTH: f32 = 1340.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 142.0;
 pub(crate) const PEDAL_TOP: f32 =
