@@ -269,10 +269,10 @@ pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
         // down the wall, and the picture's last rows are the plate's own lower edge
         painter.add(
             egui::Shadow {
-                offset: [0, 10],
-                blur: 44,
+                offset: [0, 6],
+                blur: 72,
                 spread: 0,
-                color: Color32::from_black_alpha(170),
+                color: Color32::from_rgba_unmultiplied(16, 30, 20, 120),
             }
             .as_shape(rect, 0.0),
         );

@@ -149,21 +149,26 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   that cannot be moved has no grip
 - **The room** (2026-12, replacing the flat wall, the thin shelf and the mixer that hung under it): the rig stands
   in one lit room, a picture (`artwork::AMP_ROOM`, 3600 by 1900) that `scripts/amp-room.py` renders in 3D and
-  `ui::artwork::paint_room` puts behind everything: dark green plaster with the sun of a window across it, a long
-  walnut console along the wall, dark boards on the floor. The strip's plate comes from the same script. These hold:
+  `ui::artwork::paint_room` puts behind everything: sage green plaster in bright morning sun with
+  the shadow of leaves in it, a long walnut console along the wall, oak boards on the floor. The strip's plate comes from the same script. These hold:
   - The amps stand on a surface with depth, never on the edge of a board: the console's top is seen from a little
     above, 16 points behind their feet and 15 before. `stands_on_the_console` throws their shadow on the wall and on
     the top (`paint_contact_shadow`: egui's `Shadow` leaves dark lines at the corners of a thing flatter than its blur), and `paint_reflection` a faint reflection in the lacquer. A pedal throws its own on the floor
   - The mixer's controls (`mix_plate`) are on the panel in the console's front, which is in the picture; the editor
     draws only the controls and the engraved lines between the groups, no plates of its own
-  - The light comes from the upper left, so every shadow falls right and down. The lamps are dim opal glass, with a pool
-    of light on the wall and no shadow: they never outshine an amp
+  - The light comes from the upper left, so every shadow falls right and down. The room is bright and
+    uplifting, never a basement: an earlier dark one was turned down for that. Its lamps are lit opal glass, each with a
+    pool of light on the wall and no shadow; the sun leaves them out. The floor has the morning on it too, in every
+    shape of the window, and no shadow stands above what throws it
   - The picture is drawn at its own size with its middle over the window's, so the console stays under the amps at
     every width; wider, the wall and floor go on as their own reflection (`room_tiles`), and a window higher than
-    the picture fades into the dark. Nothing but even wall and floor may be in its outer 380 points
+    the picture fades into the brown of the floor. Nothing but even wall and floor may be in its outer 380 points
     (`ROOM_MARGIN`): no lamp, no floor joint, no blotch, which would be seen twice. The script evens the light
     there (`even_ends`) and `paint_room` lays one shade over the whole window from where they begin
-  - No floor joint behind the pedals either, where it runs into the captions of the empty places
+  - A picture that stands in the room is cut to its own edge: black left round a pedal's corners or a handle's ends
+    was hidden by a dark room and shows in this one. Look at a new one on a light ground
+  - No floor joint behind the pedals either, where it runs into the captions of the empty places,
+    which have a shaded ground so that they read on the boards
   - The places in the script and the ones in `editor.rs` (`STACK_TOP`, `LANE_HEIGHT`, `TOP_BOARD_HEIGHT`,
     `PANEL_GAP`, `MIX_BAR_*`, `CONSOLE_FOOT`) are the same places: move one, render the room again
   - After a change, `LOOK_OUT=/tmp/look cargo test -p amp --lib look_shots -- --ignored` draws the window with light and

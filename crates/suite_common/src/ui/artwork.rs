@@ -281,8 +281,8 @@ pub fn paint_sprite(painter: &Painter, rect: Rect, png_bytes: &'static [u8]) {
 
 /// How far out from the ends of a room's picture its shade has nearly its full depth
 const SHADE_REACH: f32 = 1200.0;
-/// The part of a room's picture, up from its foot, over which it fades into the dark
-const ROOM_FADE: f32 = 0.42;
+/// The part of a room's picture, up from its foot, over which it fades into the colour under it
+const ROOM_FADE: f32 = 0.25;
 
 /// Paint a picture of a room behind a rig: at its own size with its top edge along the top of
 /// `rect` and its middle over `rect`'s, so what stands in the room keeps its place however wide the
@@ -313,7 +313,7 @@ pub fn paint_room(
     let mut shade = Mesh::default();
     for (edge, away) in [(picture.left() + margin, -1.0), (picture.right() - margin, 1.0)] {
         let first = shade.vertices.len() as u32;
-        for (step, alpha) in [(0.0, 0), (0.4, 60), (1.0, 110), (4.0, 150)] {
+        for (step, alpha) in [(0.0, 0), (0.4, 10), (1.0, 26), (4.0, 55)] {
             let x = edge + away * step * SHADE_REACH;
             shade.colored_vertex(Pos2::new(x, rect.top()), Color32::from_black_alpha(alpha));
             shade.colored_vertex(Pos2::new(x, rect.bottom()), Color32::from_black_alpha(alpha));
@@ -324,7 +324,7 @@ pub fn paint_room(
         }
     }
     painter.add(Shape::mesh(shade));
-    // Into the dark towards the picture's foot, only where the window is that high
+    // Into that colour towards the picture's foot, only where the window is that high
     let foot = picture.bottom();
     let mut fade = Mesh::default();
     for (y, color) in [(foot - size.y * ROOM_FADE, Color32::TRANSPARENT), (foot, under)] {

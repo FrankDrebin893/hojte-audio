@@ -85,7 +85,7 @@ pub(crate) const CONSOLE_FOOT: f32 = 661.0;
 /// The outer part of the room's picture at each end that is only wall and floor
 const ROOM_MARGIN: f32 = 380.0;
 /// What the floor fades into where a window is higher than the picture
-const ROOM_FLOOR: Color32 = Color32::from_rgb(14, 9, 6);
+const ROOM_FLOOR: Color32 = Color32::from_rgb(82, 55, 36);
 pub(crate) const MIX_BAR_WIDTH: f32 = 1340.0;
 pub(crate) const MIX_BAR_HEIGHT: f32 = 142.0;
 pub(crate) const PEDAL_TOP: f32 =
@@ -1146,7 +1146,9 @@ fn stands_on_the_console(painter: &Painter, vis: Rect, floor: f32) {
     };
     let clip = painter.clip_rect();
     let wall = painter.with_clip_rect(clip.with_max_y(floor - TOP_BOARD_BEHIND + 2.0));
-    shadow(&wall, vis, 14.0, [38, 42], 64, 0, 135);
+    // From below its handle, so that nothing of it stands over the body: the light is from above
+    let body = vis.with_min_y(vis.top() + vis.height() * 0.24);
+    shadow(&wall, body, 14.0, [38, 42], 64, 0, 120);
     let board = painter.with_clip_rect(clip.intersect(Rect::from_x_y_ranges(
         clip.x_range(),
         floor - TOP_BOARD_BEHIND..=floor + TOP_BOARD_BEFORE,
@@ -1155,13 +1157,13 @@ fn stands_on_the_console(painter: &Painter, vis: Rect, floor: f32) {
     ui::artwork::paint_contact_shadow(
         &board,
         foot.translate(vec2(8.0, 3.0)).expand(3.0),
-        12.0,
-        190,
+        16.0,
+        110,
     );
-    ui::artwork::paint_contact_shadow(&board, foot, 4.0, 200);
+    ui::artwork::paint_contact_shadow(&board, foot, 7.0, 120);
     // Darkest close under the body, over the whole of the board between its feet
     let under = foot.with_min_y(floor - TOP_BOARD_BEHIND - 8.0).with_max_y(floor - 3.0);
-    ui::artwork::paint_contact_shadow(&board, under, 6.0, 225);
+    ui::artwork::paint_contact_shadow(&board, under, 9.0, 150);
 }
 
 /// A jack socket: the nut a patch cable's plug goes into

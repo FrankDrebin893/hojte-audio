@@ -613,6 +613,8 @@ fn open(sheet: &mut Option<Sheet>, from: (Zone, usize), now: f64, kept: Option<K
 fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     let painter = ui.painter();
     let ink = theme::SILK.gamma_multiply(0.45);
+    // Shaded, so that what is printed in it reads on the light boards of the floor
+    painter.rect_filled(rect.shrink(2.0), 8.0, Color32::from_black_alpha(155));
     ui::dashed_frame(painter, rect.shrink(2.0), ink);
     if !empty {
         painter.rect_filled(rect.shrink(2.0), 6.0, ui::BRASS.gamma_multiply(0.07));
@@ -641,7 +643,7 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
 /// a tight one
 fn stands_on_the_floor(painter: &Painter, rect: Rect) {
     for (inset, radius, offset, blur, alpha) in
-        [(4.0, 14.0, [22, 14], 36, 170), (3.0, 12.0, [7, 6], 12, 210), (2.0, 11.0, [2, 3], 4, 230)]
+        [(4.0, 20.0, [22, 14], 36, 150), (3.0, 19.0, [7, 6], 12, 180), (2.0, 18.0, [3, 4], 4, 200)]
     {
         let shadow = Shadow { offset, blur, spread: 0, color: Color32::from_black_alpha(alpha) };
         painter.add(shadow.as_shape(rect.shrink(inset), radius));
