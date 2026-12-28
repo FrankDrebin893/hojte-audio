@@ -86,7 +86,8 @@ cargo run -p amp --features standalone -- --backend dummy
 ```
 
 On Windows, `scripts/install.ps1` builds the VST3 bundles from your checkout and installs them
-(all six, or name some: `scripts/install.ps1 amp drums`). Close the DAW first.
+(all six, or name some: `scripts/install.ps1 amp drums`; add `-main` to fetch and build the
+latest `origin/main`). Close the DAW first.
 
 The plugins are written in Rust on [NIH-plug](https://github.com/robbert-vdh/nih-plug).
 [CLAUDE.md](CLAUDE.md) describes the suite, and `plugins/<name>/CLAUDE.md` how each plugin works,

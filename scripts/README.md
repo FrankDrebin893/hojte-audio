@@ -2,7 +2,7 @@
 
 What each script in this folder does, and the detail behind the rules in `CLAUDE.md`.
 
-- `install.ps1` - Builds the VST3 bundles from this checkout and installs them on Windows (see Install)
+- `install.ps1` - Builds the VST3 bundles from this checkout (or with `-main`, from the latest `origin/main`) and installs them on Windows (see Install)
 - `check.sh` - What CI runs, run before a push (see Testing); `quick` is the script modes, the long-line check, format and clippy
 - `make-art.py` - Makes the pedals' artwork in `crates/suite_common/assets/art/`
 - `make_badge.py` - Draws the Højte badge: `site/hojt.svg`, `site/favicon.svg` and, with `--png`, the social image,
@@ -84,9 +84,11 @@ What each file of `.github/workflows/` does (`CLAUDE.md` names the ones a rule d
 
 ## Install
 
-On Windows run `scripts/install.ps1` (all six, or name some: `scripts/install.ps1 amp drums`). It builds from
-this checkout with the build folder pinned to it, refuses a bundle that `cargo xtask check-art` does not pass,
-installs, and checks every installed file against the build. Close the DAW first.
+On Windows run `scripts/install.ps1` (all six, or name some: `scripts/install.ps1 amp drums`). Pass `-main`
+(`scripts/install.ps1 -main`) to fetch `origin/main` first and build from a clean checkout of it (fast-forwarding a clean
+`main` checkout, or using a clean detached worktree under `%LOCALAPPDATA%\HojtAudio` when the current checkout is on
+another branch or has local changes). It pins the build folder to the built checkout, refuses a bundle that
+`cargo xtask check-art` does not pass, installs, and checks every installed file against the build. Close the DAW first.
 
 Plugins in a DAW once lost their artwork this way: nih-plug's own bundler takes the outermost folder with a
 `Cargo.toml` for the workspace, which for a worktree under `.claude/worktrees` is the main checkout, so worktrees
