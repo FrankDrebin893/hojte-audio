@@ -131,7 +131,9 @@ These rules keep an issue from stalling once it leaves the spec stage:
   not work, so no routine picks, grooms, specs or flags it. The work list is the search
   `is:open -label:standing -label:wayfinder:map -label:kind:recording`
 - **A recording the work needs is an issue of its own, `kind:recording`** (`/issue` with the form `recording.yml`), with no
-  `state:*` label: Rasmus records it, closes it, and nobody else closes it. The issue that needs it says `Waits for #<n>` (a track is
+  `state:*` label: Rasmus records it and closes it. When he delivers a take in chat instead, or says there where it is, the session that gets it does the rest in
+  the same turn: a comment saying which takes came, where they are and what is still missing, and it closes the issue when they
+  answer its question, also when he recorded less than was asked. No session closes one without a take from him. The issue that needs it says `Waits for #<n>` (a track is
   named under "What waits for it"), so nothing is built before the take exists. Closed as not planned means there will be no take:
   the issue that waited gets `needs:engineer` with the question what to do without it, and a track
   goes on without it. File one only when no take in the private corpus (`tracks/README.md`) can answer the
