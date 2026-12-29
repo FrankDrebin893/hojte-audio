@@ -617,7 +617,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
                 [(dial * 7.0) as usize % 3],
         }),
         EffectKind::Comp => {
-            BlockSettings::Comp(CompSettings { on, sustain: dial, level: 1.0 - dial })
+            BlockSettings::Comp(CompSettings { on, sustain: dial, level: 1.0 - dial, blend: dial })
         }
         EffectKind::Fuzz => BlockSettings::Fuzz(FuzzSettings {
             on,

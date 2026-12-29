@@ -59,6 +59,8 @@ pub(crate) const SHIPPED: MoreLists =
 fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
     match (kind, index) {
         (EffectKind::Drive | EffectKind::Fuzz, _) => "Voicing",
+        // The Comp's parallel mix (#730)
+        (EffectKind::Comp, _) => "Blend",
         // The EQ's cuts (#482)
         (EffectKind::Eq, 0) => "Low cut",
         (EffectKind::Eq, 1) => "High cut",
@@ -85,6 +87,7 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
 /// of a pedal's own slot turns, and what a slot's knob reads its value as (`Off`, 0.0 to 10.0)
 fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<&FloatParam> {
     match (kind, index) {
+        (EffectKind::Comp, 0) => Some(&params.comp_blend),
         (EffectKind::Eq, 0) => Some(&params.eq_low_cut),
         (EffectKind::Eq, 1) => Some(&params.eq_high_cut),
         (EffectKind::Gate, 0) => Some(&params.gate_hum),

@@ -136,6 +136,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - The pedals were matched for a guitar at -24 dBFS RMS (`PEDAL_DI_DB`), the amps' reference
   before #131. The compressor's Level at 5 is as loud as the pedal off (within 0.3 LU at that
   level); Sustain 10 adds at most 20 dB to what is quiet, hiss included
+- The Comp's More side (#730, `CompSettings::blend`, `comp_blend`, a slot's `slot<n>_m1`): parallel compression. The
+  untouched and the compressed sample differ only by the compressor's gain, so the mix is one gain,
+  `level * (gain + share * (1 - gain))`, with no buffer, delay or phase between the two; at share 0 it is `level * gain`
+  to the bit. The share is smoothed like Sustain and Level. `comp_report` prints what Blend does
 - The drive's voicing (#481, `DriveVoicing`, `drive_voicing`): Soft is the pedal as it was, to the bit
   (`fingerprint_report` before and after identical); Hard clips with a knee (`HardClipper` in `dsp/shaper.rs`,
   `knee + width * u / sqrt(1 + u^2)` past the knee: straight with unit slope to the knee, smooth there, closed-form

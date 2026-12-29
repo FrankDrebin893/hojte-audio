@@ -34,7 +34,7 @@ fn shifted(semitones: i32, latency_ms: f32) -> AmpSettings {
         gate_thresh_db: -63.0,
         gate_release_ms: 90.0,
         pitch: PitchSettings { on: semitones != 0, semitones, blend: 1.0, latency_ms },
-        comp: CompSettings { on: true, sustain: 0.42, level: 0.39 },
+        comp: CompSettings { on: true, sustain: 0.42, level: 0.39, blend: 0.0 },
         ..with_amp(Amp::Thunder, 0.5)
     }
 }

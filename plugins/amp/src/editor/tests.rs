@@ -4912,8 +4912,8 @@ fn window_at_zoom(zoom: f32) -> (u32, u32) {
 }
 
 /// A Drive and a Comp, and then a second of each: of each kind one stands on a slot of its
-/// own and the other on its pedal's own parameters, which have no More parameters yet. Returns
-/// the chain and the slots of the two that stand on a slot of their own
+/// own and the other on its pedal's own parameters (the Drive's More is its voicing, the Comp's
+/// its Blend). Returns the chain and the slots of the two that stand on a slot of their own
 #[cfg(target_os = "linux")]
 fn two_of_each() -> (Chain, u8, u8) {
     use EffectKind::*;
@@ -4962,7 +4962,7 @@ fn test_a_pedal_with_no_more_list_has_no_icon() {
 }
 
 // With a list the icon is on the pedal, on a slot's and on the one that stands on its own
-// parameters if it has some (the Drive's voicing; the test's Comp has none)
+// parameters, which both kinds have (the Drive's voicing, the Comp's Blend)
 #[test]
 #[cfg(target_os = "linux")]
 fn test_a_pedal_with_a_more_list_has_the_icon() {
@@ -4975,8 +4975,7 @@ fn test_a_pedal_with_a_more_list_has_the_icon() {
     let setter = ParamSetter::new(&host);
     let (harness, _) = line_harness(MIN_WIDTH, MIN_HEIGHT, &params, &setter, 0.0);
     for block in blocks {
-        let wanted = !Chain::is_home(block) || block.kind == EffectKind::Drive;
-        assert_eq!(pedal_top(&harness, block.slot).is_some(), wanted, "{block:?}");
+        assert!(pedal_top(&harness, block.slot).is_some(), "{block:?}");
     }
 }
 
@@ -5502,6 +5501,65 @@ fn test_the_reverbs_more_view_looks_as_it_did_with_the_dials_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.render_check("more_reverb_off");
+}
+
+// The Comp's More side (#730): Blend, on the pedal that stands on its own parameters and on a
+// duplicate on a slot, with the lists the plugin ships
+#[cfg(target_os = "linux")]
+fn two_comps() -> (Chain, u8, u8) {
+    let chain = chain_of(&[EffectKind::Comp, EffectKind::Comp], &[]);
+    let slot_of = |home: bool| {
+        chain
+            .blocks()
+            .iter()
+            .find(|&&block| block.kind == EffectKind::Comp && Chain::is_home(block) == home)
+            .unwrap()
+            .slot
+    };
+    let slots = (slot_of(true), slot_of(false));
+    (chain, slots.0, slots.1)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_comps_more_plate_turns_the_pedals_own_blend_and_a_duplicates_more_value() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_comps();
+    params.chain.put(chain);
+    let host = crate::user_presets::tests::Host::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert!(pedal_top(&harness, home).is_some() && pedal_top(&harness, duplicate).is_some());
+    let touched = |ptr: ParamPtr| host.set.lock().unwrap().iter().any(|&(set, _)| set == ptr);
+    let [knob] = more::knob_places(1)[..] else { unreachable!() };
+    let slot_blend = params.more_of_slot(duplicate as usize).m1.as_ptr();
+    for (slot, wanted) in [(home, params.comp_blend.as_ptr()), (duplicate, slot_blend)] {
+        let at = pedal_top(&harness, slot).unwrap() + more::MORE_ICON;
+        let at = screen(&harness, at);
+        click(&mut harness, at);
+        assert_eq!(view.borrow().views.of(slot), more::PedalView::More);
+        let top = pedal_top(&harness, slot).unwrap();
+        drag(&mut harness, top + knob, top + knob + vec2(0.0, -30.0));
+        assert!(touched(wanted), "slot {slot}: the knob did not turn Blend");
+    }
+    assert!(!touched(params.comp_sustain.as_ptr()) && !touched(params.comp_level.as_ptr()));
+}
+
+// The More view of the Comp with Blend Off, on the pedal that stands on its own parameters and on
+// a duplicate: the plate covers the Level knob, Sustain stays in sight
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
+    let params = GuitarAmpParams::default();
+    let (chain, home, duplicate) = two_comps();
+    params.chain.put(chain);
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (width, height) = window_at_zoom(0.8);
+    let (mut harness, view) = line_harness(width, height, &params, &setter, 0.0);
+    view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
+    harness.run_ok();
+    harness.render_check("more_comp_off");
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,

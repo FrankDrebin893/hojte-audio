@@ -21,6 +21,7 @@ param cab_res
 param chorus_depth
 param chorus_on
 param chorus_rate
+param comp_blend
 param comp_level
 param comp_on
 param comp_sustain

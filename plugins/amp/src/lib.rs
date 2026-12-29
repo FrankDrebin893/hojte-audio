@@ -624,6 +624,11 @@ pub struct GuitarAmpParams {
     /// every other parameter, so none moves. Part of a sound: presets hold it
     #[id = "width"]
     pub width: FloatParam,
+
+    /// The Comp's More side (#730): Blend, how much of the untouched signal is mixed back in,
+    /// Off at 0.0 (`comp::blend_share`)
+    #[id = "comp_blend"]
+    pub comp_blend: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -943,6 +948,7 @@ impl Default for GuitarAmpParams {
             trem_sync: BoolParam::new("Tremolo Sync", false),
             trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
             width: cut_param("Width", defaults.width),
+            comp_blend: cut_param("Comp Blend", defaults.comp.blend),
         }
     }
 }
@@ -1037,6 +1043,7 @@ impl GuitarAmpParams {
                 on: self.comp_on.value(),
                 sustain: self.comp_sustain.value(),
                 level: self.comp_level.value(),
+                blend: self.comp_blend.value(),
             },
             eq: EqSettings {
                 on: self.eq_on.value(),
@@ -1177,7 +1184,8 @@ fn dial_param(name: &str, default: f32) -> FloatParam {
         }))
 }
 
-/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`). Width's too
+/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`). Width's and the
+/// Comp's Blend too
 fn cut_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_value_to_string(Arc::new(|value| {
@@ -2568,6 +2576,9 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        // The Comp's Blend (#730) comes after Width
+        assert_eq!(ids[ids.len() - 1], "comp_blend");
+        ids.truncate(ids.len() - 1);
         // Width (#612) comes after the Tremolo's Sync
         assert_eq!(ids[ids.len() - 1], "width");
         ids.truncate(ids.len() - 1);
@@ -3035,6 +3046,22 @@ mod tests {
         // They reach the pedal as the dials say
         let eq = params.settings(None).eq;
         assert_eq!((eq.low_cut, eq.high_cut), (0.0, 0.0));
+    }
+
+    /// The Comp's Blend (#730): 0.0 to 1.0, default 0.0 (Off), shown Off and then 0.1 to 10.0
+    #[test]
+    fn test_the_comps_blend_is_a_dial_that_starts_off() {
+        let params = GuitarAmpParams::default();
+        let blend = &params.comp_blend;
+        assert_eq!((blend.preview_plain(0.0), blend.preview_plain(1.0)), (0.0, 1.0));
+        assert_eq!((blend.default_plain_value(), blend.value()), (0.0, 0.0));
+        assert_eq!(blend.normalized_value_to_string(0.0, false), "Off");
+        assert_eq!(blend.normalized_value_to_string(0.01, false), "0.1");
+        assert_eq!(blend.normalized_value_to_string(0.5, false), "5.0");
+        assert_eq!(blend.normalized_value_to_string(1.0, false), "10.0");
+        assert_eq!(blend.string_to_normalized_value("Off"), Some(0.0));
+        assert_eq!(blend.string_to_normalized_value("2.5"), Some(0.25));
+        assert_eq!(params.settings(None).comp.blend, 0.0);
     }
 
     /// The Reverb's More side (#603): three dials from 0.0 to 1.0 that default to 0.0 and read
