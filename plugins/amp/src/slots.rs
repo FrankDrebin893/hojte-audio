@@ -1091,7 +1091,8 @@ impl StoredChain {
     }
 
     /// Put a block of `kind` into the chain, with the values the last of its kind had when it
-    /// was taken out (and what its slot holds otherwise)
+    /// was taken out. With none remembered, what its slot holds otherwise, but with its More
+    /// side Off: a More value left on the slot is another block's, and means something else here
     pub fn put_in(
         &self,
         values: &impl Values,
@@ -1104,6 +1105,11 @@ impl StoredChain {
         let block = Block { slot, kind };
         if let Some(remembered) = self.memory().recall(kind) {
             values.write(block, remembered);
+        } else if !Chain::is_home(block) {
+            let held = values.read(block);
+            if held.more != [0.0; MORE_KNOBS] {
+                values.write(block, SlotValues { more: [0.0; MORE_KNOBS], ..held });
+            }
         }
         self.put(chain);
         Ok(block)
@@ -1487,6 +1493,21 @@ mod tests {
         let again = StoredChain::new();
         again.replace(&store, Chain::default());
         assert!(EffectKind::ALL.iter().all(|&kind| again.memory().recall(kind).is_none()));
+    }
+
+    /// A slot keeps the More values of the block that left it, for another kind to find (#730:
+    /// a Drive's voicing would be a new Comp's Blend). A new block with nothing remembered takes
+    /// none of them: its More side starts Off, its switch and knobs are what the slot holds
+    #[test]
+    fn test_a_new_block_takes_no_more_value_another_kind_left_on_its_slot() {
+        let (chain, store) = (StoredChain::new(), Store::default());
+        let drive = chain.put_in(&store, EffectKind::Drive, Zone::Front, 0).unwrap();
+        let left = SlotValues { on: true, knobs: [0.2, 0.9, 0.4, 0.0, 0.0], more: [0.5, 0.3, 1.0] };
+        store.write(drive, left);
+        chain.take_out(&store, drive.slot);
+        let comp = chain.put_in(&store, EffectKind::Comp, Zone::Front, 0).unwrap();
+        assert_eq!(comp.slot, drive.slot);
+        assert_eq!(store.read(comp), SlotValues { more: [0.0; MORE_KNOBS], ..left });
     }
 
     #[test]
