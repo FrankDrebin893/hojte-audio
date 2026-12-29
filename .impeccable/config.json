@@ -6,5 +6,29 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/*.html"
+        ],
+        "createdAt": "2026-12-29T01:55:04.403Z",
+        "reason": "User-picked Direction C (Walnut Bench) matching Guitar Amp 1.0 warm plaster studio room"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/**/*.html"
+        ],
+        "createdAt": "2026-12-29T01:55:04.511Z",
+        "reason": "User-picked Direction C (Walnut Bench) matching Guitar Amp 1.0 warm plaster studio room"
+      }
+    ]
   }
 }

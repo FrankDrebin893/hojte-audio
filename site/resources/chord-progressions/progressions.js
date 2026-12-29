@@ -211,9 +211,19 @@
     t.appendChild(el('div', 'nm', c.name));
     t.appendChild(el('div', 'nt', c.numeral + ' · ' + c.fn));
     t.appendChild(el('div', 'nt', c.notes.join(' ')));
-    var a = el('a', '', 'Open in the Guitar Chord Atlas');
-    a.href = atlasHref(c);
-    t.appendChild(a);
+    var links = el('div', 'preview-links');
+    var aG = el('a', '', 'Guitar Chord Atlas →');
+    aG.href = atlasHref(c);
+    links.appendChild(aG);
+    var aP = el('a', '', 'Piano Chord Atlas →');
+    aP.href = '../piano-chords/#c=' + c.rootPc + '.' + c.typeId;
+    links.appendChild(aP);
+    var stTempo = Math.min(160, Math.max(40, state.tempo || 90));
+    var stQual = c.typeId === 'min' || c.typeId === 'dim' ? 'min' : 'maj';
+    var aS = el('a', '', 'Strum ' + c.name + ' at ' + stTempo + ' BPM →');
+    aS.href = '../strumming-trainer/#p=D-DU-UDU&m=4&t=' + stTempo + '&s=0&c=' + c.rootPc + '.' + stQual;
+    links.appendChild(aS);
+    t.appendChild(links);
     frag.appendChild(t);
     previewEl.replaceChildren(frag);
   }
@@ -319,14 +329,16 @@
   dockBtn.addEventListener('click', togglePlay);
 
   // On a phone the deck is two screens below the row: a strip at the bottom of the screen holds the same
-  // footswitch while the row is on screen and the deck's own is not
+  // footswitch while the row has chords on screen and the deck's own is not
+  var syncDock = function () {};
   (function () {
     var rowSeen = false, deckSeen = false, narrow = window.matchMedia('(max-width: 640px)');
     function showDock() {
-      var on = narrow.matches && rowSeen && !deckSeen;
+      var on = narrow.matches && rowSeen && !deckSeen && (state.row.length > 0 || engine.isPlaying());
       dock.hidden = !on;
       document.body.classList.toggle('has-dock', on);
     }
+    syncDock = showDock;
     if (!('IntersectionObserver' in window)) return;
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
@@ -435,6 +447,7 @@
     var has = state.row.length > 0;
     playBtn.disabled = !has && !engine.isPlaying();
     dockBtn.disabled = playBtn.disabled;
+    syncDock();
     wavBtn.disabled = !has;
     midBtn.disabled = !has;
     setOn(clickTab, clickOn);

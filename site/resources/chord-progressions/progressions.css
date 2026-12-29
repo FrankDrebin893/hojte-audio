@@ -1,12 +1,10 @@
-/* The Chord Progressions page: tape tabs for the settings, the row as a step sequencer, the
-   chords of the key as black keys, a tape slider for tempo. The header and the chord colours are
-   in ../resources.css, the chord diagrams in ../guitar-chords/atlas.css. Sizes are the steps of
-   ../../hojt.css. */
+/* The Chord Progressions page — Unified Practice Bench styling.
+   Shared header and tokens live in ../../hojt.css and ../resources.css. */
 
 .bench {
   display: grid;
   gap: var(--space-l);
-  padding-block: var(--space-l) var(--space-3xl);
+  padding-block: var(--space-l) var(--space-2xl);
 }
 .bench > * {
   min-width: 0;
@@ -16,23 +14,23 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  margin: 0 0 var(--space-2xs);
-  font-family: var(--display);
-  font-weight: 400;
+  margin: 0 0 var(--space-xs);
+  font-family: var(--editorial);
+  font-weight: 700;
   font-size: var(--step-3);
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: 1.15;
+  color: var(--silk);
 }
 .hl .label {
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .label {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step--3);
   color: var(--silk-dim);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .hint {
   margin: 0;
@@ -40,7 +38,7 @@
   font-size: var(--step--1);
 }
 
-/* Tape tabs with an LED, as the DSP page's clip picker */
+/* Studio keys with indicator LED */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -52,23 +50,57 @@
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  min-height: 36px;
   padding: 6px 12px 5px;
   border-radius: var(--radius-s);
-  border: 1px solid var(--line);
-  background: var(--tape);
-  color: var(--silk-dim);
-  font-family: var(--mono);
-  font-size: var(--step--2);
+  border: 1px solid var(--alcove-line-strong);
+  background: var(--alcove-well);
+  color: var(--alcove-muted);
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: var(--step--1);
   white-space: nowrap;
   cursor: pointer;
 }
-.tab:hover:not(:disabled) {
-  color: var(--tape-text);
+.tab .led {
+  display: none;
+}
+.tab:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--alcove-raised);
+  color: var(--alcove-ink);
+  border-color: var(--alcove-ink);
 }
 .tab[aria-pressed="true"] {
-  color: var(--tape-text);
-  border-color: var(--silk-dim);
+  background: var(--alcove-ink);
+  color: var(--ink);
+  border-color: var(--alcove-ink);
+  font-weight: 700;
+}
+/* Independent boolean switches show an explicit hardware LED indicator */
+#clickTab .led,
+#loopTab .led {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(244, 238, 228, 0.25);
+  background: #231e1b;
+}
+#clickTab[aria-pressed="true"],
+#loopTab[aria-pressed="true"] {
+  background: #2b211c;
+  color: var(--alcove-ink);
+  border: 1.5px solid var(--brand-orange);
+  box-shadow: none;
+}
+#clickTab[aria-pressed="true"] .led,
+#loopTab[aria-pressed="true"] .led {
+  background: var(--led-on);
+  border-color: #ff9c84;
+}
+.action-tab {
+  background: var(--alcove-raised);
+  color: var(--alcove-ink);
 }
 .tab:disabled {
   opacity: 0.4;
@@ -79,7 +111,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #3a1512;
+  background: #3a1814;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
   display: inline-block;
 }
@@ -89,7 +121,7 @@
 }
 button:focus-visible,
 .tape-slider:focus-visible {
-  outline: 2px solid var(--silk);
+  outline: 2px solid var(--brand-orange);
   outline-offset: 2px;
   position: relative;
   z-index: 1;
@@ -97,29 +129,60 @@ button:focus-visible,
 
 .setup {
   display: grid;
-  gap: var(--space-xs);
+  gap: 6px;
+  padding-top: 2px;
+}
+.setup-row2 {
+  display: grid;
+  gap: 6px;
 }
 .setup .line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 10px;
   align-items: center;
   min-width: 0;
 }
-.setup .line .label {
-  width: 56px;
+.setup .mood-line {
+  flex: 1 1 auto;
 }
-/* A hint that wraps under its tabs starts where the tabs start, not under the label */
+.setup .line .label {
+  width: 52px;
+}
 .setup .line .hint {
   flex: 1 1 100%;
-  padding-left: calc(56px + 12px);
+  padding-left: calc(52px + 10px);
+  font-size: var(--step--3);
+}
+.key-seg {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  flex: 1 1 480px;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--alcove-line-strong);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: var(--alcove-well);
+}
+.key-seg .tab {
+  justify-content: center;
+  border: 0;
+  border-left: 1px solid var(--alcove-line);
+  border-radius: 0;
+  padding: 6px 2px;
+  min-height: 38px;
+  font-weight: 700;
+}
+.key-seg .tab:first-child {
+  border-left: 0;
 }
 
 /* The row: a step sequencer, one cell a chord */
 .seq {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -130,30 +193,32 @@ button:focus-visible,
   gap: 2px 8px;
   align-content: start;
   min-height: 150px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  padding: 12px 14px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--plaster-line-strong);
+  background: var(--plaster-bright);
 }
 .step.last {
-  border-color: var(--silk);
-  box-shadow: inset 0 0 0 1px var(--silk);
+  border-color: var(--walnut);
+  box-shadow: inset 0 0 0 1px var(--walnut);
 }
 .tonic-note {
   margin: var(--space-2xs) 0 0;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
   font-size: var(--step--1);
 }
 .step.empty {
   grid-column: 1 / -1;
   place-items: center;
   min-height: 0;
-  padding: var(--space-m);
-  border-style: dashed;
-  background: transparent;
-  color: var(--silk);
+  padding: 11px 16px;
+  border: 1px solid var(--plaster-line-strong);
+  border-radius: var(--radius-m);
+  background: var(--plaster-deep);
+  color: var(--espresso);
   font-family: var(--body);
-  font-size: var(--step-1);
+  font-weight: 600;
+  font-size: var(--step-0);
   text-align: center;
 }
 .step .no {
@@ -162,28 +227,36 @@ button:focus-visible,
   justify-content: space-between;
   font-family: var(--mono);
   font-size: var(--step--3);
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .step .who {
   align-self: center;
 }
 .step .nm {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step-4);
   line-height: 1.1;
+  color: var(--espresso);
 }
 .step .fn {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 600;
   font-size: var(--step--2);
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .step figure.dg {
   grid-row: 2 / 4;
   grid-column: 2;
-  width: 84px;
+  width: 92px;
+  padding: 6px 4px;
+  border-radius: var(--radius-m);
+  background: var(--alcove);
+  border: 1px solid var(--walnut);
 }
 .step figure.dg svg {
-  width: 84px;
+  width: 82px;
+  margin: 0 auto;
 }
 .step figure.dg figcaption {
   font-size: var(--step--3);
@@ -191,8 +264,8 @@ button:focus-visible,
 .step .atlas {
   grid-column: 1;
   align-self: start;
+  font-weight: 700;
   font-size: var(--step--2);
-  color: var(--silk-dim);
 }
 .step .ctl {
   grid-column: 1 / -1;
@@ -205,27 +278,28 @@ button:focus-visible,
   min-height: 32px;
   padding: 0 8px;
   border-radius: var(--radius-s);
-  border: 1px solid var(--line);
-  background: var(--bench);
-  color: var(--silk);
+  border: 1px solid var(--plaster-line-strong);
+  background: var(--plaster);
+  color: var(--espresso);
   font-family: var(--mono);
   font-size: var(--step--2);
   cursor: pointer;
 }
 .step .ctl button:hover:not(:disabled) {
-  border-color: var(--silk);
+  border-color: var(--espresso);
+  background: var(--plaster-deep);
 }
 .step .ctl button:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-/* The seven chords of the key as black keys; those that usually follow are lit */
+/* The seven chords of the key as studio pads */
 .addgrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
   gap: var(--space-l);
-  align-items: start;
+  align-items: stretch;
 }
 .addgrid > * {
   min-width: 0;
@@ -242,103 +316,160 @@ button:focus-visible,
   gap: 2px;
   justify-items: center;
   padding: 10px 4px 8px;
-  border: 1px solid #444;
+  border: 1.5px solid rgba(28, 24, 21, 0.35);
   border-radius: var(--radius-m);
-  background: var(--tape);
-  color: var(--tape-text);
-  font-family: var(--mono);
+  background: #171513;
+  color: var(--alcove-muted);
+  font-family: var(--body);
   cursor: pointer;
+  transition: transform 0.16s var(--ease-out), border-color 0.16s var(--ease-out), background-color 0.16s var(--ease-out);
+}
+.pk:hover:not([aria-disabled="true"]) {
+  transform: translateY(-2px);
+  border-color: var(--brand-orange);
 }
 .pk .n {
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step-3);
   line-height: 1.1;
+  color: var(--alcove-ink);
 }
 .pk .r {
   font-size: var(--step--3);
-  color: #b9b9b3;
+  color: var(--alcove-muted);
+}
+.pk .r:not(.f) {
+  font-family: var(--mono);
 }
 .pk .led {
   margin-top: 4px;
 }
 .pk.sug {
-  border-color: var(--led-on);
+  background: var(--brand-orange);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 8px 18px -10px rgba(12, 10, 8, 0.55);
+}
+.pk.sug .n,
+.pk.sug .r {
+  color: var(--ink);
+  font-weight: 700;
+}
+.pk.sug .led.on {
+  width: 9px;
+  height: 9px;
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: none;
 }
 .pk[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.next-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: var(--space-xs);
+}
 .lead {
-  margin: var(--space-xs) 0 var(--space-2xs);
-  font-size: var(--step-1);
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--step--1);
+  color: var(--espresso-dim);
+}
+.lead::after {
+  content: ":";
 }
 .next {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 var(--space-xs);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .sg {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  gap: 7px;
   align-items: baseline;
-  padding: 6px 12px;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--silk);
-  background: var(--bench);
-  color: var(--silk);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--plaster-line-strong);
+  background: var(--plaster-bright);
+  color: var(--espresso);
   cursor: pointer;
+}
+.sg .n::before {
+  content: "+ ";
+  color: var(--link-plaster);
+}
+.sg:hover:not(:disabled) {
+  border-color: var(--walnut);
+  background: var(--plaster-deep);
 }
 .sg:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 .sg .n {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step-1);
 }
 .sg small {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 600;
   font-size: var(--step--3);
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
+
+/* Preview Alcove with 3-Tool Handoffs */
 .preview {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-s);
   align-items: center;
   padding: var(--space-s);
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--panel);
 }
 .preview figure.dg {
   width: 112px;
 }
 .preview .nm {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step-4);
   line-height: 1.1;
+  color: var(--alcove-ink);
 }
 .preview .nt {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 600;
   font-size: var(--step--2);
-  color: var(--silk-dim);
+  color: var(--alcove-muted);
 }
-.preview a {
-  display: inline-block;
-  margin-top: 6px;
-  font-size: var(--step--1);
+.preview-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.preview-links a {
+  font-weight: 700;
+  font-size: var(--step--2);
+  color: #ff9d73;
+  text-decoration: none;
+}
+.preview-links a:hover {
+  color: #ffffff;
+  text-decoration: underline;
 }
 
-/* Tempo, bars per chord, the link: the deck, with its paint rule on top */
+/* Playback, Tempo & WAV/MIDI Export Deck */
 .deck {
-  padding: var(--space-s);
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  border-top: 6px solid var(--paint);
-  background: var(--panel);
+  padding: var(--space-m);
 }
 .deckbody {
   display: grid;
@@ -361,7 +492,6 @@ button:focus-visible,
 .face .hint {
   flex: 1 1 200px;
 }
-/* The footswitch, as the DSP page's audition deck draws it */
 .fs {
   flex: none;
   width: 64px;
@@ -377,17 +507,17 @@ button:focus-visible,
 }
 .fs::after {
   content: "";
-  width: 0;
-  height: 0;
-  margin-left: 4px;
-  border-left: 17px solid #0b0a09;
-  border-block: 11px solid transparent;
+  width: 16px;
+  height: 20px;
+  margin-left: 3px;
+  background: #0b0a09;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .fs[aria-pressed="true"]::after {
   width: 14px;
   height: 20px;
   margin: 0;
-  border: 0;
+  clip-path: none;
   background: linear-gradient(90deg, #0b0a09 0 35%, transparent 35% 65%, #0b0a09 65%);
 }
 .fs:active {
@@ -398,10 +528,9 @@ button:focus-visible,
   opacity: 0.4;
   cursor: not-allowed;
 }
-/* The bar that sounds: lit, not moving */
 .step.now {
-  border-color: var(--led-on);
-  box-shadow: inset 0 0 0 1px var(--led-on);
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 2px var(--brand-orange);
 }
 .amp .steps {
   margin: 0 0 var(--space-xs);
@@ -409,7 +538,7 @@ button:focus-visible,
   max-width: 62ch;
 }
 .amp .steps li {
-  margin-bottom: var(--space-3xs, 4px);
+  margin-bottom: var(--space-3xs);
 }
 .deckbody > * {
   min-width: 0;
@@ -422,17 +551,17 @@ button:focus-visible,
   display: grid;
   gap: 2px;
   padding: var(--space-2xs) var(--space-xs);
-  border-radius: 4px;
-  background: #0b0a09;
-  border: 1px solid var(--line);
-  color: var(--tape-text);
+  border-radius: var(--radius-s);
+  background: #080706;
+  border: 1px solid var(--alcove-line-strong);
+  color: var(--alcove-ink);
   font-family: var(--mono);
   font-size: var(--step--2);
 }
 .lcd b {
   font-weight: 500;
   font-size: var(--step-2);
-  color: var(--led-on);
+  color: var(--brand-orange);
 }
 .tape-slider {
   position: relative;
@@ -448,7 +577,7 @@ button:focus-visible,
   top: 14px;
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--led-on) var(--pos), var(--line) var(--pos));
+  background: linear-gradient(90deg, var(--brand-orange) var(--pos), var(--alcove-line-strong) var(--pos));
 }
 .tape-slider .thumb {
   position: absolute;
@@ -470,7 +599,6 @@ button:focus-visible,
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* On a phone: Play, Stop and the bar, stuck to the bottom while the row is on screen and the deck is not */
 .dock {
   display: none;
 }
@@ -480,35 +608,33 @@ button:focus-visible,
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 30;
+    z-index: 40;
     display: flex;
     align-items: center;
     gap: var(--space-s);
     padding: 8px var(--space-s) calc(8px + env(safe-area-inset-bottom));
-    background: var(--panel);
-    border-top: 1px solid var(--line);
+    background: var(--alcove);
+    border-top: 2px solid var(--walnut);
   }
   .dock .fs {
     width: 44px;
     height: 44px;
   }
   .dock .fs::after {
-    margin-left: 3px;
-    border-left-width: 13px;
-    border-block-width: 8px;
+    width: 12px;
+    height: 15px;
+    margin-left: 2px;
   }
   .dock .fs[aria-pressed="true"]::after {
     width: 11px;
     height: 15px;
     margin: 0;
-    border: 0;
   }
   .dock .where {
     font-family: var(--mono);
     font-size: var(--step--1);
-    color: var(--led-on);
+    color: var(--brand-orange);
   }
-  /* The strip covers the bottom of the page: give it the same room, so no control sits under it */
   body.has-dock main {
     padding-bottom: calc(61px + env(safe-area-inset-bottom));
   }
@@ -542,8 +668,18 @@ button:focus-visible,
   .setup .line .hint {
     padding-left: 0;
   }
-  .setup .tabs {
+  .setup .tabs:not(.key-seg) {
     flex: 1 1 100%;
+  }
+  .key-seg {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    flex: 1 1 100%;
+  }
+  .key-seg .tab:nth-child(7) {
+    border-left: 0;
+  }
+  .key-seg .tab:nth-child(n + 7) {
+    border-top: 1px solid var(--alcove-line);
   }
   .tab {
     padding-inline: 10px;

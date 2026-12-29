@@ -9,7 +9,7 @@
 <meta property="og:description" content="A guitar amp with 13 pedals, a sample-free drum kit, a pitch shifter, a bass, a pad, and bells. Free VST3 and CLAP plugins.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/img/guitar-amp.png">
-<meta name="theme-color" content="#0c0b0a">
+<meta name="theme-color" content="#171513">
 <meta property="og:url" content="https://hojte.net/hojte-audio/dsp/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
@@ -32,29 +32,32 @@
   </div>
 </header>
 
-<div class="top">
+<div class="top dsp-top" id="top">
   <div class="wrap">
-    <h1 class="band" id="top">Højte DSP</h1>
-    <div class="rig-head">
-    <p class="say">Free plugins for guitar, drums, bass, and keys</p>
-    <p>Six stompbox-style plugins for your DAW or standalone use. Free, open source, and sample-free, with no sign-up or ads.</p>
+    <div class="dsp-intro">
+      <div>
+        <h1>Free plugins for guitar, drums, bass, and keys.</h1>
+        <p>Six stompbox and studio-rig plugins for your DAW or standalone playing. Free, open source, and sample-free, with no sign-up or ads.</p>
+      </div>
+      <div class="dsp-intro-cta">
+        <a class="button" href="#install">Download 1.0<small>Win / macOS / Linux</small></a>
+      </div>
     </div>
-    <div class="rig">
-      <a class="amp oxblood" href="#guitar-amp"><img src="../img/guitar-amp.png" width="2760" height="1064" alt="Guitar Amp plugin window showing an amp and cabinet on a walnut console above a row of stompbox pedals"></a>
-      <p class="amp-tag">Guitar Amp <small>GA-3 / effect / 16 amps, 13 pedals</small></p>
-      <nav aria-label="Plugins">
-        <ul class="pedalboard">
-          <li class="teal"><a href="#drum-synth"><img src="../img/drum-synth.png" width="660" height="600" alt=""><span>Drum Synth</span><small>DS-2 / instrument</small></a></li>
-          <li class="orange"><a href="#pitch-shifter"><img src="../img/pitch-shifter.png" width="400" height="600" alt=""><span>Pitch Shifter</span><small>PS-10 / effect</small></a></li>
-          <li class="cobalt"><a href="#bass-synth"><img src="../img/bass-synth.png" width="660" height="600" alt=""><span>Bass Synth</span><small>BA-1 / instrument</small></a></li>
-          <li class="plum"><a href="#shimmer-pad"><img src="../img/shimmer-pad.png" width="660" height="600" alt=""><span>Shimmer Pad</span><small>SP-1 / instrument</small></a></li>
-          <li class="pine"><a href="#glass-bells"><img src="../img/glass-bells.png" width="660" height="600" alt=""><span>Glass Bells</span><small>GB-1 / instrument</small></a></li>
-        </ul>
-      </nav>
-    </div>
+
+    <nav class="alcove rig-alcove" aria-label="Jump to a plugin">
+      <ul class="pedalboard">
+        <li class="oxblood"><a href="#guitar-amp"><span class="pb-name">Guitar Amp</span><small><b class="pb-code">GA-3</b> · 16 amps, 13 pedals</small></a></li>
+        <li class="teal"><a href="#drum-synth"><span class="pb-name">Drum Synth</span><small><b class="pb-code">DS-2</b> · 4 drum kits</small></a></li>
+        <li class="orange"><a href="#pitch-shifter"><span class="pb-name">Pitch Shifter</span><small><b class="pb-code">PS-10</b> · ±12 semitones</small></a></li>
+        <li class="cobalt"><a href="#bass-synth"><span class="pb-name">Bass Synth</span><small><b class="pb-code">BA-1</b> · 2 bass voices</small></a></li>
+        <li class="plum"><a href="#shimmer-pad"><span class="pb-name">Shimmer Pad</span><small><b class="pb-code">SP-1</b> · chorus + hall</small></a></li>
+        <li class="pine"><a href="#glass-bells"><span class="pb-name">Glass Bells</span><small><b class="pb-code">GB-1</b> · delay + hall</small></a></li>
+      </ul>
+    </nav>
+
     <ul class="facts">
       <li>Free</li>
-      <li>VST3 + CLAP</li>
+      <li>VST3 + CLAP + Standalone</li>
       <li>Windows / macOS / Linux</li>
       <li>Open source, GPL-3.0</li>
     </ul>
@@ -63,13 +66,21 @@
 
 <main>
 
-<!-- Guitar Amp -->
-<section class="plugin part oxblood" id="guitar-amp">
-  <div class="paint"><div class="wrap"><h2 class="band">Guitar Amp</h2></div></div>
+<!-- 1. Guitar Amp (Flagship Wide Stage) -->
+<section class="plugin part oxblood flagship-section" id="guitar-amp">
   <div class="wrap">
-    <p class="caption"><b>GA-3</b> / Effect / mono or stereo in, stereo out</p>
-    <figure class="shot wide">
-      <img src="../img/guitar-amp.png" width="2760" height="1064" alt="Guitar Amp plugin window showing the top strip, an amp and cabinet on a walnut console, and the pedalboard">
+    <div class="plugin-header">
+      <div>
+        <h2 class="band">Guitar Amp</h2>
+        <p class="caption"><b>GA-3</b> · Effect · mono or stereo in, stereo out</p>
+      </div>
+      <a class="button plain" href="#install">Download Guitar Amp ↓</a>
+    </div>
+
+    <figure class="alcove hardware-frame wide-frame">
+      <div class="wide-scroll">
+        <img fetchpriority="high" src="../img/guitar-amp.png" width="2760" height="1064" alt="Guitar Amp plugin window showing the top strip, an amp and cabinet on a walnut console, and the pedalboard">
+      </div>
     </figure>
 
     <div class="cols">
@@ -78,9 +89,6 @@
         <p>A guitar amp and pedalboard in one plugin, built for both live playing and recording. It pairs sixteen original amp models with matching speaker cabinets and a reorderable chain of thirteen effects.</p>
         <p>Everything from clean pedal platforms and acoustic-style resonance to classic crunch and modern high gain is covered. You can run two amps in parallel with separate cabinets and blend between them, or double-click any amp or cabinet to pick from the visual browser.</p>
         <p>All amp and pedal models are original designs, not copies of existing hardware.</p>
-
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Guitar Amp ↓</a></p>
       </div>
       <div>
         <h3>Features</h3>
@@ -161,18 +169,14 @@
   </div>
 </section>
 
-<!-- Drum Synth -->
-<section class="plugin part teal" id="drum-synth">
-  <div class="paint"><div class="wrap"><h2 class="band">Drum Synth</h2></div></div>
+<!-- 2. Drum Synth (Warm Tinted Band, Alcove Right) -->
+<section class="plugin part teal alt-band flip-cols" id="drum-synth">
   <div class="wrap">
-    <p class="caption"><b>DS-2</b> / Instrument / MIDI in, stereo out, six stereo stems</p>
-
-    <div class="cols with-shot">
-      <figure class="shot">
-        <img src="../img/drum-synth.png" loading="lazy" width="660" height="600" alt="Drum Synth plugin window showing ten knobs, four kit footswitches, and a Choke switch">
-      </figure>
-      <div>
-        <h3>What it is</h3>
+    <div class="showcase-split">
+      <div class="showcase-copy">
+        <h2 class="band">Drum Synth</h2>
+        <p class="caption"><b>DS-2</b> · Instrument · MIDI in, stereo out, six stereo stems</p>
+        <h3>Real-time acoustic drum synthesis</h3>
         <p>A synthesized drum kit with no samples. Every hit is generated in real time as you play, so there are no sample packs to install and subtle variations happen naturally on every stroke.</p>
         <ul class="points">
           <li>Four kits (Rock, Jazz, Metal, and Groove), each with its own room character</li>
@@ -181,10 +185,11 @@
           <li>Multi-out stereo stems for mixing individual drum groups in your DAW</li>
           <li>Velocity shapes tone and transient character, not just volume</li>
         </ul>
-
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Drum Synth ↓</a></p>
+        <p><a class="dl-link" href="#install">Download Drum Synth ↓</a></p>
       </div>
+      <figure class="alcove hardware-frame pedal-stage">
+        <img src="../img/drum-synth.png" loading="lazy" width="660" height="600" alt="Drum Synth plugin window showing ten knobs, four kit footswitches, and a Choke switch">
+      </figure>
     </div>
 
     <details>
@@ -216,18 +221,17 @@
   </div>
 </section>
 
-<!-- Pitch Shifter -->
+<!-- 3. Pitch Shifter (Alcove Left + Real Audio Audition Deck) -->
 <section class="plugin part orange" id="pitch-shifter">
-  <div class="paint"><div class="wrap"><h2 class="band">Pitch Shifter</h2></div></div>
   <div class="wrap">
-    <p class="caption"><b>PS-10</b> / Effect / in, out</p>
-
-    <div class="cols with-shot">
-      <figure class="shot narrow">
+    <div class="showcase-split">
+      <figure class="alcove hardware-frame pedal-stage narrow-stage">
         <img src="../img/pitch-shifter.png" loading="lazy" width="400" height="600" alt="Pitch Shifter plugin window showing four knobs and a bypass footswitch">
       </figure>
-      <div>
-        <h3>What it is</h3>
+      <div class="showcase-copy">
+        <h2 class="band">Pitch Shifter</h2>
+        <p class="caption"><b>PS-10</b> · Effect · in, out</p>
+        <h3>Drop tunings and capo shifts at live latency</h3>
         <p>Shift your guitar down for drop tunings or up like a capo, up to an octave either way, with low enough latency to play live.</p>
         <ul class="points">
           <li>Shifts up or down by up to a full octave</li>
@@ -244,8 +248,7 @@
           <li><span>Second riff, shifted down</span><audio controls preload="none" src="../audio/pitch-riff2-down.mp3"></audio></li>
         </ul>
 
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Pitch Shifter ↓</a></p>
+        <p><a class="dl-link" href="#install">Download Pitch Shifter ↓</a></p>
       </div>
     </div>
 
@@ -264,18 +267,14 @@
   </div>
 </section>
 
-<!-- Bass Synth -->
-<section class="plugin part cobalt" id="bass-synth">
-  <div class="paint"><div class="wrap"><h2 class="band">Bass Synth</h2></div></div>
+<!-- 4. Bass Synth (Warm Tinted Band, Alcove Right) -->
+<section class="plugin part cobalt alt-band flip-cols" id="bass-synth">
   <div class="wrap">
-    <p class="caption"><b>BA-1</b> / Instrument / MIDI in, out</p>
-
-    <div class="cols with-shot">
-      <figure class="shot">
-        <img src="../img/bass-synth.png" loading="lazy" width="660" height="600" alt="Bass Synth plugin window showing nine knobs and footswitches for Metal and Groove voices">
-      </figure>
-      <div>
-        <h3>What it is</h3>
+    <div class="showcase-split">
+      <div class="showcase-copy">
+        <h2 class="band">Bass Synth</h2>
+        <p class="caption"><b>BA-1</b> · Instrument · MIDI in, out</p>
+        <h3>Picked grit or fingerstyle warmth</h3>
         <p>A monophonic plucked string bass synthesizer with two voices: one picked and one fingerstyle.</p>
         <ul class="points">
           <li><b>Metal</b> for a picked tone with tight sub lows and distorted midrange grit</li>
@@ -283,10 +282,11 @@
           <li>Switching voices recalls that voice's default settings</li>
           <li>Releasing a note damps the string naturally</li>
         </ul>
-
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Bass Synth ↓</a></p>
+        <p><a class="dl-link" href="#install">Download Bass Synth ↓</a></p>
       </div>
+      <figure class="alcove hardware-frame pedal-stage">
+        <img src="../img/bass-synth.png" loading="lazy" width="660" height="600" alt="Bass Synth plugin window showing nine knobs and footswitches for Metal and Groove voices">
+      </figure>
     </div>
 
     <details>
@@ -310,18 +310,17 @@
   </div>
 </section>
 
-<!-- Shimmer Pad -->
+<!-- 5. Shimmer Pad & 6. Glass Bells (Paired Ambient / Keys Studio Showcase, Keeping Full Individual Sections) -->
 <section class="plugin part plum" id="shimmer-pad">
-  <div class="paint"><div class="wrap"><h2 class="band">Shimmer Pad</h2></div></div>
   <div class="wrap">
-    <p class="caption"><b>SP-1</b> / Instrument / MIDI in, stereo out</p>
-
-    <div class="cols with-shot">
-      <figure class="shot">
+    <div class="showcase-split">
+      <figure class="alcove hardware-frame pedal-stage">
         <img src="../img/shimmer-pad.png" loading="lazy" width="660" height="600" alt="Shimmer Pad plugin window showing thirteen knobs and footswitches for Chorus and Shimmer">
       </figure>
-      <div>
-        <h3>What it is</h3>
+      <div class="showcase-copy">
+        <h2 class="band">Shimmer Pad</h2>
+        <p class="caption"><b>SP-1</b> · Instrument · MIDI in, stereo out</p>
+        <h3>Slow drifting chords into an octave hall</h3>
         <p>A slow ambient pad built for sustained chords behind a mix. Notes swell in, drift gently, and feed into an octave-shifted hall reverb.</p>
         <ul class="points">
           <li>Polyphonic detuned saw voices with breath noise and drifting filters</li>
@@ -329,9 +328,7 @@
           <li>Supports sustain pedal and Hold; the mod wheel opens the filter and lifts the shimmer; the pitch-bend wheel bends every note by 1 to 12 semitones (Bend)</li>
           <li>Shimmer feeds an octave-up copy of the reverb tail back into the hall</li>
         </ul>
-
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Shimmer Pad ↓</a></p>
+        <p><a class="dl-link" href="#install">Download Shimmer Pad ↓</a></p>
       </div>
     </div>
 
@@ -358,28 +355,24 @@
   </div>
 </section>
 
-<!-- Glass Bells -->
-<section class="plugin part pine" id="glass-bells">
-  <div class="paint"><div class="wrap"><h2 class="band">Glass Bells</h2></div></div>
+<section class="plugin part pine alt-band flip-cols" id="glass-bells">
   <div class="wrap">
-    <p class="caption"><b>GB-1</b> / Instrument / MIDI in, stereo out</p>
-
-    <div class="cols with-shot">
-      <figure class="shot">
-        <img src="../img/glass-bells.png" loading="lazy" width="660" height="600" alt="Glass Bells plugin window showing eleven knobs and footswitches for Delay, Sync, and Reverb">
-      </figure>
-      <div>
-        <h3>What it is</h3>
+    <div class="showcase-split">
+      <div class="showcase-copy">
+        <h2 class="band">Glass Bells</h2>
+        <p class="caption"><b>GB-1</b> · Instrument · MIDI in, stereo out</p>
+        <h3>Crystalline strikes with stereo ping-pong</h3>
         <p>Soft, glassy bell synthesizer with a built-in ping-pong delay and hall reverb. Notes ring out naturally regardless of how long you hold the key.</p>
         <ul class="points">
           <li>Polyphonic bell voices where lower notes ring out longer than higher ones</li>
           <li>Notes are spread across the stereo field, with ping-pong echoes bouncing left and right</li>
           <li>Velocity and the mod wheel shape the glassy overtones at attack; the pitch-bend wheel bends the ringing bells by 1 to 12 semitones (Bend)</li>
         </ul>
-
-        <h3>Download</h3>
-        <p><a class="dl-link" href="#install">Download the Glass Bells ↓</a></p>
+        <p><a class="dl-link" href="#install">Download Glass Bells ↓</a></p>
       </div>
+      <figure class="alcove hardware-frame pedal-stage">
+        <img src="../img/glass-bells.png" loading="lazy" width="660" height="600" alt="Glass Bells plugin window showing eleven knobs and footswitches for Delay, Sync, and Reverb">
+      </figure>
     </div>
 
     <details>
@@ -402,99 +395,129 @@
   </div>
 </section>
 
-<!-- Install -->
+<!-- Install Workbench (OS-Tabbed) -->
 <section class="install" id="install">
   <div class="wrap">
-    <h2>Download and install</h2>
-    <p>The plugins were originally called HØJT. Their DAW names and <code>.vst3</code> / <code>.clap</code> filenames still start with <code>Hojt</code>, and DAWs list them under <b>Hojt Audio</b> so existing projects keep loading them without breaking.</p>
-
-    <h3>Windows: one installer</h3>
-    <p>A single installer covers all six plugins. Choose which plugins you want, VST3, CLAP, or both. You can also install standalone versions (listed under HØJT DSP in the Start menu) that run through WASAPI or your audio interface's ASIO driver.</p>
-    <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-Setup.exe">Download for Windows<small>HojtDSP-Setup.exe, 64-bit</small></a></p>
-    <ol class="steps">
-      <li>Close your DAW (the installer will prompt you if it is still running).</li>
-      <li>Run <code>HojtDSP-Setup.exe</code>. It requests administrator permissions to write to the system plugin folders.</li>
-      <li>Open your DAW and rescan plugins. They will appear under <b>Hojt Audio</b>.</li>
-    </ol>
-
-    <h3>Windows SmartScreen warning</h3>
-    <p>Because the installer is not code-signed yet, Windows may show a blue &ldquo;Windows protected your PC&rdquo; prompt.</p>
-    <p>Click <b>More info</b>, then <b>Run anyway</b>.</p>
-
-    <h3>Verify your download</h3>
-    <p>Every release includes
-      <a href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
-      with SHA-256 checksums for all files. In PowerShell, run this in your downloads folder and compare the output with <code>HojtDSP-Setup.exe</code>:</p>
-<pre>Get-FileHash .\HojtDSP-Setup.exe -Algorithm SHA256</pre>
-    <p>On macOS and Linux, use <code>shasum -a 256 &lt;file&gt;</code> or <code>sha256sum &lt;file&gt;</code>.</p>
-
-    <h3>macOS: one package</h3>
-    <p class="note-once">Untested: this package has not been tested on a Mac yet.</p>
-    <p>Universal binary package (Intel and Apple Silicon) for all six plugins. Choose which plugins you want and VST3, CLAP, or both. Installs system-wide to <code>/Library/Audio/Plug-Ins/VST3</code> and <code>/Library/Audio/Plug-Ins/CLAP</code>.</p>
-    <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-macos.pkg">Download for macOS<small>HojtDSP-macos.pkg, untested</small></a></p>
-    <ol class="steps">
-      <li>Close your DAW, then open <code>HojtDSP-macos.pkg</code>. macOS will block it at first because it is unsigned.</li>
-      <li>Open <b>System Settings</b> &gt; <b>Privacy &amp; Security</b>, scroll down to the blocked package notice for <code>HojtDSP-macos.pkg</code>, click <b>Open Anyway</b>, and confirm with your password.</li>
-      <li>Follow the installer prompts, then rescan plugins in your DAW. They will appear under <b>Hojt Audio</b>.</li>
-    </ol>
-    <p>If you test it on macOS, please let us know how it went in a
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">GitHub issue</a>.
-      You can also install individual zip archives manually below.</p>
-
-    <h3>Individual plugins and manual install</h3>
-    <p>Each plugin is also available as a standalone zip archive for Windows, macOS, and Linux.</p>
-    <table class="matrix">
-      <thead><tr><th scope="col">Plugin</th><th scope="col">Windows<small>VST3 + CLAP, 64-bit</small></th><th scope="col">macOS<small>Intel + Apple Silicon</small></th><th scope="col">Linux<small>x86-64</small></th></tr></thead>
-      <tbody>
-        <tr class="oxblood"><th scope="row"><span class="pname">Guitar Amp<small>GA-3 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-windows.zip" aria-label="Guitar Amp for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-macos.zip" aria-label="Guitar Amp for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-linux.zip" aria-label="Guitar Amp for Linux">Linux</a></td></tr>
-        <tr class="teal"><th scope="row"><span class="pname">Drum Synth<small>DS-2 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-windows.zip" aria-label="Drum Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-macos.zip" aria-label="Drum Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-linux.zip" aria-label="Drum Synth for Linux">Linux</a></td></tr>
-        <tr class="orange"><th scope="row"><span class="pname">Pitch Shifter<small>PS-10 / effect</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-windows.zip" aria-label="Pitch Shifter for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-macos.zip" aria-label="Pitch Shifter for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-linux.zip" aria-label="Pitch Shifter for Linux">Linux</a></td></tr>
-        <tr class="cobalt"><th scope="row"><span class="pname">Bass Synth<small>BA-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-windows.zip" aria-label="Bass Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-macos.zip" aria-label="Bass Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-linux.zip" aria-label="Bass Synth for Linux">Linux</a></td></tr>
-        <tr class="plum"><th scope="row"><span class="pname">Shimmer Pad<small>SP-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-windows.zip" aria-label="Shimmer Pad for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-macos.zip" aria-label="Shimmer Pad for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-linux.zip" aria-label="Shimmer Pad for Linux">Linux</a></td></tr>
-        <tr class="pine"><th scope="row"><span class="pname">Glass Bells<small>GB-1 / instrument</small></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-windows.zip" aria-label="Glass Bells for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-macos.zip" aria-label="Glass Bells for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-linux.zip" aria-label="Glass Bells for Linux">Linux</a></td></tr>
-      </tbody>
-    </table>
-    <p class="note-once">The macOS and Linux builds are compiled in CI and have not been tested in a DAW yet.</p>
-    <ol class="steps">
-      <li>Download and extract the zip for your OS. (On Windows, you only need this if you prefer manual installation over the installer above.)</li>
-      <li>Copy either the <code>.vst3</code> (Reaper, Ableton Live, Cubase, FL Studio, Studio One) or <code>.clap</code> (Reaper, Bitwig, FL Studio, Studio One) file into the matching folder below. Create the folder if it doesn't exist.</li>
-      <li>Rescan plugins in your DAW. They will appear under <b>Hojt Audio</b>.</li>
-    </ol>
-    <div class="scroll">
-    <table>
-      <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
-      <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
-      <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
-      <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
-    </table>
+    <div class="install-head">
+      <h2>Download and install</h2>
+      <p>The plugins were originally called HØJT. Their DAW names and <code>.vst3</code> / <code>.clap</code> filenames still start with <code>Hojt</code>, and DAWs list them under <b>Hojt Audio</b> so existing projects keep loading them without breaking.</p>
     </div>
 
-    <h3>macOS quarantine step</h3>
-    <p>macOS blocks unsigned plugins downloaded from the internet. After copying the files, open Terminal and clear the quarantine attribute for each plugin you installed:</p>
+    <div class="alcove install-alcove">
+      <div class="os-tabs" role="tablist" aria-label="Choose operating system">
+        <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="windows">Windows</button>
+        <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">macOS</button>
+        <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="linux">Linux</button>
+        <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="zips">Individual Zips &amp; Hashes</button>
+      </div>
+
+      <div class="os-panel" id="os-windows" data-os-panel="windows">
+        <div class="os-grid">
+          <div>
+            <h3>Windows: one installer</h3>
+            <p>A single installer covers all six plugins. Choose which plugins you want, VST3, CLAP, or both. You can also install standalone versions (listed under HØJT DSP in the Start menu) that run through WASAPI or your audio interface's ASIO driver.</p>
+            <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-Setup.exe">Download for Windows<small>HojtDSP-Setup.exe, 64-bit</small></a></p>
+            <ol class="steps">
+              <li>Close your DAW (the installer will prompt you if it is still running).</li>
+              <li>Run <code>HojtDSP-Setup.exe</code>. It requests administrator permissions to write to the system plugin folders.</li>
+              <li>Open your DAW and rescan plugins. They will appear under <b>Hojt Audio</b>.</li>
+            </ol>
+          </div>
+          <aside class="os-aside" aria-label="Windows installation details">
+            <h4>Windows SmartScreen</h4>
+            <p>Because the installer is not code-signed yet, Windows may show a blue &ldquo;Windows protected your PC&rdquo; prompt on first launch. Click <b>More info</b>, then <b>Run anyway</b>.</p>
+            <h4>Plugin &amp; preset folders</h4>
+            <dl class="os-specs">
+              <dt>VST3</dt><dd><code>C:\Program Files\Common Files\VST3</code></dd>
+              <dt>CLAP</dt><dd><code>C:\Program Files\Common Files\CLAP</code></dd>
+              <dt>Presets &amp; IRs</dt><dd><code>Documents\Hojt Audio\</code></dd>
+            </dl>
+          </aside>
+        </div>
+      </div>
+
+      <div class="os-panel" id="os-macos" data-os-panel="macos">
+        <div class="os-grid">
+          <div>
+            <h3>macOS: universal package</h3>
+            <p>Universal binary package (Intel and Apple Silicon) for all six plugins. Choose which plugins you want and VST3, CLAP, or both. Installs system-wide to <code>/Library/Audio/Plug-Ins/VST3</code> and <code>/Library/Audio/Plug-Ins/CLAP</code>.</p>
+            <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-macos.pkg">Download for macOS<small>HojtDSP-macos.pkg, untested</small></a></p>
+            <ol class="steps">
+              <li>Close your DAW, then open <code>HojtDSP-macos.pkg</code>. macOS will block it at first because it is unsigned.</li>
+              <li>Open <b>System Settings</b> &gt; <b>Privacy &amp; Security</b>, scroll down to the blocked package notice for <code>HojtDSP-macos.pkg</code>, click <b>Open Anyway</b>, and confirm with your password.</li>
+              <li>Follow the installer prompts, then rescan plugins in your DAW. They will appear under <b>Hojt Audio</b>.</li>
+            </ol>
+          </div>
+          <aside class="os-aside" aria-label="macOS quarantine and testing notes">
+            <h4>Untested build</h4>
+            <p>This package has not been tested on a Mac yet. If you try it, please let us know how it went in a <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">GitHub issue</a>.</p>
+            <h4>Manual zip quarantine step</h4>
+            <p>If you install from an individual zip instead, clear the quarantine attribute in Terminal after copying:</p>
 <pre>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/HojtGuitarAmp.vst3</pre>
+          </aside>
+        </div>
+      </div>
 
-    <h3>Linux: install all six at once</h3>
-    <p><a href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-linux.zip">HojtDSP-linux.zip</a>
-      bundles all six plugins (VST3 and CLAP) with an install script that copies them to <code>~/.vst3</code> and
-      <code>~/.clap</code>. Extract it, open a terminal in the folder, and run:</p>
+      <div class="os-panel" id="os-linux" data-os-panel="linux">
+        <div class="os-grid">
+          <div>
+            <h3>Linux: install all six at once</h3>
+            <p><a class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDSP-linux.zip">Download Linux suite<small>HojtDSP-linux.zip, x86-64</small></a></p>
+            <p>Bundles all six plugins (VST3 and CLAP) with an install script that copies them to <code>~/.vst3</code> and <code>~/.clap</code>. Extract it, open a terminal in the folder, and run:</p>
 <pre>./install.sh</pre>
-    <p>Use <code>./install.sh --only amp</code> for a single plugin, <code>--ask</code> to confirm before overwriting, or <code>--uninstall</code> to remove them.</p>
+          </div>
+          <aside class="os-aside" aria-label="Linux script flags and paths">
+            <h4>CI build status</h4>
+            <p>The Linux builds are compiled in CI and have not been tested in a DAW yet.</p>
+            <h4>Script options</h4>
+            <p>Use <code>./install.sh --only amp</code> for a single plugin, <code>--ask</code> to confirm before overwriting, or <code>--uninstall</code> to remove them.</p>
+          </aside>
+        </div>
+      </div>
 
-    <h3>Updating</h3>
-    <p>Close your DAW and run the new installer, or overwrite the old plugin files with the new ones from a zip. Existing DAW projects will keep their saved settings.</p>
+      <div class="os-panel" id="os-zips" data-os-panel="zips">
+        <h3>Individual plugin zips &amp; SHA-256 verification</h3>
+        <p>Each plugin is also available as a standalone zip archive for Windows, macOS, and Linux.</p>
+        <table class="matrix">
+          <thead><tr><th scope="col">Plugin</th><th scope="col">Windows<small>VST3 + CLAP, 64-bit</small></th><th scope="col">macOS<small>Intel + Apple Silicon</small></th><th scope="col">Linux<small>x86-64</small></th></tr></thead>
+          <tbody>
+            <tr class="oxblood"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Guitar Amp<small>GA-3 · effect</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-windows.zip" aria-label="Guitar Amp for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-macos.zip" aria-label="Guitar Amp for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGuitarAmp-linux.zip" aria-label="Guitar Amp for Linux">Linux</a></td></tr>
+            <tr class="teal"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Drum Synth<small>DS-2 · instrument</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-windows.zip" aria-label="Drum Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-macos.zip" aria-label="Drum Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtDrumSynth-linux.zip" aria-label="Drum Synth for Linux">Linux</a></td></tr>
+            <tr class="orange"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Pitch Shifter<small>PS-10 · effect</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-windows.zip" aria-label="Pitch Shifter for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-macos.zip" aria-label="Pitch Shifter for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtPitchShifter-linux.zip" aria-label="Pitch Shifter for Linux">Linux</a></td></tr>
+            <tr class="cobalt"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Bass Synth<small>BA-1 · instrument</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-windows.zip" aria-label="Bass Synth for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-macos.zip" aria-label="Bass Synth for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtBassSynth-linux.zip" aria-label="Bass Synth for Linux">Linux</a></td></tr>
+            <tr class="plum"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Shimmer Pad<small>SP-1 · instrument</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-windows.zip" aria-label="Shimmer Pad for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-macos.zip" aria-label="Shimmer Pad for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtShimmerPad-linux.zip" aria-label="Shimmer Pad for Linux">Linux</a></td></tr>
+            <tr class="pine"><th scope="row"><span class="pname"><span class="pdot" aria-hidden="true"></span><span>Glass Bells<small>GB-1 · instrument</small></span></span></th><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-windows.zip" aria-label="Glass Bells for Windows">Windows</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-macos.zip" aria-label="Glass Bells for macOS">macOS</a></td><td><a class="key-s" href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/HojtGlassBells-linux.zip" aria-label="Glass Bells for Linux">Linux</a></td></tr>
+          </tbody>
+        </table>
 
-    <h3>Update notifications</h3>
-    <p>Plugins and standalone apps check GitHub once a day for a newer release and show a small banner with a <b>Download</b> link when one is available. Nothing is downloaded automatically and no data is sent. Click <b>Off</b> to disable checks, or dismiss the banner until the next version.</p>
+        <div class="scroll">
+        <table>
+          <tr><th>System</th><th>VST3 folder</th><th>CLAP folder</th></tr>
+          <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+          <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+          <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
+        </table>
+        </div>
 
-    <h3>Found a bug?</h3>
-    <p>Open a
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">GitHub issue</a>
-      with the plugin name, OS, and DAW. Reports from macOS and Linux are especially helpful since those builds are untested in a DAW.</p>
+        <h4>Verify your download</h4>
+        <p>Every release includes <a href="https://github.com/FrankDrebin893/hojte-audio/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> with SHA-256 checksums for all files. In PowerShell:</p>
+<pre>Get-FileHash .\HojtDSP-Setup.exe -Algorithm SHA256</pre>
+        <p>On macOS and Linux, use <code>shasum -a 256 &lt;file&gt;</code> or <code>sha256sum &lt;file&gt;</code>.</p>
+      </div>
+    </div>
 
-    <h3>Request a sound or feature</h3>
-    <p>Tell us what sound you are looking for or what feels off in a
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=sound.yml">sound wish</a>,
-      or suggest a <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=feature.yml">new feature</a>.</p>
+    <div class="cols install-notes">
+      <div>
+        <h3>Updating &amp; notifications</h3>
+        <p>Close your DAW and run the new installer, or overwrite the old plugin files from a zip. Existing DAW projects keep their saved settings.</p>
+        <p>Plugins and standalone apps check GitHub once a day for a newer release and show a small banner with a <b>Download</b> link when one is available. Nothing is downloaded automatically and no data is sent. Click <b>Off</b> to disable checks, or dismiss the banner until the next version.</p>
+      </div>
+      <div>
+        <h3>Bugs &amp; sound wishes</h3>
+        <p>Found a bug? Open a <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=bug.yml">GitHub issue</a> with the plugin name, OS, and DAW. Reports from macOS and Linux are especially helpful.</p>
+        <p>Tell us what sound you are looking for or what feels off in a <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=sound.yml">sound wish</a>, or suggest a <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new?template=feature.yml">new feature</a>.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -513,17 +536,23 @@
 <footer class="bottom">
   <div class="wrap">
     <nav aria-label="Project">
+      <a href="../">Home</a>
+      <a href="./">Højte DSP</a>
+      <a href="../piano/">Højte Piano</a>
+      <a href="../resources/">Resources</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem or wish for a sound</a>
-      <a href="../piano/">Højte Piano, for practicing piano</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
     </nav>
     <p>© 2026 Rasmus Højte. The plugins are free software under the
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/LICENSE">GNU General Public License, version 3 or later</a>.
       The Højte name and logo are not covered by that licence:
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
-    <p>Built with <a href="https://github.com/robbert-vdh/nih-plug">NIH-plug</a>. Fonts used under the SIL Open Font License: <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
+    <p>Built with <a href="https://github.com/robbert-vdh/nih-plug">NIH-plug</a>. Fonts used under the SIL Open Font License:
+      <a href="../fonts/SourceSerif4-OFL.txt">Source Serif 4</a>,
+      <a href="../fonts/SourceSans3-OFL.txt">Source Sans 3</a>,
+      <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
       <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
       <a href="../fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>. VST is a registered trademark of Steinberg
       Media Technologies GmbH.</p>
@@ -531,9 +560,8 @@
 </footer>
 
 <script>
-/* The audition deck: one player per plugin whose clips are picked with tape tabs. Without this
-   script each clip keeps its own player. */
 (function () {
+  /* 1. The audition deck: one studio player per plugin whose clips are picked with tape tabs */
   var decks = [];
   function fmt(t) {
     if (!isFinite(t)) return "0:00";
@@ -548,7 +576,7 @@
     audio.preload = "none";
     var cur = 0;
     var deck = document.createElement("div");
-    deck.className = "deck";
+    deck.className = "alcove deck";
     deck.innerHTML =
       '<div class="face"><button type="button" class="fs" aria-pressed="false" aria-label="Play"></button>' +
       '<div class="lcd"><div class="row"><span class="now"></span><span class="time">0:00</span></div>' +
@@ -561,54 +589,90 @@
       var li = document.createElement("li"), b = document.createElement("button");
       b.type = "button";
       b.setAttribute("aria-pressed", "false");
-      b.innerHTML = '<span class="led"></span>';
-      b.appendChild(document.createTextNode(it.name));
-      b.addEventListener("click", function () { select(i, true); });
+      b.innerHTML = '<span class="led"></span><span></span>';
+      b.lastChild.textContent = it.name;
+      b.addEventListener("click", function () { pick(i, true); });
       li.appendChild(b);
       clips.appendChild(li);
       return b;
     });
-    function paint() {
-      var playing = !audio.paused;
-      fs.setAttribute("aria-pressed", playing);
-      fs.setAttribute("aria-label", playing ? "Pause" : "Play");
+    function paint(on) {
+      fs.setAttribute("aria-pressed", on ? "true" : "false");
+      fs.setAttribute("aria-label", (on ? "Pause: " : "Play: ") + items[cur].name);
       tabs.forEach(function (b, i) {
-        b.setAttribute("aria-pressed", i === cur);
-        b.firstChild.className = "led" + (i === cur && playing ? " on" : "");
+        b.setAttribute("aria-pressed", i === cur ? "true" : "false");
+        b.firstChild.className = "led" + (i === cur ? " on" : "");
       });
     }
-    function show() {
-      var d = audio.duration, p = d ? audio.currentTime / d : 0;
+    function pos(p) {
       scrub.value = Math.round(p * 1000);
-      scrub.style.setProperty("--pos", p * 100 + "%");
-      time.textContent = fmt(audio.currentTime) + (d ? " / " + fmt(d) : "");
+      scrub.style.setProperty("--pos", (p * 100).toFixed(1) + "%");
     }
-    function select(i, play) {
+    function pick(i, play) {
+      var same = i === cur && audio.getAttribute("src");
       cur = i;
-      audio.src = items[i].src;
       now.textContent = items[i].name;
-      show();
-      if (play) audio.play();
-      paint();
+      if (!same) {
+        audio.src = items[i].src;
+        pos(0);
+        time.textContent = "0:00";
+      }
+      if (play) {
+        if (same && !audio.paused) { audio.pause(); return; }
+        decks.forEach(function (d) { if (d !== audio) d.pause(); });
+        audio.play();
+      } else {
+        paint(false);
+      }
     }
     fs.addEventListener("click", function () {
-      if (audio.paused) audio.play(); else audio.pause();
+      if (!audio.getAttribute("src")) { pick(cur, true); return; }
+      if (audio.paused) {
+        decks.forEach(function (d) { if (d !== audio) d.pause(); });
+        audio.play();
+      } else {
+        audio.pause();
+      }
     });
     scrub.addEventListener("input", function () {
-      if (audio.duration) audio.currentTime = audio.duration * scrub.value / 1000;
-      show();
+      if (isFinite(audio.duration)) audio.currentTime = (scrub.value / 1000) * audio.duration;
     });
-    audio.addEventListener("play", function () {
-      decks.forEach(function (d) { if (d !== audio) d.pause(); });
-      paint();
+    audio.addEventListener("play", function () { paint(true); });
+    audio.addEventListener("pause", function () { paint(false); });
+    audio.addEventListener("ended", function () { pos(0); paint(false); });
+    audio.addEventListener("loadedmetadata", function () { time.textContent = "0:00 / " + fmt(audio.duration); });
+    audio.addEventListener("timeupdate", function () {
+      if (!isFinite(audio.duration) || !audio.duration) return;
+      pos(audio.currentTime / audio.duration);
+      time.textContent = fmt(audio.currentTime) + " / " + fmt(audio.duration);
     });
-    ["pause", "ended"].forEach(function (e) { audio.addEventListener(e, paint); });
-    ["timeupdate", "loadedmetadata", "durationchange"].forEach(function (e) { audio.addEventListener(e, show); });
-    decks.push(audio);
-    select(0, false);
+    pick(0, false);
     list.hidden = true;
     list.parentNode.insertBefore(deck, list);
+    decks.push(audio);
   });
+
+  /* 2. OS-tabbed Install workbench (auto-detects visitor OS, progressive enhancement) */
+  var osTabs = document.querySelectorAll(".os-tab");
+  var osPanels = document.querySelectorAll("[data-os-panel]");
+  function selectOs(os) {
+    osTabs.forEach(function (btn) {
+      var on = btn.getAttribute("data-os") === os;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    osPanels.forEach(function (p) {
+      p.hidden = p.getAttribute("data-os-panel") !== os;
+    });
+  }
+  if (osTabs.length && osPanels.length) {
+    var ua = (navigator.userAgent || "").toLowerCase();
+    var initial = ua.indexOf("mac") >= 0 ? "macos" : ua.indexOf("linux") >= 0 && ua.indexOf("android") < 0 ? "linux" : "windows";
+    selectOs(initial);
+    osTabs.forEach(function (btn) {
+      btn.addEventListener("click", function () { selectOs(btn.getAttribute("data-os")); });
+    });
+  }
 })();
 </script>
 

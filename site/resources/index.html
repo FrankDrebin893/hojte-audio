@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Resources: free browser tools for learning chords and progressions, from Højte</title>
-<meta name="description" content="Free browser-based music learning tools from Højte: a Guitar Chord Atlas (42 chord types), a Piano Chord Atlas (34 chord types), a Chord Progressions builder in all 12 keys, and a Strumming Trainer.">
-<meta property="og:title" content="Højte Resources">
-<meta property="og:description" content="Free browser tools for learning to play: Guitar Chord Atlas, Piano Chord Atlas, Chord Progressions, and Strumming Trainer.">
+<title>Resources: connected browser tools for chords, progressions, and strumming, from Højte</title>
+<meta name="description" content="Free connected browser music tools from Højte: a Guitar Chord Atlas (42 chord types), a Piano Chord Atlas (34 chord types), a Chord Progressions builder in all 12 keys, and a Strumming Trainer.">
+<meta property="og:title" content="Højte Practice Bench: Resources">
+<meta property="og:description" content="Connected browser tools for learning to play: Guitar Chord Atlas, Piano Chord Atlas, Chord Progressions, and Strumming Trainer.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
-<meta name="theme-color" content="#0c0b0a">
+<meta name="theme-color" content="#171513">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="stylesheet" href="../hojt.css">
 <link rel="stylesheet" href="resources.css">
+<script src="bench.js" defer></script>
 </head>
 <body>
 
@@ -25,7 +26,7 @@
       <a class="dsp" href="../dsp/">Højte DSP</a>
       <a class="piano" href="../piano/">Højte Piano</a>
       <a class="resources" href="./" aria-current="page">Resources</a>
-      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio/tree/main/site/resources">Source</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
       <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
     </nav>
   </div>
@@ -33,79 +34,97 @@
 
 <main class="wrap">
 
-  <section class="shelf-head">
-    <h1 class="band">Resources</h1>
-    <p class="say">Free browser-based tools for learning chords, progressions and strumming. Works on desktop and mobile with nothing to install.</p>
+  <section class="bench-hero">
+    <h1>Connected browser tools for chords, harmony, and rhythm.</h1>
+    <p>Four practice modules that run directly in your browser on desktop and mobile with nothing to install. Pick a key below to launch any tool in that key, then switch freely between tools without losing your place.</p>
+
+    <div class="alcove key-launcher" aria-label="Choose starting key">
+      <div class="launcher-copy">
+        <strong>Starting key</strong>
+        <span id="hub-key-status">Opening tools in C major</span>
+      </div>
+      <div class="launcher-controls">
+        <div class="hub-keys" id="hub-keys" role="group" aria-label="Root note"></div>
+        <div class="hub-quals" id="hub-quals" role="group" aria-label="Quality">
+          <button type="button" data-qual="maj" aria-pressed="true">Major</button>
+          <button type="button" data-qual="min" aria-pressed="false">Minor</button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <!-- One <li> per resource. A new one gets its own folder under resources/, with this page's
-       look: ../hojt.css, then resources.css -->
-  <ul class="shelf" aria-label="Resources">
+  <ul class="shelf" aria-label="Practice Bench tools">
 
     <li class="guitar">
-      <a href="guitar-chords/">
+      <a class="alcove" href="guitar-chords/" data-hub-tool="guitar">
         <span class="art" aria-hidden="true">
           <svg viewBox="0 0 220 92" preserveAspectRatio="xMidYMid meet">
-            <g stroke="#eadfc8" stroke-width="1.4">
-              <line x1="20" y1="14" x2="200" y2="14" stroke-width="5"/>
+            <g stroke="#eadfc8" stroke-width="1.4" stroke-opacity="0.72">
+              <line x1="20" y1="14" x2="200" y2="14" stroke-width="4.5" stroke-opacity="1"/>
               <line x1="20" y1="32" x2="200" y2="32"/><line x1="20" y1="50" x2="200" y2="50"/>
               <line x1="20" y1="68" x2="200" y2="68"/><line x1="20" y1="86" x2="200" y2="86"/>
               <line x1="20" y1="14" x2="20" y2="86"/><line x1="56" y1="14" x2="56" y2="86"/>
               <line x1="92" y1="14" x2="92" y2="86"/><line x1="128" y1="14" x2="128" y2="86"/>
               <line x1="164" y1="14" x2="164" y2="86"/><line x1="200" y1="14" x2="200" y2="86"/>
             </g>
-            <circle cx="56" cy="77" r="8" fill="#e2581e"/>
-            <circle cx="92" cy="59" r="8" fill="#eadfc8"/>
-            <circle cx="164" cy="41" r="8" fill="#eadfc8"/>
+            <circle cx="56" cy="77" r="8" fill="#eb6228"/>
+            <circle cx="92" cy="59" r="8" fill="#8ea6e6"/>
+            <circle cx="164" cy="41" r="8" fill="#8ea6e6"/>
             <circle cx="20" cy="5" r="4" fill="none" stroke="#eadfc8" stroke-width="1.6"/>
             <circle cx="128" cy="5" r="4" fill="none" stroke="#eadfc8" stroke-width="1.6"/>
             <circle cx="200" cy="5" r="4" fill="none" stroke="#eadfc8" stroke-width="1.6"/>
           </svg>
         </span>
         <span class="text">
-          <h2>Guitar Chord Atlas</h2>
-          <p>42 chord types in all 12 keys, from power chords to altered dominants. Includes movable voicings, inversions, open shapes, formulas, and note spellings, with options to label dots by finger, interval, or note name. Tap a diagram to hear the shape, or slow the strum to hear one string at a time.</p>
-          <span class="tape">6 strings / 42 chords / 12 keys</span>
+          <span class="shelf-title-row">
+            <h2>Guitar Chord Atlas</h2>
+            <span class="shelf-cta">Open →</span>
+          </span>
+          <p>42 chord types in all 12 keys, from power chords to altered dominants. Movable voicings, inversions, open shapes, formulas, and note spellings, with options to label dots by finger, interval, or note name and slow single-string playback.</p>
+          <span class="tape">6 strings · 42 chords · 12 keys</span>
         </span>
       </a>
     </li>
 
     <li class="piano">
-      <a href="piano-chords/">
+      <a class="alcove" href="piano-chords/" data-hub-tool="piano">
         <span class="art" aria-hidden="true">
           <svg viewBox="0 0 220 92" preserveAspectRatio="xMidYMid meet">
-            <g fill="#f4efe4" stroke="#780d13" stroke-width="1.5">
+            <g fill="#f4efe4" stroke="#2a2420" stroke-width="1.4">
               <rect x="5" y="4" width="30" height="84" rx="2"/><rect x="35" y="4" width="30" height="84" rx="2"/>
-              <rect x="65" y="4" width="30" height="84" rx="2" fill="#e2581e"/><rect x="95" y="4" width="30" height="84" rx="2"/>
+              <rect x="65" y="4" width="30" height="84" rx="2" fill="#eb6228"/><rect x="95" y="4" width="30" height="84" rx="2"/>
               <rect x="125" y="4" width="30" height="84" rx="2"/><rect x="155" y="4" width="30" height="84" rx="2" fill="#8ea6e6"/>
               <rect x="185" y="4" width="30" height="84" rx="2"/>
             </g>
-            <g fill="#0b0a09">
+            <g fill="#12100e">
               <rect x="25" y="4" width="20" height="52" rx="2"/><rect x="55" y="4" width="20" height="52" rx="2"/>
-              <rect x="115" y="4" width="20" height="52" rx="2" fill="#8ea6e6"/><rect x="145" y="4" width="20" height="52" rx="2"/>
+              <rect x="115" y="4" width="20" height="52" rx="2" fill="#3fb3a8"/><rect x="145" y="4" width="20" height="52" rx="2"/>
               <rect x="175" y="4" width="20" height="52" rx="2"/>
             </g>
           </svg>
         </span>
         <span class="text">
-          <h2>Piano Chord Atlas</h2>
-          <p>34 chord types shown on a keyboard in root position or any inversion, with two-hand voicings for seventh chords and up, plus fingerings. Click any card to hear it.</p>
-          <span class="tape">Inversions / two hands / audio</span>
+          <span class="shelf-title-row">
+            <h2>Piano Chord Atlas</h2>
+            <span class="shelf-cta">Open →</span>
+          </span>
+          <p>34 chord types shown on a keyboard in root position or any inversion, with two-hand voicings for seventh chords and up, plus fingerings and instant chord playback.</p>
+          <span class="tape">Inversions · two hands · audio</span>
         </span>
       </a>
     </li>
 
     <li class="progressions">
-      <a href="chord-progressions/">
+      <a class="alcove" href="chord-progressions/" data-hub-tool="progressions">
         <span class="art" aria-hidden="true">
           <svg viewBox="0 0 220 92" preserveAspectRatio="xMidYMid meet">
-            <g fill="none" stroke="#eadfc8" stroke-width="1.6">
+            <g fill="none" stroke="#eadfc8" stroke-width="1.6" stroke-opacity="0.72">
               <rect x="6" y="14" width="44" height="64" rx="4"/>
               <rect x="60" y="14" width="44" height="64" rx="4"/>
               <rect x="114" y="14" width="44" height="64" rx="4"/>
               <rect x="168" y="14" width="44" height="64" rx="4"/>
             </g>
-            <rect x="60" y="14" width="44" height="64" rx="4" fill="#e2581e"/>
+            <rect x="60" y="14" width="44" height="64" rx="4" fill="#eb6228"/>
             <g fill="#eadfc8">
               <rect x="16" y="40" width="24" height="5" rx="2"/><rect x="16" y="50" width="16" height="5" rx="2"/>
               <rect x="124" y="40" width="24" height="5" rx="2"/><rect x="124" y="50" width="16" height="5" rx="2"/>
@@ -115,15 +134,18 @@
           </svg>
         </span>
         <span class="text">
-          <h2>Chord Progressions</h2>
-          <p>Pick a key and mode, build a progression up to 16 bars, and see common next chords. Every chord includes a guitar voicing, audio playback, WAV/MIDI export, and a shareable link.</p>
-          <span class="tape">Up to 16 bars / guitar shapes / WAV + MIDI</span>
+          <span class="shelf-title-row">
+            <h2>Chord Progressions</h2>
+            <span class="shelf-cta">Open →</span>
+          </span>
+          <p>Pick a key and mode, build a progression up to 16 bars, and see common next chords. Every chord links straight to its Atlas voicings and Strumming Trainer rhythm, with WAV/MIDI export and shareable URLs.</p>
+          <span class="tape">Up to 16 bars · WAV + MIDI · connected</span>
         </span>
       </a>
     </li>
 
     <li class="strumming">
-      <a href="strumming-trainer/">
+      <a class="alcove" href="strumming-trainer/" data-hub-tool="strumming">
         <span class="art" aria-hidden="true">
           <svg viewBox="0 0 220 92" preserveAspectRatio="xMidYMid meet">
             <g fill="none" stroke="#eadfc8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -131,19 +153,37 @@
               <path d="M82 76V18M70 30l12-12 12 12"/>
               <path d="M140 16v58M128 62l12 12 12-12"/>
             </g>
-            <path d="M198 16v58M186 62l12 12 12-12" fill="none" stroke="#e2581e" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="111" cy="46" r="3.5" fill="#eadfc8"/>
+            <path d="M198 16v58M186 62l12 12 12-12" fill="none" stroke="#eb6228" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="111" cy="46" r="3.5" fill="#8ea6e6"/>
           </svg>
         </span>
         <span class="text">
-          <h2>Strumming Trainer</h2>
+          <span class="shelf-title-row">
+            <h2>Strumming Trainer</h2>
+            <span class="shelf-cta">Open →</span>
+          </span>
           <p>Pick a strumming pattern or build your own on an eighth-note grid, then play along to big down and up arrows and a click. Turn on a chord to hear the strum as a guitar would, and share the pattern with a link.</p>
-          <span class="tape">Down and up / 40 to 160 BPM / on a chord</span>
+          <span class="tape">Down &amp; up · 40 to 160 BPM · on a chord</span>
         </span>
       </a>
     </li>
 
   </ul>
+
+  <section class="bench-flow" aria-label="How the Practice Bench connects">
+    <div>
+      <h3>Shared key memory</h3>
+      <p>The top Practice Bench bar inside every tool carries your selected root key when you switch between Guitar Chords, Piano Chords, Progressions, and Strumming.</p>
+    </div>
+    <div>
+      <h3>Direct chord handoffs</h3>
+      <p>Jump from any chord in a progression straight to all its movable shapes in the Guitar or Piano Chord Atlas, or send its chord and tempo to the Strumming Trainer.</p>
+    </div>
+    <div>
+      <h3>Built for offline practice</h3>
+      <p>Every tool runs locally in your browser with no install, no account, and no visitor tracking. Save a page or copy its link to keep a chord, progression, or pattern.</p>
+    </div>
+  </section>
 
 </main>
 
@@ -151,7 +191,7 @@
   <div class="wrap">
     <div>
       <h2 id="support-h">Free to use</h2>
-      <p>Every plugin and Højte Piano are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
+      <p>Every plugin, Højte Piano, and the browser tools are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
     </div>
     <a class="button" href="https://ko-fi.com/hojte">Donate<small>via Ko-fi</small></a>
   </div>
@@ -160,12 +200,24 @@
 <footer class="bottom">
   <div class="wrap">
     <nav aria-label="Project">
+      <a href="../">Home</a>
+      <a href="../dsp/">Højte DSP</a>
+      <a href="../piano/">Højte Piano</a>
+      <a href="./">Resources</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
-      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Suggest a resource</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
     </nav>
-    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte</a>;
+    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte Audio</a>;
       the Højte name and logo are not covered by any licence:
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
+    <p>Fonts used under the SIL Open Font License:
+      <a href="../fonts/SourceSerif4-OFL.txt">Source Serif 4</a>,
+      <a href="../fonts/SourceSans3-OFL.txt">Source Sans 3</a>,
+      <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
+      <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
+      <a href="../fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>.</p>
   </div>
 </footer>
 

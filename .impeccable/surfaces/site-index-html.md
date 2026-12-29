@@ -2,26 +2,24 @@
 version: 1
 slug: "site-index-html"
 primary_target: "site/index.html"
-related_targets: []
+related_targets: ["site/hojt.css","site/dsp/index.html","site/piano/index.html","site/resources/index.html"]
 ---
 
-# Surface Brief: site/index.html
-
-- **Scope:** `site/index.html`, `site/home.css`, `site/home.js` (Højte Audio homepage)
-- **Visitor mode:** Persuade / Experience
-- **Audience & job:** Guitarists, producers, and self-taught pianists choosing between Højte DSP and Højte Piano on a dark studio stage with a 5-pedal stompbox fan and playable mini-keys.
-- **Constraints:** Plain static HTML/CSS/vanilla JS, no analytics, real renders/screenshots only, hash redirect script preserved, dry factual Højte voice.
+- **Scope:** `site/index.html`, `site/hojt.css`, `site/dsp/index.html`, `site/piano/index.html`, `site/resources/` (all 8 pages)
+- **Visitor mode:** Persuade / Experience (`index.html`, `dsp/`, `piano/`); Operate / Read (`resources/`)
+- **Audience & job:** Guitarists, producers, and self-taught pianists inspecting, auditioning, and downloading Højte DSP and Højte Piano or practicing in the unified 4-tool browser Practice Bench.
+- **Constraints:** Plain static HTML/CSS/vanilla JS, no analytics, real screenshots and real DAW audio only, legacy hash redirect preserved, dry factual Højte voice, one persistent 6-item sticky header across all 8 pages.
 
 ## Direction contract
 
-THESIS: Replace static two-column product boxes with a live dark studio A/B stage where one instrument owns the viewport at monumental scale, backed by a 60fps Web Audio oscilloscope, a 5-pedal stompbox fan, and playable mini-keys.
+THESIS: Extend Guitar Amp 1.0's physical acoustic studio room onto the web—warm cream plaster for effortless reading paired with walnut-framed matte-charcoal alcoves where instruments and connected practice tools live—refusing both flat dark-SaaS boxes and inconsistent per-page navigation.
 
-OWN-WORLD: Dark studio canvas (`#0c0b0a`, `#161412`, `#1e1b18`), warm ivory ink (`#f4eee4`), muted warm stone (`#b8b0a2`), signal orange (`#e2581e`), LED red (`#ff3b24`), oxblood (`#7c1c20`), and scarlet (`#a8131c`).
+OWN-WORLD: Warm acoustic cream plaster (`#EFE8DC`, `#F7F3EB`, `#E4DBCC`), deep espresso ink (`#1C1815`, `#574C43`), walnut console trim (`#4F311E`, `#6E462C`), recessed matte-charcoal studio bays (`#171513`, `#231F1C`) with warm ivory print (`#F4EEE4`), signal orange (`#EB6228`), Source Serif 4 + Source Sans 3 + Bebas Neue + IBM Plex Mono.
 
-STORY: Visitors switch tactilely between `DSP` (Højte DSP + 5 pedals) and `Piano` (Højte Piano + playable mini-keyboard + live OLED chord readout) in the top bar, then jump into the full product page or browser tools.
+STORY: Visitors always see the same 6-item walnut-trimmed sticky studio bar, inspect both Højte DSP (interactive 6-plugin shelf) and Højte Piano (live chord keybed) on Home, and move seamlessly across the 4 connected browser tools in one shared musical key.
 
-FIRST VIEWPORT: Top studio bar with `HØJTE` badge, gliding `DSP` / `Piano` channel switch, and `Resources` / `Source` / `Donate` links; monumental active channel headline + CTAs, full-width Guitar Amp or Scarlet Piano render, and interactive pedals or mini-keyboard.
+FIRST VIEWPORT: Full-width `#171513` sticky studio bar with walnut bottom rail (`HØJTE` badge, `Højte DSP`, `Højte Piano`, `Resources`, `Source`, orange `Donate`); editorial Source Serif 4 masthead beside Guitar Amp 1.0 on `#EFE8DC` plaster, over a walnut-framed charcoal 6-plugin interactive shelf and paired Piano + Practice Bench studio alcoves.
 
-FORM: Overdrive — Live A/B Studio Stage.
+FORM: Walnut Bench (Candidate 2 of 7, user-selected over roll; `seed:4f9a7af399670b66`).
 
-FINISH: Verified in browser across `DSP` and `Piano` channels, desktop and mobile, with `scripts/page-check.sh links` passing.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
