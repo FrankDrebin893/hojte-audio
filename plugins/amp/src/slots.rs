@@ -788,6 +788,8 @@ fn pedal_more(params: &GuitarAmpParams, kind: EffectKind) -> Vec<ParamPtr> {
         EffectKind::Drive => vec![params.drive_voicing.as_ptr()],
         // The Fuzz's voicing (#483), a row of positions as the Drive's
         EffectKind::Fuzz => vec![params.fuzz_voicing.as_ptr()],
+        // The Comp's Blend (#730)
+        EffectKind::Comp => vec![params.comp_blend.as_ptr()],
         // The EQ's cuts (#482): the same 0.0 to 1.0 dials as a slot's More 1 and 2 hold
         EffectKind::Eq => vec![params.eq_low_cut.as_ptr(), params.eq_high_cut.as_ptr()],
         // The Delay's repeats (#602): Low cut, High cut, Ducker
@@ -1089,7 +1091,8 @@ impl StoredChain {
     }
 
     /// Put a block of `kind` into the chain, with the values the last of its kind had when it
-    /// was taken out (and what its slot holds otherwise)
+    /// was taken out. With none remembered, what its slot holds otherwise, but with its More
+    /// side Off: a More value left on the slot is another block's, and means something else here
     pub fn put_in(
         &self,
         values: &impl Values,
@@ -1102,6 +1105,11 @@ impl StoredChain {
         let block = Block { slot, kind };
         if let Some(remembered) = self.memory().recall(kind) {
             values.write(block, remembered);
+        } else if !Chain::is_home(block) {
+            let held = values.read(block);
+            if held.more != [0.0; MORE_KNOBS] {
+                values.write(block, SlotValues { more: [0.0; MORE_KNOBS], ..held });
+            }
         }
         self.put(chain);
         Ok(block)
@@ -1487,6 +1495,21 @@ mod tests {
         assert!(EffectKind::ALL.iter().all(|&kind| again.memory().recall(kind).is_none()));
     }
 
+    /// A slot keeps the More values of the block that left it, for another kind to find (#730:
+    /// a Drive's voicing would be a new Comp's Blend). A new block with nothing remembered takes
+    /// none of them: its More side starts Off, its switch and knobs are what the slot holds
+    #[test]
+    fn test_a_new_block_takes_no_more_value_another_kind_left_on_its_slot() {
+        let (chain, store) = (StoredChain::new(), Store::default());
+        let drive = chain.put_in(&store, EffectKind::Drive, Zone::Front, 0).unwrap();
+        let left = SlotValues { on: true, knobs: [0.2, 0.9, 0.4, 0.0, 0.0], more: [0.5, 0.3, 1.0] };
+        store.write(drive, left);
+        chain.take_out(&store, drive.slot);
+        let comp = chain.put_in(&store, EffectKind::Comp, Zone::Front, 0).unwrap();
+        assert_eq!(comp.slot, drive.slot);
+        assert_eq!(store.read(comp), SlotValues { more: [0.0; MORE_KNOBS], ..left });
+    }
+
     #[test]
     fn test_a_pedal_taken_out_is_switched_off_and_comes_back_switched_on() {
         // The audio plays the twelve pedals by their own switches (`Chain::order` puts a pedal the
@@ -1816,6 +1839,61 @@ mod tests {
         let old = StoredChain::new();
         PersistentField::set(&old, vec![format!("mem:fuzz:1:{}", knobs_only_text())]);
         assert_eq!(old.memory().recall(EffectKind::Fuzz).unwrap().more, [0.0; MORE_KNOBS]);
+    }
+
+    /// A slot's Comp reads its Blend from More 1 (#730): a duplicated Comp plays as the pedal's
+    /// own at the same Blend, to the bit, 0.0 (a slot from before) is Off, and written to the
+    /// pedal or to a duplicate it is the same dial
+    #[test]
+    fn test_a_slot_comp_reads_its_blend_from_more_1_and_plays_like_the_pedal() {
+        use crate::effect::Effect;
+        let params = GuitarAmpParams::default();
+        let told = |position: f32| match params.block_settings_from(
+            EffectKind::Comp,
+            true,
+            [0.8, 0.6, 0.0, 0.0, 0.0],
+            [position, 0.0, 0.0],
+            None,
+        ) {
+            BlockSettings::Comp(comp) => comp,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(told(0.0).blend, 0.0);
+        let input: Vec<f32> = (0..4800).map(|index| 0.3 * (index as f32 * 0.03).sin()).collect();
+        let play = |settings: &crate::comp::CompSettings| {
+            let mut comp = <crate::comp::Comp as Effect>::new();
+            comp.set_sample_rate(48_000.0);
+            let mut output = input.clone();
+            comp.process_mono(settings, &mut output);
+            output
+        };
+        let own = crate::comp::CompSettings { on: true, sustain: 0.8, level: 0.6, blend: 0.5 };
+        assert!(play(&told(0.5)) == play(&own));
+        assert!(play(&told(0.0)) != play(&own));
+
+        let host = crate::user_presets::tests::Host::default();
+        let setter = nih_plug::prelude::ParamSetter::new(&host);
+        let live = Live { params: &params, setter: &setter };
+        let home = block(EffectKind::Comp, EffectKind::Comp.home().unwrap() as u8);
+        let duplicate = block(EffectKind::Comp, SPARE as u8);
+        let values = SlotValues { more: [0.3, 0.0, 0.0], ..SlotValues::DEFAULT };
+        for (target, ptr) in [
+            (home, params.comp_blend.as_ptr()),
+            (duplicate, params.more_of_slot(SPARE).m1.as_ptr()),
+        ] {
+            host.set.lock().unwrap().clear();
+            live.write(target, values);
+            let set = host.set.lock().unwrap().clone();
+            assert!(set.contains(&(ptr, 0.3)), "{target:?}: {set:?}");
+        }
+        assert_eq!(params.values_of(home).more, [0.0; MORE_KNOBS]);
+        // The memory of a Comp taken out keeps it, and a project from before reads Off
+        let chain = StoredChain::new();
+        chain.memory().remember(EffectKind::Comp, values);
+        assert_eq!(chain.memory().recall(EffectKind::Comp), Some(values));
+        let old = StoredChain::new();
+        PersistentField::set(&old, vec![format!("mem:comp:1:{}", knobs_only_text())]);
+        assert_eq!(old.memory().recall(EffectKind::Comp).unwrap().more, [0.0; MORE_KNOBS]);
     }
 
     /// The EQ's cuts (#482) are More 1 and 2: a slot's EQ plays them as the pedal's own do, both

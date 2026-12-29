@@ -1,5 +1,6 @@
 //! Compressor pedal: evens out the playing and lets notes ring longer. Two knobs, Sustain
-//! and Level. Runs in front of the amp on one channel or behind the cabinet on two
+//! and Level, and on its More side Blend, which mixes the untouched signal back in (parallel
+//! compression). Runs in front of the amp on one channel or behind the cabinet on two
 
 use crate::dsp::filters::OnePoleHp;
 use crate::dsp::{curve, db_to_gain, lerp, smoothing_coeff};
@@ -66,11 +67,24 @@ pub struct CompSettings {
     pub sustain: f32,
     /// 0.0 to 1.0: output level, 0.5 about as loud as the pedal switched off
     pub level: f32,
+    /// 0.0 to 1.0: the Blend dial, how much of the untouched signal is mixed back in
+    /// (`blend_share`). Off at 0.0, the compressor alone
+    pub blend: f32,
+}
+
+/// The share of the untouched signal in the pedal's output at a position of the Blend dial,
+/// in front of Level: none under 0.01 of a turn (what the knob shows as Off), else the dial
+pub fn blend_share(dial: f32) -> f32 {
+    if dial < 0.01 {
+        0.0
+    } else {
+        dial.min(1.0)
+    }
 }
 
 impl Default for CompSettings {
     fn default() -> Self {
-        Self { on: false, sustain: 0.5, level: 0.5 }
+        Self { on: false, sustain: 0.5, level: 0.5, blend: 0.0 }
     }
 }
 
@@ -94,6 +108,8 @@ pub struct Comp {
     // Where the dials are, on their way to the settings. Level as a gain
     sustain: f32,
     level: f32,
+    // Share of the untouched signal, on its way to `blend_share` of the dial
+    blend: f32,
     // The Level setting `level_target` was worked out for
     level_dial: f32,
     level_target: f32,
@@ -123,6 +139,7 @@ impl Comp {
             gain: 1.0,
             sustain: 0.5,
             level: 1.0,
+            blend: 0.0,
             level_dial: 0.5,
             level_target: 1.0,
             mix: 0.0,
@@ -168,10 +185,11 @@ impl Comp {
             return;
         }
         let sustain = settings.sustain.clamp(0.0, 1.0);
+        let blend = blend_share(settings.blend);
         for sample in block.iter_mut() {
             let dry = *sample;
             let side = self.highpass[0].process(dry).abs();
-            let gain = self.next_gain(side, sustain);
+            let gain = self.next_gain(side, sustain, blend);
             let mix = self.next_mix(settings.on);
             *sample = mixed(dry, gain, mix);
             if self.idle {
@@ -187,6 +205,7 @@ impl Comp {
             return;
         }
         let sustain = settings.sustain.clamp(0.0, 1.0);
+        let blend = blend_share(settings.blend);
         for (left, right) in left.iter_mut().zip(right.iter_mut()) {
             let (dry_left, dry_right) = (*left, *right);
             // The louder side sets the gain of both, so nothing moves between them
@@ -194,7 +213,7 @@ impl Comp {
                 .process(dry_left)
                 .abs()
                 .max(self.highpass[1].process(dry_right).abs());
-            let gain = self.next_gain(side, sustain);
+            let gain = self.next_gain(side, sustain, blend);
             let mix = self.next_mix(settings.on);
             *left = mixed(dry_left, gain, mix);
             *right = mixed(dry_right, gain, mix);
@@ -228,21 +247,26 @@ impl Comp {
             self.gain = 1.0;
             self.sustain = settings.sustain.clamp(0.0, 1.0);
             self.level = self.level_target;
+            self.blend = blend_share(settings.blend);
             self.mix = 0.0;
             self.idle = false;
         }
         true
     }
 
-    /// The gain for one sample, Level included. `side` is the level of the side chain
+    /// The gain for one sample, Blend and Level included. `side` is the level of the side
+    /// chain, `blend` the share of the untouched signal (`blend_share`)
     #[inline]
-    fn next_gain(&mut self, side: f32, sustain: f32) -> f32 {
+    fn next_gain(&mut self, side: f32, sustain: f32, blend: f32) -> f32 {
         if self.sustain != sustain {
             self.sustain = follow(self.sustain, sustain, self.dial_coeff);
             self.heard = -1.0;
         }
         if self.level != self.level_target {
             self.level = follow(self.level, self.level_target, self.dial_coeff);
+        }
+        if self.blend != blend {
+            self.blend = follow(self.blend, blend, self.dial_coeff);
         }
 
         self.peak_now = self.peak_now.max(side);
@@ -262,7 +286,10 @@ impl Comp {
         }
         let coeff = if self.wanted < self.gain { self.attack_coeff } else { self.release_coeff };
         self.gain += coeff * (self.wanted - self.gain);
-        self.gain * self.level
+        // The untouched and the compressed signal are the same samples times 1 and the gain,
+        // so the two are mixed as one gain: no delay and no phase between them. At a share
+        // of 0 this is the gain itself, to the bit
+        (self.gain + self.blend * (1.0 - self.gain)) * self.level
     }
 
     /// The share of the pedal in the next sample
@@ -371,7 +398,11 @@ mod tests {
     }
 
     fn settings(sustain: f32, level: f32) -> CompSettings {
-        CompSettings { on: true, sustain, level }
+        CompSettings { on: true, sustain, level, blend: 0.0 }
+    }
+
+    fn blended(sustain: f32, level: f32, blend: f32) -> CompSettings {
+        CompSettings { blend, ..settings(sustain, level) }
     }
 
     fn off() -> CompSettings {
@@ -461,7 +492,10 @@ mod tests {
 
     #[test]
     fn test_settings_default_to_off_with_the_dials_in_the_middle() {
-        assert_eq!(CompSettings::default(), CompSettings { on: false, sustain: 0.5, level: 0.5 });
+        assert_eq!(
+            CompSettings::default(),
+            CompSettings { on: false, sustain: 0.5, level: 0.5, blend: 0.0 }
+        );
         assert_eq!(*MAKEUP_DB.last().unwrap(), MAX_GAIN_DB);
         assert!(MAKEUP_DB.iter().all(|&makeup| makeup <= MAX_GAIN_DB));
     }
@@ -496,6 +530,60 @@ mod tests {
         let (left, right) = run_stereo(&mut comp, &off(), &input[split..], &input[split..], BLOCK);
         assert!(left[fade..] == input[split + fade..] && right[fade..] == input[split + fade..]);
         assert!(comp.is_idle());
+    }
+
+    #[test]
+    fn test_blend_off_is_the_compressor_alone_to_the_bit() {
+        assert_eq!(
+            [0.0, 0.0099, 0.01, 0.5, 1.0, 1.5].map(blend_share),
+            [0.0, 0.0, 0.01, 0.5, 1.0, 1.0]
+        );
+        // A position the knob shows as Off gives the same bits as 0
+        let left = at_rms_db(&guitar_di(SAMPLE_RATE)[..ms(1500.0, SAMPLE_RATE)], PEDAL_DI_DB);
+        let right: Vec<f32> = left.iter().map(|sample| 0.7 * sample).collect();
+        let (off, hair) = (blended(0.8, 0.7, 0.0), blended(0.8, 0.7, 0.009));
+        assert!(run(&hair, &left) == run(&off, &left));
+        let stereo = |setting: &CompSettings| {
+            run_stereo(&mut new_comp(SAMPLE_RATE), setting, &left, &right, BLOCK)
+        };
+        assert!(stereo(&hair) == stereo(&off));
+    }
+
+    #[test]
+    fn test_blend_full_at_level_five_is_the_input() {
+        let input = at_rms_db(&guitar_di(SAMPLE_RATE)[..ms(1500.0, SAMPLE_RATE)], PEDAL_DI_DB);
+        // Past the fade, during which both sides of it are the input as well
+        for sustain in [0.0, 0.5, 1.0] {
+            let output = run(&blended(sustain, 0.5, 1.0), &input);
+            let apart = input.iter().zip(&output).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(apart < 1e-6, "Sustain {}: {} apart", sustain * 10.0, apart);
+        }
+    }
+
+    #[test]
+    fn test_blend_half_is_the_mean_of_the_two() {
+        let input = at_rms_db(&guitar_di(SAMPLE_RATE)[..ms(1500.0, SAMPLE_RATE)], PEDAL_DI_DB);
+        let [off, half, full] = [0.0, 0.5, 1.0].map(|blend| run(&blended(0.8, 0.6, blend), &input));
+        let apart = (0..input.len())
+            .map(|index| (half[index] - 0.5 * (off[index] + full[index])).abs())
+            .fold(0.0, f32::max);
+        assert!(apart < 1e-6, "{} apart", apart);
+        assert!(half != off && half != full);
+    }
+
+    #[test]
+    fn test_blend_keeps_soft_and_hard_playing_further_apart() {
+        let di = guitar_di(SAMPLE_RATE);
+        let apart: Vec<f32> = [0.0, 0.25, 0.5, 0.75, 1.0]
+            .into_iter()
+            .map(|blend| {
+                let out = |level_db: f32| {
+                    to_db(rms(&run(&blended(0.5, 0.5, blend), &at_rms_db(&di, level_db))))
+                };
+                out(-18.0) - out(-36.0)
+            })
+            .collect();
+        assert!(apart.windows(2).all(|pair| pair[1] > pair[0] + 0.5), "{:?}", apart);
     }
 
     #[test]
@@ -538,6 +626,9 @@ mod tests {
             (settings(0.5, 0.0), settings(0.5, 1.0)),
             (settings(0.5, 1.0), settings(0.5, 0.0)),
             (settings(0.0, 0.0), settings(1.0, 1.0)),
+            (blended(1.0, 0.5, 0.0), blended(1.0, 0.5, 1.0)),
+            (blended(1.0, 0.5, 1.0), blended(1.0, 0.5, 0.0)),
+            (blended(0.8, 1.0, 0.5), blended(0.8, 1.0, 0.0)),
         ];
         for (from, to) in jumps {
             let mut comp = new_comp(SAMPLE_RATE);
@@ -574,9 +665,9 @@ mod tests {
         let input = at_rms_db(&guitar_di(SAMPLE_RATE)[..ms(2400.0, SAMPLE_RATE)], PEDAL_DI_DB);
         let third = input.len() / 3;
         let parts = [
-            (settings(0.6, 0.5), &input[..third]),
+            (blended(0.6, 0.5, 0.3), &input[..third]),
             (off(), &input[third..2 * third]),
-            (settings(0.9, 0.3), &input[2 * third..]),
+            (blended(0.9, 0.3, 0.7), &input[2 * third..]),
         ];
         let mono = |block: usize| {
             let mut comp = new_comp(SAMPLE_RATE);
@@ -647,14 +738,18 @@ mod tests {
             let dry = loudness_lufs(&[&input], SAMPLE_RATE);
             for step in 0..=10 {
                 let sustain = step as f32 / 10.0;
-                let wet = loudness_lufs(&[&run(&settings(sustain, 0.5), &input)], SAMPLE_RATE);
-                assert!(
-                    (wet - dry).abs() < 1.5,
-                    "{}, Sustain {}: {:.1} LU against off",
-                    name,
-                    step,
-                    wet - dry
-                );
+                for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let output = run(&blended(sustain, 0.5, blend), &input);
+                    let wet = loudness_lufs(&[&output], SAMPLE_RATE);
+                    assert!(
+                        (wet - dry).abs() < 1.5,
+                        "{}, Sustain {}, Blend {}: {:.1} LU against off",
+                        name,
+                        step,
+                        blend * 10.0,
+                        wet - dry
+                    );
+                }
             }
         }
     }
@@ -761,15 +856,24 @@ mod tests {
         let tail = ms(1000.0, SAMPLE_RATE);
         for step in 0..=10 {
             let sustain = step as f32 / 10.0;
-            let mut comp = new_comp(SAMPLE_RATE);
-            let output = run_mono(&mut comp, &settings(sustain, 0.5), &hiss, BLOCK);
-            let gain = to_db(rms(&output[tail..]) / rms(&hiss[tail..]));
-            assert!(gain <= MAX_GAIN_DB + 0.01, "Sustain {}: {:.2} dB added to hiss", step, gain);
-            assert!(gain >= -0.01);
+            for blend in [0.0, 0.5, 1.0] {
+                let mut comp = new_comp(SAMPLE_RATE);
+                let output = run_mono(&mut comp, &blended(sustain, 0.5, blend), &hiss, BLOCK);
+                let gain = to_db(rms(&output[tail..]) / rms(&hiss[tail..]));
+                assert!(
+                    gain <= MAX_GAIN_DB + 0.01,
+                    "Sustain {}, Blend {}: {:.2} dB added to hiss",
+                    step,
+                    blend * 10.0,
+                    gain
+                );
+                assert!(gain >= -0.01);
 
-            let silence = run_mono(&mut comp, &settings(sustain, 0.5), &vec![0.0; tail], BLOCK);
-            assert!(silence.iter().all(|&sample| sample == 0.0));
-            assert!(comp.gain_db() <= MAX_GAIN_DB + 0.01);
+                let silence =
+                    run_mono(&mut comp, &blended(sustain, 0.5, blend), &vec![0.0; tail], BLOCK);
+                assert!(silence.iter().all(|&sample| sample == 0.0));
+                assert!(comp.gain_db() <= MAX_GAIN_DB + 0.01);
+            }
         }
         // With Level all the way up as well
         let output = run(&settings(1.0, 1.0), &hiss);
@@ -930,8 +1034,14 @@ mod tests {
             );
             input.extend(noise(1e-30, len));
             input.extend(noise(1.0, len));
-            for (sustain, level) in [(0.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.5, 0.5)] {
-                let setting = settings(sustain, level);
+            for (sustain, level, blend) in [
+                (0.0, 0.0, 0.0),
+                (1.0, 1.0, 0.0),
+                (0.0, 1.0, 1.0),
+                (1.0, 0.0, 0.5),
+                (0.5, 0.5, 0.5),
+            ] {
+                let setting = blended(sustain, level, blend);
                 let mono = run_mono(&mut new_comp(sample_rate), &setting, &input, 128);
                 let (left, right) =
                     run_stereo(&mut new_comp(sample_rate), &setting, &input, &mono, 32);
@@ -1144,6 +1254,54 @@ mod tests {
         }
 
         println!();
+        println!("Blend (the More side), Level 5. Apart and loudness as above; ring: the string again; pick:");
+        println!("first 5 ms of a picked note over its 100 ms from 50 ms on");
+        println!();
+        println!("Sustain  Blend   apart   loudness LU    ring    pick");
+        println!("                    dB   riffs  clean      dB      dB");
+        let notes = picked_notes(SAMPLE_RATE);
+        let note = ms(850.0, SAMPLE_RATE);
+        for sustain in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let setting = blended(sustain, 0.5, blend);
+                let out = |level_db: f32| to_db(rms(&run(&setting, &at_rms_db(&di, level_db))));
+                let loudness: Vec<f32> = reference_recordings(SAMPLE_RATE)
+                    .iter()
+                    .map(|(_, input)| {
+                        loudness_lufs(&[&run(&setting, input)], SAMPLE_RATE)
+                            - loudness_lufs(&[input], SAMPLE_RATE)
+                    })
+                    .collect();
+                let mut string = pluck(196.0, Pluck::OPEN, 3, SAMPLE_RATE, ms(2000.0, SAMPLE_RATE));
+                set_rms_db(&mut string, PEDAL_DI_DB);
+                let ringing = run(&setting, &string);
+                let at = |time_ms: f32| {
+                    rms(&ringing[ms(time_ms, SAMPLE_RATE)..ms(time_ms + 100.0, SAMPLE_RATE)])
+                };
+                let played = run(&setting, &notes);
+                let picks: Vec<f32> = played[note..]
+                    .chunks_exact(note)
+                    .map(|note| {
+                        to_db(
+                            peak(&note[..ms(5.0, SAMPLE_RATE)])
+                                / rms(&note[ms(50.0, SAMPLE_RATE)..ms(150.0, SAMPLE_RATE)]),
+                        )
+                    })
+                    .collect();
+                println!(
+                    "{:>6.1}{:>7.1}{:>8.1}{:>8.2}{:>7.2}{:>8.1}{:>8.1}",
+                    sustain * 10.0,
+                    blend * 10.0,
+                    out(-18.0) - out(-36.0),
+                    loudness[0],
+                    loudness[1],
+                    to_db(at(1500.0) / at(100.0)),
+                    picks.iter().sum::<f32>() / picks.len() as f32,
+                );
+            }
+        }
+
+        println!();
         println!("Cost at Sustain 5 in ns per sample, the fastest of seven runs over the riffs (and over noise,");
         println!("where the level changes most often), and as a share of real time");
         let on = settings(0.5, 0.5);
@@ -1185,6 +1343,17 @@ mod tests {
             let output = run(&settings(sustain as f32 / 10.0, 0.5), &input);
             write_wav(
                 &dir.join(format!("amp_comp_sustain_{}.wav", sustain)),
+                &[&output],
+                SAMPLE_RATE as u32,
+            );
+        }
+        // Single picked notes at Sustain 8, Blend Off against 5 and 10
+        let notes = picked_notes(SAMPLE_RATE);
+        write_wav(&dir.join("amp_comp_notes_dry.wav"), &[&notes], SAMPLE_RATE as u32);
+        for blend in [0, 5, 10] {
+            let output = run(&blended(0.8, 0.5, blend as f32 / 10.0), &notes);
+            write_wav(
+                &dir.join(format!("amp_comp_notes_blend_{}.wav", blend)),
                 &[&output],
                 SAMPLE_RATE as u32,
             );

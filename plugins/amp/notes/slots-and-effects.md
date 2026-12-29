@@ -60,7 +60,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   pedal's and the slot's alike to `Memory`, `StoredChain`, presets and the dial memory, and a duplicate plays as
   the original. A stepped value is mapped from its 0..1 position by the kind in its `slot:` closure
   (`p.drive_voicing.preview_plain(m1)`, the nearest position), 0.0 being the sound from before. The
-  view (face or More) is never a parameter
+  view (face or More) is never a parameter.
+  A slot's More values outlive the block that left them. `put_in` turns them Off for a new block with nothing
+  remembered (#730). A kind that gets its More list later has projects already saved with another block's values
+  there: `filter_state` sets them Off in a state from before (`blend_off_on_comp_slots`, the Comp's)
 
   **A kind that gets a More side touches, in this order:**
   1. `more:` in the table (`more_count`) and the kind's `slot:` closure, a field of the same table row in `effects.rs`

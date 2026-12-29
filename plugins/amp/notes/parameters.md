@@ -19,6 +19,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Comp (`comp_on`) | on / off | off | Compressor pedal |
 | Comp Sustain (`comp_sustain`) | 0.0-10.0 | 5.0 | How much it evens out: threshold and ratio together |
 | Comp Level (`comp_level`) | 0.0-10.0 | 5.0 | The pedal's output, -12 to +12 dB around as loud as off |
+| Comp Blend (`comp_blend`, #730) | Off, 0.1-10.0 | Off (0.0) | The Comp's More side (a second Comp block: `slot<n>_m1`): the share of the untouched signal mixed in front of Level (`comp::blend_share`, none under 0.01 of a turn). Off is the compressor alone, 10 the untouched signal alone through Level. In presets (every factory preset Off; a file or project from before loads Off) |
 | Drive (`drive_on`) | on / off | off | Overdrive pedal, in front of the amp or behind the cabinet |
 | Drive Gain (`drive_gain`) | 0.0-10.0 | 3.0 | Amount of clipping in the pedal |
 | Drive Tone (`drive_tone`) | 0.0-10.0 | 5.0 | The pedal's top end, 1.5 to 7 kHz |

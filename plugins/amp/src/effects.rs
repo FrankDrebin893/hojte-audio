@@ -374,11 +374,14 @@ effects! {
         pedal: Some(Pedal::Wah), effect: WahEffect, settings: WahSettings, home: |s, _| s.wah
     },
     Comp {
-        id: "comp", knobs: 2, more: 0,
-        slot: |p, on, [k1, k2, ..], _, _| CompSettings {
+        id: "comp", knobs: 2, more: 1,
+        slot: |p, on, [k1, k2, ..], [m1, ..], _| CompSettings {
             on,
             sustain: p.comp_sustain.preview_plain(k1),
             level: p.comp_level.preview_plain(k2),
+            // The Comp's More side is Blend (#730): 0.0 is Off, so a slot from before plays
+            // as it did
+            blend: p.comp_blend.preview_plain(m1),
         },
         pedal: Some(Pedal::Comp), effect: Comp, settings: CompSettings, home: |s, _| s.comp
     },
@@ -583,7 +586,7 @@ mod tests {
             assert!(knobs <= KNOBS);
             // The kinds with a More side, and how many dials it has (the match below is the table)
             let more = match kind {
-                EffectKind::Drive | EffectKind::Fuzz => 1,
+                EffectKind::Drive | EffectKind::Fuzz | EffectKind::Comp => 1,
                 EffectKind::Eq => 2,
                 // Three dials each: the Gate's, the Delay's (#602) and the Reverb's (#603)
                 EffectKind::Gate | EffectKind::Delay | EffectKind::Reverb => 3,

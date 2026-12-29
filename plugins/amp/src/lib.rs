@@ -624,6 +624,11 @@ pub struct GuitarAmpParams {
     /// every other parameter, so none moves. Part of a sound: presets hold it
     #[id = "width"]
     pub width: FloatParam,
+
+    /// The Comp's More side (#730): Blend, how much of the untouched signal is mixed back in,
+    /// Off at 0.0 (`comp::blend_share`)
+    #[id = "comp_blend"]
+    pub comp_blend: FloatParam,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -943,6 +948,7 @@ impl Default for GuitarAmpParams {
             trem_sync: BoolParam::new("Tremolo Sync", false),
             trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
             width: cut_param("Width", defaults.width),
+            comp_blend: cut_param("Comp Blend", defaults.comp.blend),
         }
     }
 }
@@ -1037,6 +1043,7 @@ impl GuitarAmpParams {
                 on: self.comp_on.value(),
                 sustain: self.comp_sustain.value(),
                 level: self.comp_level.value(),
+                blend: self.comp_blend.value(),
             },
             eq: EqSettings {
                 on: self.eq_on.value(),
@@ -1168,6 +1175,23 @@ fn tremolo_rate_hz(knob_hz: f32, sync: bool, note: NoteValue, tempo_bpm: Option<
     )
 }
 
+/// Before #730 the Comp had no More side, so the `slot<n>_m1` of a Comp on a slot of its own
+/// held whatever the last block on that slot left, saved and unheard. It is the Blend now: in a
+/// state that names no `comp_blend`, which is one from before, those are set to 0.0 (Off)
+fn blend_off_on_comp_slots(state: &mut PluginState) {
+    if state.params.contains_key("comp_blend") {
+        return;
+    }
+    let Some(chain) = state.fields.get("chain") else { return };
+    for slot in 1..=slots::MAX_SLOTS {
+        // The field is the JSON list of `Chain::ids`: `comp@13` is a Comp on slot 13
+        if chain.contains(&format!("\"comp@{slot}\"")) {
+            let off = nih_plug::wrapper::state::ParamValue::F32(0.0);
+            state.params.insert(format!("slot{slot}_m1"), off);
+        }
+    }
+}
+
 /// 0.0-1.0 parameter shown as an amp dial, 0.0 to 10.0
 fn dial_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
@@ -1177,7 +1201,8 @@ fn dial_param(name: &str, default: f32) -> FloatParam {
         }))
 }
 
-/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`). Width's too
+/// A cut's dial: `dial_param`'s 0.0 to 10.0, with Off at 0.0 (`eq::low_cut_hz`). Width's and the
+/// Comp's Blend too
 fn cut_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_value_to_string(Arc::new(|value| {
@@ -1365,9 +1390,11 @@ impl Plugin for GuitarAmpPlugin {
 
     /// The tuner is a parameter, so hosts store it, but a project does not open muted
     /// because it was saved while tuning: the switch stays as it is when a state is loaded,
-    /// which is off in a plugin that was just created
+    /// which is off in a plugin that was just created. A project from before the Comp's Blend
+    /// opens with it Off on every Comp (`blend_off_on_comp_slots`)
     fn filter_state(state: &mut PluginState) {
         state.params.remove(TUNER_ID);
+        blend_off_on_comp_slots(state);
     }
 
     fn process(
@@ -2568,6 +2595,9 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        // The Comp's Blend (#730) comes after Width
+        assert_eq!(ids[ids.len() - 1], "comp_blend");
+        ids.truncate(ids.len() - 1);
         // Width (#612) comes after the Tremolo's Sync
         assert_eq!(ids[ids.len() - 1], "width");
         ids.truncate(ids.len() - 1);
@@ -2859,6 +2889,42 @@ mod tests {
         assert_eq!(params.width.normalized_value_to_string(0.75, true), "7.5");
     }
 
+    // #730: before the Comp had a More side, its slot's `m1` held whatever the last block there
+    // left, unheard. A project from then names no `comp_blend`: the Comps on slots of their own
+    // open with Blend Off, and every other kind's `m1` is as saved. A project with `comp_blend`
+    // is from a build that has the Blend, and is left as it is
+    #[test]
+    fn test_a_project_from_before_opens_with_blend_off_on_its_comp_slots() {
+        use crate::slots::Chain;
+        use nih_plug::wrapper::state::ParamValue;
+        let saved = GuitarAmpParams::default();
+        saved.chain.put(Chain::from_ids(["amps=1", "comp@13", "drive@14", "amp", "comp@16"]));
+        let open = |blend: Option<f32>| {
+            let m1 = ["slot1_m1", "slot13_m1", "slot14_m1"]
+                .map(|id| (id.to_owned(), ParamValue::F32(0.5)));
+            let mut state = PluginState {
+                version: "1.0.0".to_owned(),
+                params: m1
+                    .into_iter()
+                    .chain(blend.map(|blend| ("comp_blend".to_owned(), ParamValue::F32(blend))))
+                    .collect(),
+                fields: saved.serialize_fields(),
+            };
+            GuitarAmpPlugin::filter_state(&mut state);
+            ["slot1_m1", "slot13_m1", "slot14_m1", "slot16_m1"].map(|id| {
+                match state.params.get(id) {
+                    Some(ParamValue::F32(value)) => Some(*value),
+                    None => None,
+                    other => panic!("{other:?}"),
+                }
+            })
+        };
+        // Slot 16 has no `m1` in the state (a project from before the More values): it is given
+        // one, so that what the running plugin holds there does not stay
+        assert_eq!(open(None), [Some(0.5), Some(0.0), Some(0.5), Some(0.0)]);
+        assert_eq!(open(Some(0.0)), [Some(0.5), Some(0.5), Some(0.5), None]);
+    }
+
     // #702: the A/B switch (#610) came and went between releases, so a development build's project
     // may hold its `ab-compare` field. Loaded into this build, the field is skipped, and every
     // parameter and every other persisted field lands as saved. A host's load is the wrapper's:
@@ -3035,6 +3101,22 @@ mod tests {
         // They reach the pedal as the dials say
         let eq = params.settings(None).eq;
         assert_eq!((eq.low_cut, eq.high_cut), (0.0, 0.0));
+    }
+
+    /// The Comp's Blend (#730): 0.0 to 1.0, default 0.0 (Off), shown Off and then 0.1 to 10.0
+    #[test]
+    fn test_the_comps_blend_is_a_dial_that_starts_off() {
+        let params = GuitarAmpParams::default();
+        let blend = &params.comp_blend;
+        assert_eq!((blend.preview_plain(0.0), blend.preview_plain(1.0)), (0.0, 1.0));
+        assert_eq!((blend.default_plain_value(), blend.value()), (0.0, 0.0));
+        assert_eq!(blend.normalized_value_to_string(0.0, false), "Off");
+        assert_eq!(blend.normalized_value_to_string(0.01, false), "0.1");
+        assert_eq!(blend.normalized_value_to_string(0.5, false), "5.0");
+        assert_eq!(blend.normalized_value_to_string(1.0, false), "10.0");
+        assert_eq!(blend.string_to_normalized_value("Off"), Some(0.0));
+        assert_eq!(blend.string_to_normalized_value("2.5"), Some(0.25));
+        assert_eq!(params.settings(None).comp.blend, 0.0);
     }
 
     /// The Reverb's More side (#603): three dials from 0.0 to 1.0 that default to 0.0 and read

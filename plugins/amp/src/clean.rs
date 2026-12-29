@@ -37,7 +37,7 @@ fn hottest(amp: Amp) -> AmpSettings {
         drive_tone: 1.0,
         drive_level: 1.0,
         fuzz: FuzzSettings { on: true, fuzz: 1.0, tone: 1.0, voicing: FuzzVoicing::Smooth },
-        comp: CompSettings { on: true, sustain: 1.0, level: 1.0 },
+        comp: CompSettings { on: true, sustain: 1.0, level: 1.0, blend: 0.0 },
         delay: DelaySettings {
             on: true,
             time_ms: 350.0,

@@ -145,7 +145,7 @@ fn latency_samples_with(settings: &AmpSettings, sample_rate: f32) -> usize {
 fn everything_on(amp: Amp, gain: f32) -> AmpSettings {
     AmpSettings {
         gate_on: true,
-        comp: CompSettings { on: true, sustain: 0.6, level: 0.55 },
+        comp: CompSettings { on: true, sustain: 0.6, level: 0.55, blend: 0.0 },
         drive_on: true,
         cab_mic: 0.7,
         cab_res: 0.7,
@@ -530,8 +530,10 @@ fn test_compressor_evens_out_the_clean_amp_and_adds_no_delay() {
         heard(REFERENCE_DI_DB) - heard(REFERENCE_DI_DB - 12.0)
     };
     let plain = with_amp(Amp::Clear, 0.5);
-    let squeezed =
-        AmpSettings { comp: CompSettings { on: true, sustain: 0.7, level: 0.5 }, ..plain };
+    let squeezed = AmpSettings {
+        comp: CompSettings { on: true, sustain: 0.7, level: 0.5, blend: 0.0 },
+        ..plain
+    };
     let (without, with) = (apart(&plain), apart(&squeezed));
     assert!(
         without > 9.0 && with < without - 3.0,
@@ -554,7 +556,10 @@ fn test_compressor_evens_out_the_clean_amp_and_adds_no_delay() {
 
     // Switched off it leaves no trace, whatever its dials say
     let input = power_chords(SAMPLE_RATE, 0.5);
-    let off = AmpSettings { comp: CompSettings { on: false, sustain: 1.0, level: 1.0 }, ..plain };
+    let off = AmpSettings {
+        comp: CompSettings { on: false, sustain: 1.0, level: 1.0, blend: 0.0 },
+        ..plain
+    };
     assert_eq!(run(&off, &input, SAMPLE_RATE), run(&plain, &input, SAMPLE_RATE));
 }
 
@@ -564,8 +569,10 @@ fn test_compressor_switches_without_a_click() {
     for input in [sine(220.0, HELD_NOTE, SAMPLE_RATE, 48_000), power_chords(SAMPLE_RATE, 1.0)] {
         for amp in [Amp::Clear, Amp::Thunder] {
             let off = with_amp(amp, 0.5);
-            let on =
-                AmpSettings { comp: CompSettings { on: true, sustain: 0.7, level: 0.5 }, ..off };
+            let on = AmpSettings {
+                comp: CompSettings { on: true, sustain: 0.7, level: 0.5, blend: 0.0 },
+                ..off
+            };
             for (before, after) in [(&off, &on), (&on, &off)] {
                 let ratio = step_ratio(&run_change(before, after, &input, at), at);
                 assert!(
@@ -6167,7 +6174,7 @@ fn render_pitch_rig() {
     let plain = AmpSettings::default();
     let settings = AmpSettings {
         pitch: PitchSettings { on: semitones != 0, semitones, blend: 1.0, latency_ms },
-        comp: CompSettings { on: true, sustain: 0.5, level: 0.5 },
+        comp: CompSettings { on: true, sustain: 0.5, level: 0.5, blend: 0.0 },
         drive_on: true,
         drive_gain: 0.637,
         drive_tone: 0.784,
@@ -7164,7 +7171,7 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             ..Default::default()
         }),
         EffectKind::Comp => {
-            BlockSettings::Comp(CompSettings { on: true, sustain: 0.8, level: 0.7 })
+            BlockSettings::Comp(CompSettings { on: true, sustain: 0.8, level: 0.7, blend: 0.0 })
         }
         EffectKind::Fuzz => BlockSettings::Fuzz(fuzz_on(0.8, 0.4)),
         EffectKind::Pitch => BlockSettings::Pitch(pitch_on(-5)),
