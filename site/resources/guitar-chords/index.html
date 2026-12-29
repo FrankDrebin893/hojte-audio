@@ -9,7 +9,7 @@
 <meta property="og:description" content="42 guitar chord types in all 12 keys: movable voicings, inversions, open shapes, formulas, and notes.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
-<meta name="theme-color" content="#0c0b0a">
+<meta name="theme-color" content="#171513">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
@@ -26,14 +26,23 @@
       <a class="dsp" href="../../dsp/">Højte DSP</a>
       <a class="piano" href="../../piano/">Højte Piano</a>
       <a class="resources" href="../" aria-current="page">Resources</a>
-      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio/tree/main/site/resources">Source</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+      <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
     </nav>
   </div>
 </header>
 
 <div class="tool-top">
   <div class="wrap">
-    <p class="crumb"><a href="../">Resources</a></p>
+    <nav class="bench-nav" aria-label="Practice Bench tools">
+      <a class="bench-back" href="../">← Practice Bench</a>
+      <div class="bench-switcher">
+        <a href="./" aria-current="page" data-bench-tool="guitar">Guitar Chords</a>
+        <a href="../piano-chords/" data-bench-tool="piano">Piano Chords</a>
+        <a href="../chord-progressions/" data-bench-tool="progressions">Progressions</a>
+        <a href="../strumming-trainer/" data-bench-tool="strumming">Strumming</a>
+      </div>
+    </nav>
     <div class="titlerow">
       <h1>Guitar Chord Atlas<small>Standard tuning E A D G B E</small></h1>
       <div class="togs">
@@ -61,31 +70,55 @@
 <main class="wrap">
   <div class="legend" aria-label="Legend">
     <span><i class="k-root"></i>Root</span>
-    <span><i class="k-tone"></i>Chord tone (3rd, 5th, 7th)</span>
-    <span><i class="k-color"></i>Extension or altered tone</span>
+    <span><i class="k-tone"></i>3rd / 5th / 7th</span>
+    <span><i class="k-color"></i>Extension</span>
     <span><i class="k-bar"></i>Barre</span>
-    <span><b class="sym">○</b>Open string</span>
-    <span><b class="sym">×</b>Muted string</span>
+    <span><b class="sym">○</b>Open</span>
+    <span><b class="sym">×</b>Muted</span>
+    <span class="leg-tip">Tap any diagram to hear it</span>
   </div>
-  <p class="shape-key">Open uses open strings: start here. "6th-string root" and the others are movable shapes: the root (orange) is on that string, counting from the thickest, the 6th.</p>
-  <p class="shape-key">Tap a diagram to hear it. Slow strum sounds one string at a time, so you can hear which one is wrong.</p>
   <p class="shape-key" id="soundNote" role="status" hidden>Sound is blocked by the browser. Turn the volume up (on an iPhone, the silent switch off) and tap the diagram again.</p>
 
   <div id="atlas"></div>
 
-  <p class="about">Pick a root note to view every chord type with its formula, key-accurate note spelling, common uses, and fretboard shapes. Essential voicings cover movable shapes rooted on the 6th, 5th, and 4th strings plus open C, A, G, E, and D shapes; where a chord has an open shape, it comes first on its card. All voicings adds 3rd-string shapes and bass inversions. Dot labels can show fingerings, intervals, or note names. Tap a diagram to hear that shape strummed, at a normal pace or one string at a time. Your selections are saved locally in your browser.</p>
+  <section class="about-sec" aria-labelledby="about-h">
+    <h2 id="about-h">How the atlas works</h2>
+    <p class="about">Open uses open strings: start here. &ldquo;6th-string root&rdquo; and the others are movable shapes where the root (orange) sits on that string, counting from the thickest (6th). Slow strum sounds one string at a time so you can hear each note clearly.</p>
+    <p class="about">Pick a root note to view every chord type with its formula, key-accurate note spelling, common uses, and fretboard shapes. Essential voicings cover movable shapes rooted on the 6th, 5th, and 4th strings plus open C, A, G, E, and D shapes; where a chord has an open shape, it comes first on its card. All voicings adds 3rd-string shapes and bass inversions. Your selections are saved locally in your browser.</p>
+  </section>
 </main>
+
+<section class="support" aria-labelledby="support-h">
+  <div class="wrap">
+    <div>
+      <h2 id="support-h">Free to use</h2>
+      <p>Every plugin, Højte Piano, and the browser tools are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
+    </div>
+    <a class="button" href="https://ko-fi.com/hojte">Donate<small>via Ko-fi</small></a>
+  </div>
+</section>
 
 <footer class="bottom">
   <div class="wrap">
     <nav aria-label="Project">
-      <a href="../">All resources</a>
-      <a href="../piano-chords/">Piano Chord Atlas</a>
+      <a href="../../">Home</a>
+      <a href="../../dsp/">Højte DSP</a>
+      <a href="../../piano/">Højte Piano</a>
+      <a href="../">Resources</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
+      <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
     </nav>
-    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte</a>;
+    <p>© 2026 Rasmus Højte. Part of <a href="https://github.com/FrankDrebin893/hojte-audio">Højte Audio</a>;
       the Højte name and logo are not covered by any licence:
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
+    <p>Fonts used under the SIL Open Font License:
+      <a href="../../fonts/SourceSerif4-OFL.txt">Source Serif 4</a>,
+      <a href="../../fonts/SourceSans3-OFL.txt">Source Sans 3</a>,
+      <a href="../../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
+      <a href="../../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
+      <a href="../../fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>.</p>
   </div>
 </footer>
 
@@ -93,5 +126,6 @@
 <script src="../chord-progressions/audio.js"></script>
 <script src="diagram.js"></script>
 <script src="atlas.js"></script>
+<script src="../bench.js"></script>
 </body>
 </html>

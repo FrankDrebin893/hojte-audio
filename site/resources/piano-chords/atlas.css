@@ -1,9 +1,9 @@
-/* The Piano Chord Atlas: its controls, legend, cards and keyboards. The page's header, paint
-   and the chord colours are in ../resources.css. */
+/* The Piano Chord Atlas — Unified Practice Bench styling.
+   Shared header and tokens live in ../../hojt.css and ../resources.css. */
 
 :root {
-  --white-key: #f4efe4;
-  --black-key: #0b0a09;
+  --white-key: #f5efe4;
+  --black-key: #11100e;
   --key-edge: #8a8170;
 }
 
@@ -24,20 +24,21 @@ button {
 }
 .ctl-lab {
   flex: 0 0 76px;
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: 12px;
   color: var(--silk-dim);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .seg {
   display: grid;
   flex: 1 1 auto;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   overflow: hidden;
-  background: var(--panel);
+  background: var(--bench);
 }
 .seg button {
   border: 0;
@@ -46,18 +47,19 @@ button {
   padding: 6px 0;
   min-height: 38px;
   cursor: pointer;
-  font-size: 15px;
+  font-size: 14px;
   white-space: nowrap;
 }
 .seg button:first-child {
   border-left: 0;
 }
 .seg button[aria-pressed="true"] {
-  background: var(--root);
-  color: #000;
+  background: var(--alcove-ink);
+  color: var(--ink);
+  font-weight: 700;
 }
 .seg button:hover:not([aria-pressed="true"]) {
-  background: var(--tape);
+  background: var(--raised);
 }
 .seg button:focus-visible {
   outline-offset: -3px;
@@ -66,7 +68,9 @@ button {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 .roots button {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 15px;
 }
 .invs {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -81,19 +85,22 @@ button {
 .chips button {
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 999px;
-  padding: 5px 13px;
+  color: var(--silk-dim);
+  border-radius: var(--radius-s);
+  padding: 5px 12px;
   min-height: 34px;
   cursor: pointer;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: 14px;
 }
 .chips button[aria-pressed="true"] {
-  background: var(--silk);
+  background: var(--alcove-ink);
   color: var(--ink);
-  border-color: var(--silk);
+  border-color: var(--alcove-ink);
   font-weight: 700;
 }
 .chips button:hover:not([aria-pressed="true"]) {
+  color: var(--silk);
   border-color: var(--silk-dim);
 }
 @media (min-width: 1000px) {
@@ -106,6 +113,9 @@ button {
   }
 }
 @media (max-width: 640px) {
+  .controls {
+    gap: 5px;
+  }
   .roots {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -115,23 +125,52 @@ button {
   .roots button:nth-child(n + 7) {
     border-top: 1px solid var(--line);
   }
+  .seg button {
+    min-height: 30px;
+    padding: 3px 0;
+    font-size: 13.5px;
+  }
+  .chips {
+    gap: 4px;
+  }
+  .chips button {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+  }
   .ctl {
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
   }
   .ctl-lab {
-    flex-basis: 64px;
-    padding-top: 9px;
+    flex-basis: auto;
+    font-size: 10px;
+  }
+  .invs {
+    max-width: none;
+  }
+  .legend .leg-tip {
+    margin-left: 0;
   }
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 4px 14px;
   align-items: center;
-  margin: 20px 0 8px;
-  font-size: 15px;
-  color: var(--silk-dim);
+  margin: 10px 0 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  background: var(--alcove);
+  color: var(--alcove-muted);
+  font-size: 12.5px;
+}
+.legend .leg-tip {
+  margin-left: auto;
+  color: var(--alcove-ink);
+  font-weight: 600;
 }
 .legend span {
   display: inline-flex;
@@ -140,54 +179,50 @@ button {
 }
 .sw {
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 3px;
 }
-.sw.root {
-  background: var(--root);
-}
-.sw.tone {
-  background: var(--tone);
-}
-.sw.ext {
-  background: var(--color);
-}
+.sw.root { background: var(--root); }
+.sw.tone { background: var(--tone); }
+.sw.ext { background: var(--color); }
 .legend .tag {
   font-family: var(--mono);
-  color: var(--silk);
+  color: var(--alcove-ink);
 }
 .hint {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 15px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 
 section.fam {
-  margin-top: 32px;
+  margin-top: 24px;
+}
+#out > section.fam:first-child {
+  margin-top: 10px;
 }
 section.fam h2 {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  margin: 0 0 14px;
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-family: var(--editorial);
+  font-weight: 700;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  color: var(--espresso);
 }
 section.fam h2 small {
   font-family: var(--mono);
+  font-weight: 500;
   font-size: 13px;
   letter-spacing: 0.02em;
-  text-transform: none;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
 .grid.wide {
@@ -196,20 +231,22 @@ section.fam h2 small {
 .card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 16px 16px 14px;
-  border-radius: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  padding: 12px 14px 12px;
+  border-radius: var(--radius-m);
+  background: var(--plaster-bright);
+  border: 1px solid var(--plaster-line-strong);
   cursor: pointer;
+  scroll-margin-top: calc(var(--bar-h) + 20px);
   transition: border-color 0.15s ease;
 }
 .card:hover {
-  border-color: var(--silk-dim);
+  border-color: var(--walnut-light);
 }
 .card.playing {
   border-color: var(--root);
+  box-shadow: 0 0 0 2px var(--root);
 }
 .card-head {
   display: flex;
@@ -218,23 +255,22 @@ section.fam h2 small {
   gap: 10px;
   flex-wrap: wrap;
 }
-/* A chord's name keeps its case (m is minor, M is not), so it is set in the body face, not in
-   the display faces, which print only capitals */
 .cname {
   margin: 0;
   font-family: var(--body);
   font-weight: 700;
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.1;
   letter-spacing: -0.01em;
+  color: var(--espresso);
 }
 .cname .cs {
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
   font-weight: 600;
 }
 .tname {
   font-size: 14px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .formula,
 .notes {
@@ -242,46 +278,72 @@ section.fam h2 small {
   font-family: var(--mono);
   font-size: 14px;
 }
+.formula::before,
+.notes::before {
+  display: inline-block;
+  width: 60px;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--espresso-dim);
+}
+.formula::before {
+  content: "FORMULA";
+}
+.notes::before {
+  content: "NOTES";
+}
+.formula {
+  color: var(--espresso);
+}
 .formula b {
-  color: var(--color);
-  font-weight: inherit;
+  color: var(--color-ink);
+  font-weight: 600;
 }
 .notes {
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .notes .rt {
-  color: var(--root);
+  color: var(--root-ink);
+  font-weight: 600;
 }
 .use {
   margin: 0;
   font-size: 15px;
   line-height: 1.45;
+  color: var(--espresso-dim);
 }
 figure {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
+  padding: 10px 10px 8px;
+  border-radius: var(--radius-m);
+  background: var(--alcove);
+  border: 2px solid var(--walnut);
 }
 figcaption {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   font-size: 13px;
-  color: var(--silk-dim);
+  color: var(--alcove-muted);
 }
 figcaption .mono,
 .finger .mono {
   font-family: var(--mono);
 }
 .note {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: 13px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .finger {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   font-size: 14px;
+  color: var(--espresso);
 }
 .finger .k {
   margin-right: 6px;
   font-size: 13px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 svg.kb {
   display: block;
@@ -296,15 +358,9 @@ svg.kb {
 .kb .b {
   fill: var(--black-key);
 }
-.kb .r-root {
-  fill: var(--root);
-}
-.kb .r-tone {
-  fill: var(--tone);
-}
-.kb .r-ext {
-  fill: var(--color);
-}
+.kb .r-root { fill: var(--root); }
+.kb .r-tone { fill: var(--tone); }
+.kb .r-ext { fill: var(--color); }
 .kb text {
   font-family: var(--mono);
   text-anchor: middle;
@@ -313,9 +369,19 @@ svg.kb {
   fill: var(--on-dot);
 }
 .kb .hand {
-  fill: var(--silk);
+  fill: var(--alcove-ink);
   font-size: 11px;
 }
 .kb .hand.L {
-  fill: var(--silk-dim);
+  fill: var(--alcove-muted);
+}
+
+.card-handoffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
 }

@@ -1,186 +1,264 @@
-/* The piano viz's page (piano/). The shared look, the fluid scale, buttons, label tape, tables
-   and the bottom are in ../hojt.css. This adds the piano viz's paint, the scarlet of its
-   chassis, the layout of its page, and the two parts only it has: the tour of screenshots and
-   the chord inspector with its keybed. */
+/* Højte Piano (site/piano/) — Walnut Bench Studio Showcase
+   Shared tokens, persistent top bar, and walnut alcove framing live in ../hojt.css. */
 
 :root {
   --paint: var(--paint-scarlet);
-  /* The app's own colours, used only where the page shows what the app shows */
-  --oled: #060606;
+  --oled: #070606;
   --ivory-key: #fcfcfb;
   --held-blue: #4fa3ff;
   --amber: #f0c06a;
 }
 
-/* The page's own layout: its first buttons, the links to its parts, its paint band and the
-   space and headings of its parts. The rest is shared from hojt.css */
-
-.top .downloads {
-  align-items: flex-start;
-  margin-top: var(--space-l);
+.piano-top {
+  padding-block: var(--space-xl) var(--space-l);
 }
-.top + main > .wrap .facts {
+
+.piano-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-m) var(--space-xl);
+}
+
+.piano-intro h1 {
+  max-width: 22ch;
+}
+
+.piano-hero-frame {
+  margin: var(--space-l) 0 0;
+  padding: 16px;
+  background:
+    radial-gradient(640px circle at 50% 45%, rgba(168, 19, 28, 0.2), transparent 72%),
+    var(--alcove-well);
+}
+
+.piano-hero-frame img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 20px 42px -18px rgba(0, 0, 0, 0.85);
+}
+
+.piano-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-xl);
   margin-top: var(--space-m);
 }
+
+.piano-subbar .facts {
+  margin: 0;
+}
+
 .on-page {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2xs) var(--space-m);
-  margin-top: var(--space-l);
-  font-family: var(--display);
-  font-size: var(--step-2);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 8px 20px;
+  font-weight: 700;
+  font-size: var(--step-0);
 }
-.paint {
-  padding-block: var(--space-l);
-}
-.paint .shot {
-  margin: 0;
-}
-.paint .shot img {
-  box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.8);
-}
-.top .say {
-  text-wrap: balance;
-}
+
 .part {
-  padding-top: var(--space-3xl);
+  padding-block: var(--space-2xl);
+  border-bottom: 1px solid var(--plaster-line);
+  scroll-margin-top: calc(var(--bar-h) + 8px);
 }
-.part h2 {
-  margin: 0 0 var(--space-2xs);
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: var(--step-5);
-  line-height: 1;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+
+.part.alt-band {
+  background: var(--plaster-bright);
 }
-.part p {
-  max-width: 44em;
+
+.setup-part + .support {
+  margin-top: 0;
 }
+
 .part .lead {
   font-size: var(--step-1);
+  color: var(--espresso-dim);
+  max-width: 62ch;
 }
+
 .part .cols {
   align-items: start;
 }
 
-/* The tour: a tab per screen, the screen below */
+/* ==========================================================================
+   Walnut-Framed App Tour Alcove
+   ========================================================================== */
+
+.tour-alcove {
+  margin-top: var(--space-l);
+  overflow: hidden;
+}
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2xs);
-  margin-top: var(--space-m);
+  gap: 8px;
+  padding: 14px 18px;
+  background: var(--alcove-well);
+  border-bottom: 1px solid var(--alcove-line);
 }
-/* The tabs and the chord buttons are label tape (.tape) that can be pressed */
+
 .tour-btn,
 .chord-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--alcove-line-strong);
+  background: var(--alcove);
+  color: var(--alcove-muted);
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: var(--step--1);
   cursor: pointer;
 }
+
 .tour-btn:hover,
 .chord-btn:hover {
-  border-color: var(--silk-dim);
-}
-.tour-btn.active,
-.chord-btn.active {
-  background: var(--raised);
-  border-color: var(--paint);
-  color: var(--silk);
-  box-shadow: inset 0 -2px 0 var(--paint);
-}
-.screen {
-  margin: var(--space-s) 0 0;
-}
-.screen img {
-  width: 100%;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-}
-.screen figcaption {
-  margin-top: var(--space-xs);
-}
-.part .screen-text {
-  margin-top: var(--space-2xs);
-}
-.part p code {
-  overflow-wrap: break-word;
+  color: var(--alcove-ink);
+  border-color: var(--alcove-ink);
 }
 
-/* The chord inspector: the app's display and one octave of its keyboard */
+.tour-btn.active {
+  background: var(--brand-orange);
+  border-color: var(--brand-orange);
+  color: var(--ink);
+}
+
+.chord-btn.active {
+  background: var(--alcove-ink);
+  border-color: var(--alcove-ink);
+  color: var(--ink);
+}
+
+.screen {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  border: 0;
+}
+
+.tour-caption-bar {
+  padding: 14px 20px 16px;
+  background: var(--alcove);
+  border-top: 1px solid var(--alcove-line);
+}
+
+.tour-caption-bar .caption {
+  margin: 0;
+}
+
+.tour-caption-bar .screen-text {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  color: var(--alcove-muted);
+  font-size: var(--step--1);
+}
+
+/* ==========================================================================
+   Harmony & Keybed Inspector Alcove
+   ========================================================================== */
+
+.inspector-alcove {
+  overflow: hidden;
+}
 
 .oled-readout-deck {
-  padding: var(--space-m);
-  border-radius: 10px;
+  padding: 18px 20px;
   background: var(--oled);
-  border: 1px solid var(--line);
+  border-bottom: 1px solid var(--alcove-line);
 }
+
 .oled-screen-header {
   font-family: var(--mono);
   font-size: var(--step--3);
-  color: var(--silk-dim);
+  color: var(--alcove-muted);
 }
+
 .oled-chord-display {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 16px;
-  margin: var(--space-s) 0;
+  gap: 8px 16px;
+  margin: 10px 0 14px;
 }
+
 .chord-hero-name {
   font-family: var(--body);
   font-weight: 700;
-  font-size: var(--step-7);
+  font-size: var(--step-6);
   line-height: 1;
   letter-spacing: -0.02em;
-  color: #fff;
+  color: #ffffff;
 }
+
 .chord-roman-tag {
-  padding: 3px 8px 2px;
+  padding: 3px 9px 2px;
   border-radius: 3px;
-  background: #fff;
-  color: #000;
+  background: #f4eee4;
+  color: #0c0b0a;
   font-family: var(--mono);
   font-size: var(--step--2);
 }
+
 .oled-data-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xs) var(--space-m);
 }
+
 .oled-label {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: var(--step--3);
-  color: var(--silk-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--alcove-muted);
 }
+
 .oled-value {
   margin-top: 2px;
   font-family: var(--mono);
   font-size: var(--step--1);
-  color: var(--tape-text);
+  color: var(--alcove-ink);
 }
+
 .interactive-chord-selector {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2xs);
+  gap: 8px;
   margin-top: var(--space-m);
 }
 
 .virtual-keyboard-wrap {
-  margin-top: var(--space-m);
+  padding: 16px 20px 20px;
+  background: var(--alcove);
 }
+
 .keyboard-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin: 0 0 var(--space-2xs);
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
-  font-family: var(--mono);
-  font-size: var(--step--3);
-  color: var(--silk-dim);
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: var(--step--2);
+  color: var(--alcove-muted);
 }
+
 .legend-swatch {
   display: inline-block;
   width: 9px;
@@ -188,25 +266,22 @@
   margin-right: 6px;
   border-radius: 2px;
 }
-.swatch-tonic {
-  background: var(--amber);
-}
-.swatch-chord {
-  background: var(--held-blue);
-}
-.swatch-dimmed {
-  background: #8e8c8a;
-}
+
+.swatch-tonic { background: var(--amber); }
+.swatch-chord { background: var(--held-blue); }
+.swatch-dimmed { background: #8e8c8a; }
+
 .interactive-keybed {
   display: flex;
   position: relative;
-  height: 140px;
+  height: 132px;
   padding: 2px 2px 0;
   border-radius: 6px;
   background: #0a0a0a;
-  border: 1px solid var(--line);
+  border: 1px solid var(--alcove-line-strong);
   user-select: none;
 }
+
 .key-white,
 .key-black {
   display: flex;
@@ -214,9 +289,11 @@
   justify-content: flex-end;
   align-items: center;
   border-radius: 0 0 3px 3px;
-  font-family: var(--mono);
-  font-size: 11px;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 12px;
 }
+
 .key-white {
   flex: 1;
   padding-bottom: 6px;
@@ -224,47 +301,59 @@
   color: #0a0a0a;
   border: 1px solid #d0cecc;
 }
+
 .key-black {
   position: absolute;
   z-index: 1;
   width: 7%;
-  height: 85px;
+  height: 80px;
   padding-bottom: 4px;
-  background: #1a1a1a;
-  color: var(--tape-text);
-  border: 1px solid #2e2e2e;
+  background: #2f2c29;
+  color: var(--alcove-ink);
+  border: 1px solid #57524c;
 }
+
 .key-black[data-key="Db"] { left: 8.5%; }
 .key-black[data-key="Eb"] { left: 21%; }
 .key-black[data-key="Gb"] { left: 46%; }
 .key-black[data-key="Ab"] { left: 58.5%; }
 .key-black[data-key="Bb"] { left: 71%; }
+
 .key-white.is-tonic,
 .key-black.is-tonic {
   background: var(--amber);
   border-color: #eda73c;
   color: #0a0a0a;
+  font-weight: 700;
 }
+
 .key-white.is-chord,
 .key-black.is-chord {
   background: var(--held-blue);
   border-color: var(--held-blue);
   color: #0a0a0a;
+  font-weight: 700;
 }
+
+.key-white.is-tonic.is-chord {
+  background: linear-gradient(180deg, var(--held-blue) 0 68%, var(--amber) 68% 100%);
+  border-color: var(--held-blue);
+  color: #0a0a0a;
+  font-weight: 700;
+}
+
 .key-white.is-dimmed {
   background: #8e8c8a;
   border-color: #6e6c6a;
 }
+
 .key-black.is-dimmed {
-  background: #0e0e0e;
-  border-color: #1c1c1c;
-  color: #8e8c8a;
+  background: #0c0b0a;
+  border: 1px dashed #2d2a27;
+  color: #8c8781;
 }
 
-/* A row of buttons that opens a column sits on the column's top line */
-.cols > div > .downloads:first-child {
-  margin-top: 0;
-}
-.part .downloads + p {
+.rel-link {
   margin-top: var(--space-s);
+  font-weight: 700;
 }

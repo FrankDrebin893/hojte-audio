@@ -5,7 +5,7 @@
   // Root options: [letterIndex, accidental]
   var ROOTS = [
     { pc: 0, opts: [[0, 0]] },
-    { pc: 1, opts: [[0, 1], [1, -1]] },
+    { pc: 1, opts: [[1, -1], [0, 1]] },
     { pc: 2, opts: [[1, 0]] },
     { pc: 3, opts: [[2, -1]] },
     { pc: 4, opts: [[2, 0]] },
@@ -67,7 +67,7 @@
   if (want) { state.root = want.root; state.fam = want.fam; }
 
   // ---------- controls ----------
-  var ROOT_LABELS = ['C', ['C♯', 'D♭'], 'D', 'E♭', 'E', 'F', ['F♯', 'G♭'], 'G', 'A♭', 'A', 'B♭', 'B'];
+  var ROOT_LABELS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
   var picker = document.getElementById('rootPicker');
   ROOT_LABELS.forEach(function (l, pc) {
     var b = document.createElement('button');
@@ -181,6 +181,19 @@
           dg.appendChild(fig);
         });
         card.appendChild(dg);
+        var links = document.createElement('div');
+        links.className = 'card-handoffs';
+        var pLink = document.createElement('a');
+        pLink.href = '../piano-chords/#c=' + root.pc + '.' + t.id;
+        pLink.textContent = 'Piano voicing →';
+        links.appendChild(pLink);
+        var stType = ['maj', 'min', '7', 'm7', 'maj7', 'sus2', 'sus4'].indexOf(t.id) >= 0
+          ? t.id : (/^m/.test(t.id) || t.id === 'dim' ? 'min' : /7|9|11|13/.test(t.id) ? '7' : 'maj');
+        var sLink = document.createElement('a');
+        sLink.href = '../strumming-trainer/#p=D-DU-UDU&m=4&t=88&s=0&c=' + root.pc + '.' + stType;
+        sLink.textContent = 'Strum →';
+        links.appendChild(sLink);
+        card.appendChild(links);
         grid.appendChild(card);
       });
       sec.appendChild(grid);
@@ -269,4 +282,14 @@
     var target = document.getElementById('chord-' + want.type);
     if (target) target.scrollIntoView();
   }
+  window.addEventListener('hashchange', function () {
+    var next = chordFromHash(location.hash);
+    if (!next) return;
+    state.root = next.root;
+    state.fam = next.fam;
+    syncControls();
+    render();
+    var el = document.getElementById('chord-' + next.type);
+    if (el) el.scrollIntoView();
+  });
 })();

@@ -151,6 +151,21 @@ function fingering(typeId){
   const f = store.get('fam'); if (f === 'all' || FAMILIES.some(x => x.id === f)) state.fam = f;
   const v = parseInt(store.get('inv'), 10); if (v >= 0 && v <= 3) state.inv = v;
 
+  function parseHash(h) {
+    const m = /^#c=(\d{1,2})(?:\.([A-Za-z0-9]+))?$/.exec(h || '');
+    if (!m) return null;
+    const pc = +m[1];
+    if (!(pc >= 0 && pc < 12)) return null;
+    let tid = m[2] || null;
+    if (tid && !TYPE_BY_ID[tid]) {
+      const aliases = { '7#5': '7sharp5', '7#9': '7sharp9', 'maj7#11': 'maj7sharp11', '7#11': '7sharp11' };
+      tid = aliases[tid] && TYPE_BY_ID[aliases[tid]] ? aliases[tid] : null;
+    }
+    return { root: pc, type: tid, fam: tid ? TYPE_BY_ID[tid].fam : 'all' };
+  }
+  const want = parseHash(location.hash);
+  if (want) { state.root = want.root; state.fam = want.fam; }
+
   const INV_LABELS = ['Root', '1st', '2nd', '3rd'];
   const INV_NAMES = ['Root position', '1st inversion', '2nd inversion', '3rd inversion'];
   const $ = id => document.getElementById(id);
@@ -211,7 +226,7 @@ function fingering(typeId){
       if (vo.applied) cap += ` <span class="mono">bass ${vo.bass.label}</span>`;
       else { cap = INV_NAMES[0]; note = `<p class="note">No ${INV_NEED[state.inv]} in this chord, so root position is shown.</p>`; }
     }
-    let html = `<article class="card" tabindex="0" role="button" aria-label="Play ${full}" data-type="${t.id}">
+    let html = `<article class="card" id="chord-${t.id}" tabindex="0" role="button" aria-label="Play ${full}" data-type="${t.id}">
       <div class="card-head"><h3 class="cname"><span class="cr">${rootName}</span>${t.sym ? ' <span class="cs">' + t.sym + '</span>' : ''}</h3><span class="tname">${t.name}</span></div>
       <p class="formula">${formula}</p>
       <p class="notes">${notes}</p>
@@ -225,7 +240,11 @@ function fingering(typeId){
     }
     const fg = fingering(t.id);
     const fgText = fg.lh.length ? `LH <span class="mono">${fg.lhF}</span> on ${fg.lh.map(s => tones.find(x => x.semis === s).label).join(' ')}, RH <span class="mono">${fg.rhF}</span> on the rest` : `RH <span class="mono">${fg.rhF}</span>`;
-    html += `<p class="finger"><span class="k">Fingering, root position</span>${fgText}</p></article>`;
+    const stType = ['maj', 'min', '7', 'm7', 'maj7', 'sus2', 'sus4'].includes(t.id)
+      ? t.id : (/^m/.test(t.id) || t.id === 'dim' ? 'min' : /7|9|11|13/.test(t.id) ? '7' : 'maj');
+    html += `<p class="finger"><span class="k">Fingering, root position</span>${fgText}</p>`
+      + `<div class="card-handoffs"><a href="../guitar-chords/#c=${state.root}.${t.id}">Guitar shapes →</a>`
+      + `<a href="../strumming-trainer/#p=D-DU-UDU&amp;m=4&amp;t=88&amp;s=0&amp;c=${state.root}.${stType}">Strum →</a></div></article>`;
     return html;
   }
 
@@ -263,7 +282,7 @@ function fingering(typeId){
       if (card) { card.classList.add('playing'); setTimeout(() => card.classList.remove('playing'), 600); }
     } catch (e) {}
   }
-  $('out').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) play(c.dataset.type, c); });
+  $('out').addEventListener('click', e => { if (e.target.closest('a')) return; const c = e.target.closest('.card'); if (c) play(c.dataset.type, c); });
   $('out').addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const c = e.target.closest('.card'); if (!c || e.target !== c) return;
@@ -271,4 +290,19 @@ function fingering(typeId){
   });
 
   render();
+  if (want && want.type) {
+    const el = document.getElementById('chord-' + want.type);
+    if (el) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', () => {
+    const next = parseHash(location.hash);
+    if (!next) return;
+    state.root = next.root;
+    state.fam = next.fam;
+    render();
+    if (next.type) {
+      const el = document.getElementById('chord-' + next.type);
+      if (el) el.scrollIntoView();
+    }
+  });
 })();

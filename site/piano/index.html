@@ -8,7 +8,7 @@
   <meta property="og:title" content="Højte Piano: real-time chord readout for your MIDI keyboard">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://hojte.net/hojte-audio/piano/screenshots/main-window.png">
-  <meta name="theme-color" content="#0c0b0a">
+  <meta name="theme-color" content="#171513">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -24,94 +24,101 @@
         <a class="dsp" href="../dsp/">Højte DSP</a>
         <a class="piano" href="./" aria-current="page">Højte Piano</a>
         <a class="resources" href="../resources/">Resources</a>
-        <a class="source" href="https://github.com/FrankDrebin893/hojte-audio/tree/main/piano">Source</a>
+        <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
         <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
       </nav>
     </div>
   </header>
 
-  <div class="top">
+  <div class="top piano-top" id="top">
     <div class="wrap">
-      <h1 class="band" id="top">Højte Piano</h1>
-      <p class="say">Real-time chord readout for your MIDI keyboard</p>
-      <p>Play your MIDI keyboard through any SoundFont or SFZ piano while Højte Piano displays the chord name, Roman numeral, inversion, voicing, grand staff notation, and position on the circle of fifths.</p>
-      <div class="downloads">
-        <a id="hero-download-btn" class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true"><span id="hero-download-label">Download for Windows</span><small>latest release</small></a>
-        <a class="button plain" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">All releases</a>
+      <div class="piano-intro">
+        <div>
+          <h1>Real-time chord readout for your MIDI keyboard.</h1>
+          <p>Play your MIDI keyboard through any SoundFont or SFZ piano while Højte Piano displays the chord name, Roman numeral, inversion, voicing, grand staff notation, and position on the circle of fifths.</p>
+        </div>
+        <div class="downloads">
+          <a id="hero-download-btn" class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true"><span id="hero-download-label">Download for Windows</span><small>latest release</small></a>
+          <a class="button plain" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">All releases</a>
+        </div>
+      </div>
+
+      <figure class="alcove piano-hero-frame">
+        <img fetchpriority="high" src="screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano in C major holding G7/B, showing the chord name, V65, grand staff, circle of fifths, 61-key keyboard, and control panel">
+      </figure>
+
+      <div class="piano-subbar">
+        <ul class="facts">
+          <li>Free</li>
+          <li>Windows 10 and 11, 64-bit</li>
+          <li>One .exe, no installer</li>
+          <li>Open source, MIT</li>
+        </ul>
+        <nav class="on-page" aria-label="On this page">
+          <a href="#tour">Tour</a>
+          <a href="#architecture">Harmony &amp; keybed</a>
+          <a href="#releases">Download</a>
+          <a href="#setup">Setup &amp; shortcuts</a>
+        </nav>
       </div>
     </div>
   </div>
 
   <main>
 
-    <div class="paint">
-      <div class="wrap">
-        <figure class="shot">
-          <img src="screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano in C major holding G7/B, showing the chord name, V65, grand staff, circle of fifths, 61-key keyboard, and control panel">
-        </figure>
-      </div>
-    </div>
-    <div class="wrap">
-      <ul class="facts">
-        <li>Free</li>
-        <li>Windows 10 and 11, 64-bit</li>
-        <li>One .exe, no installer</li>
-        <li>Open source, MIT</li>
-      </ul>
-      <nav class="on-page" aria-label="On this page">
-        <a href="#tour">Tour</a>
-        <a href="#architecture">Harmony and keybed</a>
-        <a href="#releases">Download</a>
-        <a href="#setup">Setup and shortcuts</a>
-      </nav>
-    </div>
-
     <section id="tour" class="part">
       <div class="wrap">
-        <h2>Tour</h2>
-        <p class="lead">Five additional views from the app.</p>
-        <div class="tabs" role="tablist" aria-label="Screens of the app">
-          <button type="button" class="tape tour-btn active" role="tab" aria-selected="true"
-                  data-src="screenshots/zen-mode.png" data-w="1920" data-h="780"
-                  data-title="Zen mode (F11)"
-                  data-dim="F major, Bbmaj7, IVmaj7"
-                  data-desc="Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.">Zen mode</button>
-          <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
-                  data-src="screenshots/song-practice.png" data-w="1920" data-h="1080"
-                  data-title="Song practice"
-                  data-dim="Ode to Joy"
-                  data-desc="Includes six built-in pieces (Ode to Joy, Bach's Prelude in C and Minuet in G, Satie's Gymnopédie No. 1, Für Elise, and Pachelbel's Canon), or load any .mid file. Right hand falls in teal, left hand in violet; Wait for Me pauses each chord until you play it.">Song practice</button>
-          <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
-                  data-src="screenshots/recorder.png" data-w="1920" data-h="1260"
-                  data-title="Recorder and MIDI log"
-                  data-dim="Take 2, A–B loop"
-                  data-desc="Keeps your last ten takes in memory, including sustain pedal data, on a piano roll. Set an A–B loop, slow playback to half speed, export any take as a .mid file, and inspect raw MIDI events below.">Recorder</button>
-          <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
-                  data-src="screenshots/settings.png" data-w="1920" data-h="840"
-                  data-title="Settings (Ctrl+,)"
-                  data-dim=".sf2 and .sfz, MIDI learn"
-                  data-desc="Store multiple SoundFont and SFZ pianos and switch between them in one click. Toggle between Natural and Stage grand voicing, choose ASIO or WASAPI, and map keys, pads, or pedals on your keyboard to record, play takes, toggle the metronome, tap tempo, or control song playback.">Settings</button>
-          <button type="button" class="tape tour-btn" role="tab" aria-selected="false"
-                  data-src="screenshots/first-run.png" data-w="1920" data-h="900"
-                  data-title="First run"
-                  data-dim="Three steps"
-                  data-desc="Before you pick a piano sound, the display walks through three setup steps: connect your MIDI keyboard, pick a SoundFont or SFZ file, and start audio. Play any chord to switch to the live readout.">First run</button>
+        <h2>App tour</h2>
+        <p class="lead">Five additional views from the app, from distraction-free Zen mode to falling-note song practice and take recording.</p>
+
+        <div class="alcove tour-alcove">
+          <div class="tabs" role="tablist" aria-label="Screens of the app">
+            <button type="button" class="tour-btn active" role="tab" aria-selected="true"
+                    data-src="screenshots/zen-mode.png" data-w="1920" data-h="780"
+                    data-title="Zen mode (F11)"
+                    data-dim="F major, Bbmaj7, IVmaj7"
+                    data-desc="Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.">Zen mode</button>
+            <button type="button" class="tour-btn" role="tab" aria-selected="false"
+                    data-src="screenshots/song-practice.png" data-w="1920" data-h="1080"
+                    data-title="Song practice"
+                    data-dim="Ode to Joy"
+                    data-desc="Includes six built-in pieces (Ode to Joy, Bach's Prelude in C and Minuet in G, Satie's Gymnopédie No. 1, Für Elise, and Pachelbel's Canon), or load any .mid file. Right hand falls in teal, left hand in violet; Wait for Me pauses each chord until you play it.">Song practice</button>
+            <button type="button" class="tour-btn" role="tab" aria-selected="false"
+                    data-src="screenshots/recorder.png" data-w="1920" data-h="1260"
+                    data-title="Recorder and MIDI log"
+                    data-dim="Take 2, A–B loop"
+                    data-desc="Keeps your last ten takes in memory, including sustain pedal data, on a piano roll. Set an A–B loop, slow playback to half speed, export any take as a .mid file, and inspect raw MIDI events below.">Recorder</button>
+            <button type="button" class="tour-btn" role="tab" aria-selected="false"
+                    data-src="screenshots/settings.png" data-w="1920" data-h="840"
+                    data-title="Settings (Ctrl+,)"
+                    data-dim=".sf2 and .sfz, MIDI learn"
+                    data-desc="Store multiple SoundFont and SFZ pianos and switch between them in one click. Toggle between Natural and Stage grand voicing, choose ASIO or WASAPI, and map keys, pads, or pedals on your keyboard to record, play takes, toggle the metronome, tap tempo, or control song playback.">Settings</button>
+            <button type="button" class="tour-btn" role="tab" aria-selected="false"
+                    data-src="screenshots/first-run.png" data-w="1920" data-h="900"
+                    data-title="First run"
+                    data-dim="Three steps"
+                    data-desc="Before you pick a piano sound, the display walks through three setup steps: connect your MIDI keyboard, pick a SoundFont or SFZ file, and start audio. Play any chord to switch to the live readout.">First run</button>
+          </div>
+
+          <figure class="screen">
+            <img id="tour-active-img" src="screenshots/zen-mode.png" width="1920" height="780" alt="Zen mode (F11)">
+          </figure>
+
+          <div class="tour-caption-bar">
+            <p class="caption"><b id="tour-active-title">Zen mode (F11)</b> · <span id="tour-active-dim">F major, Bbmaj7, IVmaj7</span></p>
+            <p id="tour-active-desc" class="screen-text">Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.</p>
+          </div>
         </div>
-        <figure class="screen">
-          <img id="tour-active-img" src="screenshots/zen-mode.png" width="1920" height="780" loading="lazy" alt="Zen mode (F11)">
-          <figcaption class="caption"><b id="tour-active-title">Zen mode (F11)</b> / <span id="tour-active-dim">F major, Bbmaj7, IVmaj7</span></figcaption>
-        </figure>
-        <p id="tour-active-desc" class="screen-text">Press F11 to hide everything except the chord readout and keyboard. In F major holding Bbmaj7, out-of-key notes (like B natural) are dimmed so the active scale stays clear.</p>
       </div>
     </section>
 
-    <section id="architecture" class="part">
+    <section id="architecture" class="part alt-band">
       <div class="wrap">
         <h2>Harmony and keybed</h2>
-        <p class="lead">Pick a chord in C minor to see how the app names it and which keys it dims.</p>
+        <p class="lead">Pick a chord in C minor to hear it and see how the app names it and dims out-of-key notes.</p>
 
         <div class="cols">
-          <div>
+          <div class="alcove inspector-alcove">
             <div class="oled-readout-deck">
               <div class="oled-screen-header">
                 <span id="inspector-key-label">C minor · 90 bpm · 4/4</span>
@@ -139,26 +146,26 @@
                 </div>
               </div>
               <div class="interactive-chord-selector" role="group" aria-label="Chords in C minor">
-                <button type="button" class="tape chord-btn active"
+                <button type="button" class="chord-btn active"
                         data-chord="Fm9" data-roman="iv9 · Root position · open"
                         data-notes="F2&nbsp;· Ab3&nbsp;· C4&nbsp;· Eb4&nbsp;· G4" data-intervals="R&nbsp;· b3&nbsp;· 5&nbsp;· b7&nbsp;· 9"
-                        data-active="C,Eb,F,G,Ab">Fm9</button>
-                <button type="button" class="tape chord-btn"
+                        data-active="C,Eb,F,G,Ab" data-midis="53,56,60,63,67">Fm9</button>
+                <button type="button" class="chord-btn"
                         data-chord="G7/B" data-roman="V65 · 1st inversion · drop 2"
                         data-notes="B2&nbsp;· F3&nbsp;· G3&nbsp;· D4" data-intervals="3&nbsp;· b7&nbsp;· R&nbsp;· 5"
-                        data-active="D,F,G,B">G7/B</button>
-                <button type="button" class="tape chord-btn"
+                        data-active="D,F,G,B" data-midis="59,65,67,74">G7/B</button>
+                <button type="button" class="chord-btn"
                         data-chord="Cm9" data-roman="i9 · Root position · close"
                         data-notes="C3&nbsp;· Eb3&nbsp;· G3&nbsp;· Bb3&nbsp;· D4" data-intervals="R&nbsp;· b3&nbsp;· 5&nbsp;· b7&nbsp;· 9"
-                        data-active="C,D,Eb,G,Bb">Cm9</button>
-                <button type="button" class="tape chord-btn"
+                        data-active="C,D,Eb,G,Bb" data-midis="60,63,67,70,74">Cm9</button>
+                <button type="button" class="chord-btn"
                         data-chord="Abmaj7" data-roman="VImaj7 · Root position · shell"
                         data-notes="Ab2&nbsp;· C3&nbsp;· G3&nbsp;· Eb4" data-intervals="R&nbsp;· 3&nbsp;· 7&nbsp;· 5"
-                        data-active="C,Eb,G,Ab">Abmaj7</button>
-                <button type="button" class="tape chord-btn"
-                        data-chord="Dø7" data-roman="iiø7 · Root position · close"
+                        data-active="C,Eb,G,Ab" data-midis="56,60,67,75">Abmaj7</button>
+                <button type="button" class="chord-btn"
+                        data-chord="Dm7♭5" data-roman="iim7♭5 · Root position · close"
                         data-notes="D3&nbsp;· F3&nbsp;· Ab3&nbsp;· C4" data-intervals="R&nbsp;· b3&nbsp;· b5&nbsp;· b7"
-                        data-active="C,D,F,Ab">Dø7</button>
+                        data-active="C,D,F,Ab" data-midis="62,65,68,72">Dm7♭5</button>
               </div>
             </div>
 
@@ -169,7 +176,7 @@
                 <li><span class="legend-swatch swatch-dimmed"></span>Out of the key</li>
               </ul>
               <div class="interactive-keybed" id="inspector-keybed" aria-label="One octave of the keyboard">
-                <div class="key-white is-tonic" data-key="C">C</div>
+                <div class="key-white is-tonic is-chord" data-key="C">C</div>
                 <div class="key-black is-dimmed" data-key="Db">Db</div>
                 <div class="key-white" data-key="D">D</div>
                 <div class="key-black is-chord" data-key="Eb">Eb</div>
@@ -194,6 +201,7 @@
               <li>Knobs for Volume and Metronome Click, plus twelve buttons for key, scale, tempo, recording, and songs</li>
               <li>Six built-in pieces for falling-note practice, plus support for any standard <code>.mid</code> file</li>
             </ul>
+            <p>Want to explore chord voicings directly in your browser without a MIDI keyboard? Open the <a href="../resources/piano-chords/">Piano Chord Atlas</a> in the Practice Bench.</p>
           </div>
         </div>
       </div>
@@ -208,7 +216,7 @@
             <div class="downloads">
               <a id="primary-zip-link" class="button" href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">Download for Windows<small id="release-asset-meta">latest release, about 70 MB</small></a>
             </div>
-            <p><a href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">Release notes and all releases</a></p>
+            <p class="rel-link"><a href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">Release notes and all releases →</a></p>
           </div>
           <div>
             <h3>What it needs</h3>
@@ -226,7 +234,7 @@
       </div>
     </section>
 
-    <section id="setup" class="part">
+    <section id="setup" class="part alt-band setup-part">
       <div class="wrap">
         <h2>Setup and shortcuts</h2>
         <ol class="steps">
@@ -274,9 +282,14 @@
   <footer class="bottom">
     <div class="wrap">
       <nav aria-label="Project">
-        <a href="https://github.com/FrankDrebin893/hojte-audio/tree/main/piano">Source</a>
-        <a href="https://github.com/FrankDrebin893/hojte-audio/releases?q=piano-v&amp;expanded=true">All releases</a>
-        <a href="../dsp/">Højte DSP, free plugins</a>
+        <a href="../">Home</a>
+        <a href="../dsp/">Højte DSP</a>
+        <a href="./">Højte Piano</a>
+        <a href="../resources/">Resources</a>
+        <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+        <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
+        <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">Report a problem</a>
       </nav>
       <p>© 2026 Rasmus Højte. Højte Piano is free software under the
         <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/piano/LICENSE">MIT licence</a>.
@@ -284,7 +297,10 @@
         <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
       <p>Built with NAudio, MeltySynth, DryWetMIDI, and CommunityToolkit.Mvvm.
         Screenshots are captured directly from the app window. Fonts used under the SIL Open
-        Font License: <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
+        Font License:
+        <a href="../fonts/SourceSerif4-OFL.txt">Source Serif 4</a>,
+        <a href="../fonts/SourceSans3-OFL.txt">Source Sans 3</a>,
+        <a href="../fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
         <a href="../fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
         <a href="../fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>.</p>
     </div>
@@ -292,6 +308,26 @@
 
   <script>
     (function () {
+      var audioCtx = null;
+      function playMidis(midis) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        midis.forEach(function (m, idx) {
+          var t0 = audioCtx.currentTime + idx * 0.025;
+          var freq = 440 * Math.pow(2, (m - 69) / 12);
+          var o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o1.type = 'triangle'; o2.type = 'sine';
+          o1.frequency.setValueAtTime(freq, t0); o2.frequency.setValueAtTime(freq * 2, t0);
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0008, t0 + 1.25);
+          o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+          o1.start(t0); o2.start(t0); o1.stop(t0 + 1.3); o2.stop(t0 + 1.3);
+        });
+      }
+
       // 1. Interactive Screenshot Mode Switcher
       var tourBtns = document.querySelectorAll('.tour-btn');
       var activeImg = document.getElementById('tour-active-img');
@@ -327,7 +363,7 @@
         });
       });
 
-      // 2. Interactive Live Voicing & Key Dimming Inspector (C Natural Minor: C, D, Eb, F, G, Ab, Bb)
+      // 2. Interactive Live Voicing & Key Dimming Inspector (C Natural Minor)
       var inKeySet = { C: true, D: true, Eb: true, F: true, G: true, Ab: true, Bb: true };
       var chordBtns = document.querySelectorAll('.chord-btn');
       var chordNameEl = document.getElementById('inspector-chord-name');
@@ -346,6 +382,9 @@
           if (notesEl) notesEl.textContent = btn.getAttribute('data-notes') || '';
           if (intervalsEl) intervalsEl.textContent = btn.getAttribute('data-intervals') || '';
 
+          var midis = (btn.getAttribute('data-midis') || '').split(',').map(Number).filter(Boolean);
+          if (midis.length) playMidis(midis);
+
           var activeKeys = (btn.getAttribute('data-active') || '').split(',');
           var activeMap = {};
           activeKeys.forEach(function (k) { activeMap[k.trim()] = true; });
@@ -354,11 +393,8 @@
             var k = keyEl.getAttribute('data-key');
             keyEl.classList.remove('is-tonic', 'is-chord', 'is-dimmed');
             if (activeMap[k]) {
-              if (k === 'C') {
-                keyEl.classList.add('is-tonic');
-              } else {
-                keyEl.classList.add('is-chord');
-              }
+              if (k === 'C') keyEl.classList.add('is-tonic', 'is-chord');
+              else keyEl.classList.add('is-chord');
             } else if (k === 'C') {
               keyEl.classList.add('is-tonic');
             } else if (!inKeySet[k]) {
@@ -368,8 +404,7 @@
         });
       });
 
-      // 3. The newest piano release (a piano-v* tag of hojt-audio; the plugins' v* releases are skipped).
-      // Until there is one, or when GitHub says no, the buttons open this repository's list of piano releases.
+      // 3. Newest piano-v* release lookup
       var releasesApi = 'https://api.github.com/repos/FrankDrebin893/hojte-audio/releases?per_page=50';
       fetch(releasesApi, { headers: { 'Accept': 'application/vnd.github+json' } })
         .then(function (res) {
@@ -398,15 +433,10 @@
 
           var primaryZip = document.getElementById('primary-zip-link');
           var metaEl = document.getElementById('release-asset-meta');
-
           if (primaryZip) primaryZip.setAttribute('href', downloadUrl);
-          if (metaEl && asset) {
-            metaEl.textContent = tag + ', ' + sizeMb.replace('~', 'about ');
-          }
+          if (metaEl && asset) metaEl.textContent = tag + ', ' + sizeMb.replace('~', 'about ');
         })
-        .catch(function () {
-          // The static buttons to the releases list stay if offline or rate-limited
-        });
+        .catch(function () {});
     })();
   </script>
 </body>

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Højte Audio: free plugins and a piano practice app</title>
-<meta name="description" content="Højte DSP is a suite of six free audio plugins for guitar, drums, bass, and keys. Højte Piano is a Windows app for practicing piano with a MIDI keyboard. Both are free and open source.">
+<title>Højte Audio: free plugins, a MIDI piano app, and browser practice tools</title>
+<meta name="description" content="Højte DSP is a suite of six free VST3 and CLAP audio plugins for guitar, drums, bass, and keys. Højte Piano is a Windows app for practicing piano with a MIDI keyboard, alongside four free browser practice tools.">
 <meta property="og:title" content="Højte Audio">
-<meta property="og:description" content="Six free audio plugins (Højte DSP) and a Windows piano practice app (Højte Piano). Free and open source.">
+<meta property="og:description" content="Six free audio plugins (Højte DSP), a Windows piano practice app (Højte Piano), and four connected browser practice tools. Free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hojte.net/hojte-audio/og-hojt.png">
-<meta name="theme-color" content="#0c0b0a">
+<meta name="theme-color" content="#171513">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,169 +25,275 @@
 </script>
 <script src="home.js" defer></script>
 </head>
-<body class="studio-stage" data-channel="dsp">
+<body>
 
-<header class="studio-bar">
-  <div class="stage-wrap bar-inner">
-    <a class="bar-home" href="./" aria-current="page" aria-label="Højte Audio, home">
-      <img src="hojt.svg" width="66" height="34" alt="Højte">
-    </a>
-
-    <div class="ab-switcher" role="tablist" aria-label="Switch instrument channel">
-      <div class="ab-slider" aria-hidden="true"></div>
-      <button type="button" class="ab-btn is-active" id="tab-dsp" role="tab" aria-selected="true" aria-controls="panel-dsp" data-switch="dsp">
-        <span class="ab-led" aria-hidden="true"></span>
-        <span class="ab-name">DSP</span>
-      </button>
-      <button type="button" class="ab-btn" id="tab-piano" role="tab" aria-selected="false" aria-controls="panel-piano" data-switch="piano">
-        <span class="ab-led" aria-hidden="true"></span>
-        <span class="ab-name">Piano</span>
-      </button>
-    </div>
-
-    <nav class="bar-nav" aria-label="Resources and project">
-      <a href="resources/">Resources</a>
-      <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
-      <a href="https://ko-fi.com/hojte">Donate</a>
+<header class="site-bar">
+  <div class="wrap">
+    <a class="home" href="./" aria-current="page" aria-label="Højte Audio, home"><img src="hojt.svg" width="66" height="34" alt="Højte, home"></a>
+    <nav aria-label="Products">
+      <a class="dsp" href="dsp/">Højte DSP</a>
+      <a class="piano" href="piano/">Højte Piano</a>
+      <a class="resources" href="resources/">Resources</a>
+      <a class="source" href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
+      <a class="donate" href="https://ko-fi.com/hojte">Donate</a>
     </nav>
   </div>
 </header>
 
 <main>
 
-<section class="hero-stage" id="hero-stage" aria-label="Choose an instrument">
-  <div class="stage-glow" aria-hidden="true"></div>
-  <canvas id="stage-scope" class="stage-scope" aria-hidden="true"></canvas>
-
-  <div class="stage-wrap stage-inner">
-    <h1 class="sr-only">Højte Audio: free audio plugins and a piano practice app</h1>
-
-    <!-- CHANNEL A: HØJTE DSP -->
-    <section class="channel-panel is-active" id="panel-dsp" role="tabpanel" aria-labelledby="tab-dsp">
-      <div class="channel-head">
-        <div class="channel-copy">
-          <h2>Højte DSP</h2>
-          <p>Six free, open-source VST3 and CLAP plugins for guitar, drums, bass, and keys. Available for Windows, macOS, and Linux, with no sign-up and no ads.</p>
-        </div>
-        <div class="channel-cta">
-          <a class="stage-btn primary" href="dsp/">See and hear the plugins</a>
-          <a class="stage-btn ghost" href="dsp/#install">Download and install</a>
+  <section class="home-masthead">
+    <div class="wrap masthead-grid">
+      <div class="masthead-copy">
+        <h1>Free instruments, effects, and practice tools built for playing.</h1>
+        <p>Six desktop plugins for Windows, macOS, and Linux, a real-time Windows MIDI piano app, and four connected browser tools. Open source, with no account or tracking.</p>
+        <div class="masthead-actions">
+          <a class="pill-btn dark" href="dsp/">Explore Højte DSP</a>
+          <a class="pill-btn outline" href="resources/">Practice Bench</a>
         </div>
       </div>
 
-      <div class="rig-showcase">
-        <a class="hero-unit tilt-surface" href="dsp/#guitar-amp" aria-label="Open Guitar Amp GA-3">
-          <img fetchpriority="high" src="img/guitar-amp.png" width="2760" height="1064" alt="Guitar Amp plugin window showing an amp and cabinet on a walnut console above a row of stompbox pedals">
+      <div class="masthead-amp">
+        <a class="amp-room-stage" href="dsp/#guitar-amp" aria-label="Open Guitar Amp GA-3 on the Højte DSP page">
+          <svg class="amp-cutout-svg" viewBox="224 150 2312 554" role="img" aria-label="Guitar Amp showing the ROAR amp head and OWN speaker cabinet on a fluted walnut console">
+            <defs>
+              <clipPath id="amp-rig-clip" clipPathUnits="userSpaceOnUse">
+                <path clip-rule="evenodd" d="M 240 480 L 402 446 L 897 446 L 897 372 L 927 372 L 927 208 Q 927 202 933 202 L 1107 202 C 1114 176 1165 157 1217 157 C 1269 157 1320 176 1327 202 L 1475 202 Q 1481 202 1481 208 L 1481 384 L 1557 384 L 1557 179 Q 1557 173 1564 173 L 1815 173 Q 1822 173 1822 179 L 1822 446 L 2358 446 L 2519 480 L 2519 495 L 2503 497 L 2503 655 L 2445 655 L 2422 690 L 2409 690 L 2390 655 L 1803 655 L 1784 690 L 1771 690 L 1748 655 L 1009 655 L 989 690 L 977 690 L 954 655 L 367 655 L 350 690 L 339 690 L 312 655 L 256 655 L 256 497 L 240 495 Z M 1142 201 C 1152 184 1182 175 1217 175 C 1252 175 1282 184 1292 201 Z M 899 384 L 926 384 L 926 445 L 899 445 Z M 1482 392 L 1556 392 L 1556 445 L 1482 445 Z"/>
+              </clipPath>
+            </defs>
+            <ellipse cx="1380" cy="688" rx="1080" ry="13" fill="rgba(28, 22, 16, 0.2)"/>
+            <ellipse cx="344" cy="691" rx="28" ry="4.5" fill="rgba(20, 15, 11, 0.38)"/>
+            <ellipse cx="983" cy="691" rx="28" ry="4.5" fill="rgba(20, 15, 11, 0.38)"/>
+            <ellipse cx="1777" cy="691" rx="28" ry="4.5" fill="rgba(20, 15, 11, 0.38)"/>
+            <ellipse cx="2415" cy="691" rx="28" ry="4.5" fill="rgba(20, 15, 11, 0.38)"/>
+            <image href="img/guitar-amp.png" width="2760" height="1064" clip-path="url(#amp-rig-clip)"/>
+          </svg>
         </a>
+        <p class="amp-caption"><span class="code-tag">GA-3</span> <b>Guitar Amp:</b> 16 original amps, 17 cabinets, 13 pedals, tuner, and 3-track looper.</p>
       </div>
+    </div>
+  </section>
 
-      <div class="pedal-fan" aria-label="Five companion stompbox plugins">
-        <a class="pedal-card" href="dsp/#drum-synth" style="--pedal-paint: #1d8282;">
-          <img loading="lazy" decoding="async" src="img/drum-synth.png" width="760" height="760" alt="Drum Synth DS-2">
-          <span class="pedal-label"><small>DS-2</small> Drum Synth</span>
-        </a>
-        <a class="pedal-card" href="dsp/#pitch-shifter" style="--pedal-paint: #de561e;">
-          <img loading="lazy" decoding="async" src="img/pitch-shifter.png" width="760" height="760" alt="Pitch Shifter PS-10">
-          <span class="pedal-label"><small>PS-10</small> Pitch Shifter</span>
-        </a>
-        <a class="pedal-card" href="dsp/#bass-synth" style="--pedal-paint: #1e409c;">
-          <img loading="lazy" decoding="async" src="img/bass-synth.png" width="760" height="760" alt="Bass Synth BA-1">
-          <span class="pedal-label"><small>BA-1</small> Bass Synth</span>
-        </a>
-        <a class="pedal-card" href="dsp/#shimmer-pad" style="--pedal-paint: #602c78;">
-          <img loading="lazy" decoding="async" src="img/shimmer-pad.png" width="760" height="760" alt="Shimmer Pad SP-1">
-          <span class="pedal-label"><small>SP-1</small> Shimmer Pad</span>
-        </a>
-        <a class="pedal-card" href="dsp/#glass-bells" style="--pedal-paint: #1c683c;">
-          <img loading="lazy" decoding="async" src="img/glass-bells.png" width="760" height="760" alt="Glass Bells GB-1">
-          <span class="pedal-label"><small>GB-1</small> Glass Bells</span>
-        </a>
-      </div>
-    </section>
+  <section class="home-dsp-band" aria-label="Højte DSP companion stompboxes">
+    <div class="wrap">
+      <div class="alcove dsp-alcove">
+        <div class="pedal-shelf" role="tablist" aria-label="Inspect Højte DSP stompbox plugins">
+          <button type="button" class="shelf-unit" role="tab" aria-selected="false" aria-label="Inspect Drum Synth (DS-2)" data-plugin="drum-synth" style="--unit-paint: var(--paint-teal);">
+            <span class="unit-thumb"><img loading="lazy" decoding="async" src="img/drum-synth.png" width="660" height="600" alt="Drum Synth DS-2"></span>
+            <span class="unit-pill" aria-hidden="true"><span class="unit-dot"></span>DS-2</span>
+          </button>
 
-    <!-- CHANNEL B: HØJTE PIANO -->
-    <section class="channel-panel" id="panel-piano" role="tabpanel" aria-labelledby="tab-piano" hidden>
-      <div class="channel-head">
-        <div class="channel-copy">
-          <h2>Højte Piano</h2>
-          <p>Plug in a MIDI keyboard on Windows 10 or 11 to play through any SoundFont or SFZ piano while seeing the chord name, Roman numeral, and notes on a grand staff in real time.</p>
+          <button type="button" class="shelf-unit is-active" role="tab" aria-selected="true" aria-label="Inspect Pitch Shifter (PS-10)" data-plugin="pitch-shifter" style="--unit-paint: var(--paint-orange);">
+            <span class="unit-thumb"><img loading="lazy" decoding="async" src="img/pitch-shifter.png" width="400" height="600" alt="Pitch Shifter PS-10"></span>
+            <span class="unit-pill" aria-hidden="true"><span class="unit-dot"></span>PS-10</span>
+          </button>
+
+          <button type="button" class="shelf-unit" role="tab" aria-selected="false" aria-label="Inspect Bass Synth (BA-1)" data-plugin="bass-synth" style="--unit-paint: var(--paint-cobalt);">
+            <span class="unit-thumb"><img loading="lazy" decoding="async" src="img/bass-synth.png" width="660" height="600" alt="Bass Synth BA-1"></span>
+            <span class="unit-pill" aria-hidden="true"><span class="unit-dot"></span>BA-1</span>
+          </button>
+
+          <button type="button" class="shelf-unit" role="tab" aria-selected="false" aria-label="Inspect Shimmer Pad (SP-1)" data-plugin="shimmer-pad" style="--unit-paint: var(--paint-plum);">
+            <span class="unit-thumb"><img loading="lazy" decoding="async" src="img/shimmer-pad.png" width="660" height="600" alt="Shimmer Pad SP-1"></span>
+            <span class="unit-pill" aria-hidden="true"><span class="unit-dot"></span>SP-1</span>
+          </button>
+
+          <button type="button" class="shelf-unit" role="tab" aria-selected="false" aria-label="Inspect Glass Bells (GB-1)" data-plugin="glass-bells" style="--unit-paint: var(--paint-pine);">
+            <span class="unit-thumb"><img loading="lazy" decoding="async" src="img/glass-bells.png" width="660" height="600" alt="Glass Bells GB-1"></span>
+            <span class="unit-pill" aria-hidden="true"><span class="unit-dot"></span>GB-1</span>
+          </button>
         </div>
-        <div class="channel-cta">
-          <a class="stage-btn primary" href="piano/">See Højte Piano</a>
-          <a class="stage-btn ghost" href="piano/#releases">Download for Windows</a>
-        </div>
-      </div>
 
-      <div class="piano-showcase">
-        <a class="hero-unit tilt-surface piano-unit" href="piano/" aria-label="Explore Højte Piano">
-          <img loading="lazy" decoding="async" src="piano/screenshots/main-window.png" width="1920" height="1080" alt="Højte Piano showing G7/B in C major with chord name, Roman numeral, grand staff, circle of fifths, and a 61-key keyboard">
-        </a>
-
-        <div class="mini-synth" aria-label="Try chord voicings">
-          <div class="mini-oled">
-            <div>
-              <span class="oled-kicker">CHORD READOUT</span>
-              <strong class="oled-chord" id="piano-oled-chord">G7/B</strong>
-            </div>
-            <div class="oled-meta">
-              <span class="oled-numeral" id="piano-oled-numeral">V65 · C major</span>
-              <span class="oled-notes" id="piano-oled-notes">B3 · D4 · F4 · G4</span>
-            </div>
+        <div class="shelf-readout" id="dsp-readout" aria-live="polite">
+          <div class="readout-summary">
+            <span class="readout-dot" id="dsp-readout-dot" aria-hidden="true"></span>
+            <strong id="dsp-readout-title"><span class="code-tag" id="dsp-readout-code">PS-10</span> <span id="dsp-readout-name">Pitch Shifter</span></strong>
+            <span class="readout-spec" id="dsp-readout-spec">±12 st · 5 to 43 ms</span>
+            <span class="readout-desc" id="dsp-readout-desc">Drop tunings and capo shifts.</span>
           </div>
 
-          <div class="chord-presets" role="group" aria-label="Play a chord">
-            <button type="button" class="preset-btn is-active" data-chord="G7/B">Play G7/B</button>
-            <button type="button" class="preset-btn" data-chord="Cmaj7">Play Cmaj7</button>
-            <button type="button" class="preset-btn" data-chord="Dm9">Play Dm9</button>
+          <div class="readout-actions">
+            <button type="button" class="audition-btn" id="dsp-audition-btn" data-src="audio/pitch-riff1-down.mp3" aria-pressed="false">
+              <span class="audition-icon" aria-hidden="true"></span>
+              <span id="dsp-audition-label">Hear shifted riff</span>
+            </button>
+            <a class="pill-btn ghost-dark" id="dsp-detail-link" href="dsp/#pitch-shifter">See &amp; hear Højte DSP</a>
+            <a class="pill-btn orange" href="dsp/#install">Download 1.0</a>
           </div>
-
-          <div class="mini-keys" id="mini-keys" role="group" aria-label="Playable mini piano keyboard"></div>
         </div>
       </div>
-    </section>
-  </div>
-</section>
-
-<section class="stage-resources" id="resources">
-  <div class="stage-wrap">
-    <div class="section-head">
-      <h2>Browser tools</h2>
-      <p>Free chord and progression tools that run directly in your browser with nothing to install.</p>
     </div>
+  </section>
 
-    <div class="rack-grid">
-      <a class="rack-card" href="resources/guitar-chords/">
-        <span class="rack-tag">GUITAR</span>
-        <h3>Guitar Chord Atlas</h3>
-        <p>42 chord types in all 12 keys with fretboard diagrams.</p>
-      </a>
-      <a class="rack-card" href="resources/piano-chords/">
-        <span class="rack-tag">PIANO</span>
-        <h3>Piano Chord Atlas</h3>
-        <p>34 chord types mapped onto the keyboard with inversions.</p>
-      </a>
-      <a class="rack-card" href="resources/chord-progressions/">
-        <span class="rack-tag">HARMONY</span>
-        <h3>Chord Progressions</h3>
-        <p>Build and loop progressions in your browser and export WAV or MIDI.</p>
-      </a>
-      <a class="rack-card" href="resources/">
-        <span class="rack-tag">INDEX</span>
-        <h3>All resources</h3>
-        <p>Browse all free browser tools in the Højte collection.</p>
-      </a>
-    </div>
-  </div>
-</section>
+  <section class="home-duo-band" aria-label="Højte Piano and Practice Bench">
+    <div class="wrap duo-grid">
 
-<section class="stage-open">
-  <div class="stage-wrap open-inner">
-    <div>
-      <h2>Open source</h2>
-      <p>Both projects live in one GitHub repository: the plugins under GPL-3.0 and Højte Piano under the MIT licence. If you hit a bug, want a new sound, or have an idea, open an <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">issue</a>.</p>
+      <article class="alcove piano-alcove" aria-labelledby="home-piano-h">
+        <div class="alcove-bar">
+          <h2 id="home-piano-h">Højte Piano</h2>
+          <span class="alcove-tag">Windows MIDI app</span>
+        </div>
+
+        <div class="piano-chassis" id="piano-live-view">
+          <figure class="scarlet-panel">
+            <div class="scarlet-top">
+              <div class="piano-oled">
+                <svg class="oled-staff" viewBox="0 0 118 72" aria-hidden="true">
+                  <g stroke="rgba(244,238,228,0.32)" stroke-width="1">
+                    <line x1="6" y1="10" x2="112" y2="10"/><line x1="6" y1="16" x2="112" y2="16"/>
+                    <line x1="6" y1="22" x2="112" y2="22"/><line x1="6" y1="28" x2="112" y2="28"/>
+                    <line x1="6" y1="34" x2="112" y2="34"/>
+                    <line x1="6" y1="46" x2="112" y2="46"/><line x1="6" y1="52" x2="112" y2="52"/>
+                    <line x1="6" y1="58" x2="112" y2="58"/><line x1="6" y1="64" x2="112" y2="64"/>
+                  </g>
+                  <text x="9" y="31" fill="#f4eee4" font-family="Georgia, serif" font-size="25">&#119070;</text>
+                  <text x="9" y="61" fill="#f4eee4" font-family="Georgia, serif" font-size="19">&#119074;</text>
+                  <ellipse cx="68" cy="28" rx="4.8" ry="3.3" fill="none" stroke="#f4eee4" stroke-width="1.8"/>
+                  <ellipse cx="62" cy="46" rx="4.8" ry="3.3" fill="none" stroke="#f4eee4" stroke-width="1.8"/>
+                  <ellipse cx="73" cy="49" rx="4.8" ry="3.3" fill="none" stroke="#f4eee4" stroke-width="1.8"/>
+                  <ellipse cx="66" cy="58" rx="4.8" ry="3.3" fill="none" stroke="#f4eee4" stroke-width="1.8"/>
+                </svg>
+
+                <div class="oled-center">
+                  <strong class="oled-chord" id="piano-oled-chord">G7/B</strong>
+                  <span class="oled-badge" id="piano-oled-numeral">V65</span>
+                  <span class="oled-notes" id="piano-oled-notes">G4 · B4 · D5 · F5</span>
+                </div>
+
+                <svg class="oled-circle" viewBox="0 0 80 80" aria-hidden="true">
+                  <circle cx="40" cy="40" r="34" fill="#141211" stroke="rgba(244,238,228,0.28)" stroke-width="1.5"/>
+                  <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(244,238,228,0.2)" stroke-width="1"/>
+                  <path d="M40 6 A34 34 0 0 1 57 10.6 L49.5 23.5 A19 19 0 0 0 40 21 Z" fill="rgba(244,238,228,0.24)"/>
+                  <path d="M57 10.6 A34 34 0 0 1 69.4 23 L56.5 30.5 A19 19 0 0 0 49.5 23.5 Z" fill="#f4eee4"/>
+                  <g fill="#f4eee4" font-family="Source Sans 3, sans-serif" font-weight="700" font-size="7.2" text-anchor="middle">
+                    <text x="40" y="15.5">C</text><text x="53.5" y="19.5" fill="#0c0b0a">G</text><text x="64" y="30">D</text>
+                    <text x="67" y="43">A</text><text x="63" y="56">E</text><text x="53" y="66">B</text>
+                    <text x="40" y="70">F♯</text><text x="27" y="66">D♭</text><text x="17" y="56">A♭</text>
+                    <text x="13" y="43">E♭</text><text x="17" y="30">B♭</text><text x="27" y="20">F</text>
+                  </g>
+                  <circle cx="40" cy="40" r="10" fill="#080707" stroke="rgba(244,238,228,0.25)" stroke-width="1"/>
+                  <text x="40" y="43.5" text-anchor="middle" fill="#f4eee4" font-family="Source Sans 3, sans-serif" font-weight="700" font-size="9">C</text>
+                </svg>
+              </div>
+
+              <div class="scarlet-knobs" aria-hidden="true">
+                <svg class="rotary-svg" viewBox="0 0 96 60">
+                  <g transform="translate(24,25)">
+                    <circle r="19" fill="#141110" stroke="#060505" stroke-width="1.5"/>
+                    <circle r="13.5" fill="#23201e" stroke="#3a3532" stroke-width="1"/>
+                    <line x1="0" y1="0" x2="9.5" y2="-6.5" stroke="#f4eee4" stroke-width="2.2" stroke-linecap="round"/>
+                    <g fill="#42d66c">
+                      <circle cx="-12" cy="11" r="1.5"/><circle cx="-16" cy="4" r="1.5"/><circle cx="-16" cy="-4" r="1.5"/>
+                      <circle cx="-12" cy="-11" r="1.5"/><circle cx="-5" cy="-15.5" r="1.5"/><circle cx="3" cy="-15.8" r="1.5"/>
+                      <circle cx="10.5" cy="-12" r="1.5" fill="#f0b84c"/><circle cx="15.5" cy="-5" r="1.5" fill="#f0b84c"/>
+                    </g>
+                    <text y="29" text-anchor="middle" fill="#f4eee4" font-family="Source Sans 3, sans-serif" font-weight="700" font-size="7" letter-spacing="0.4">VOLUME</text>
+                  </g>
+                  <g transform="translate(72,25)">
+                    <circle r="19" fill="#141110" stroke="#060505" stroke-width="1.5"/>
+                    <circle r="13.5" fill="#23201e" stroke="#3a3532" stroke-width="1"/>
+                    <line x1="0" y1="0" x2="7.5" y2="-9" stroke="#f4eee4" stroke-width="2.2" stroke-linecap="round"/>
+                    <g fill="#42d66c">
+                      <circle cx="-12" cy="11" r="1.5"/><circle cx="-16" cy="4" r="1.5"/><circle cx="-16" cy="-4" r="1.5"/>
+                      <circle cx="-12" cy="-11" r="1.5"/><circle cx="-5" cy="-15.5" r="1.5"/><circle cx="3" cy="-15.8" r="1.5"/>
+                      <circle cx="10.5" cy="-12" r="1.5" fill="#f0b84c"/>
+                    </g>
+                    <text y="29" text-anchor="middle" fill="#f4eee4" font-family="Source Sans 3, sans-serif" font-weight="700" font-size="7" letter-spacing="0.4">CLICK</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <div class="mini-keys" id="mini-keys" role="group" aria-label="Playable mini piano keyboard"></div>
+          </figure>
+        </div>
+
+        <div class="alcove-foot">
+          <div class="chord-presets" role="group" aria-label="Audition a chord voicing">
+            <button type="button" class="preset-chip is-active" data-chord="G7/B">G7/B</button>
+            <button type="button" class="preset-chip" data-chord="Cmaj7">Cmaj7</button>
+            <button type="button" class="preset-chip" data-chord="Dm9">Dm9</button>
+          </div>
+          <div class="foot-links">
+            <a class="alcove-link" href="piano/">Tour →</a>
+            <a class="pill-btn orange" href="piano/#releases">Download for Windows</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="alcove bench-alcove" aria-labelledby="home-bench-h">
+        <div class="alcove-bar">
+          <h2 id="home-bench-h">Practice Bench</h2>
+          <div class="bench-tabs" role="tablist" aria-label="Choose a practice tool">
+            <button type="button" class="mini-tab is-active" role="tab" aria-selected="true" data-tool="guitar">Guitar</button>
+            <button type="button" class="mini-tab" role="tab" aria-selected="false" data-tool="piano">Piano</button>
+            <button type="button" class="mini-tab" role="tab" aria-selected="false" data-tool="progressions">Progressions</button>
+            <button type="button" class="mini-tab" role="tab" aria-selected="false" data-tool="strumming">Strumming</button>
+          </div>
+        </div>
+
+        <div class="bench-keyline" id="bench-quick-keys" role="group" aria-label="Quick key presets">
+          <button type="button" class="qkey is-active" data-pc="0" data-qual="maj">Key of C</button>
+          <button type="button" class="qkey" data-pc="7" data-qual="maj">G</button>
+          <button type="button" class="qkey" data-pc="2" data-qual="maj">D</button>
+          <button type="button" class="qkey" data-pc="9" data-qual="min">Am</button>
+          <button type="button" class="qkey" data-pc="4" data-qual="min">Em</button>
+          <button type="button" class="qkey" data-pc="5" data-qual="maj">F</button>
+        </div>
+
+        <div class="bench-wells">
+          <button type="button" class="bench-well fret-well" id="bench-play-chord" aria-label="Strum chord preview">
+            <span class="well-head"><strong id="bench-chord-title">C Major</strong><span id="bench-chord-tones">C · E · G</span></span>
+            <svg id="bench-fret-svg" viewBox="0 0 180 104" aria-hidden="true"></svg>
+            <span class="tap-note">Tap diagram to strum</span>
+          </button>
+
+          <div class="bench-well rhythm-well">
+            <span class="well-head"><strong>Island rhythm</strong><span class="mono-fact">92 BPM</span></span>
+            <svg class="rhythm-svg" viewBox="0 0 210 56" aria-hidden="true">
+              <g stroke="#beb5a7" stroke-width="1.8" fill="#beb5a7">
+                <circle cx="24" cy="40" r="4.5"/><line x1="28.5" y1="40" x2="28.5" y2="14"/>
+                <circle cx="72" cy="40" r="4.5"/><line x1="76.5" y1="40" x2="76.5" y2="14"/>
+                <circle cx="96" cy="40" r="4.5"/><line x1="100.5" y1="40" x2="100.5" y2="14"/>
+                <line x1="76.5" y1="14" x2="100.5" y2="14" stroke-width="3"/>
+                <circle cx="144" cy="40" r="4.5"/><line x1="148.5" y1="40" x2="148.5" y2="14"/>
+                <circle cx="168" cy="40" r="4.5" fill="#eb6228" stroke="#eb6228"/><line x1="172.5" y1="40" x2="172.5" y2="14" stroke="#eb6228"/>
+                <circle cx="192" cy="40" r="4.5"/><line x1="196.5" y1="40" x2="196.5" y2="14"/>
+                <line x1="148.5" y1="14" x2="196.5" y2="14" stroke-width="3"/>
+              </g>
+            </svg>
+            <div class="rhythm-row">
+              <span class="mono-fact" id="bench-pattern-text">D - D U - U D U</span>
+              <button type="button" class="strum-loop-btn" id="bench-strum-play" aria-pressed="false">
+                <span class="audition-icon" aria-hidden="true"></span>
+                <span id="bench-strum-label">Play</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bench-handoffs">
+          <a class="handoff-link" id="handoff-primary" href="resources/guitar-chords/">Voicings in Guitar Atlas →</a>
+          <a class="handoff-link primary" id="handoff-strum" href="resources/strumming-trainer/">Strum at 92 BPM →</a>
+        </div>
+      </article>
+
     </div>
-  </div>
-</section>
+  </section>
+
+  <section class="home-open" aria-labelledby="open-h">
+    <div class="wrap open-grid">
+      <div>
+        <h2 id="open-h">Open source, one repository</h2>
+        <p>Both desktop products and the four browser tools live in one GitHub repository: Højte DSP under GPL-3.0 and Højte Piano under the MIT licence. If you find a bug, want a sound, or have an idea for a practice tool, open an <a href="https://github.com/FrankDrebin893/hojte-audio/issues/new/choose">issue</a>.</p>
+      </div>
+      <ul class="facts">
+        <li>No account</li>
+        <li>No visitor analytics</li>
+        <li>Works offline</li>
+      </ul>
+    </div>
+  </section>
 
 </main>
 
@@ -195,7 +301,7 @@
   <div class="wrap">
     <div>
       <h2 id="support-h">Free to use</h2>
-      <p>Every plugin and Højte Piano are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
+      <p>Every plugin, Højte Piano, and the browser tools are free and open source. If you find them useful and want to support development, you can buy me a coffee on Ko-fi.</p>
     </div>
     <a class="button" href="https://ko-fi.com/hojte">Donate<small>via Ko-fi</small></a>
   </div>
@@ -204,6 +310,10 @@
 <footer class="bottom">
   <div class="wrap">
     <nav aria-label="Project">
+      <a href="./">Home</a>
+      <a href="dsp/">Højte DSP</a>
+      <a href="piano/">Højte Piano</a>
+      <a href="resources/">Resources</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio">Source</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio/releases">All releases</a>
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/CHANGELOG.md">Changelog</a>
@@ -214,7 +324,10 @@
       Højte Piano is under the <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/piano/LICENSE">MIT licence</a>.
       The Højte name and logo are not covered by either licence:
       <a href="https://github.com/FrankDrebin893/hojte-audio/blob/main/NOTICE.md">notice</a>.</p>
-    <p>Fonts used under the SIL Open Font License: <a href="fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
+    <p>Fonts used under the SIL Open Font License:
+      <a href="fonts/SourceSerif4-OFL.txt">Source Serif 4</a>,
+      <a href="fonts/SourceSans3-OFL.txt">Source Sans 3</a>,
+      <a href="fonts/BebasNeue-OFL.txt">Bebas Neue</a>,
       <a href="fonts/BowlbyOneSC-OFL.txt">Bowlby One SC</a>, and
       <a href="fonts/IBMPlexMono-OFL.txt">IBM Plex Mono</a>.</p>
   </div>

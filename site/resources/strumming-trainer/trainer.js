@@ -116,16 +116,19 @@
     raf = requestAnimationFrame(frame);
   }
 
-  // ---------- the grid ----------
-  var gridEl = $('st-grid'), slotEls = [], litSlot = null;
+  // ---------- the grid & live monitor ----------
+  var gridEl = $('st-grid'), monEl = $('st-monitor'), monSpecEl = $('st-monitor-spec'), slotEls = [], monEls = [], litSlot = null;
 
   function drawGrid() {
     var n = StrumPlan.slotsOf(state.meter), labels = StrumPlan.countLabels(state.meter);
     gridEl.className = 'st-grid m' + state.meter;
     gridEl.replaceChildren();
+    if (monEl) monEl.replaceChildren();
     slotEls = [];
+    monEls = [];
     for (var b = 0; b < StrumPlan.beatsOf(state.meter); b++) {
       var beat = el('div', 'st-beat');
+      var monBeat = monEl ? el('div', 'st-mon-beat') : null;
       for (var k = 0; k < 2; k++) (function (i) {
         var cell = el('div', 'st-cell');
         var btn = el('button', 'st-slot');
@@ -139,8 +142,16 @@
         cell.appendChild(el('span', 'st-no', labels[i]));
         beat.appendChild(cell);
         slotEls.push(btn);
+        if (monBeat) {
+          var ms = el('div', 'st-mon-slot');
+          ms.appendChild(el('b', '', '·'));
+          ms.appendChild(el('small', '', labels[i]));
+          monBeat.appendChild(ms);
+          monEls.push(ms);
+        }
       })(b * 2 + k);
       gridEl.appendChild(beat);
+      if (monEl && monBeat) monEl.appendChild(monBeat);
     }
     for (var i = 0; i < n; i++) drawSlot(i);
     litSlot = null;
@@ -150,9 +161,14 @@
     btn.textContent = SLOT_GLYPH[d];
     btn.dataset.stroke = d;
     btn.setAttribute('aria-label', 'On ' + labels[i] + ': ' + SLOT_WORD[d] + '. Tap to change.');
+    if (monEls[i]) {
+      monEls[i].dataset.stroke = d;
+      monEls[i].firstChild.textContent = SLOT_GLYPH[d];
+    }
   }
   function light(i) {
     if (litSlot !== null && slotEls[litSlot]) slotEls[litSlot].classList.remove('now');
+    if (litSlot !== null && monEls[litSlot]) monEls[litSlot].classList.remove('now');
     litSlot = i;
     var arrow = $('st-arrow'), count = $('st-count');
     if (i === null) {
@@ -160,6 +176,7 @@
       return;
     }
     slotEls[i].classList.add('now');
+    if (monEls[i]) monEls[i].classList.add('now');
     var d = state.pattern.charAt(i);
     arrow.textContent = d === '-' ? '·' : SLOT_GLYPH[d];
     arrow.className = 'st-arrow ' + (d === 'D' ? 'down' : d === 'U' ? 'up' : 'miss');
@@ -213,7 +230,8 @@
   StrumPlan.CHORD_TYPES.forEach(function (id) { var o = el('option', '', typeOf(id).name); o.value = id; typeSel.appendChild(o); });
   function chordFromSelects() {
     lastChord = { root: +rootSel.value, type: typeSel.value };
-    if (state.chord) { state.chord = { root: lastChord.root, type: lastChord.type }; changed(); }
+    state.chord = { root: lastChord.root, type: lastChord.type };
+    changed();
   }
   rootSel.addEventListener('change', chordFromSelects);
   typeSel.addEventListener('change', chordFromSelects);
@@ -256,10 +274,12 @@
     meterBtns.forEach(function (b, i) { setOn(b, state.meter === [4, 3][i]); });
     setOn(swingBtn, state.swing); setLabel(swingBtn, 'Swing');
     setOn(clickBtn, clickOn); setLabel(clickBtn, 'Click');
-    setOn(chordBtn, !!state.chord); setLabel(chordBtn, state.chord ? 'On ' + chordName(state.chord) : 'On a chord');
+    setOn(chordBtn, !!state.chord); setLabel(chordBtn, state.chord ? 'Strum ' + chordName(state.chord) : 'Strum chord');
     rootSel.value = String(lastChord.root); typeSel.value = lastChord.type;
-    rootSel.disabled = typeSel.disabled = !state.chord;
+    if (monSpecEl) monSpecEl.textContent = state.meter + '/4 · ' + state.tempo + ' BPM' + (state.swing ? ' · swing' : '') + (state.chord ? ' · ' + chordName(state.chord) : '');
     tempoEl.value = tempoN.value = String(state.tempo);
+    var pct = ((state.tempo - StrumPlan.MIN_TEMPO) / (StrumPlan.MAX_TEMPO - StrumPlan.MIN_TEMPO)) * 100;
+    tempoEl.style.setProperty('--pos', pct.toFixed(1) + '%');
     tempoEl.setAttribute('aria-valuetext', state.tempo + ' beats per minute');
     for (var i = 0; i < slotEls.length; i++) drawSlot(i);
   }

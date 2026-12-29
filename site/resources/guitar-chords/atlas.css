@@ -1,31 +1,33 @@
-/* The Guitar Chord Atlas: its controls, legend, cards and chord diagrams. The page's header,
-   paint and the chord colours are in ../resources.css. */
+/* The Guitar Chord Atlas — Unified Practice Bench styling.
+   Shared header and tokens live in ../../hojt.css and ../resources.css. */
 
 .ctl-label {
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: 12px;
   color: var(--silk-dim);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .seg {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   overflow: hidden;
-  background: var(--panel);
+  background: var(--bench);
 }
 .seg button {
   font: inherit;
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: 15px;
   color: var(--silk);
   background: transparent;
   border: 0;
   border-left: 1px solid var(--line);
-  padding: 8px 2px;
-  min-height: 42px;
+  padding: 7px 2px;
+  min-height: 38px;
   cursor: pointer;
   line-height: 1.1;
 }
@@ -38,12 +40,13 @@
   color: var(--silk-dim);
 }
 .seg button:hover:not([aria-pressed="true"]) {
-  background: var(--tape);
+  background: var(--raised);
 }
 .seg button[aria-pressed="true"],
 .seg button[aria-pressed="true"] .alt {
-  background: var(--root);
-  color: #000;
+  background: var(--alcove-ink);
+  color: var(--ink);
+  font-weight: 700;
 }
 .row2 {
   display: flex;
@@ -54,31 +57,33 @@
 }
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: thin;
   max-width: 100%;
   padding: 2px;
 }
 .chip,
 .tog button {
   font: inherit;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--panel);
-  color: var(--silk);
-  border-radius: 999px;
-  padding: 6px 13px;
-  min-height: 36px;
+  color: var(--silk-dim);
+  border-radius: var(--radius-s);
+  padding: 5px 12px;
+  min-height: 34px;
 }
-.chip:hover:not([aria-pressed="true"]) {
+.chip:hover:not([aria-pressed="true"]),
+.tog button:hover:not([aria-pressed="true"]) {
+  color: var(--silk);
   border-color: var(--silk-dim);
 }
 .chip[aria-pressed="true"] {
-  border-color: var(--silk);
-  background: var(--silk);
+  border-color: var(--alcove-ink);
+  background: var(--alcove-ink);
   color: var(--ink);
   font-weight: 700;
 }
@@ -91,26 +96,27 @@
 .tog .grp {
   display: inline-flex;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-s);
   overflow: hidden;
-  background: var(--panel);
+  background: var(--bench);
 }
 .tog button {
   border: 0;
   border-radius: 0;
-  padding: 6px 11px;
+  background: transparent;
+  padding: 5px 11px;
 }
 .tog button + button {
   border-left: 1px solid var(--line);
 }
 .tog button[aria-pressed="true"] {
-  background: var(--silk);
+  background: var(--alcove-ink);
   color: var(--ink);
   font-weight: 700;
 }
 button:focus-visible,
 .chips:focus-visible {
-  outline: 2px solid var(--silk);
+  outline: 2px solid var(--brand-orange);
   outline-offset: 2px;
   position: relative;
   z-index: 1;
@@ -119,11 +125,19 @@ button:focus-visible,
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 4px 14px;
   align-items: center;
-  margin: 20px 0 4px;
-  font-size: 15px;
-  color: var(--silk-dim);
+  margin: 10px 0 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  background: var(--alcove);
+  color: var(--alcove-muted);
+  font-size: 12.5px;
+}
+.legend .leg-tip {
+  margin-left: auto;
+  color: var(--alcove-ink);
+  font-weight: 600;
 }
 .legend span {
   display: inline-flex;
@@ -131,140 +145,151 @@ button:focus-visible,
   gap: 6px;
 }
 .legend i {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   display: inline-block;
 }
-.legend .k-root {
-  background: var(--root);
-}
-.legend .k-tone {
-  background: var(--tone);
-}
-.legend .k-color {
-  background: var(--color);
-}
+.legend .k-root { background: var(--root); }
+.legend .k-tone { background: var(--tone); }
+.legend .k-color { background: var(--color); }
 .legend .k-bar {
-  width: 26px;
-  border-radius: 7px;
-  background: var(--silk);
-  opacity: 0.25;
+  width: 24px;
+  border-radius: 6px;
+  background: var(--alcove-ink);
+  opacity: 0.35;
 }
 .legend .sym {
   font-family: var(--mono);
-  color: var(--silk);
+  color: var(--alcove-ink);
 }
 .shape-key {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   font-size: 15px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 
 .fam {
-  margin-top: 32px;
+  margin-top: 24px;
+}
+#atlas > .fam:first-child {
+  margin-top: 10px;
 }
 .fam h2 {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  margin: 0 0 14px;
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-family: var(--editorial);
+  font-weight: 700;
+  font-size: var(--step-3);
+  line-height: 1.15;
+  color: var(--espresso);
 }
 .fam h2 span {
   font-family: var(--mono);
+  font-weight: 500;
   font-size: 13px;
   letter-spacing: 0.02em;
-  text-transform: none;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
 }
 .grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 }
 .card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 16px 16px 14px;
-  border-radius: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  padding: 12px 14px 12px;
+  border-radius: var(--radius-m);
+  background: var(--plaster-bright);
+  border: 1px solid var(--plaster-line-strong);
+  scroll-margin-top: calc(var(--bar-h) + 20px);
 }
-/* A chord's name keeps its case (m is minor, M is not), so it is set in the body face, not in
-   the display faces, which print only capitals */
 .card h3 {
   margin: 0;
   font-family: var(--body);
   font-weight: 700;
-  font-size: 26px;
-  line-height: 1.15;
+  font-size: 24px;
+  line-height: 1.1;
   letter-spacing: -0.01em;
+  color: var(--espresso);
 }
 .card .tname {
-  margin-top: 2px;
-  font-size: 14px;
-  color: var(--silk-dim);
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--espresso-dim);
 }
 .meta {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 10px 0 6px;
+  gap: 1px 10px;
+  margin: 6px 0 4px;
 }
 .meta dt {
   padding-top: 2px;
-  font-family: var(--mono);
+  font-family: var(--body);
+  font-weight: 700;
   font-size: 11px;
-  color: var(--silk-dim);
+  color: var(--espresso-dim);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 .meta dd {
   margin: 0;
   font-family: var(--mono);
   font-size: 14px;
+  color: var(--espresso);
   overflow-wrap: anywhere;
 }
 .meta dd b {
-  color: var(--color);
-  font-weight: inherit;
+  color: var(--color-ink);
+  font-weight: 600;
 }
 .meta dd .r {
-  color: var(--root);
+  color: var(--root-ink);
+  font-weight: 600;
 }
 .use {
-  margin: 4px 0 10px;
-  font-size: 15px;
-  line-height: 1.45;
+  margin: 2px 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--espresso-dim);
 }
+
+/* Dark ebony fretboard plate inside each chord card */
 .diagrams {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 10px;
+  padding: 12px 10px 10px;
+  border-radius: var(--radius-m);
+  background: var(--alcove);
+  border: 2px solid var(--walnut);
 }
 figure.dg {
+  --silk: var(--alcove-ink);
+  --silk-dim: var(--alcove-muted);
   margin: 0;
   width: 112px;
+  padding: 4px 0;
   text-align: center;
 }
 figure.dg[role="button"] {
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 figure.dg[role="button"]:hover {
-  background: var(--panel);
+  background: var(--alcove-raised);
 }
 figure.dg[role="button"]:focus-visible {
-  outline: 2px solid var(--silk);
+  outline: 2px solid var(--brand-orange);
   outline-offset: 2px;
 }
 figure.dg.playing {
-  background: var(--panel);
+  background: var(--alcove-raised);
   box-shadow: 0 0 0 2px var(--root);
 }
 figure.dg svg {
@@ -274,69 +299,64 @@ figure.dg svg {
   overflow: visible;
 }
 figure.dg figcaption {
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 12px;
-  line-height: 1.2;
-  color: var(--silk-dim);
+  line-height: 1.25;
+  color: var(--alcove-muted);
 }
 figure.dg .start-here {
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: var(--silk);
+  color: #ffb08c;
 }
 svg .str,
 svg .fret {
-  stroke: var(--silk-dim);
+  stroke: rgba(244, 238, 228, 0.45);
 }
 svg .str.lit {
   stroke: var(--root);
   stroke-width: 2.4;
 }
 svg .nut {
-  stroke: var(--silk);
+  stroke: var(--alcove-ink);
 }
 svg .lbl {
-  fill: var(--silk-dim);
+  fill: var(--alcove-muted);
   font-family: var(--mono);
   font-size: 10px;
 }
 svg .tab {
-  fill: var(--silk);
+  fill: var(--alcove-ink);
   font-family: var(--mono);
   font-size: 10px;
 }
 svg .mute {
-  stroke: var(--silk-dim);
+  stroke: var(--alcove-muted);
 }
 svg .bar {
-  fill: var(--silk);
-  fill-opacity: 0.22;
+  fill: var(--alcove-ink);
+  fill-opacity: 0.26;
 }
-svg .d-root {
-  fill: var(--root);
-}
-svg .d-tone {
-  fill: var(--tone);
-}
-svg .d-color {
-  fill: var(--color);
-}
-svg .o-root {
-  stroke: var(--root);
-  fill: none;
-}
-svg .o-tone {
-  stroke: var(--tone);
-  fill: none;
-}
-svg .o-color {
-  stroke: var(--color);
-  fill: none;
-}
+svg .d-root { fill: var(--root); }
+svg .d-tone { fill: var(--tone); }
+svg .d-color { fill: var(--color); }
+svg .o-root { stroke: var(--root); fill: none; }
+svg .o-tone { stroke: var(--tone); fill: none; }
+svg .o-color { stroke: var(--color); fill: none; }
 svg .dt {
   fill: var(--on-dot);
   font-family: var(--body);
+  font-weight: 700;
+}
+
+.card-handoffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -344,14 +364,37 @@ svg .dt {
   .seg {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+  .seg button {
+    min-height: 31px;
+    padding: 4px 2px;
+    font-size: 13.5px;
+  }
   .seg button:nth-child(7) {
     border-left: 0;
   }
   .seg button:nth-child(n + 7) {
     border-top: 1px solid var(--line);
   }
+  .chip,
+  .tog button {
+    min-height: 26px;
+    padding: 2px 7px;
+    font-size: 12px;
+  }
+  .togs {
+    gap: 4px 8px;
+  }
+  .tog {
+    gap: 3px;
+  }
+  .ctl-label {
+    font-size: 10px;
+  }
+  .legend .leg-tip {
+    margin-left: 0;
+  }
   .card h3 {
-    font-size: 23px;
+    font-size: 21px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -365,6 +408,6 @@ svg .dt {
 .togs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 6px 16px;
   align-items: center;
 }
