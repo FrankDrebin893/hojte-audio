@@ -22,7 +22,7 @@ pub const BELLS: &[u8] = include_bytes!("../../assets/art/bells.png");
 pub const MINI: &[u8] = include_bytes!("../../assets/art/mini.png");
 /// The artwork of the Guitar Amp's head
 pub const AMP: &[u8] = include_bytes!("../../assets/art/amp.png");
-/// Photorealistic chassis sprites for all 16 amp heads and their OWN cabinets
+/// Photorealistic chassis sprites for the amp heads and their OWN cabinets
 pub const HEAD_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/head_clear.png");
 pub const HEAD_ROAR: &[u8] = include_bytes!("../../assets/art/amps/head_roar.png");
 pub const HEAD_THUNDER: &[u8] = include_bytes!("../../assets/art/amps/head_thunder.png");

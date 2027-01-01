@@ -239,8 +239,7 @@ pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP 
 // On a lane's head, from the panel's top left corner: the dials in a row, the lane's name,
 // under the jack
 const LANE_JACK_X: f32 = 28.0;
-const LANE_DIAL_FIRST_X: f32 = 86.0;
-const LANE_DIAL_SPACING: f32 = 62.0;
+const LANE_DIAL_INSET: f32 = 86.0;
 const LANE_DIAL_RADIUS: f32 = 15.0;
 // A cabinet's nameplate, centred across the visible cabinet and this far up from its foot
 // (matching where the baked `OWN` badge sits)
@@ -249,6 +248,26 @@ const CAB_PLATE_FOOT: f32 = 34.0;
 const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
 const CAB_NAME_CHARS: usize = 10;
 const JACK_RADIUS: f32 = 8.0;
+
+/// Where the jack of the lane's head is, which the cable goes to and the socket is drawn at: where
+/// its picture has it, or at the left end of the panel of a head drawn by code
+fn head_jack(head: Rect, style: &ui::HeadStyle) -> Pos2 {
+    if let Some(layout) = style.baked_layout {
+        let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+        head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
+    } else {
+        ui::head_faces(head, style).panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
+    }
+}
+
+/// Where the six dials stand on the panel of a head drawn by code: in an even row between the jack
+/// and the pilot lamp, as far from either end
+fn lane_dials(panel: Rect) -> [Pos2; 6] {
+    let spacing = (panel.width() - 2.0 * LANE_DIAL_INSET) / 5.0;
+    std::array::from_fn(|index| {
+        panel.left_top() + vec2(LANE_DIAL_INSET + spacing * index as f32, DIAL_Y)
+    })
+}
 
 // The blocks of the line, all as wide as each other: the gate, drive, delay and reverb with a trio
 // or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the pitch shifter
@@ -887,12 +906,7 @@ impl Pedals<'_> {
             let (look, _, head, vis_head, _, vis_cab) = self.lane_rects(origin, lane == 1);
             vis_heads[lane] = vis_head;
             vis_cabs[lane] = vis_cab;
-            inputs[lane] = if let Some(layout) = look.head.baked_layout {
-                let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
-                head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
-            } else {
-                head.min + vec2(LANE_JACK_X + 18.0, LANE_HEIGHT * 0.80)
-            };
+            inputs[lane] = head_jack(head, &look.head);
         }
 
         Jacks { inputs, vis_heads, vis_cabs, lanes }
@@ -978,7 +992,8 @@ impl Pedals<'_> {
         }
 
         let own_dials = if second { params.amp2_dials() } else { params.amp_dials() };
-        let jack = if let Some(layout) = look.head.baked_layout {
+        let jack = head_jack(head, &look.head);
+        if let Some(layout) = look.head.baked_layout {
             let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
             // Direct-from-demo baked faceplate: align knobs, plaque hit area, and jack from scaled layout
             for (param, kx) in own_dials.into_iter().zip(layout.knob_x) {
@@ -1009,11 +1024,8 @@ impl Pedals<'_> {
                     self.drawer_ask.set(Some((lane, drawer::What::Amp)));
                 }
             }
-            head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
         } else {
-            let dials = std::array::from_fn::<Pos2, 6, _>(|index| {
-                corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y)
-            });
+            let dials = lane_dials(faces.panel);
             if nameplate_opener_sized(
                 ui,
                 faces.grille.center(),
@@ -1043,7 +1055,6 @@ impl Pedals<'_> {
                     panel_knob(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
                 }
             }
-            let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
             let caption = ui::panel_caption(dials[0], LANE_DIAL_RADIUS).y;
             print_label(ui.painter(), Pos2::new(jack.x, caption), "In", 11.0, print);
 
@@ -1057,8 +1068,7 @@ impl Pedals<'_> {
                 11.5,
                 lane_name_color,
             );
-            jack
-        };
+        }
 
         // The cabinet it plays through
         let chosen = if second { params.cabinet_second.choice() } else { self.chosen() };
@@ -1652,6 +1662,7 @@ pub fn create(
                             "velvet" => set(setter, &params.amp, crate::Amp::Velvet),
                             "pocket" => set(setter, &params.amp, crate::Amp::Pocket),
                             "solid" => set(setter, &params.amp, crate::Amp::Solid),
+                            "bloom" => set(setter, &params.amp, crate::Amp::Bloom),
                             "dual" => {
                                 set(setter, &params.amp, crate::Amp::Thunder);
                                 set(setter, &params.amp2, crate::Amp::Glow);

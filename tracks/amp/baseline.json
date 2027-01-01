@@ -11,6 +11,7 @@
   "metal_mr_stft_lower": 1.1106
  },
  "guards": {
+  "cpu_bloom_pct_lower": 2.4,
   "cpu_clear_pct_lower": 1.3,
   "cpu_crack_pct_lower": 1.8,
   "cpu_edge_pct_lower": 2.2333333333333334,

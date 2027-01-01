@@ -54,10 +54,13 @@ pub enum Amp {
     #[id = "massiv"]
     #[name = "Solid"]
     Solid,
+    #[id = "blomst"]
+    #[name = "Bloom"]
+    Bloom,
 }
 
 impl Amp {
-    pub const ALL: [Amp; 16] = [
+    pub const ALL: [Amp; 17] = [
         Amp::Clear,
         Amp::Roar,
         Amp::Thunder,
@@ -74,6 +77,7 @@ impl Amp {
         Amp::Velvet,
         Amp::Pocket,
         Amp::Solid,
+        Amp::Bloom,
     ];
 
     pub fn model(self) -> &'static AmpModel {
@@ -94,6 +98,7 @@ impl Amp {
             Amp::Velvet => &VELVET,
             Amp::Pocket => &POCKET,
             Amp::Solid => &SOLID,
+            Amp::Bloom => &BLOOM,
         }
     }
 
@@ -862,6 +867,25 @@ const SOLID_AMP_CAB: CabModel = CabModel {
     breakup_db: 2.2,
     breakup_seed: 330,
     ir_ms: 7.0,
+};
+
+/// Bloom's own: two 12" speakers in a closed box, voiced for one note at a time. A firm low end
+/// that stops early, the low mids held back so the neck pickup does not go woolly, a broad lift
+/// around 2.5 kHz that keeps the pick in the note, and then a steep, smooth top: little of the
+/// clipping's fizz gets through above 5 kHz, and the cone breaks up little
+const BLOOM_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 105.0,
+    resonance_q: 1.2,
+    body: [230.0, 0.8, 2.5],
+    dip: [600.0, 1.0, -1.5],
+    bite: [2500.0, 0.7, 5.5],
+    rolloff_hz: 4700.0,
+    air_ratio: 1.08,
+    breakup_hz: [1100.0, 6000.0],
+    breakup_count: 20,
+    breakup_db: 1.0,
+    breakup_seed: 340,
+    ir_ms: 8.0,
 };
 
 /// The circuit archetype an amp runs (`amp/mod.rs` and `preamp.rs` dispatch on this)
@@ -2274,6 +2298,109 @@ static SOLID: AmpModel = AmpModel {
     cab: SOLID_AMP_CAB,
 };
 
+/// Modern singing lead: one note at a time, long and round. Four stages share the work, so at Gain
+/// 5 none is driven far past its knee, and the break-up comes in over a wide range of playing.
+/// Every stage turns the signal over, and the low ceiling is on one side in the first two, on the
+/// other in the third and back again in the fourth: so the last three all flatten the same half of
+/// the note, and their even harmonics add up instead of cancelling. At Gain 5 that puts the octave
+/// over the third harmonic up to D4 and about level with it above, at least 5 dB better off than
+/// Song's and Edge's as it leaves the head: round where theirs is hard. The lows are cut in front
+/// of every stage after the first, and the low mids are put back after the clipping instead
+/// (`mud_cut` is a lift here). A wide bell at 1 kHz pushes the voice of the guitar into the
+/// clipping, and the stages' own low-passes and the fizz filter keep the top smooth. The power
+/// stage gives way more slowly than any other amp's, so the pick gets through and the note settles
+/// in behind it
+static BLOOM: AmpModel = AmpModel {
+    name: "Bloom",
+    model_number: "BL-50",
+    topology: AmpTopology::ModernHighGain,
+    tight_hz: 105.0,
+    focus: [1000.0, 0.6, 6.5],
+    bright_hz: 2400.0,
+    bright_db: 4.0,
+    stage_count: 4,
+    stages: [
+        StageModel {
+            coupling_hz: 35.0,
+            gain_db: [3.0, 11.5, 17.5],
+            headroom: [2.4, 3.2],
+            bias: 0.05,
+            bias_shift: 0.35,
+            lowpass_hz: 9000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 170.0,
+            gain_db: [1.0, 12.0, 18.5],
+            headroom: [1.3, 2.2],
+            bias: 0.12,
+            bias_shift: 0.3,
+            lowpass_hz: 7500.0,
+            second_order: true,
+            finer_when_driven: true,
+        },
+        StageModel {
+            coupling_hz: 130.0,
+            gain_db: [0.0, 9.0, 15.5],
+            headroom: [1.7, 0.95],
+            bias: -0.06,
+            bias_shift: 0.25,
+            lowpass_hz: 7000.0,
+            second_order: true,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 100.0,
+            gain_db: [-1.0, 6.0, 12.0],
+            headroom: [0.95, 1.9],
+            bias: 0.1,
+            bias_shift: 0.2,
+            lowpass_hz: 6500.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+    ],
+    fizz_hz: Some(6500.0),
+    lowcut_hz: Some(95.0),
+    // The low mids the couplings kept out of the clipping, put back clean
+    mud_cut: [230.0, 0.7, 3.0],
+    air_shelf: [3600.0, 0.0],
+    level_db: [20.0, 11.0, 2.0, -1.0, -2.5],
+    makeup_db: [0.0; 5],
+    gain_lift_db: 0.0,
+    tone: ToneModel {
+        bass_hz: 130.0,
+        bass_db: 10.0,
+        bass_reach: 0.5,
+        mid_hz: 1150.0,
+        mid_q: 0.7,
+        mid_db: 9.0,
+        mid_centre_db: 2.0,
+        scoop_db: 2.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 3200.0,
+        treble_db: 10.0,
+        treble_reach: 0.8,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-26.0, -7.0, 11.0],
+        volume_db: [-8.8, -8.3, -8.8],
+        clean_to: 0.0,
+        sag: 0.16,
+        sag_attack_ms: 28.0,
+        sag_release_ms: 110.0,
+        driven_sag: 0.0,
+        driven_sag_from: 0.0,
+        resonance_hz: 100.0,
+        resonance_db: 2.5,
+        presence_hz: 3800.0,
+        presence_db: 7.0,
+    },
+    cab: BLOOM_AMP_CAB,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2324,7 +2451,7 @@ mod tests {
             ids,
             [
                 "klar", "brol", "torden", "glod", "sang", "dron", "knald", "gnist", "skarp",
-                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv"
+                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv", "blomst"
             ]
         );
         assert_eq!(Amp::ALL.len(), ids.len());
