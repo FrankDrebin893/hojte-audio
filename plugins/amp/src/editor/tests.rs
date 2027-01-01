@@ -2598,9 +2598,16 @@ fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
 
 #[test]
 fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
-    for (amp, _, faces) in heads() {
+    for (amp, head, faces) in heads() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
+        // The cable and the socket go where the panel has it, or where the picture does
+        let plugged = head_jack(head, &looks::look(amp).head);
+        if looks::look(amp).head.baked_layout.is_none() {
+            assert_eq!(plugged, jack, "{amp:?}");
+        } else {
+            assert!(head.contains(plugged), "{amp:?}");
+        }
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
         let row = [
             ("the panel's edge", 0.0, faces.panel.left()),
@@ -3926,6 +3933,44 @@ fn test_the_cards_say_which_lane_plays_each_amp_and_outline_the_one_of_their_lan
 fn test_a_miniature_head_has_the_look_of_its_amp() {
     for (index, amp) in Amp::ALL.into_iter().enumerate() {
         assert!(std::ptr::eq(drawer::amp_face(index), &looks::look(amp).head));
+    }
+}
+
+// A picture has the knobs and the nameplate in it. On a head drawn by code they are painted: the
+// amp's name on the grille and a knob at each dial's place
+#[test]
+fn test_a_miniature_without_a_picture_has_its_name_and_its_knobs() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput, Shape};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        let style = drawer::amp_face(index);
+        if style.artwork.is_some() {
+            continue;
+        }
+        let face = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let drawn = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| drawer::paint_amp(ui, index, face));
+        });
+        let faces = ui::head_faces(face, style);
+        let name = drawn.shapes.iter().any(|shape| match &shape.shape {
+            Shape::Text(text) => {
+                text.galley.text() == amp.model().name.to_uppercase()
+                    && faces.grille.contains_rect(text.visual_bounding_rect())
+            }
+            _ => false,
+        });
+        assert!(name, "{amp:?} has no name on its grille");
+        for at in lane_dials(faces.panel) {
+            // Something no larger than a knob that covers the place: the panel is larger
+            let room = Rect::from_center_size(at, Vec2::splat(4.0 * LANE_DIAL_RADIUS));
+            let knob = drawn.shapes.iter().any(|shape| {
+                let rect = shape.shape.visual_bounding_rect();
+                room.contains_rect(rect) && rect.contains(at)
+            });
+            assert!(knob, "{amp:?} has no knob at {at:?}");
+        }
     }
 }
 

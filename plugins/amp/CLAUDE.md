@@ -21,7 +21,7 @@ range, a soft breakup from Gain 8 (about -44 dB, from #613) and a harder one at 
 about Gain 3, the strongest bias shift, a mid hump at 900 Hz, a top gone by 5 kHz, fuzzy at Gain 10) and Solid (transistor style:
 symmetric, no sag, bright, its stages only add gain and the power stage's knee, `clean_to` 0.8, is what clips;
 `pocket_and_solid_report` and `chain/tests/pocket_and_solid.rs`), and Bloom (a modern singing lead: four stages that share the work, the last
-three flattening the same half of the note, so at Gain 5 the octave keeps up with the third harmonic (over it up to A3), sustain near Edge's with less blur, a smooth top;
+three flattening the same half of the note, so at Gain 5 the octave keeps up with the third harmonic (over it up to D4), sustain near Edge's with less blur up to A4, a smooth top;
 `bloom_report` and `chain/tests/bloom.rs`). They
 share the six dials. New amps go at the end of `Amp`: ids are frozen (`test_amp_ids_are_frozen`).
 

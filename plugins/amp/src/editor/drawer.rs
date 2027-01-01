@@ -379,7 +379,7 @@ pub(super) fn amp_face(index: usize) -> &'static suite_common::ui::HeadStyle {
 
 /// The miniature on card `index`: the head as it stands in its lane. A picture has the knobs and
 /// the nameplate in it; a head drawn by code gets them here
-fn paint_amp(ui: &Ui, index: usize, face: Rect) {
+pub(super) fn paint_amp(ui: &Ui, index: usize, face: Rect) {
     let style = amp_face(index);
     let faces = ui::amp_head(ui, face, style, true);
     if style.artwork.is_none() {

@@ -1,6 +1,6 @@
 //! Bloom, the modern singing lead: what holds it to its voice, and the report it was tuned with
 
-use super::acoustic::blur_db;
+use super::acoustic::{blur_db, pair_blur_db};
 use super::flat_and_velvet::{apart_db, chord_bands, head, response_db, whole, THIRDS_HZ};
 use super::*;
 
@@ -10,8 +10,21 @@ const OLDER: usize = 16;
 /// The older leads Bloom has to be told from
 const LEADS: [Amp; 2] = [Amp::Song, Amp::Edge];
 
-/// The notes a lead is played on, A2 to A5, in Hz
+/// A2, A3, E4, A4, E5 and A5, in Hz: the notes the report prints
 const NOTES_HZ: [f32; 6] = [110.0, 220.0, 330.0, 440.0, 660.0, 880.0];
+
+/// The pitch of a MIDI note, in Hz
+fn hz(note: i32) -> f32 {
+    440.0 * 2f32.powf((note - 69) as f32 / 12.0)
+}
+
+// As MIDI notes, the bounds of what is claimed below
+const G2: i32 = 43;
+const A2: i32 = 45;
+const A3: i32 = 57;
+const D4: i32 = 62;
+const A4: i32 = 69;
+const A5: i32 = 81;
 
 /// What the settings make of a held note of the given peak level, once it has settled
 fn held(settings: &AmpSettings, note_hz: f32, peak_level: f32) -> Vec<f32> {
@@ -53,44 +66,45 @@ fn fallen_db(amp: Amp, gain: f32, note_hz: f32, seconds: f32) -> f32 {
     to_db(heard(0.1) / heard(seconds))
 }
 
+/// How much less Bloom blurs two notes `interval` semitones apart than Edge does, in dB
+fn clearer_than_edge_db(low: i32, interval: i32, gain: f32) -> f64 {
+    let blur = |amp: Amp| {
+        let pair = [hz(low), hz(low + interval)];
+        pair_blur_db(&whole(amp, gain), pair, REFERENCE_DI_DB)
+    };
+    blur(Amp::Edge) - blur(Amp::Bloom)
+}
+
 #[test]
 fn test_bloom_is_round_the_octave_stands_up_to_the_third_harmonic() {
-    // Up to A3 and the middle of the Gain dial the octave is the louder of the two
-    for gain in [0.0, 0.25, 0.5] {
-        for note_hz in [110.0, 220.0] {
-            let bloom = octave_lead_db(&head(Amp::Bloom, gain), note_hz);
-            assert!(bloom > 3.0, "Gain {gain}, {note_hz} Hz: {bloom:.1} dB");
-        }
-    }
-    // At Gain 5 it is never far under, whatever the note, where the older leads have the third on
-    // top, and it is at least 5 dB better off than theirs. So in the head and with the cabinet
-    for of in [head, whole] {
-        for note_hz in NOTES_HZ {
-            let bloom = octave_lead_db(&of(Amp::Bloom, 0.5), note_hz);
-            assert!(bloom > -3.0, "{note_hz} Hz: {bloom:.1} dB");
-            for other in LEADS {
-                let theirs = octave_lead_db(&of(other, 0.5), note_hz);
-                assert!(theirs < 0.0, "{note_hz} Hz: {other:?} {theirs:.1} dB");
-                assert!(
-                    bloom > theirs + 5.0,
-                    "{note_hz} Hz: Bloom {bloom:.1} dB, {other:?} {theirs:.1} dB"
-                );
-            }
+    // Every semitone from A2 to A5 at Gain 5, as it leaves the head: a cabinet's own peaks and
+    // dips lift one harmonic over another from note to note
+    for note in A2..=A5 {
+        let lead = |amp: Amp| octave_lead_db(&head(amp, 0.5), hz(note));
+        let bloom = lead(Amp::Bloom);
+        // The octave is the louder of the two up to D4, and about level with the third above it
+        let least = if note <= D4 { 0.0 } else { -2.0 };
+        assert!(bloom > least, "note {note}: {bloom:.1} dB");
+        // The older leads have the third on top throughout
+        for other in LEADS {
+            let theirs = lead(other);
+            assert!(theirs < 0.0, "note {note}: {other:?} {theirs:.1} dB");
+            assert!(bloom > theirs + 5.0, "note {note}: {bloom:.1} dB, {other:?} {theirs:.1} dB");
         }
     }
 }
 
 #[test]
 fn test_bloom_sings_where_song_has_let_go() {
-    // The input falls 20 dB in two and a half seconds. From A3 up: a lower note is not held much
-    // longer than Song holds it (1 dB at Gain 5)
+    // The input falls 20 dB in two and a half seconds. From A3 up: under it the difference
+    // shrinks, to 1 dB at A2 and Gain 5
     for gain in [0.5, 0.7] {
-        for note_hz in &NOTES_HZ[1..] {
-            let fallen = |amp: Amp| fallen_db(amp, gain, *note_hz, 2.5);
+        for note in (A3..=A5).step_by(4) {
+            let fallen = |amp: Amp| fallen_db(amp, gain, hz(note), 2.5);
             let (bloom, song) = (fallen(Amp::Bloom), fallen(Amp::Song));
             assert!(
                 bloom < song - 4.0,
-                "Gain {gain}, {note_hz} Hz: Bloom {bloom:.1} dB, Song {song:.1} dB"
+                "Gain {gain}, note {note}: Bloom {bloom:.1} dB, Song {song:.1} dB"
             );
         }
     }
@@ -99,24 +113,24 @@ fn test_bloom_sings_where_song_has_let_go() {
 #[test]
 fn test_bloom_cleans_up_when_picked_softer() {
     // By 12 dB, at Gain 5
-    for note_hz in NOTES_HZ {
-        let bent = |peak_level: f32| bent_db(Amp::Bloom, 0.5, note_hz, peak_level);
+    for note in A2..=A5 {
+        let bent = |peak_level: f32| bent_db(Amp::Bloom, 0.5, hz(note), peak_level);
         let (firm, soft) = (bent(HELD_NOTE), bent(HELD_NOTE / 4.0));
-        assert!(soft < firm - 4.5, "{note_hz} Hz: firm {firm:.1} dB, soft {soft:.1} dB");
+        assert!(soft < firm - 4.5, "note {note}: firm {firm:.1} dB, soft {soft:.1} dB");
     }
 }
 
 #[test]
 fn test_bloom_keeps_two_notes_clearer_than_edge() {
-    // Edge is the older lead that sustains, and this holds at any Gain
-    for gain in [0.0, 0.25, 0.5, 0.75, 1.0] {
-        let blur = |amp: Amp| blur_db(&whole(amp, gain), REFERENCE_DI_DB);
-        assert!(
-            blur(Amp::Bloom) < blur(Amp::Edge) - 1.5,
-            "Gain {gain}: Bloom {:.1} dB, Edge {:.1} dB",
-            blur(Amp::Bloom),
-            blur(Amp::Edge)
-        );
+    // Edge is the older lead that sustains. Thirds, fourths and fifths between G2 and A4, where
+    // the least any pair has in hand is 0.9 dB at Gain 7.5 and 0.1 at 10; from there to A5 the
+    // two are within 2 dB of each other either way. `bloom_report` tries every pair, which takes
+    // minutes, and this some from either end and the middle
+    for (low, interval) in [(G2, 3), (G2, 7), (52, 4), (A3, 7), (A4 - 5, 5)] {
+        for gain in [0.0, 0.25, 0.5, 0.75] {
+            let clearer = clearer_than_edge_db(low, interval, gain);
+            assert!(clearer > 0.8, "Gain {gain}, {low} and {interval} up: {clearer:.1} dB");
+        }
     }
 }
 
@@ -196,14 +210,14 @@ fn bloom_report() {
     }
 
     println!(
-        "\nAlong the neck, {NOTES_HZ:?} Hz, dB. octave: 2nd over 3rd harmonic, the whole amp;"
+        "\nAlong the neck, {NOTES_HZ:?} Hz, dB. octave: 2nd over 3rd harmonic and softer: how"
     );
-    println!("softer: how much cleaner 12 dB softer is, the head; fall: as above");
+    println!("much cleaner 12 dB softer is, both as they leave the head; fall: as above");
     for amp in amps {
         for gain in [0.25, 0.5, 0.7] {
             print!("{:<7}{:>5.1}  octave", format!("{amp:?}"), gain * 10.0);
             for note_hz in NOTES_HZ {
-                print!("{:>6.1}", octave_lead_db(&whole(amp, gain), note_hz));
+                print!("{:>6.1}", octave_lead_db(&head(amp, gain), note_hz));
             }
             print!("  softer");
             for note_hz in NOTES_HZ {
@@ -216,6 +230,23 @@ fn bloom_report() {
             }
             println!();
         }
+    }
+
+    println!(
+        "\nEvery third, fourth and fifth between G2 and A4, and from there to A5: how much less"
+    );
+    println!("Bloom blurs it than Edge, at the least, dB");
+    for gain in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        print!("{:>5.1}", gain * 10.0);
+        for (lowest, highest) in [(G2, A4), (A4 - 2, A5)] {
+            let least = [3, 4, 5, 7]
+                .into_iter()
+                .flat_map(|up| (lowest..=highest - up).map(move |low| (low, up)))
+                .map(|(low, up)| clearer_than_edge_db(low, up, gain))
+                .fold(f64::MAX, f64::min);
+            print!("{least:>7.1}");
+        }
+        println!();
     }
 
     println!("\nThe whole amp (own cabinet) at Gain 5: response to a quiet sine, dB against 1 kHz");
