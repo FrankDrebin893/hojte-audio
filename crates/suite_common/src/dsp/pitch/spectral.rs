@@ -152,7 +152,8 @@ const POWER_HOLD: f64 = 19200.0;
 /// Both are let go when the held power is this much over the frame's (10 dB): more than the
 /// beats of a chord, so it is the end of something loud
 const LET_GO: f64 = 10.0;
-/// A frame with less than this share of the power of the one before it is still falling
+/// A frame with less than this share of the power of the one before it is still falling. Both
+/// this and the next are per frame, and frames are 1.3 to 10.7 ms apart, by the latency
 const FALLING: f64 = 0.9;
 /// With less than this share something in it is being stopped, be it slowly
 const STOPPING: f64 = 0.97;

@@ -131,7 +131,7 @@ Three other things read off the same notes:
 - **Gaps**: riffs of notes cut off in 6 ms, level in the gaps against the note at 15 ms: -45.0 before and -49.8 dB now at +-2, -44.9 and -49.5 at +-4. A
   single note cut off in 2 ms leaves 8 dB less, one that is muted over 10 ms or more the same as before.
 - **Level of a note right after another** (80 pairs of notes at frets 5 to 12, 6 ms apart, the first 30 ms against the same note alone, at -5, -2, +2 and +5):
-  within -2.7 and +1.3 dB, where it was within -1.5 and +0.6. With the gain of a track always on what is beside it (`STOPPING`) a high note after a low
+  at 15 ms within -2.7 and +1.3 dB, where it was within -1.5 and +0.6; at 50 ms within -2.3 and +2.0, where it was within -0.7 and +0.4. With the gain of a track always on what is beside it (`STOPPING`) a high note after a low
   one at -5 started up to 5 dB loud. Later in the note, 30 to 100 ms in, the level can still be 2 to 3 dB off, which fades within half a second: the scale that
   keeps the power is held that long.
 

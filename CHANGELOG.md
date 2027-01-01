@@ -12,6 +12,7 @@ GitHub release.
 - The low end of a held chord wavers less. The shifter's level correction followed the slow beating between the strings, and took the whole chord up and down with it. In chords of recorded notes, shifted 2 and 4 semitones up and down at the default latency, the bass moved 5 to 9 dB more than in the same chords really played, and now 3 to 6 dB more
 - The low E string shifted down comes out cleaner: 2 to 6 dB less of what does not belong to the note, measured on a made-up string from 2 to 12 semitones down at the default latency
 - A note you cut short leaves less of itself in the gap after it: 4 to 5 dB less over fast riffs put together from recorded notes and shifted 2 and 4 semitones, which matters most in front of a distorted amp. A note you mute slowly ends as before
+- What it costs: full chords are a little rougher between 800 and 1600 Hz than they were, and the level of a note picked right after another can be 2 to 3 dB off for a moment
 - The latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp gets all of this too
 
 ### Guitar Amp
