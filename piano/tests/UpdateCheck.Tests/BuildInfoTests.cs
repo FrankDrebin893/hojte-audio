@@ -26,4 +26,13 @@ public class BuildInfoTests
         Assert.Equal("Development build", BuildInfo.Unknown.Label);
         Assert.Null(BuildInfo.Unknown.Url);
     }
+
+    [Fact]
+    public void Reads_what_the_project_file_records()
+    {
+        Assert.Equal(new BuildInfo("piano-v1.2.0", "0123abc", false), BuildInfo.Parse("piano-v1.2.0|0123abc|"));
+        Assert.Equal(new BuildInfo("", "0123abc", true), BuildInfo.Parse("|0123abc|changed"));
+        Assert.Equal(BuildInfo.Unknown, BuildInfo.Parse("||"));
+        Assert.Equal(BuildInfo.Unknown, BuildInfo.Parse(null));
+    }
 }

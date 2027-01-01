@@ -43,18 +43,16 @@
           Condition="'$(HojtGitExit)' == '0'">
       <Output TaskParameter="ConsoleOutput" PropertyName="HojtChanges" />
     </Exec>
+    <PropertyGroup>
+      <HojtCommit Condition="'$(HojtGitExit)' != '0'"></HojtCommit>
+      <HojtChanged Condition="'$(HojtChanges)' != ''">changed</HojtChanged>
+    </PropertyGroup>
+    <!-- One value for all three: the attribute takes no empty argument, and the separators
+         keep this one from ever being empty -->
     <ItemGroup>
       <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-        <_Parameter1>HojtReleaseTag</_Parameter1>
-        <_Parameter2>$(HojtReleaseTag)</_Parameter2>
-      </AssemblyAttribute>
-      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-        <_Parameter1>HojtCommit</_Parameter1>
-        <_Parameter2 Condition="'$(HojtGitExit)' == '0'">$(HojtCommit)</_Parameter2>
-      </AssemblyAttribute>
-      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-        <_Parameter1>HojtChanged</_Parameter1>
-        <_Parameter2 Condition="'$(HojtChanges)' != ''">1</_Parameter2>
+        <_Parameter1>HojtBuild</_Parameter1>
+        <_Parameter2>$(HojtReleaseTag)|$(HojtCommit)|$(HojtChanged)</_Parameter2>
       </AssemblyAttribute>
     </ItemGroup>
   </Target>

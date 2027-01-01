@@ -30,11 +30,14 @@ public sealed record BuildInfo(string ReleaseTag, string Commit, bool Changed)
         : Commit.Length > 0 ? $"{RepositoryUrl}/commit/{Commit}"
         : null;
 
-    /// <summary>What the project file recorded in <paramref name="assembly"/>.</summary>
-    public static BuildInfo Of(Assembly assembly)
+    /// <summary>What the project file recorded, <c>tag|commit|changed</c>.</summary>
+    public static BuildInfo Parse(string? recorded)
     {
-        string Value(string key) => assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == key)?.Value?.Trim() ?? "";
-        return new BuildInfo(Value("HojtReleaseTag"), Value("HojtCommit"), Value("HojtChanged").Length > 0);
+        var parts = (recorded ?? "").Split('|');
+        return parts.Length != 3 ? Unknown : new BuildInfo(parts[0].Trim(), parts[1].Trim(), parts[2].Trim().Length > 0);
     }
+
+    /// <summary>The build <paramref name="assembly"/> is.</summary>
+    public static BuildInfo Of(Assembly assembly) =>
+        Parse(assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "HojtBuild")?.Value);
 }
