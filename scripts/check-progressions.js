@@ -2,7 +2,7 @@
 // Checks the theory of the Chord Progressions tool (site/resources/chord-progressions/theory.js)
 // against the Guitar Chord Atlas data (site/resources/guitar-chords/data.js): every key and mode
 // gives seven diatonic chords made of notes of the scale, the next-chord table names chords of
-// its mode and has every function, the mood presets stay inside their mode and the row limit,
+// its mode and has every function, every function and mood has its plain words, the mood presets stay inside their mode and the row limit,
 // the share fragment round-trips and a broken one falls back, the MIDI file matches known bytes, the WAV header and the
 // look-ahead scheduling (audio.js) hold, and every chord the page can name
 // has a guitar shape in the chosen key, drawn in its easiest (beginner) shape. Exits non-zero and says which one fails.
@@ -32,6 +32,12 @@ const typeOf = (id) => A.TYPES.find((t) => t.id === id);
 check(T.KEYS.length === 12 && T.KEYS.every((k, i) => k.pc === i), 'keys: not the twelve pitch classes in order');
 check(new Set(T.KEYS.map((k) => k.token)).size === 12, 'keys: share tokens are not unique');
 check(['maj', 'min', 'dor', 'mix'].every((id) => T.modeById(id)), 'modes: Major, Minor, Dorian or Mixolydian missing');
+
+// the plain words: a role for each function, a line for each mood
+check(!!T.ROLES && T.FUNCTIONS.every((fn) => typeof T.ROLES[fn] === 'string' && T.ROLES[fn].length > 0), 'roles: a function has no plain word');
+check(!!T.ROLES && new Set(T.FUNCTIONS.map((fn) => T.ROLES[fn])).size === T.FUNCTIONS.length, 'roles: two functions share a plain word');
+T.MOODS.forEach((m) => check(typeof m.note === 'string' && m.note.trim().length > 0, 'mood ' + m.id + ': has no line'));
+check(new Set(T.MOODS.map((m) => m.note)).size === T.MOODS.length, 'moods: two moods share a line');
 
 T.MODES.forEach((mode) => {
   check(mode.steps.length === 7 && mode.types.length === 7 && mode.numerals.length === 7,
@@ -71,7 +77,9 @@ T.MODES.forEach((mode) => {
       check(new Set(next.map((n) => n.degree)).size === next.length, w + ': a suggestion is listed twice');
     });
   }
-  // moods
+  // moods (the line of Sad says it starts on a minor chord)
+  const sad = T.moodRow(mode.id, 'sad');
+  check(mode.types[sad[0] - 1] === 'min', mode.id + ' mood sad: starts on ' + mode.numerals[sad[0] - 1] + ', not a minor chord');
   T.MOODS.forEach((mood) => {
     const w = mode.id + ' mood ' + mood.id;
     const row = T.moodRow(mode.id, mood.id);

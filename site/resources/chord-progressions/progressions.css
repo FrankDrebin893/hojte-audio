@@ -154,6 +154,9 @@ button:focus-visible,
   padding-left: calc(52px + 10px);
   font-size: var(--step--3);
 }
+#moodNote {
+  color: var(--alcove-ink);
+}
 .key-seg {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -202,11 +205,6 @@ button:focus-visible,
   border-color: var(--walnut);
   box-shadow: inset 0 0 0 1px var(--walnut);
 }
-.tonic-note {
-  margin: var(--space-2xs) 0 0;
-  color: var(--espresso-dim);
-  font-size: var(--step--1);
-}
 .step.empty {
   grid-column: 1 / -1;
   place-items: center;
@@ -242,7 +240,12 @@ button:focus-visible,
 .step .fn {
   font-family: var(--body);
   font-weight: 600;
-  font-size: var(--step--2);
+  font-size: var(--step--1);
+  color: var(--espresso);
+}
+.step .term {
+  font-size: var(--step--3);
+  line-height: 1.3;
   color: var(--espresso-dim);
 }
 .step figure.dg {
@@ -342,6 +345,14 @@ button:focus-visible,
 .pk .r:not(.f) {
   font-family: var(--mono);
 }
+.pk .f {
+  font-weight: 700;
+  color: var(--alcove-ink);
+}
+.pk .term {
+  font-size: 10px;
+  line-height: 1.3;
+}
 .pk .led {
   margin-top: 4px;
 }
@@ -366,6 +377,9 @@ button:focus-visible,
 .pk[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
+}
+#roleKey {
+  margin-bottom: var(--space-3xs);
 }
 .next-bar {
   display: flex;
@@ -430,9 +444,11 @@ button:focus-visible,
 .preview {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-s);
-  align-items: center;
-  padding: var(--space-s);
+  gap: 12px;
+  /* its own height, from the top: the notes and links stay put when the chord changes */
+  align-self: start;
+  align-items: start;
+  padding: 16px;
 }
 .preview figure.dg {
   width: 112px;
@@ -599,6 +615,20 @@ button:focus-visible,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (min-width: 1001px) {
+  .pk .f {
+    font-size: var(--step--2);
+  }
+  .pk .term {
+    font-size: var(--step--3);
+  }
+}
+/* Seven keys beside the preview are too narrow for "subdominant" here */
+@media (min-width: 861px) and (max-width: 1000px) {
+  .palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .dock {
   display: none;
 }
@@ -686,9 +716,6 @@ button:focus-visible,
   }
   .palette {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .pk .r.f {
-    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
