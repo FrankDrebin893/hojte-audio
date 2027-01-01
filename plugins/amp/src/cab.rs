@@ -1443,13 +1443,11 @@ pub mod tests {
 
     /// How far under its mids a cabinet is at 10 kHz, at least, in dB: a guitar speaker
     /// has no top to speak of, which is what hides the fizz of an amp that clips. The
-    /// built-in cabinets made for clear, clean playing keep more of it, and the full-range
-    /// one is no guitar speaker and keeps it all
+    /// full-range one is no guitar speaker and keeps it all
     fn top_cut_db(name: &str) -> Option<f32> {
         match name {
             // Wood's own is the body of an acoustic guitar: held to its own shape instead
             FULL_RANGE_ID | "Wood" | "Clear" => None,
-            "1x12-clear" | "2x12-chime" => Some(12.0),
             _ => Some(20.0),
         }
     }
@@ -1479,6 +1477,21 @@ pub mod tests {
         let breakup = |id: &str| SPEAKERS.iter().find(|s| s.id == id).unwrap().cab.breakup_db;
         assert!(breakup("1x12-hush") < 1.0);
         assert!(breakup("2x12-vintage") > breakup("2x12-open"));
+    }
+
+    #[test]
+    fn test_a_built_in_guitar_speaker_hides_the_fizz() {
+        // What a clipping amp makes above 6 kHz is what sounds gritty through a cabinet that
+        // lets it pass. The bench's two reference renders are 24 and 26 dB down at 8 kHz
+        // against 500 Hz to 2 kHz; nine of these were only 6 to 23 dB down until they were
+        // made to stop at 5 kHz
+        for speaker in SPEAKERS.iter().filter(|speaker| speaker.id != FULL_RANGE_ID) {
+            let ir = design(&speaker.cab, 48000.0);
+            let level = |freq: f32| to_db(ir.magnitude(freq, 48000.0));
+            let mids = (0..=20).map(|step| level(500.0 * 4.0f32.powf(step as f32 / 20.0)));
+            let under = mids.sum::<f32>() / 21.0 - level(8000.0);
+            assert!(under > 23.0, "{} is {under:.1} dB down at 8 kHz", speaker.id);
+        }
     }
 
     #[test]

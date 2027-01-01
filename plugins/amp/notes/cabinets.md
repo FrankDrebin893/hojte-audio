@@ -34,6 +34,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the optimiser added low mids and lows and pulled the cabinets towards each other, so its results were not
   applied: the cabinets' tightening of #521 is a small hand-set cut (resonance Q, and the filters between 150
   and 650 Hz). Check a change with `speaker_report`: no pair of cabinets should come 1 dB closer on average
+- A built-in guitar speaker stops at about 5 kHz, steeply (`air_ratio` 1.0): one that reaches further lets an amp's fizz
+  through and sounds gritty. Brightness comes from the bite (2 to 4 kHz). `test_a_built_in_guitar_speaker_hides_the_fizz`
+  holds each to more than 23 dB down at 8 kHz; `FULL RANGE` is the exception. The measurements are in `DESIGN.md`, Cabinet
 - Whether recorded responses should ship as cabinets is evaluated in `docs/recorded-cabinets.md` (so far: ship none
   yet, the shortlist is unheard)
 - The built-in cabinets are designed at 48 kHz and resampled for every other rate (within
