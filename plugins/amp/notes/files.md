@@ -148,10 +148,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   milestone 2, the plate under the strip's looper icon (`editor/looper.rs`, `looper_plate`, ring picked on #280); `src/looper/tracks_tests.rs` - the tests of tracks 2 and 3 (#452); `src/looper/kept.rs` - the kept copy of a track and `Take`, for Undo and Redo (#611), and `src/looper/undo_tests.rs` its tests; `src/looper/reverse.rs` - Reverse, a track's read direction and its crossfade (#611), and `src/looper/reverse_tests.rs` its tests
 
 - `src/editor/` - the editor's plates, each a child module of `editor.rs`, moved out of it unchanged (#378): `looper.rs`, `metronome.rs`, `settings.rs`, `mix.rs` (the mixer's controls on the console's panel), `more.rs` (a pedal's More side, #480: the icon, the plate, `PedalView`, the session's `Views`), `preset_display.rs` (the preset display and its bank and preset lists; not `presets.rs`, which is the factory presets), and `tests.rs`
-- `src/editor.rs` - egui GUI (the signal line in a layer 584 high and as wide as the chain, 3501 for today's twelve pedals; opened scaled to the screen up to 3501 x 584 or 1876 x 313 on a 1920 x 1080 screen, resizable freely from 1301 x 293 by its corner handle, scaled to fit between 0.5 and 1.0 and scrolled sideways below that, `Fit`): the slim oxblood strip
-  across the top (64 px) with the input (meter and Input gain), the preset display that opens
+- `src/editor.rs` - egui GUI (the signal line in a layer 1064 high and as wide as the chain, 2684 for today's twelve pedals; opened scaled to the screen up to 2760 x 1064, 1876 x 723 on a 1920 x 1080 screen, resizable freely from 1171 x 479 by its corner handle, scaled to fit between 0.45 (`MIN_ZOOM`) and 1.0 and scrolled sideways below that, `Fit`): the slim oxblood strip
+  across the top (`SLIM_STRIP_HEIGHT`) with the input (meter and Input gain), the preset display that opens
   the bank and preset plate, or the tuner display in its place, the metronome, looper, tuner and
-  settings icons in the middle, and the output (knob, meter, Clip) with the model and logo at
+  settings icons in the middle, and the output (the Width and Output knobs, meter, Clip) with the logo and ♥ SUPPORT at
   its right; the plates that open under it (`View.plate`: presets, metronome, looper, settings); the stack (two lanes, one per amp: its head
   with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each of the thirteen pedals in its own paint with its own art
 - `src/looks.rs` - What each amp's head looks like: a `Look` (its `HeadStyle` and knob cap) per

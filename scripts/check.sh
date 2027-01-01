@@ -9,7 +9,7 @@
 #   scripts/check.sh full       every step, whatever the diff
 #   scripts/check.sh scope      prints light, skills or full: what the run above would do
 #   scripts/check.sh scope-line prints the `== Scope: ...` line a run starts with (full says because of which file)
-#   scripts/check.sh quick      the package check, the script modes, the long-line check, format and clippy only
+#   scripts/check.sh quick      the package check, the script modes, the notes and names checks, the long-line check, format and clippy only
 #   scripts/check.sh fmt        formats the workspace (cargo fmt --all) with the toolchain CI pins; rewrites files, quick only checks
 #   scripts/check.sh deps       installs the Linux packages CI installs that are missing (sudo apt-get, no sudo
 #                               as root); quick and the full run only name them when they are missing
@@ -18,6 +18,8 @@
 #   scripts/seed-target.sh copy <worktree>   (a separate script) starts a cold target/ from a copy of the machine's seed
 #   scripts/check.sh notes      only that every plugins/amp/notes/*.md is linked from the amp's router and every link exists,
 #                               and that no note or amp source claims where an id sits ("the last two ids")
+#   scripts/check.sh names      only that every name of the code written in backticks in the plugins' notes, their DESIGN.md and
+#                               STYLE.md is in the code, or in scripts/doc-names-allow.txt with a reason; part of quick
 #   scripts/check.sh modes      only that every tracked scripts/*.sh is executable in git's index
 #   scripts/check.sh long-lines [base]  only that no comment line added in a *.rs file since the merge base of base
 #                               (default origin/main) is over 100 characters; part of quick, scripts/test-check-long-lines.sh
@@ -241,6 +243,127 @@ amp_notes() {
     echo "== The amp's router and its topic files agree, and claim no id's position"
 }
 
+# Every name of the code that the amp's notes and the design documents write in backticks is still in the code (issue 749:
+# a rename or a removal leaves the document behind, and a grep for the old wording misses a document that only names the
+# thing). Two passes: the names out of the documents, then the words of the tracked files against them, with
+# scripts/doc-names-allow.txt taken off. scripts/test-check-doc-names.sh tests it.
+#   Read: inline code spans with no whitespace, outside fenced blocks (a span with a space is a command).
+#   A name: a word that starts with a letter and is UPPER_CASE, snake_case, CamelCase (two humps or more), or stands right
+#   before a `(`. A word that ends in `_` is a prefix and is left alone.
+#   Found: a whole word on a line that is no comment (`//` first in a .rs file, `#` first in any other) of a tracked file that
+#   is not markdown, the allow list or this check's own test.
+doc_names() {
+    local allow=scripts/doc-names-allow.txt docs=() doc named report
+    while IFS= read -r doc; do
+        [[ -f "$doc" ]] && docs+=("$doc")
+    done < <(git ls-files -- ':(glob)plugins/*/notes/*.md' ':(glob)plugins/*/DESIGN.md' \
+        plugins/amp/CLAUDE.md crates/suite_common/src/ui/STYLE.md)
+    if ((${#docs[@]} == 0)); then
+        echo "scripts/check.sh: names: none of the documents it reads is there" >&2
+        exit 1
+    fi
+    if [[ ! -f "$allow" ]]; then
+        echo "scripts/check.sh: $allow is missing" >&2
+        exit 1
+    fi
+    # `<document>:<line> <name>`. A span may go on over a line's end, and so holds whitespace, so a block (a paragraph, a
+    # list item, a table row) is read as one text
+    named="$(LC_ALL=C awk '
+        function names(span, line,    word, after) {
+            while (match(span, /[A-Za-z0-9_]+/)) {
+                word = substr(span, RSTART, RLENGTH)
+                after = substr(span, RSTART + RLENGTH, 1)
+                span = substr(span, RSTART + RLENGTH)
+                if (word !~ /^[A-Za-z]/ || word ~ /_$/) continue
+                if (after == "(" || word ~ /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/ || word ~ /^[a-z][a-z0-9]*_[a-z0-9_]+$/ ||
+                    word ~ /^[A-Z][A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*$/) print file ":" line " " word
+            }
+        }
+        function newlines(s) { return gsub(/\n/, "", s) }
+        function flush(    text, line, rest, run, size, span, closed) {
+            text = block
+            line = first
+            while (match(text, /`+/)) {
+                size = RLENGTH
+                line += newlines(substr(text, 1, RSTART - 1))
+                text = substr(text, RSTART + size)
+                # The next run of as many backticks ends the span; with none these are only characters
+                rest = text
+                span = ""
+                closed = 0
+                while (!closed && match(rest, /`+/)) {
+                    run = RLENGTH
+                    closed = run == size
+                    span = span substr(rest, 1, RSTART - 1 + (closed ? 0 : run))
+                    rest = substr(rest, RSTART + run)
+                }
+                if (!closed) continue
+                if (span !~ /[ \t\n]/) names(span, line)
+                line += newlines(span)
+                text = rest
+            }
+            block = ""
+        }
+        FNR == 1 { flush(); file = FILENAME; fence = "" }
+        { sub(/\r$/, "") }
+        match($0, /^[ \t]*(```+|~~~+)/) {
+            mark = substr($0, RSTART + RLENGTH - 1, 1)
+            if (fence == "") { flush(); fence = mark; next }
+            if (fence == mark) { fence = ""; next }
+        }
+        fence != "" { next }
+        /^[ \t]*$/ { flush(); next }
+        /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/ || /^[ \t]*[|#]/ { flush() }
+        { if (block == "") { first = FNR; block = $0 } else block = block "\n" $0 }
+        END { flush() }
+    ' "${docs[@]}")"
+    if [[ -z "$named" ]]; then
+        echo "== The documents name nothing of the code"
+        return 0
+    fi
+    # Every line goes to awk, which looks the words up: `git grep -w -F -f` with some hundred names takes 14 s, this 1
+    report="$({
+        git -c grep.lineNumber=false -c grep.column=false grep -I --no-color --full-name '' -- \
+            ':!*.md' ":!$allow" ':!scripts/test-check-doc-names.sh' || echo "== failed"
+        echo "== names"
+        printf '%s\n' "$named"
+        echo "== allow"
+        cat "$allow"
+    } | LC_ALL=C awk -v allow="$allow" '
+        $0 == "== failed" { failed = 1; next }
+        $0 == "== names" || $0 == "== allow" { part = $2; next }
+        part == "" {
+            at = index($0, ":")
+            path = substr($0, 1, at - 1)
+            text = substr($0, at + 1)
+            if (path ~ /\.rs$/ ? text ~ /^[ \t]*\/\// : text ~ /^[ \t]*#/) next
+            n = split(text, words, /[^A-Za-z0-9_]+/)
+            for (i = 1; i <= n; i++) code[words[i]] = 1
+            next
+        }
+        part == "names" { where[++count] = $1; name[count] = $2; if (!($2 in code)) missing[$2] = 1; next }
+        {
+            row++
+            sub(/\r$/, "")
+            if ($0 ~ /^[ \t]*(#|$)/) next
+            if (NF < 2) print allow ":" row ": " $1 " has no reason; write it after the name"
+            if (!($1 in missing)) print allow ":" row ": " $1 " is no longer needed (it is in the code, or no document names it); remove the line"
+            allowed[$1] = 1
+        }
+        END {
+            if (failed) print "git grep failed: the names were looked up in only a part of the code, or in none"
+            for (i = 1; i <= count; i++) if (name[i] in missing && !(name[i] in allowed)) {
+                print where[i] ": `" name[i] "` is not in the code; fix the line, or allow the name with a reason in " allow
+            }
+        }
+    ')"
+    if [[ -n "$report" ]]; then
+        while IFS= read -r doc; do echo "scripts/check.sh: $doc"; done <<< "$report" >&2
+        exit 1
+    fi
+    echo "== Every name of the code in the amp's notes and the design documents is in the code"
+}
+
 # A comment line added in this change is at most 100 characters (retro 677: rustfmt.toml does not wrap comments, so a
 # 151-character line went through two reviews). Only lines added against the base count: the merge base of $1 (a sha or
 # ref, as CI passes it) or of ${CHECK_BASE:-origin/main}; committed, uncommitted and untracked *.rs files all count. A
@@ -372,6 +495,7 @@ quick() {
     check_linux_packages
     script_modes
     amp_notes
+    doc_names
     long_lines
     site_data
     site_browser
@@ -565,6 +689,7 @@ full() {
     step bash scripts/test-seed-target.sh
     step bash scripts/test-check-target.sh
     step bash scripts/test-check-notes.sh
+    step bash scripts/test-check-doc-names.sh
     step bash scripts/test-check-long-lines.sh
     step bash scripts/test-check-site-tools.sh
     step bash scripts/test-check-quiet.sh
@@ -675,6 +800,7 @@ scope-line) scope_line "${2:-}" ;;
 quick) gate quick ;;
 modes) script_modes ;;
 notes) amp_notes ;;
+names) doc_names ;;
 long-lines) long_lines "${2:-}" ;;
 space) check_disk_space list ;;
 target) check_target_dir ;;
@@ -698,7 +824,7 @@ gate-step) # one step on its own inside `gate`, what scripts/test-check-quiet.sh
     gate step "$@"
     ;;
 *)
-    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|long-lines [base]|space|deps|hook|edit-hook|fmt]" >&2
+    echo "usage: scripts/check.sh [--verbose] [full|quick|scope|modes|notes|names|long-lines [base]|space|deps|hook|edit-hook|fmt]" >&2
     exit 64
     ;;
 esac

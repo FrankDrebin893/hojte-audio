@@ -67,7 +67,7 @@ _Avoid_: speaker, IR (except when talking about the file)
 The mix between Amp 1 and Amp 2.
 
 **Strip**:
-The bar across the top of the rig: what comes in and what is picked on the left (input meter, bank, preset), what goes out on the right (output, meters, tuner).
+The bar across the top of the rig: what comes in and what is picked on the left (input meter, bank and preset), the practice tools and the settings in the middle, what goes out on the right (width, output, output meter).
 
 **Preset**:
 A saved setting of the whole rig. Factory presets ship with the plugin; the player saves their own.

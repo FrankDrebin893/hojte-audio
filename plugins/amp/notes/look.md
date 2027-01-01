@@ -7,19 +7,20 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the rules for a window of several pedals, which only the amp has.
 
 - **Rigs:** a plugin made of several components (the Guitar Amp) is the one exception to one
-  pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
-  plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
+  pedal per plugin. Its window is a `rig`: a `slim_strip` across the top, the picture of a
+  dark oxblood rack plate from edge to edge with the logo at its right end and the plugin's own controls on it (no jack captions, model number or name band); and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each) on a console against the wall, the pedals behind the cabinet. The pedals stand on the floor in front
-  of the console, in one row under the amps. Each mini pedal has a paint of its own. On a strip, a head and mini
+  of the console, in one row under the amps. Each mini pedal has a paint of its own. On mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
-  on dark paint), beside or above the switch. A mini pedal holds two knobs of radius 24 side by
-  side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
-- **The strip's wings:** the left one holds what comes in and what is picked (input meter,
-  Bank, Preset, Save; the tuner display while tuning), the right one what goes out (Output, the
-  output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
-  the window. Nothing in a wing reaches
-  the band (a test holds it)
+  on dark paint), above the switch. A mini pedal holds two knobs of radius 24 side by
+  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
+- **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
+  input meter, Input), then what is picked (the preset display, which is the tuner's display while
+  tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes
+  out (Width, Output, the output meter, Clip). The signal runs left to right along the window.
+  Save is on the preset plate and On is nowhere in the window (**The strip is slim**, below).
+  Nothing on the strip overlaps (a test holds it)
 - **The stack is one lane or two** (#177, #474), side by side on the console (**The room**, below): each lane is a
   head (`LANE_HEAD_WIDTH`) with the cabinet that plays through that amp at its right (`LANE_CAB_WIDTH`). With one amp its lane
   stands alone in the middle of the console, with no empty slot drawn. Amp 2's dials, cabinet and Blend keep their values
@@ -59,9 +60,11 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
   chrome button at its right, opens it with a single click. The panel holds, left to right, the input
-  jack the cable from the pedals goes into with its `In` caption, the six dials as
-  `panel_knob`s (radius 18, caption above, value tape under, in the panel's print and the amp's
-  cap), and the jewel pilot lamp, lit while the amp is On. Tests hold every scale, caption and
+  jack the cable from the pedals goes into, the six dials in the amp's cap, and the jewel pilot lamp. On a head with a
+  picture (`baked_layout`) the `In`, the captions and the lamp, always lit, are in the picture: the code draws the jack
+  over the picture's, the caps (`panel_knob_bare`, at the picture's own `knob_radius`, no scale and no value tape) and a glow
+  over the lamp that follows the sound while the amp is On. On a head drawn by code the dials are `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption
+  above, value tape under, in the panel's print), the jack has its `In` caption, and the lamp is lit while the amp is On. Tests hold every scale, caption and
   tape on the panel and apart, and the nameplate's buttons on the grille under the handle.
 
   The cabinet (`ui::cabinet`) looks as the cabinet that plays, and changes the moment another
@@ -116,10 +119,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   `PEDAL_PAINTS`, where tests hold it to cream print reading on it and to being clearly apart
   from the others; a new motif is drawn in `art.rs` for the layout of its pedal
 - **The signal line** (#270, replacing "equal pedals, one row, 3204 px wide"): every block of the
-  chain is a pedal `PEDAL_WIDTH` (180 px) wide and `GAP` (27 px) from the next, in signal order
-  from the left: the gate that is always first, the blocks in front of the amps, the stack
-  (`STACK_WIDTH` wide, 790 since #446), the blocks behind the cabinets. The line is as wide as its blocks (3501
-  px for the gate, twelve pedals and the stack; it was 3411 before the cabinets grew by 90. No saved
+  chain is a pedal `PEDAL_WIDTH` (180 px) wide and `GAP` (20 px) from the next, in signal order
+  from the left: the gate that is always first, the blocks in front of the amps, the
+  gap where the stack is in the order (`STACK_WIDTH`, 64 px: the stack itself stands on the console above), the blocks
+  behind the cabinets. The line is as wide as its blocks (2684 px for the gate and twelve pedals. No saved
   value holds a width, so a project from before opens as that line) and is never stretched. A block draws from its own parameters where it
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
@@ -131,13 +134,13 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   stand in the middle of the wider face and their paint runs out to both edges. In a row the
   LEDs and switches line up
 - **The window scales and scrolls the line** (#270, replacing "fixed window size"): the layer is
-  the line's width (not under `STRIP_MIN_WIDTH`, 2600) by 584, and the window's zoom is the one
-  that fits it wide and high, between 0.5 (`MIN_ZOOM`, the least that reads) and 1.0. Where
-  0.5 does not fit the line the window shows part of it and the wheel over the line or the bar
+  the line's width (not under `STRIP_MIN_WIDTH`, 2600) by 1064 (`WINDOW_HEIGHT`), and the window's zoom is the one
+  that fits it wide and high, between 0.45 (`MIN_ZOOM`, the least that reads) and 1.0. Where
+  0.45 does not fit the line the window shows part of it and the wheel over the line or the bar
   along the foot (`ui::scroll_bar`) scrolls it; the strip stays and stretches with the window,
   its right end and middle following the edges. No proportions are locked on the corner drag.
-  Nothing wider than 8192 px is made: the strip's lit surface is one picture whose middle is
-  stretched (`raster::paint_box_wide`). Tests hold the zoom, the scroll, the strip at its
+  Nothing wider than 8192 px is made: the strip is one picture (`artwork::RACK_STRIP`), stretched
+  to the window. Tests hold the zoom, the scroll, the strip at its
   narrowest and widest, and snapshots show the line short, small, large, sixteen blocks and
   scrolled
 - **The Wah's rocker:** the one control that is neither a knob nor a switch, `ui::rocker` (a
@@ -188,11 +191,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   short lead from a head to the cabinet beside it
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
-- **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
-  with the logo and ♥ SUPPORT, no model number, no name band and no
-  screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
-  (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
-  middle the metronome, tuner and settings icons; from the right the output (the Width knob with
+- **The strip is slim** (`ui::slim_strip`, `SLIM_STRIP_HEIGHT`, picked as A "Signal Line" on #261): the rack
+  plate with the logo and ♥ SUPPORT, no model number and no name band. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
+  (meter with its caption over it, the Input gain beside it), the preset display; in the
+  middle the metronome, looper, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
   the logo. Under the logo `slim_strip` prints the
   suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), the pair centred on the line (`slim_print`,
@@ -228,8 +230,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   repaint only when one changes, 20 times a second at most
 - **The sound bank's LED display:** the preset display and the foot's name display are built-in
   LED displays (`suite_common::ui::led`): flat dark glass with a crisp white Plex Mono readout,
-  no dot grid. It is `LED_HEIGHT` high and `led_width(chars)` wide: the strip's holds 26
-  characters (two are the marker's), the foot's 18. The
+  no dot grid. It is `LED_HEIGHT` high and `led_width(chars)` wide: the strip's holds
+  `PRESET_CHARS` characters (two are the marker's), the foot's `FOOT_CHARS`. The
   text is capitals from the left, so a name being typed grows to the right, with the `_` caret
   after it; what does not fit is cut. The font has every letter a name can hold. The
   tuner's display is the same glass
@@ -311,9 +313,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   The amp's is the nameplate on its head and each lane's cabinet's the nameplate at its foot,
   which need no caption: they say the name
 - **Save (a preset):** a `chrome_button` (a stepper's push button with a dot in its cap) right
-  of the preset stepper, its `silk_label` caption on the stepper's caption line. It writes the
-  sound into the bank showing and the stepper's tape says `SAVED` (or `NOT SAVED`) for 1.5 s.
-  Every save takes its name on the stepper's tape first, which starts as the name of the preset
+  of the name display in the preset plate's foot, its `silk_label` caption under it. It writes the
+  sound into the bank showing and the display says `SAVED` (or `NOT SAVED`) for 1.5 s.
+  Every save takes its name on the foot's display first, which starts as the name of the preset
   loaded out of the bank showing: kept as it is, that preset is written over. Renaming later is
   also done in the folder
 - **A preset choice is never a parameter.** The editor sets the real parameters through the
@@ -328,23 +330,25 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   says `NO FILES` on the plate for 1.5 s (the settings plate's stepping; the cabinets' drawer has the folder card instead). The cabinets' drawer's
   `Open folder` card names the folder on hover and is the one thing on the head's side that opens it
 - **A file choice is never a parameter.** Keep the file name (not the path) in a `#[persist]` field
-- **Metronome:** one cluster on the strip between Save and Output, its controls closer
-  (`METRONOME_GAP`) than the strip's others (`STRIP_GAP`), left to right: a `small_footswitch`
-  with `rig_led` and its `Metro` caption like On and Tuner, a `beat_lamp` (amber on a beat, cream
-  on the first of the bar, lit 90 ms) with its `Beat` caption, the tempo on an LED display of three
-  characters with a chrome button at each end (also dragged up and down, 3 points a beat per
-  minute and a quarter of that with shift, scrolled, or double-clicked for 120), the Tap
-  `chrome_button`, a `stepper` for the sound over two side by side, the time signature and the click's output (`Click out`: Mixed or Separate, on a 70 point tape that Separate fills), the Volume knob
-  (radius 20) and Sync, a `chrome_button` with a `rig_led` above it. Captions are on the preset
-  captions' line. The window is drawn again every 20 ms while it runs (the lamp follows the
-  sound) and not at all when off. The cluster is one control of the strip's row, wider by the click's output (the window is not: `STRIP_GAP` went from 43 to 32.5 points, and the gap holding the standalone program's Audio button, `AUDIO_GAP`, stayed 43); a test holds
-  its parts clear of each other and of their neighbours
-- **Tuner:** a `small_footswitch` with `rig_led` and a `silk_label` at the end of the strip's
-  right wing, beside the On switch. While it is on, a
-  `tuner_display` (an LED display, `ui::led`) under its own caption takes the place of the
-  preset display: the note name in dots at the left, a needle of 17 lamps, flat to the left
-  and sharp to the right, the tall middle lamp lit alone within 2 cents. All in the display's
-  amber; no numbers or other colours. The editor repaints continuously only while the tuner is on
+- **Metronome:** an icon on the strip (`ui::icon_switch`) with a beat lamp (dim amber while it runs,
+  amber on a beat, cream on the first of the bar, lit 90 ms: `beat_shown`) and the switch that
+  starts it. The icon opens its plate (`editor/metronome.rs`), its controls `METRONOME_GAP` apart,
+  left to right: the tempo on an LED display of three characters with a chrome button at each end
+  (also dragged up and down, 3 points a beat per minute and a quarter of that with shift, scrolled,
+  or double-clicked for 120), the Tap `chrome_button`, a `stepper` for the sound over two side by
+  side, the time signature (`Meter`) and the click's output (`Click out`: Mixed or Separate, on a
+  tape `OUT_WIDTH` wide that Separate fills; the standalone program has none), the Volume knob
+  (radius 20) and Sync, a `chrome_button` with a `rig_led` above it. The window is drawn again
+  every 20 ms while it runs (the lamp follows the sound) and not at all when off. Tests hold the
+  plate's parts clear of each other and of its edges
+- **Tuner:** an icon on the strip with a lamp and a switch, and a click on either turns it on or off.
+  While it is on, a `tuner_display` (`ui::led`, the same glass as every display, no caption) stands in
+  the place of the preset display: at the left the note's name with its octave (`E2`; `--` without a
+  note), a thin divider, and in the rest a needle of 17 lamps, flat to the left and sharp to the
+  right, two lamps sharing the light between their places. The name and the needle are in the
+  display's pale white. The tall middle lamp is the one in another colour: lit green, and alone,
+  within 2 cents. The cents are never a number. The editor repaints continuously only while the
+  tuner is on
 
 ## A pedal's More side (#480)
 

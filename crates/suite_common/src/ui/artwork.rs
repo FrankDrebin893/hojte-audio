@@ -20,8 +20,6 @@ pub const PAD: &[u8] = include_bytes!("../../assets/art/pad.png");
 pub const BELLS: &[u8] = include_bytes!("../../assets/art/bells.png");
 /// The print of every mini pedal, in neutral inks so that it suits any paint
 pub const MINI: &[u8] = include_bytes!("../../assets/art/mini.png");
-/// The artwork of the Guitar Amp's head
-pub const AMP: &[u8] = include_bytes!("../../assets/art/amp.png");
 /// Photorealistic chassis sprites for the amp heads and their OWN cabinets
 pub const HEAD_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/head_clear.png");
 pub const HEAD_ROAR: &[u8] = include_bytes!("../../assets/art/amps/head_roar.png");
@@ -207,29 +205,6 @@ pub fn paint_art(painter: &Painter, top: Rect, radius: f32, png_bytes: &'static 
         fit_image(png_bytes, width, height, radius * ppp)
     });
     blit(painter, &texture, top);
-}
-
-/// `paint_art` for a long strip of any width: one picture, made once at `raster::wide_source`
-/// points wide, whose middle is stretched or squeezed to fit (so a picture of grain along the
-/// strip, as the amp's is, is all it can be)
-pub fn paint_art_wide(painter: &Painter, top: Rect, radius: f32, png_bytes: &'static [u8]) {
-    let ctx = painter.ctx();
-    let ppp = ctx.pixels_per_point();
-    let width = super::raster::wide_source(ppp);
-    let key = (
-        "art-wide",
-        png_bytes.as_ptr() as usize,
-        width.to_bits(),
-        top.height().to_bits(),
-        radius.to_bits(),
-        ppp.to_bits(),
-    );
-    let texture = cached(ctx, key, || {
-        let w = (width * ppp).round().max(1.0) as usize;
-        let h = (top.height() * ppp).round().max(1.0) as usize;
-        fit_image(png_bytes, w, h, radius * ppp)
-    });
-    super::raster::blit_wide(painter, &texture, top, 0.0);
 }
 
 fn sprite_texture(ctx: &nih_plug_egui::egui::Context, png_bytes: &'static [u8]) -> TextureHandle {
@@ -553,7 +528,7 @@ mod tests {
 
     #[test]
     fn test_art_decodes_and_is_mostly_clear_in_the_middle() {
-        for art in [PITCH_SHIFTER, AMP, DRUMS, BASS, PAD, BELLS, MINI] {
+        for art in [PITCH_SHIFTER, DRUMS, BASS, PAD, BELLS, MINI] {
             let picture = decode(art).expect("the PNG decodes");
             assert!(picture.width >= 400 && picture.height >= 300);
             let alpha_at = |x: usize, y: usize| picture.rgba[(y * picture.width + x) * 4 + 3];
@@ -566,7 +541,7 @@ mod tests {
 
     #[test]
     fn test_art_is_cut_to_the_rounded_corners() {
-        let image = fit_image(AMP, 400, 150, 24.0);
+        let image = fit_image(DRUMS, 400, 150, 24.0);
         assert_eq!(image.pixels[0], Color32::TRANSPARENT);
         assert!(image.pixels.iter().any(|pixel| pixel.a() > 0));
     }
@@ -594,7 +569,7 @@ mod tests {
         let Ok(path) = std::env::var("ART_PREVIEW") else { return };
         let (ppp, size) = (1.0, vec2(960.0, 354.0));
         let (base, margin) = box_image(size, 24.0, 5.0, crate::ui::theme::PAINT_OXBLOOD, ppp);
-        let art = fit_image(AMP, size.x as usize, size.y as usize - 5, 24.0);
+        let art = fit_image(DRUMS, size.x as usize, size.y as usize - 5, 24.0);
         let (w, h) = (base.size[0], base.size[1]);
         let mut out = Vec::new();
         out.extend((w as u32).to_le_bytes());

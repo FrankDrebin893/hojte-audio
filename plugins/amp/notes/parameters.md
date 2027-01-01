@@ -10,7 +10,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 
 | Parameter (id) | Range | Default | Description |
 |----------------|-------|---------|-------------|
-| Bypass (`bypass`) | on / off | off | The On switch on the strip |
+| Bypass (`bypass`) | on / off | off | The host's bypass; nothing in the editor sets it |
 | Input (`in_gain`) | -24 to +24 dB | 0 dB | Gain in front of everything except the gate's detector |
 | Gate (`gate_on`) | on / off | on | Noise gate on the input |
 | Gate Threshold (`gate_thresh`) | -80 to -20 dB | -60 dB | Input level that opens the gate (closes 3 dB lower); after a stop, and over steady hum or hiss, the gate sets it higher by itself (`pedals.md`) |

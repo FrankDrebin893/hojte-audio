@@ -196,9 +196,9 @@ mod harness {
     /// before, from 0, so what an editor reads from the clock is the same in every run
     const STEP_DT: f32 = 1.0 / 60.0;
 
-    /// The widest texture egui may make. Its own default is 2048, which the amp's lit surfaces
-    /// are wider than; a window on a graphics card offers more, and wgpu's default device limits
-    /// are this
+    /// The widest texture egui may make. Its own default is 2048, which the amp's
+    /// pictures are wider than (`artwork::RACK_STRIP` is 2760 pixels, `AMP_ROOM` 3600); a window on
+    /// a graphics card offers more, and wgpu's default device limits are this
     const MAX_TEXTURE_SIDE: usize = 8192;
 
     /// A harness that draws `draw` in a window of `width` by `height` points, one pixel each,
