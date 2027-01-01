@@ -323,9 +323,18 @@ fn look_shots() {
         ("one-clear", Amp::Clear, None),
         ("two-roar-glow", Amp::Roar, Some(Amp::Glow)),
         ("two-velvet-pocket", Amp::Velvet, Some(Amp::Pocket)),
+        ("one-bloom", Amp::Bloom, None),
+        ("two-bloom-song", Amp::Bloom, Some(Amp::Song)),
     ] {
         save(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
     }
+    // The amps' drawer, its cards at their widest and at their narrowest
+    let bloom = rig(Amp::Bloom, None);
+    let risen = Some(drawer::Drawer::risen(0, drawer::What::Amp));
+    save("drawer-amps", harness_of(&bloom, &setter, None, |view| view.drawer = risen));
+    let (narrow, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &bloom, &setter, 0.0);
+    view.borrow_mut().drawer = risen;
+    save("drawer-amps-smallest", narrow);
     let params = rig(Amp::Song, Some(Amp::Solid));
     let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
     for (name, width, height) in [
@@ -2608,9 +2617,16 @@ fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
 
 #[test]
 fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
-    for (amp, _, faces) in heads() {
+    for (amp, head, faces) in heads() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
+        // The cable and the socket go where the panel has it, or where the picture does
+        let plugged = head_jack(head, &looks::look(amp).head);
+        if looks::look(amp).head.baked_layout.is_none() {
+            assert_eq!(plugged, jack, "{amp:?}");
+        } else {
+            assert!(head.contains(plugged), "{amp:?}");
+        }
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
         let row = [
             ("the panel's edge", 0.0, faces.panel.left()),
@@ -2618,7 +2634,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         ];
         let mut dial_rooms = Vec::new();
         for (index, label) in DIALS.iter().enumerate() {
-            let at = corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y);
+            let at = lane_dials(faces.panel)[index];
             let room = ui::panel_knob_rect(at, LANE_DIAL_RADIUS);
             // Its scale, caption and tape all on the panel
             assert!(faces.panel.contains_rect(room), "{amp:?}: {label} is off the panel");
@@ -2642,7 +2658,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
             ("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH),
         ]);
         // The jack's caption over the jack, on the panel
-        let first = corner + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
+        let first = lane_dials(faces.panel)[0];
         let caption = ui::panel_caption(first, LANE_DIAL_RADIUS).y;
         assert!(caption + 7.0 < corner.y + DIAL_Y - JACK);
         assert!(caption - 7.0 > faces.panel.top(), "{amp:?}");
@@ -3754,7 +3770,7 @@ fn test_a_click_on_the_amps_icon_switches_the_second_amp_both_ways() {
 /// Where the first dial of a head stands, as its baked face lays it out
 #[cfg(target_os = "linux")]
 fn first_dial(head: Rect, amp: Amp) -> Pos2 {
-    let layout = looks::look(amp).head.baked_layout.expect("every head is baked");
+    let layout = looks::look(amp).head.baked_layout.expect("a head with a picture");
     let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
     head.left_top() + vec2(layout.knob_x[0] * sx, layout.knob_y * sy)
 }
@@ -3939,6 +3955,44 @@ fn test_a_miniature_head_has_the_look_of_its_amp() {
     }
 }
 
+// A picture has the knobs and the nameplate in it. On a head drawn by code they are painted: the
+// amp's name on the grille and a knob at each dial's place
+#[test]
+fn test_a_miniature_without_a_picture_has_its_name_and_its_knobs() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput, Shape};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        let style = drawer::amp_face(index);
+        if style.artwork.is_some() {
+            continue;
+        }
+        let face = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let drawn = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| drawer::paint_amp(ui, index, face));
+        });
+        let faces = ui::head_faces(face, style);
+        let name = drawn.shapes.iter().any(|shape| match &shape.shape {
+            Shape::Text(text) => {
+                text.galley.text() == amp.model().name.to_uppercase()
+                    && faces.grille.contains_rect(text.visual_bounding_rect())
+            }
+            _ => false,
+        });
+        assert!(name, "{amp:?} has no name on its grille");
+        for at in lane_dials(faces.panel) {
+            // Something no larger than a knob that covers the place: the panel is larger
+            let room = Rect::from_center_size(at, Vec2::splat(4.0 * LANE_DIAL_RADIUS));
+            let knob = drawn.shapes.iter().any(|shape| {
+                let rect = shape.shape.visual_bounding_rect();
+                room.contains_rect(rect) && rect.contains(at)
+            });
+            assert!(knob, "{amp:?} has no knob at {at:?}");
+        }
+    }
+}
+
 // Every card lies on the sheet, apart from the next and clear of Close, and the miniature is on its card
 #[test]
 fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
@@ -3946,9 +4000,10 @@ fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
     for width in [2600.0, WINDOW_WIDTH as f32] {
         let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
         let close = crate::bank::close_rect(sheet);
-        // Every place of the grid, the free ones too: sixteen
+        // Every place of the grid, the free ones too: eighteen
         let places = spec.columns * spec.rows;
-        assert_eq!(places, 16);
+        assert_eq!(places, 18);
+        assert!(Amp::ALL.len() <= places, "every amp is in view without the wheel");
         let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
         for (index, card) in cards.iter().enumerate() {
             assert!(sheet.contains_rect(*card), "{index}");
