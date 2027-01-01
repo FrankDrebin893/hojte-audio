@@ -153,7 +153,7 @@ rustfmt's and long lines already on `main` pass until somebody edits them; with 
 `check.sh quick` also runs the page's two Node checks (`check.sh` skips them with a line where Node is missing; a step of CI's lint job too, which runs them
 unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
 `site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
-`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
+`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, the plain words for roles and moods, mood presets, the share link, and an atlas
 shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
 and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid),
 and `scripts/check-strumming.js` (the Strumming Trainer's `strum.js`: presets, share fragment, stroke times straight and swung, the strum order of a down and an up, the click, no drift at pass 600).

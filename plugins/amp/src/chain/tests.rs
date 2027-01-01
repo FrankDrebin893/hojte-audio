@@ -31,6 +31,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 mod acoustic;
+mod bloom;
 mod dial_reach;
 mod drive_reach;
 mod flat_and_velvet;
@@ -46,7 +47,7 @@ const BLOCK: usize = 64;
 // aliases at the usual sample rates
 const ALIAS_TONES_HZ: [f32; 2] = [1245.0, 4186.0];
 // Per amp, at each of the tones
-const ALIAS_LIMITS_DB: [[f64; 2]; 16] = [
+const ALIAS_LIMITS_DB: [[f64; 2]; 17] = [
     [-90.0, -78.0],
     [-89.0, -78.0],
     [-84.0, -84.0],
@@ -64,6 +65,8 @@ const ALIAS_LIMITS_DB: [[f64; 2]; 16] = [
     [-90.0, -78.0],
     [-84.0, -78.0],
     [-84.0, -78.0],
+    // Bloom
+    [-90.0, -88.0],
 ];
 
 fn new_chain(sample_rate: f32) -> AmpChain {
