@@ -11,10 +11,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   dark oxblood rack plate from edge to edge with the logo at its right end and the plugin's own controls on it (no jack captions, model number or name band); and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each) on a console against the wall, the pedals behind the cabinet. The pedals stand on the floor in front
-  of the console, in one row under the amps. Each mini pedal has a paint of its own. On a head and mini
+  of the console, in one row under the amps. Each mini pedal has a paint of its own. On mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
-  on dark paint), beside or above the switch. A mini pedal holds two knobs of radius 24 side by
-  side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
+  on dark paint), above the switch. A mini pedal holds two knobs of radius 24 side by
+  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
 - **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
   input meter, Input), then what is picked (the preset display, which is the tuner's display while
   tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes
@@ -61,7 +61,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
   chrome button at its right, opens it with a single click. The panel holds, left to right, the input
   jack the cable from the pedals goes into with its `In` caption, the six dials as
-  `panel_knob`s (radius 18, caption above, value tape under, in the panel's print and the amp's
+  `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption above, value tape under, in the panel's print and the amp's
   cap), and the jewel pilot lamp, lit while the amp is On. Tests hold every scale, caption and
   tape on the panel and apart, and the nameplate's buttons on the grille under the handle.
 
@@ -117,10 +117,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   `PEDAL_PAINTS`, where tests hold it to cream print reading on it and to being clearly apart
   from the others; a new motif is drawn in `art.rs` for the layout of its pedal
 - **The signal line** (#270, replacing "equal pedals, one row, 3204 px wide"): every block of the
-  chain is a pedal `PEDAL_WIDTH` (180 px) wide and `GAP` (27 px) from the next, in signal order
-  from the left: the gate that is always first, the blocks in front of the amps, the stack
-  (`STACK_WIDTH` wide, 790 since #446), the blocks behind the cabinets. The line is as wide as its blocks (3501
-  px for the gate, twelve pedals and the stack; it was 3411 before the cabinets grew by 90. No saved
+  chain is a pedal `PEDAL_WIDTH` (180 px) wide and `GAP` (20 px) from the next, in signal order
+  from the left: the gate that is always first, the blocks in front of the amps, the
+  gap where the stack is in the order (`STACK_WIDTH`, 64 px: the stack itself stands on the console above), the blocks
+  behind the cabinets. The line is as wide as its blocks (2684 px for the gate and twelve pedals. No saved
   value holds a width, so a project from before opens as that line) and is never stretched. A block draws from its own parameters where it
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
@@ -132,9 +132,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   stand in the middle of the wider face and their paint runs out to both edges. In a row the
   LEDs and switches line up
 - **The window scales and scrolls the line** (#270, replacing "fixed window size"): the layer is
-  the line's width (not under `STRIP_MIN_WIDTH`, 2600) by 584, and the window's zoom is the one
-  that fits it wide and high, between 0.5 (`MIN_ZOOM`, the least that reads) and 1.0. Where
-  0.5 does not fit the line the window shows part of it and the wheel over the line or the bar
+  the line's width (not under `STRIP_MIN_WIDTH`, 2600) by 1064 (`WINDOW_HEIGHT`), and the window's zoom is the one
+  that fits it wide and high, between 0.45 (`MIN_ZOOM`, the least that reads) and 1.0. Where
+  0.45 does not fit the line the window shows part of it and the wheel over the line or the bar
   along the foot (`ui::scroll_bar`) scrolls it; the strip stays and stretches with the window,
   its right end and middle following the edges. No proportions are locked on the corner drag.
   Nothing wider than 8192 px is made: the strip is one picture (`artwork::RACK_STRIP`), stretched
@@ -340,11 +340,13 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   every 20 ms while it runs (the lamp follows the sound) and not at all when off. Tests hold the
   plate's parts clear of each other and of its edges
 - **Tuner:** an icon on the strip with a lamp and a switch, and a click on either turns it on or off.
-  While it is on, a
-  `tuner_display` (an LED display, `ui::led`) under its own caption takes the place of the
-  preset display: the note name in dots at the left, a needle of 17 lamps, flat to the left
-  and sharp to the right, the tall middle lamp lit alone within 2 cents. All in the display's
-  amber; no numbers or other colours. The editor repaints continuously only while the tuner is on
+  While it is on, a `tuner_display` (`ui::led`, the same glass as every display, no caption) stands in
+  the place of the preset display: at the left the note's name with its octave (`E2`; `--` without a
+  note), a thin divider, and in the rest a needle of 17 lamps, flat to the left and sharp to the
+  right, two lamps sharing the light between their places. The name and the needle are in the
+  display's pale white. The tall middle lamp is the one in another colour: lit green, and alone,
+  within 2 cents. The cents are never a number. The editor repaints continuously only while the
+  tuner is on
 
 ## A pedal's More side (#480)
 

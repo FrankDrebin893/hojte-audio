@@ -1332,7 +1332,7 @@ pub fn default_state() -> Arc<EguiState> {
 }
 
 /// The window size `(width, height)` that fits inside a screen `screen_width` logical points wide,
-/// at the zoom the twelve-pedal line fits at, clamped to `0.4..=1.0`
+/// at the zoom the twelve-pedal line fits at, clamped to `MIN_ZOOM..=MAX_ZOOM`
 fn size_for_screen(screen_width: u32) -> (u32, u32) {
     let available = screen_width.saturating_sub(SCREEN_MARGIN) as f32;
     let zoom = if (available - DEFAULT_WIDTH as f32).abs() < 0.5 {

@@ -11,11 +11,10 @@ The reasons behind choices that the code alone does not explain. What it does is
 - Presets: good defaults first, a browser later. Cabinets: our own at first, a loader later
 - The window is one rig: a strip over one line in signal order, the half stack (head on cabinet)
   among the pedals, each pedal with its own paint and art (#96)
-- The strip's print is 13 points or more (7 px at the default zoom 0.55) and its meters are
+- The strip's print is 13 points or more (about 9 px at 0.68, the zoom it opens at on a 1920 screen) and its meters are
   lit green, amber (-10, -5 dBFS) and red (0), with the unlit state visible. The strip's knobs
-  keep no value readout (`bare_param_knob`; the hover hint and a double click say it). At zoom
-  0.4 the print is about 5 px: the least that reads is the window at 0.55 (it opens there on a
-  1920 screen), and the line is never scaled below 0.5 (#270, below). The plus on the strip is #272's
+  keep no value readout (`bare_param_knob_compact`; the hover hint and a double click say it). At zoom
+  0.4 the print is about 5 px: too small to read, so the line is never scaled below 0.45 (`MIN_ZOOM`; #270, below). The plus on the strip is #272's
 - The cabinet looks as the cabinet that plays (#100), but its box keeps one size for all
   twelve looks (a lane's, since #177): the pedals stand beside the stack as tall as it, and
   the cables, the controls and every click stay where they are whatever is picked. A real 1x10 and 4x12 differ in size; here only the speakers behind
@@ -294,7 +293,7 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The pedal's own paint is brass (`PAINT_BRASS`), the nearest hue to the pick's mock-up that is
   at least 45 apart from every paint of the board and holds cream print; the art is a waterfall
   (`Motif::Foss`) at the foot, left of the switch, so the middle (Heel) and the corner (Auto)
-  stay bare. Bite over Sens in a column on the left at radius 14, smaller than a trio's, as the
+  stay bare. Bite over Sens in a column on the left at radius 12, smaller than a trio's, as the
   slot takes the middle; on the right the lamp, the rocker's value on tape and the Auto push
   button (the Delay's Sync idiom) with its lamp above it and its caption under it
 - Auto is a push button, not a stepper or a second switch: it is one of two modes of one
@@ -339,8 +338,8 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The Amps zone is on top in both modes. With two amps it is a low frame with the two drawings side by side. With one it is tall and takes Blend's place too, so the plate has no bare stretch: the drawings one over the other at twice the size, the second unlit, and "Add Amp 2" under them
 - A lane's captions (Cabinet, In) are 15 px, as large as the head's panel lets them be
 
-- The amp is picked with a stepper, not a switch per amp: three switches
-  left no room for a fourth amp. Output stays on the strip next to the output meter and Clip:
+- The amp was first picked with a stepper, not a switch per amp, as three switches left no room for a
+  fourth amp (the drawer that replaced it is in the next point). Output stays on the strip next to the output meter and Clip:
   it is the plugin's level, not the amp's (#97)
 - Each amp has a head of its own, so the amp that plays is seen at a glance as on a real
   stage, and stepping through them shows what changes before it is heard. The looks are in
@@ -355,26 +354,25 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The window's size is persisted under a key of its own (`editor-state-rig12`); it is renamed
   whenever the default size changes, so a project saved before opens at the new size. The key
   is not renamed for #270: a saved size is still a size, and it is clamped to the screen at
-  open. The line is drawn in a layer of its own width on `ui::rig_layer()` (3501 x 584 points for
-  the gate, twelve pedals and the stack of today's chain; each block more is 207 points more)
+  open. The line is drawn in a layer of its own width on `ui::rig_layer()` (2684 x 1064 points for
+  the gate and the twelve pedals of today's chain; each block more is 200 points more)
   and scaled by a layer transform, the zoom that fits the layer in the window wide and high,
-  kept between 0.5 and 1.0 (#270). Opening is sized to the screen (the full `3501 x 584`
-  or `1876 x 313` on a `1920 x 1080` screen). The corner handle drags to any size from
-  1301 x 293, no proportions locked: a chain that grows is a line that grows. The slim strip
-  (#267) made it 66 points lower than the 650 it was: the pedals and the stack kept their size
+  kept between 0.45 (`MIN_ZOOM`) and 1.0 (#270). Opening is sized to the screen (at most `2760 x 1064`,
+  `1876 x 723` on a `1920 x 1080` screen). The corner handle drags to any size from
+  1171 x 479, no proportions locked: a chain that grows is a line that grows. The slim strip
+  (#267) made the layer 66 points lower than the 650 it was then; the stack on its console above the pedals made it higher since
 - **The line scales and scrolls (#270).** A block keeps its size and the gap between two is
-  27 points always, so the line is as wide as its blocks (`board::Line::width`) and never
-  stretched to the window. Zoom 0.5 is the least that reads (about 6.5 px for the 13-point
-  captions, 5.5 px for the tapes, as the snapshots of this build show: at 0.4 the tapes and
-  captions are a few pixels high and blur). Under it the window shows part of the line and the wheel over the line,
+  20 points always (`GAP`), so the line is as wide as its blocks (`board::Line::width`) and never
+  stretched to the window. Zoom 0.45 (`MIN_ZOOM`) is the least that reads (about 6 px for the 13-point
+  captions; at 0.4 the tapes and captions are a few pixels high and blur). Under it the window shows part of the line and the wheel over the line,
   or a bar along the foot, scrolls it sideways: the strip stays where it is and stretches with
   the window (what is at its right end moves with the edge, the icons stay in the middle, from
-  2600 points up, `STRIP_MIN_WIDTH`). Sixteen blocks are 4239 points: they fit whole in a window
-  2120 wide, and scroll in one on a 1920 screen. The strip is one picture, 2760
+  2600 points up, `STRIP_MIN_WIDTH`). Sixteen blocks are 3484 points: they fit whole in a window
+  1568 wide or more, and scroll in a narrower one. The strip is one picture, 2760
   pixels wide (`artwork::RACK_STRIP`), stretched to the window, so a drag of
   the corner makes no new picture and none is wider than a graphics card's 8192-pixel texture
 - **Decisions of #270 the spec left to the build** (recommendation taken, recorded on the issue):
-  the minimum zoom is 0.5 (the alternative was today's 0.4, which the 1366 laptop window shows
+  the minimum zoom was 0.5, since lowered to 0.45 (the alternative was today's 0.4, which the 1366 laptop window shows
   whole but unreadable); the opening size stays 0.55 on the 12-pedal width, clamped to the
   screen; the block order can still be changed by dragging a block by its title (the spec amends
   "a board that can be rearranged" to the line, and #272 adds the bank and the drag from it, so
@@ -389,7 +387,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   `WIDTH` caption stands beside the knob, on the line to its left (`WIDTH_CAPTION`): over the Output
   meter it would name the wrong knob
 - **#272 (plus, bank and drag; picks #261 A, #262 option 1) and what the build did differently from the
-  frames.** The explore's window is 650 high with the pedals in the middle; the build's is 584 high with
+  frames.** The explore's window is 650 high with the pedals in the middle; the build's was 584 high with
   the heads standing over the pedals, so the sheet (196 high) covers the lower half of the pedals and
   the plus of the gap the bank was opened from stands above it (it stands at the plug's height
   otherwise). The cards are drawn flat in the pedal's paint with a lighter upper half, a card in
