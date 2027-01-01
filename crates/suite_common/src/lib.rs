@@ -1,3 +1,4 @@
+pub mod build_info;
 pub mod clean;
 pub mod dsp;
 pub mod host;

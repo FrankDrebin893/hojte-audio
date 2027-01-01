@@ -22,6 +22,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # A tag's build says in its settings that it is that release, and links to it. Any other build
+  # names its commit (plugins/amp/build.rs)
+  HOJT_RELEASE_TAG: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
 jobs:
   # The tests run beside the build, not before it: a release waits for the slower of the two
