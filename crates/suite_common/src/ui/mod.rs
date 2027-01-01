@@ -10,7 +10,7 @@
 //! - `amp`: the half stack of a rig, covered and not painted: `amp_head` and `cabinet`
 //! - `art`: what is painted on each mini pedal of a rig under its controls
 //! - `frame`: the enclosure every editor is drawn on. `pedal` is one stompbox filling the window;
-//!   `rig` is the bare bench for a `strip` with `mini_pedal`s below it,
+//!   `rig` is the bare bench for a strip (`slim_strip`) with `mini_pedal`s below it,
 //!   joined by `coupler`s and `patch_cable`s
 //! - `plate`: the hardware plate that opens from an icon or a display, and `icons`: the icon with
 //!   a lamp and a switch that opens one

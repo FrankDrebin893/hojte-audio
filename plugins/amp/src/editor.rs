@@ -94,12 +94,13 @@ pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
 // The strip is slim (`SLIM_STRIP_HEIGHT`), and what is on it stands on one line, `STRIP_Y` down
-// from the window's top, in three groups. From the left: the input (its jack, its meter with the
-// Input gain beside it) and the preset display, which opens the list of banks and presets as a
-// plate under it. In the middle the icons of the metronome, the tuner and the settings, the first
-// two with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the Clip lamp,
-// and the output (its meter with the Output knob before it). What is printed by the strip itself
-// (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is at its right end
+// from the window's top, in three groups. From the left: the input (its meter with the Input gain
+// beside it) and the preset display, which opens the list of banks and presets as a plate under it.
+// In the middle the icons of the metronome, the looper, the tuner and the settings,
+// the first three with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the
+// Clip lamp, and the output (its meter with the Output and Width knobs before it). What is printed
+// by the strip itself (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is
+// at its right end
 const STRIP_Y: f32 = (BENCH_MARGIN + SLIM_STRIP_HEIGHT) * 0.5;
 /// The strip runs to the window's edges, so its face ends at the window's right edge
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32;

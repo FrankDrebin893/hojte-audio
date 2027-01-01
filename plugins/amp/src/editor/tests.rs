@@ -1717,17 +1717,17 @@ const SWITCH: f32 = 25.0;
 const TICKS: f32 = 13.0;
 const LAMP: f32 = 11.0;
 
-/// From left to right, the room each control of a wing takes across, from the window's
-/// left edge: each one must end before the next begins
-fn in_a_row(wing: &[(&str, f32, f32)]) {
-    for pair in wing.windows(2) {
+/// From left to right, the room each control of a row takes along it: each one must end before the
+/// next begins
+fn in_a_row(row: &[(&str, f32, f32)]) {
+    for pair in row.windows(2) {
         let ((a, _, a_right), (b, b_left, _)) = (pair[0], pair[1]);
         assert!(a_right + 4.0 < b_left, "{a} runs into {b}");
     }
 }
 
 /// The strip's face, in window points: the strip runs to the window's edges (as `slim_strip` is
-/// given it), from the top of the window to the lower edge of the box
+/// given it), from the top of the window to the lower edge of the plate
 fn strip_face() -> Rect {
     strip_face_shifted(0.0)
 }
@@ -1747,9 +1747,8 @@ fn strip_shifts() -> [f32; 3] {
 
 /// What stands on the strip, and the room each part takes, in points from the window's top
 /// left corner, from the left to the right of the strip: the print of `ui::slim_strip` (the
-/// logo) and every control
-/// `strip_parts` of a strip `shift` points wider than the default: what is at its right end
-/// moves with it, and what is in the middle half as far
+/// logo) and every control. The strip is `shift` points wider than the default: what is at its
+/// right end moves with it, and what is in the middle half as far
 fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
     let print = ui::slim_print(strip_face_shifted(shift));
     let (right, middle) = (vec2(shift, 0.0), vec2(shift / 2.0, 0.0));
@@ -1850,12 +1849,12 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
             );
         }
     }
-    // The strip is slim, and the line starts under it, a bench margin away from its box
+    // The strip is slim, and the line starts under it, a bench margin away from it
     assert_eq!(STRIP_HEIGHT, 82.0);
     const {
         assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
     }
-    // The plates open under the box, never over the strip's controls
+    // The plates open under the strip, never over its controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
     let logo = ui::slim_print(strip_face()).logo;
@@ -1947,7 +1946,7 @@ fn test_each_plate_opens_under_the_control_that_opens_it_and_inside_the_window()
     let window = Rect::from_min_size(Pos2::ZERO, vec2(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32));
     for (name, plate, opener) in plate_rects() {
         assert!(window.contains_rect(plate), "{name} {plate:?} is out of the window");
-        // Under the strip's box, and its opener is over it, not in its way
+        // Under the strip, and its opener is over it, not in its way
         assert!(plate.top() > BENCH_MARGIN + STRIP_HEIGHT, "{name}");
         assert!(opener.bottom() < plate.top(), "{name}");
         // Its edge lines up with the opener's: the display's left edge, or under the icon

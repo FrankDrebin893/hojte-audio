@@ -151,7 +151,8 @@ pub fn rig_layer() -> egui::LayerId {
     egui::LayerId::new(egui::Order::Background, egui::Id::new("rig"))
 }
 
-/// The bare bench, for a window that holds several enclosures: a `strip` and `mini_pedal`s.
+/// The bare bench, for a window that holds several things: a strip (`slim_strip`) and
+/// `mini_pedal`s.
 ///
 /// The closure gets the window's top left corner. Enclosures and controls are placed relative to it.
 pub fn rig(ctx: &Context, add_contents: impl FnOnce(&mut Ui, Pos2)) {
@@ -190,7 +191,7 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
     top
 }
 
-/// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
+/// The height of a `slim_strip`'s rectangle
 pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
 /// How far the picture of the amp's strip reaches under its rectangle
 const RACK_LIP: f32 = 8.0;

@@ -209,9 +209,9 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The tempo is whole bpm in the display and by tap; the parameter is a float so a host can
   automate between. The Sync button is shown in the standalone program too: nih-plug's
   standalone has a transport (120 bpm, running) that it follows
-- The cluster sits between Save and Output so the strip's order reads: what is picked, the
-  practice click, what goes out. The strip's gaps shrank (the window did not grow) and the
-  cluster's parts stand closer than the strip's others, so it reads as one thing
+- On the strip it is one icon between the preset display and the output, so the strip's order
+  reads: what is picked, the practice tools, what goes out. Its controls were a cluster on the
+  strip until they moved to the icon's plate (#258)
 
 - The click's own signal (follows #181: "unaffected by the currently running preset"): presets
   already never touch the click's settings, so what was left was that the click shared the main
@@ -223,7 +223,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   a click you cannot hear is worse than one in the wrong place. Not a channel pair of the
   main output: a host would have to route the amp's own pair to the same place. The stepper
   stands under the sound beside the meter, because the column had no room for a third row
-  without growing the strip; the strip's gaps gave up 10.5 points each instead
+  without growing the strip (the controls stood on it then; they are on a plate now)
 
 ## Looper
 
@@ -327,8 +327,7 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The Amps zone is on top in both modes. With two amps it is a low frame with the two drawings side by side. With one it is tall and takes Blend's place too, so the plate has no bare stretch: the drawings one over the other at twice the size, the second unlit, and "Add Amp 2" under them
 - A lane's captions (Cabinet, In) are 15 px, as large as the head's panel lets them be
 
-- The strip has 50 px small footswitches with the LED beside the switch; its band tilts -1.5
-  degrees, pedals -4. The amp is picked with a stepper, not a switch per amp: three switches
+- The amp is picked with a stepper, not a switch per amp: three switches
   left no room for a fourth amp. Output stays on the strip next to the output meter and Clip:
   it is the plugin's level, not the amp's (#97)
 - Each amp has a head of its own, so the amp that plays is seen at a glance as on a real
@@ -369,7 +368,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   "a board that can be rearranged" to the line, and #272 adds the bank and the drag from it, so
   taking the title drag away now would take a capability away until then); the stack draws the
   two lanes the chain has today, lanes three and four come with their parameters in #269
-- The strip is slim (64 px, #261 direction A "Signal Line"): the controls that were on it all
+- The strip is slim (`SLIM_STRIP_HEIGHT`, 64 px when it was picked; #261 direction A "Signal Line"): the controls that were on it all
   at once are behind icons and plates (#258, #259): presets, the metronome and the settings open
   as hardware plates under the strip, one at a time; the Output knob's caption is over its meter
   (the pair is named once, as the input's is), where the pick has it over the knob, because the

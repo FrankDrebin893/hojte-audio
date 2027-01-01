@@ -7,19 +7,20 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the rules for a window of several pedals, which only the amp has.
 
 - **Rigs:** a plugin made of several components (the Guitar Amp) is the one exception to one
-  pedal per plugin. Its window is a `rig`: a `strip` across the top, a shallow enclosure in the
-  plugin's paint that carries the logo and art (no jack captions, model number or name band), with a wing at each end for the plugin's own controls; and under it one line in signal
+  pedal per plugin. Its window is a `rig`: a `slim_strip` across the top, the picture of a
+  dark oxblood rack plate from edge to edge with the logo at its right end and the plugin's own controls on it (no jack captions, model number or name band); and under it one line in signal
   order: the gate, the pedals in front of the amp, the stack (two lanes, a head
   with its cabinet each) on a console against the wall, the pedals behind the cabinet. The pedals stand on the floor in front
-  of the console, in one row under the amps. Each mini pedal has a paint of its own. On a strip, a head and mini
+  of the console, in one row under the amps. Each mini pedal has a paint of its own. On a head and mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
   on dark paint), beside or above the switch. A mini pedal holds two knobs of radius 24 side by
   side, three of radius 17 in a triangle, (the EQ) four in two rows, or (the Wah) the rocker with two knobs of radius 14 beside it. Everything else in this guide applies
-- **The strip's wings:** the left one holds what comes in and what is picked (input meter,
-  Bank, Preset, Save; the tuner display while tuning), the right one what goes out (Output, the
-  output meter, Clip, On, Tuner). It prints no jack captions: the signal runs left to right along
-  the window. Nothing in a wing reaches
-  the band (a test holds it)
+- **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
+  input meter, Input), then what is picked (the preset display, which is the tuner's display while
+  tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes
+  out (Width, Output, the output meter, Clip). The signal runs left to right along the window.
+  Save is on the preset plate and On is nowhere in the window (**The strip is slim**, below).
+  Nothing on the strip overlaps (a test holds it)
 - **The stack is one lane or two** (#177, #474), side by side on the console (**The room**, below): each lane is a
   head (`LANE_HEAD_WIDTH`) with the cabinet that plays through that amp at its right (`LANE_CAB_WIDTH`). With one amp its lane
   stands alone in the middle of the console, with no empty slot drawn. Amp 2's dials, cabinet and Blend keep their values
@@ -184,8 +185,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   or a file choice
 - **The strip is slim** (`ui::slim_strip`, `SLIM_STRIP_HEIGHT`, picked as A "Signal Line" on #261): the rack
   plate with the logo and ♥ SUPPORT, no model number and no name band. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
-  (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
-  middle the metronome, tuner and settings icons; from the right the output (the Width knob with
+  (meter with its caption over it, the Input gain beside it), the preset display; in the
+  middle the metronome, looper, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
   the logo. Under the logo `slim_strip` prints the
   suite's ♥ SUPPORT (`ui::support`, opens the Ko-fi page), the pair centred on the line (`slim_print`,
@@ -221,8 +222,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   repaint only when one changes, 20 times a second at most
 - **The sound bank's LED display:** the preset display and the foot's name display are built-in
   LED displays (`suite_common::ui::led`): flat dark glass with a crisp white Plex Mono readout,
-  no dot grid. It is `LED_HEIGHT` high and `led_width(chars)` wide: the strip's holds 26
-  characters (two are the marker's), the foot's 18. The
+  no dot grid. It is `LED_HEIGHT` high and `led_width(chars)` wide: the strip's holds
+  `PRESET_CHARS` characters (two are the marker's), the foot's `FOOT_CHARS`. The
   text is capitals from the left, so a name being typed grows to the right, with the `_` caret
   after it; what does not fit is cut. The font has every letter a name can hold. The
   tuner's display is the same glass
@@ -304,9 +305,9 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   The amp's is the nameplate on its head and each lane's cabinet's the nameplate at its foot,
   which need no caption: they say the name
 - **Save (a preset):** a `chrome_button` (a stepper's push button with a dot in its cap) right
-  of the preset stepper, its `silk_label` caption on the stepper's caption line. It writes the
-  sound into the bank showing and the stepper's tape says `SAVED` (or `NOT SAVED`) for 1.5 s.
-  Every save takes its name on the stepper's tape first, which starts as the name of the preset
+  of the name display in the preset plate's foot, its `silk_label` caption under it. It writes the
+  sound into the bank showing and the display says `SAVED` (or `NOT SAVED`) for 1.5 s.
+  Every save takes its name on the foot's display first, which starts as the name of the preset
   loaded out of the bank showing: kept as it is, that preset is written over. Renaming later is
   also done in the folder
 - **A preset choice is never a parameter.** The editor sets the real parameters through the
