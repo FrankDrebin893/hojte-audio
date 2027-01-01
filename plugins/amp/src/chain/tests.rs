@@ -35,6 +35,7 @@ mod bloom;
 mod dial_reach;
 mod drive_reach;
 mod flat_and_velvet;
+mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
 mod squeal;

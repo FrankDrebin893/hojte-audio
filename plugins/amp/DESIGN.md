@@ -347,7 +347,10 @@ The reasons behind choices that the code alone does not explain. What it does is
   round. They are all our own: no maker's logo, script or plate shape. The amp is picked on a
   nameplate on the grille, which replaces the Amp stepper of #97: the name is the control. Since #447 stepping is
   gone: a drawer with a miniature head of every amp (a double-click on the head, or the nameplate's one button,
-  because a double-click alone cannot be found) replaces the two arrows, so all twelve are seen before one is heard. The
+  because a double-click alone cannot be found) replaces the two arrows, so all twelve are seen before one is heard. Looks
+  alone did not say which to pick (#778), so the drawers sort the amps by how much they distort and the cabinets by size, and
+  a panel reads about the one under the pointer. The words are a table beside the looks (`guide.rs`), the tone curves come
+  from the cabinet as designed and the meters are measured, so neither drifts from the sound. The
   panel's one line of knobs left no room for full scales at radius 19 with the jack and the
   pilot lamp beside them, so the dials went to radius 18 then (15 today on a head drawn by
   code, the picture's own on the others), and a scale is measured by where its
