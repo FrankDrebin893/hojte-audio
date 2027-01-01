@@ -1149,6 +1149,15 @@
                     <!-- No DataContext override here on purpose: SettingsPanel's code-behind seeds the
                          API key box by casting DataContext to MainViewModel. Interposing anything
                          else silently stops the saved key from appearing. -->
+                    <!-- Which release or commit this is, and its page on GitHub. -->
+                    <TextBlock DockPanel.Dock="Bottom" Margin="20,0,0,8" FontSize="11"
+                               HorizontalAlignment="Left">
+                        <Hyperlink Command="{Binding UpdateNotice.OpenBuildCommand}"
+                                   Foreground="{StaticResource Brush.Text.Muted}"
+                                   ToolTip="{Binding UpdateNotice.Build.Url}">
+                            <Run Text="{Binding UpdateNotice.Build.Label, Mode=OneWay}"/>
+                        </Hyperlink>
+                    </TextBlock>
                     <views:PianoControlsPanel DockPanel.Dock="Bottom" DataContext="{Binding PianoControls}"/>
                     <views:SettingsPanel/>
                 </DockPanel>

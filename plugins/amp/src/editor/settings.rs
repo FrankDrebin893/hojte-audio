@@ -1,4 +1,5 @@
 use super::*;
+use suite_common::build_info::BuildInfo;
 
 // The settings plate: a row to the cabinet files and, in the standalone program, a row to each
 // of the audio's choices, with Apply and Cancel under them
@@ -49,6 +50,12 @@ pub(super) fn settings_plate(
     let mut event = None;
     let close = ui::plate(ui, rect, "settings", anchor, |ui, rect| {
         ui::plate::plate_title(ui.painter(), rect, "Settings");
+        // Which release or commit this build is, at the title's right
+        let title_end = Pos2::new(
+            rect.right() - SETTINGS_PAD,
+            rect.top() + 6.0 + ui::plate::PLATE_TITLE_HEIGHT / 2.0,
+        );
+        ui::version_link(ui, title_end, &this_build());
         let painter = ui.painter().clone();
         let mut y = rect.top() + SETTINGS_PAD + ui::plate::PLATE_TITLE_HEIGHT;
         let caption_x = rect.left() + SETTINGS_PAD + SETTINGS_CAPTION_WIDTH / 2.0;
@@ -167,6 +174,23 @@ pub(super) fn settings_plate(
     if close.asked() || cancelled {
         view.close_plate(host);
     }
+}
+
+/// What this build was made from (`build.rs`)
+#[cfg(not(test))]
+pub(super) fn this_build() -> BuildInfo {
+    BuildInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        release_tag: env!("HOJT_BUILD_RELEASE_TAG"),
+        commit: env!("HOJT_BUILD_COMMIT"),
+        changed: !env!("HOJT_BUILD_CHANGED").is_empty(),
+    }
+}
+
+/// A made-up build, so the editor's pictures are the same on every commit and version
+#[cfg(test)]
+pub(super) fn this_build() -> BuildInfo {
+    BuildInfo { version: "1.0.0", release_tag: "", commit: "0123abc", changed: false }
 }
 
 /// What a row of the audio part of the settings plate asked for

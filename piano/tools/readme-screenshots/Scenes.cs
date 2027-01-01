@@ -140,6 +140,8 @@ internal static class Scenes
     {
         var vm = host.Vm;
         vm.IsSettingsOverlayVisible = true;
+        // A made-up release: the real build's commit changes with every commit
+        vm.UpdateNotice.Build = new BuildInfo("piano-v1.2.0", "", false);
 
         var active = vm.Settings.SelectedSoundBank;
         foreach (var extra in vm.Settings.SoundBanks.Where(b => b != active).ToList())

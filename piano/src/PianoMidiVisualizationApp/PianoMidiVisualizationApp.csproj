@@ -29,4 +29,34 @@
     <Resource Include="Fonts\*.ttf" />
   </ItemGroup>
 
+  <!-- What Settings says this build was made from (Services/BuildInfo.cs): piano.yml passes
+       HojtReleaseTag on a tag's build; any other build reads the commit out of git. Without git
+       both are empty and the build goes on. -->
+  <Target Name="HojtBuildInfo" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git rev-parse --short=7 HEAD" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" ContinueOnError="true" StandardOutputImportance="low" IgnoreExitCode="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="HojtCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="HojtGitExit" />
+    </Exec>
+    <Exec Command="git --no-optional-locks status --porcelain --untracked-files=no" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" ContinueOnError="true" StandardOutputImportance="low" IgnoreExitCode="true"
+          Condition="'$(HojtGitExit)' == '0'">
+      <Output TaskParameter="ConsoleOutput" PropertyName="HojtChanges" />
+    </Exec>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>HojtReleaseTag</_Parameter1>
+        <_Parameter2>$(HojtReleaseTag)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>HojtCommit</_Parameter1>
+        <_Parameter2 Condition="'$(HojtGitExit)' == '0'">$(HojtCommit)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>HojtChanged</_Parameter1>
+        <_Parameter2 Condition="'$(HojtChanges)' != ''">1</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
 </Project>

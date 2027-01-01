@@ -67,6 +67,8 @@ right-hand hardware deck holds the rotary volume and click knobs and panel keys.
 - Each time a control fires, a short note over the stage says what it did, e.g. "Recording
   armed · starts at your first note".
 
+The bottom line of Settings says which build this is, the release or the commit it was built from, and opens it on GitHub.
+
 ### Practise songs with falling notes
 
 ![Song practice with Ode to Joy in "Wait for me" mode. Right-hand notes fall in teal and left-hand chords in violet, straight onto the keyboard. The song is paused on the next note, C4, which is outlined on the keyboard, with a score of 24 correct, 1 wrong and 0 missed.](../site/piano/screenshots/song-practice.png)

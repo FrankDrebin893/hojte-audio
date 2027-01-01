@@ -55,6 +55,9 @@ jobs:
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^piano-v', '' } else { "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
           "VERSION=$version" >> $env:GITHUB_ENV
+          # Only a tag's build calls itself a release in its Settings
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
           "ZIP=PianoMidiVisualizationApp-$version-win-x64.zip" >> $env:GITHUB_ENV
 
       # The update check's tests (piano/tests/): version comparison, gating and the request, with a fake handler
@@ -62,7 +65,7 @@ jobs:
         run: dotnet test piano/tests/UpdateCheck.Tests/UpdateCheck.Tests.csproj -c Release
 
       - name: Publish
-        run: dotnet publish piano/src/PianoMidiVisualizationApp/PianoMidiVisualizationApp.csproj -c Release -r win-x64 -p:Version=$env:VERSION -o publish
+        run: dotnet publish piano/src/PianoMidiVisualizationApp/PianoMidiVisualizationApp.csproj -c Release -r win-x64 -p:Version=$env:VERSION -p:HojtReleaseTag=$env:RELEASE_TAG -o publish
 
       # The snapshot test: the screenshot harness renders every scene of the real window
       # off-screen and compares it with its reference in site/piano/screenshots/ (the README's
