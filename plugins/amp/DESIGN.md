@@ -359,8 +359,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   or a bar along the foot, scrolls it sideways: the strip stays where it is and stretches with
   the window (what is at its right end moves with the edge, the icons stay in the middle, from
   2600 points up, `STRIP_MIN_WIDTH`). Sixteen blocks are 4239 points: they fit whole in a window
-  2120 wide, and scroll in one on a 1920 screen. The strip's lit surface is one picture of
-  3391 points whose middle is stretched (`raster::paint_box_wide`, `paint_art_wide`), so a drag of
+  2120 wide, and scroll in one on a 1920 screen. The strip is one picture, 2760
+  pixels wide (`artwork::RACK_STRIP`), stretched to the window, so a drag of
   the corner makes no new picture and none is wider than a graphics card's 8192-pixel texture
 - **Decisions of #270 the spec left to the build** (recommendation taken, recorded on the issue):
   the minimum zoom is 0.5 (the alternative was today's 0.4, which the 1366 laptop window shows

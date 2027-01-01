@@ -16,10 +16,30 @@ static FOLDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[cfg(target_os = "linux")]
 mod audit;
 
-// The picture on the face is compiled in: a build without it is a build of other sources
+// The strip's picture is compiled in and is what the strip is drawn with: a build without it is a
+// build of other sources (`cargo xtask check-art` looks for it in the bundles)
 #[test]
-fn test_the_pedal_is_drawn_with_its_art() {
-    assert!(STYLE.art == Some(ui::artwork::AMP), "the pedal has lost its art");
+fn test_the_strip_is_drawn_with_its_art() {
+    use nih_plug_egui::egui;
+
+    // A PNG's width and height, in its header
+    let side = |at: usize| {
+        let bytes = ui::artwork::RACK_STRIP[at..at + 4].try_into().expect("four bytes");
+        u32::from_be_bytes(bytes) as usize
+    };
+    let plate = [side(16), side(20)];
+    let ctx = egui::Context::default();
+    ui::install(&ctx);
+    // What a graphics card takes at least, where egui assumes less
+    let input = || egui::RawInput { max_texture_side: Some(8192), ..Default::default() };
+    // The fonts take effect from the next frame on
+    let _ = ctx.run(input(), |_| {});
+    let output = ctx.run(input(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| ui::slim_strip(ui, strip_face()));
+    });
+    let drawn: Vec<_> =
+        output.textures_delta.set.iter().map(|(_, delta)| delta.image.size()).collect();
+    assert!(drawn.contains(&plate), "the strip has lost its art: {plate:?} is not in {drawn:?}");
 }
 
 #[cfg(target_os = "linux")]
@@ -339,7 +359,7 @@ fn test_the_logo_and_support_are_centred_on_the_line() {
     harness.run();
     let support = ui::support_rect(&harness.ctx).expect("the editor draws no support print");
     let printed_bottom = support.bottom() - ui::support::HIT_MARGIN;
-    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let logo = ui::slim_print(strip_face()).logo;
     let middle = (logo.top() + printed_bottom) / 2.0;
     assert!((middle - STRIP_Y).abs() < 1.0, "the block's middle {middle} is not on {STRIP_Y}");
     assert!(logo.top() >= STRIP_Y - 30.0 && printed_bottom <= STRIP_Y + 30.0);
@@ -1731,7 +1751,7 @@ fn strip_shifts() -> [f32; 3] {
 /// `strip_parts` of a strip `shift` points wider than the default: what is at its right end
 /// moves with it, and what is in the middle half as far
 fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
-    let print = ui::slim_print(strip_face_shifted(shift), &STYLE);
+    let print = ui::slim_print(strip_face_shifted(shift));
     let (right, middle) = (vec2(shift, 0.0), vec2(shift / 2.0, 0.0));
     let around = |at: Vec2, half: Vec2| Rect::from_center_size(at.to_pos2(), 2.0 * half);
     let meter =
@@ -1838,7 +1858,7 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
     // The plates open under the box, never over the strip's controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
-    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let logo = ui::slim_print(strip_face()).logo;
     assert!((PRINT_LEFT - logo.left()).abs() < 0.01);
     // The center line: every row of controls is on it, as the icons are
     assert_eq!(STRIP_Y, INPUT_KNOB.y);

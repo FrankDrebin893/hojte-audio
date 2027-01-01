@@ -1,0 +1,5 @@
+# Names the documents may write although they are not in our code: one a line, the name and then the reason.
+# Read by `scripts/check.sh names`; a line without a reason, or one that is no longer needed, fails.
+on_key_down nih-plug's own function, in its editor window, not ours
+with_audio an option of nih-plug's standalone wrapper that the note names to say it is not there
+IPlugView the VST3 interface nih-plug's window implements, not ours

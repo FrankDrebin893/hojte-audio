@@ -33,8 +33,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
 - `frame.rs` - `pedal`: enclosure, screws, jack captions, tilted name band, model number, logo.
   A plugin describes itself with a `PedalStyle`. For a window with several enclosures: `rig`
   (the bare bench), `strip` (shallow enclosure with the jack captions, model number and logo of a pedal,
-  and no name band), `slim_strip` (the same at 64 px for a rig whose controls are few: jack sockets
-  with captions under them, except on the amp's rack strip, which prints none; the logo with ♥ SUPPORT under it and no model number, no screws) and `mini_pedal` (small enclosure with only a title), each
+  and no name band), `slim_strip` (the amp's rack plate, a picture, `SLIM_STRIP_HEIGHT` high, for a rig whose controls are few:
+  the logo with ♥ SUPPORT under it, no jacks and no model number) and `mini_pedal` (small enclosure with only a title), each
   mini pedal described by a `MiniStyle`; `coupler` and `patch_cable` carry the signal between them
 - `sheet.rs` - the sheet that rises from below and the plus, the cross and the dashed place of a rig's chain
 - `ring.rs` - `lamp_ring`: 32 lamps on a circle round a control, from the top clockwise, for a loop. A `Ring` says what burns: nothing, the first part filled (red while a loop is recorded) or a head with one dimmer lamp behind it (green playing, amber overdubbing). It is a display, never a control; the amp's looper stands its footswitch in it. The looper's three tracks are three round tabs (a lamp in the state's colour with the track's number, a brass ring on the selected one) on the plate's title line; the ring shows the selected track
@@ -57,15 +57,14 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   Synth), the Drum Synth under its Mixer frame at the left with the caption beside the lamp (its Rock footswitch stands too close to the corner), the Glass Bells between its Sync and Reverb switches (a bell stands in each lower corner), on the amp's strip right of
   the settings icon (`AUDIO_LAMP`), where a click opens the Audio panel and the update line gives it room (and on the
   narrowest strips gives way to it, `update_line_fits`). Each editor has a test that it is drawn on the dummy and not otherwise
-- `raster.rs` - Per-pixel lit surfaces (signed distance field + one fixed light; `paint_box_wide` for a long strip, one picture whose middle is stretched, never over 8192 px): `box_image`, `knob_image`
+- `raster.rs` - Per-pixel lit surfaces (signed distance field + one fixed light): `box_image`, `knob_image`
   (a `KnobCap`: `Fluted`, the pedals' knob, `ChickenHead`, `CreamChickenHead`, `GoldTop`, `ChromeSkirt`), `screw_image`, and for the
   half stack `tolex_image` (`Tolex`), `grille_image` (`Grille`, cloth or mesh with the speakers behind it) and
   `plate_image` (`Plate`); `paint_*` cache them as textures. To look at them without a window:
   `RASTER_PREVIEW=out.raw cargo test -p suite_common --release preview -- --ignored`
 - `artwork.rs` - Loads the PNGs of `assets/art/`, covers the top face with one, cuts it to the corners.
   Keep the middle of each picture clear for the controls, and keep it out from under every label
-  (the amp's strip has a list of clear zones in `make-art.py`, and a test in its editor holds that
-  nothing of the picture shows behind them). The pictures are compiled into each plugin, and
+  (`CLEAR` in `make-art.py` leaves it out of the Pitch Shifter's and the Bass Synth's lamp corner). The pictures are compiled into each plugin, and
   `cargo xtask check-art` fails a bundle that does not carry its pictures: a plugin without its art was
   built from other sources than this checkout's. Made by `scripts/make-art.py`, a two-ink screen print
   (halftone, misregistration, paper dropout), or replaced by a painted or generated PNG at the same path.

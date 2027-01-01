@@ -78,8 +78,6 @@ pub enum Ornament {
     Arrows,
     /// Drum head seen from above
     Rings,
-    /// Lightning bolts, mirrored
-    Bolts,
     /// The four strings of a bass, thick to thin
     Strings,
     /// Three slow waves
@@ -194,15 +192,8 @@ pub fn strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
 
 /// The height of a `slim_strip`'s rectangle: its face and the lower edge of the box
 pub const SLIM_STRIP_HEIGHT: f32 = 82.0;
-const SLIM_RADIUS: f32 = 16.0;
 /// How far the picture of the amp's strip reaches under its rectangle
 const RACK_LIP: f32 = 8.0;
-/// How far the jacks of a `slim_strip` stand in from the left and the right edge of its face, and
-/// down from its top
-pub const SLIM_JACK_X: f32 = 54.0;
-pub const SLIM_JACK_Y: f32 = 30.0;
-/// Where the caption of a jack of a `slim_strip` is, down from the jack
-const SLIM_JACK_CAPTION_DY: f32 = 24.0;
 const SLIM_LOGO_SIZE: f32 = 28.0;
 const SLIM_LOGO_WIDTH: f32 = SLIM_LOGO_SIZE * super::widgets::BADGE_WIDTH;
 /// How far the logo of a `slim_strip` stands in from the right edge of its face: the strip runs to
@@ -214,32 +205,16 @@ const SLIM_LOGO_INSET: f32 = 48.0;
 /// `slim_print` places it. The controls end before it
 pub const SLIM_PRINT_REACH: f32 = SLIM_LOGO_INSET + SLIM_LOGO_WIDTH;
 
-/// What a `slim_strip` prints and where, from the top left corner of its face: the two jacks and
-/// the logo. The controls of the strip go in between
+/// What a `slim_strip` prints and where: the logo. The controls of the strip go left of it
 pub struct SlimPrint {
-    /// The middle of each jack, left and right
-    pub jacks: [Pos2; 2],
     /// The room the logo takes
     pub logo: Rect,
-    /// The room each jack's caption takes
-    pub captions: [Rect; 2],
 }
 
 /// Where a `slim_strip` over `face` prints what it prints. The logo and the ♥ SUPPORT under it
 /// (`SUPPORT_UNDER_SLIM_LOGO` below, `SUPPORT_HEIGHT` high) are one block, centred on the face's
 /// middle line
-pub fn slim_print(face: Rect, style: &PedalStyle) -> SlimPrint {
-    let jacks = [
-        Pos2::new(face.left() + SLIM_JACK_X, face.top() + SLIM_JACK_Y),
-        Pos2::new(face.right() - SLIM_JACK_X, face.top() + SLIM_JACK_Y),
-    ];
-    // The widest of the captions at the size they are printed, give or take a letter
-    let caption = |at: Pos2, text: &str| {
-        Rect::from_center_size(
-            at + vec2(0.0, SLIM_JACK_CAPTION_DY),
-            vec2(text.chars().count() as f32 * 8.6, 15.0),
-        )
-    };
+pub fn slim_print(face: Rect) -> SlimPrint {
     // The logo is as high as the badge makes it; with SUPPORT under it, the pair stands on the
     // strip's middle line
     let height = SLIM_LOGO_SIZE * 1.4;
@@ -248,79 +223,40 @@ pub fn slim_print(face: Rect, style: &PedalStyle) -> SlimPrint {
     let right = face.right() - SLIM_LOGO_INSET;
     let logo =
         Rect::from_min_max(Pos2::new(right - SLIM_LOGO_WIDTH, top), Pos2::new(right, top + height));
-    SlimPrint {
-        jacks,
-        logo,
-        captions: [caption(jacks[0], style.jacks[0]), caption(jacks[1], style.jacks[1])],
-    }
+    SlimPrint { logo }
 }
 
-/// The strip across the top of a rig when its controls are few: the same enclosure as `strip`,
-/// shallow (`SLIM_STRIP_HEIGHT`), with no screws and no name band. The jacks are sockets with
-/// their captions under them, left and right (the signal runs left to right); the logo with the
-/// ♥ SUPPORT under it stands at the right end, the pair centred on the line (`slim_print`). The
-/// middle is the rig's own. Returns the top face.
-pub fn slim_strip(ui: &Ui, rect: Rect, style: &PedalStyle) -> Rect {
+/// The strip across the top of a rig when its controls are few: the amp's rack plate
+/// (`artwork::RACK_STRIP`) laid over `rect`, shallow (`SLIM_STRIP_HEIGHT`), with no name band. The
+/// logo with the ♥ SUPPORT under it stands at the right end, the pair centred on the line
+/// (`slim_print`). The rest is the rig's own
+pub fn slim_strip(ui: &Ui, rect: Rect) {
     let painter = ui.painter();
-    let is_amp = style.art == Some(super::artwork::AMP);
-    let top = Rect::from_min_max(rect.min, rect.max - vec2(0.0, EDGE_HEIGHT));
-    if is_amp {
-        // The plate runs to the window's edges, over the room behind it: it throws a soft shadow
-        // down the wall, and the picture's last rows are the plate's own lower edge
-        painter.add(
-            egui::Shadow {
-                offset: [0, 6],
-                blur: 72,
-                spread: 0,
-                color: Color32::from_rgba_unmultiplied(34, 22, 14, 120),
-            }
-            .as_shape(rect, 0.0),
-        );
-        super::artwork::paint_sprite(
-            painter,
-            rect.with_max_y(rect.bottom() + RACK_LIP),
-            super::artwork::RACK_STRIP,
-        );
-    } else {
-        // One picture whatever the width (`raster::paint_box_wide`): a window that is dragged
-        // wider or narrower never has a new one made
-        raster::paint_box_wide(painter, rect, SLIM_RADIUS, EDGE_HEIGHT, style.paint);
-        if let Some(art) = style.art {
-            super::artwork::paint_art_wide(painter, top, SLIM_RADIUS, art);
+    // The plate runs to the window's edges, over the room behind it: it throws a soft shadow
+    // down the wall, and the picture's last rows are the plate's own lower edge
+    painter.add(
+        egui::Shadow {
+            offset: [0, 6],
+            blur: 72,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(34, 22, 14, 120),
         }
-    }
-    let print = slim_print(if is_amp { rect } else { top }, style);
-    if !is_amp {
-        for (at, text) in print.jacks.into_iter().zip(style.jacks) {
-            jack_socket(painter, at);
-            spaced_text(
-                painter,
-                at + vec2(0.0, SLIM_JACK_CAPTION_DY),
-                Align2::CENTER_CENTER,
-                &text.to_uppercase(),
-                display(13.0),
-                SILK,
-                0.16,
-            );
-        }
-    }
-    let ink = if is_amp { Color32::from_rgb(242, 233, 218) } else { SILK };
+        .as_shape(rect, 0.0),
+    );
+    super::artwork::paint_sprite(
+        painter,
+        rect.with_max_y(rect.bottom() + RACK_LIP),
+        super::artwork::RACK_STRIP,
+    );
+    let print = slim_print(rect);
     badge(painter, print.logo.right_bottom(), SLIM_LOGO_SIZE);
     // ♥ SUPPORT under the logo, where the strip has room for it
     support(
         ui,
         print.logo.center_bottom() + vec2(0.0, SUPPORT_UNDER_SLIM_LOGO),
         Align2::CENTER_TOP,
-        ink,
+        Color32::from_rgb(242, 233, 218),
     );
-    top
-}
-
-/// A jack socket on the face of an enclosure: the nut a patch cable's plug goes into
-pub fn jack_socket(painter: &Painter, at: Pos2) {
-    painter.circle_filled(at, JACK_RADIUS, CHROME_DARK);
-    painter.circle_filled(at, JACK_RADIUS - 2.0, CHROME);
-    painter.circle_filled(at, JACK_RADIUS - 4.0, CHROME_DARK);
 }
 
 /// A module plate on the strip: a recessed panel in dark wine, with a thin lit lip along its
@@ -691,10 +627,6 @@ fn name_band(
             rings(painter, left);
             rings(painter, right);
         }
-        Ornament::Bolts => {
-            bolt(painter, left, 1.0);
-            bolt(painter, right, -1.0);
-        }
         Ornament::Strings => {
             strings(painter, left);
             strings(painter, right);
@@ -777,21 +709,6 @@ fn rings(painter: &Painter, center: Pos2) {
     painter.circle_filled(center, 2.4, INK);
 }
 
-/// Lightning bolt striking downwards. `lean` is 1 with the top to the right, -1 mirrored
-fn bolt(painter: &Painter, center: Pos2, lean: f32) {
-    let at = |x: f32, y: f32| center + vec2(x * lean, y);
-    // Two slanted halves that share the short edge between the inner corners
-    let (upper_inner, lower_inner) = (at(3.0, -3.5), at(-3.0, 3.5));
-    for half in [
-        [at(6.5, -16.0), at(-10.5, 3.5), lower_inner, upper_inner],
-        [at(-6.5, 16.0), at(10.5, -3.5), upper_inner, lower_inner],
-    ] {
-        painter.add(Shape::convex_polygon(half.to_vec(), INK, Stroke::NONE));
-    }
-    // Covers the seam left by the soft edges of the two halves
-    painter.line_segment([upper_inner, lower_inner], Stroke::new(1.5_f32, INK));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -801,7 +718,7 @@ mod tests {
         name: "Test",
         model: "TS-1",
         paint: PAINT_OXBLOOD,
-        ornament: Ornament::Bolts,
+        ornament: Ornament::Rings,
         jacks: ["In", "Out"],
         band_y: 62.0,
         art: None,
@@ -835,7 +752,7 @@ mod tests {
         let _ = ctx.run(RawInput::default(), |ctx| {
             CentralPanel::default().show(ctx, |ui| {
                 let face = Rect::from_min_size(Pos2::new(10.0, 10.0), vec2(1000.0, 59.0));
-                let print = slim_print(face, &TEST_STYLE);
+                let print = slim_print(face);
                 drawn = badge(ui.painter(), print.logo.right_bottom(), SLIM_LOGO_SIZE);
                 assert!(
                     (drawn.width() - print.logo.width()).abs() < 3.0,

@@ -130,8 +130,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   0.5 does not fit the line the window shows part of it and the wheel over the line or the bar
   along the foot (`ui::scroll_bar`) scrolls it; the strip stays and stretches with the window,
   its right end and middle following the edges. No proportions are locked on the corner drag.
-  Nothing wider than 8192 px is made: the strip's lit surface is one picture whose middle is
-  stretched (`raster::paint_box_wide`). Tests hold the zoom, the scroll, the strip at its
+  Nothing wider than 8192 px is made: the strip is one picture (`artwork::RACK_STRIP`), stretched
+  to the window. Tests hold the zoom, the scroll, the strip at its
   narrowest and widest, and snapshots show the line short, small, large, sixteen blocks and
   scrolled
 - **The Wah's rocker:** the one control that is neither a knob nor a switch, `ui::rocker` (a
@@ -182,9 +182,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   short lead from a head to the cabinet beside it
 - **An order is never a parameter.** Keep it in a `#[persist]` field, as ids, like a preset
   or a file choice
-- **The strip is slim** (`ui::slim_strip`, 64 px, picked as A "Signal Line" on #261): the enclosure
-  with the logo and ♥ SUPPORT, no model number, no name band and no
-  screws. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
+- **The strip is slim** (`ui::slim_strip`, `SLIM_STRIP_HEIGHT`, picked as A "Signal Line" on #261): the rack
+  plate with the logo and ♥ SUPPORT, no model number and no name band. What is on it stands on one line (`STRIP_Y`), in groups: from the left the input
   (jack, meter with its caption over it, the Input gain beside it), the preset display; in the
   middle the metronome, tuner and settings icons; from the right the output (the Width knob with
   its `Width` caption left of it on the line, the Output knob, meter with its caption, Clip lamp),
@@ -322,19 +321,19 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   says `NO FILES` on the plate for 1.5 s (the settings plate's stepping; the cabinets' drawer has the folder card instead). The cabinets' drawer's
   `Open folder` card names the folder on hover and is the one thing on the head's side that opens it
 - **A file choice is never a parameter.** Keep the file name (not the path) in a `#[persist]` field
-- **Metronome:** one cluster on the strip between Save and Output, its controls closer
-  (`METRONOME_GAP`) than the strip's others (`STRIP_GAP`), left to right: a `small_footswitch`
-  with `rig_led` and its `Metro` caption like On and Tuner, a `beat_lamp` (amber on a beat, cream
-  on the first of the bar, lit 90 ms) with its `Beat` caption, the tempo on an LED display of three
-  characters with a chrome button at each end (also dragged up and down, 3 points a beat per
-  minute and a quarter of that with shift, scrolled, or double-clicked for 120), the Tap
-  `chrome_button`, a `stepper` for the sound over two side by side, the time signature and the click's output (`Click out`: Mixed or Separate, on a 70 point tape that Separate fills), the Volume knob
-  (radius 20) and Sync, a `chrome_button` with a `rig_led` above it. Captions are on the preset
-  captions' line. The window is drawn again every 20 ms while it runs (the lamp follows the
-  sound) and not at all when off. The cluster is one control of the strip's row, wider by the click's output (the window is not: `STRIP_GAP` went from 43 to 32.5 points, and the gap holding the standalone program's Audio button, `AUDIO_GAP`, stayed 43); a test holds
-  its parts clear of each other and of their neighbours
-- **Tuner:** a `small_footswitch` with `rig_led` and a `silk_label` at the end of the strip's
-  right wing, beside the On switch. While it is on, a
+- **Metronome:** an icon on the strip (`ui::icon_switch`) with a beat lamp (dim amber while it runs,
+  amber on a beat, cream on the first of the bar, lit 90 ms: `beat_shown`) and the switch that
+  starts it. The icon opens its plate (`editor/metronome.rs`), its controls `METRONOME_GAP` apart,
+  left to right: the tempo on an LED display of three characters with a chrome button at each end
+  (also dragged up and down, 3 points a beat per minute and a quarter of that with shift, scrolled,
+  or double-clicked for 120), the Tap `chrome_button`, a `stepper` for the sound over two side by
+  side, the time signature (`Meter`) and the click's output (`Click out`: Mixed or Separate, on a
+  tape `OUT_WIDTH` wide that Separate fills; the standalone program has none), the Volume knob
+  (radius 20) and Sync, a `chrome_button` with a `rig_led` above it. The window is drawn again
+  every 20 ms while it runs (the lamp follows the sound) and not at all when off. Tests hold the
+  plate's parts clear of each other and of its edges
+- **Tuner:** an icon on the strip with a lamp and a switch, and a click on either turns it on or off.
+  While it is on, a
   `tuner_display` (an LED display, `ui::led`) under its own caption takes the place of the
   preset display: the note name in dots at the left, a needle of 17 lamps, flat to the left
   and sharp to the right, the tall middle lamp lit alone within 2 cents. All in the display's
