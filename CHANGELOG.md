@@ -5,6 +5,16 @@ GitHub release.
 
 ## Unreleased
 
+### Pitch Shifter
+
+- A shifted note sounds more like the same note played at the other fret. Where you pick a string and where the pickup sits take out some of its overtones, and those gaps stay put whatever fret you play. The shifter used to move them along with the note: going down it got boomy and dull, going up thin. Now it reads the guitar's tone overtone by overtone and keeps it where it was. Checked against recorded notes of an electric guitar at frets 0 to 12, single low notes, power chords and barre chords shifted down 2, 4 and 7 semitones and up 2 and 4, each against the same strings really played there, at the default latency: the balance was 5.3 to 7.0 dB off and is now 4.8 to 6.3, where two real notes one fret apart are already about 4.5 dB apart
+- Less boom going down and more body going up. Once the pick is over, up to half a second, a note or chord shifted down 4 semitones had 2.2 to 3 dB too much bass against its middle, and now has 0.7 to 1.6 dB. Down 2 it was 1.3 to 1.7 and is 0.6 to 1. Up 4 it had 1.4 to 3.6 dB too little, and now 0.2 to 1.7. A note that rings on longer is still bassier than the real one, by 1.5 to 3.6 dB where it was 1.9 to 5.6, and the pick itself is up to 1.8 dB leaner down 4
+- The low end of a held chord wavers less. The shifter's level correction followed the slow beating between the strings, and took the whole chord up and down with it. In chords of recorded notes, shifted 2 and 4 semitones up and down at the default latency, the bass moved 5 to 9 dB more than in the same chords really played, and now 3 to 6 dB more
+- The low E string shifted down comes out cleaner: 2 to 6 dB less of what does not belong to the note, measured on a made-up string from 2 to 12 semitones down at the default latency
+- A note you cut short leaves less of itself in the gap after it: 4 to 5 dB less over fast riffs put together from recorded notes and shifted 2 and 4 semitones, which matters most in front of a distorted amp. A note you mute slowly ends as before
+- What it costs: full chords are a little rougher between 800 and 1600 Hz than they were, and the level of a note picked right after another can be 2 to 3 dB off for a moment
+- The latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp gets all of this too
+
 ### Guitar Amp
 
 - A new amp, **Bloom** (BL-50), seventeen in all: a modern lead for one note at a time, long and round. At Gain 5, against Song and Edge: the octave in a held note is louder than the harsher third harmonic up to D4 and about level with it from there to A5 (as it leaves the head), where in both of them the third is on top all the way from A2. From A3 up a ringing note holds on longer than through Song (an E4 has fallen 6 dB after two and a half seconds, Song's 13). Two notes a third, a fourth or a fifth apart blur less than through Edge, from G2 to A4. Picked softer it cleans up about as far as Edge, not as far as Song. Its voice sits at 1 to 2.5 kHz and its response above 6 kHz is lower than either's. It has a cabinet of its own, two 12" speakers in a closed box. Its plum head and cabinet are drawn by the plugin until they get pictures like the others'
