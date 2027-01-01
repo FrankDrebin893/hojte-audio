@@ -452,6 +452,20 @@ async function chordsProgressions() {
     check(await touch.locator('#spaceHint').isHidden(), 'the line is shown on a touch screen');
   });
 
+  await step(P, 'play along: says what anybody can do first, then what Guitar Amp is and the looper steps', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const sec = page.locator('section.amp');
+    eq(await sec.locator('h2').textContent(), 'Play along', 'the heading');
+    const above = sec.locator('p:has(~ ol.steps)');
+    eq(await above.count(), 2, 'paragraphs above the list');
+    check(/^No plugin needed: press Play above and strum along/.test(await above.nth(0).textContent()), 'the first line is not the one for somebody without the plugin');
+    check(/^Guitar Amp is our free guitar amp plugin\./.test(await above.nth(1).textContent()), 'the second paragraph does not say what Guitar Amp is');
+    eq(await above.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href'))), ['../../dsp/#guitar-amp'], 'the link above the list');
+    const steps = sec.locator('ol.steps > li');
+    eq(await steps.count(), 3, 'looper steps');
+    for (let i = 0; i < 3; i++) check(await steps.nth(i).isVisible(), 'step ' + (i + 1) + ' is hidden');
+  });
+
   await step(P, 'phone dock: Play and Stop are in reach of the row, and agree with the deck', async () => {
     const page = await fresh('#k=G&m=maj&t=90&b=1&p=vi,IV,I,V');
     await page.setViewportSize({ width: 390, height: 844 });
