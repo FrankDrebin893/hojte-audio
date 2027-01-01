@@ -1058,8 +1058,8 @@ mod tests {
     fn test_a_shifted_note_sounds_picked_where_it_was() {
         // Where a string is picked and heard takes out some of its overtones, the same in Hz at
         // every fret. Gains that only know the tone in broad strokes move those dips with the
-        // note, which then sounds as if it was picked nearer the neck or the bridge: 6.3 and
-        // 6.7 dB off on average, where these are 4.0 and 5.1
+        // note, which then sounds as if it was picked nearer the neck or the bridge: 6.7 and
+        // 6.3 dB off on average, where these are 5.4 going down and 4.0 going up
         let sample_rate = 48000.0;
         let wave_speed = 2.0 * 0.648 * 82.41;
         let level = |frequency: f64, n: f64| {
@@ -1108,33 +1108,42 @@ mod tests {
 
     #[test]
     fn test_the_partials_get_the_tilt() {
-        // Two tones too far apart to be one curve keep their levels but for the tilt: 0.12 dB per
-        // octave and semitone, over the 2.6 octaves from 133 Hz to where it ends at 800 Hz
+        // Two tones too far apart to be one curve keep their levels, but for two things. Going
+        // down, the lower one lands under the lowest partial, where the tone falls by 6 dB an
+        // octave: 2.5 dB here. And the tilt, 1.3 dB an octave at 5 semitones down and 0.8 at 5
+        // up, is 3.2 and -1.3 dB over the 2.4 and 1.6 octaves to where it ends at 800 Hz
         let sample_rate = 48000.0;
         let input: Vec<f32> = (0..NUM_SAMPLES)
             .map(|i| {
                 let t = i as f64 / sample_rate as f64;
                 let tone = |frequency: f64| (2.0 * PI64 * frequency * t).sin();
-                (0.2 * tone(100.0) + 0.2 * tone(3000.0)) as f32
+                (0.2 * tone(200.0) + 0.2 * tone(3000.0)) as f32
             })
             .collect();
-        let mut shifter = new_shifter(5);
-        shifter.set_sample_rate(sample_rate);
-        let output = process_buffer(&mut shifter, &input);
-        let level = |hz: f64| level_at_db(&output[SETTLE..], sample_rate, hz * shift_ratio(5));
-        let change = level(3000.0) - level(100.0);
-        assert!((change + 1.55).abs() < 0.3, "the treble changed by {change:.2} dB");
+        for (semitones, expected) in [(-5, 5.7), (5, -1.3)] {
+            let mut shifter = new_shifter(semitones);
+            shifter.set_sample_rate(sample_rate);
+            let output = process_buffer(&mut shifter, &input);
+            let ratio = shift_ratio(semitones);
+            let level = |hz: f64| level_at_db(&output[SETTLE..], sample_rate, hz * ratio);
+            let change = level(3000.0) - level(200.0);
+            assert!(
+                (change - expected).abs() < 0.3,
+                "Semitones={semitones}: the treble changed by {change:.2} dB against the bass"
+            );
+        }
     }
 
     #[test]
     fn test_a_stopped_note_is_stopped() {
-        // A frame is longer than the end of a muted note, which then rings on in the gap: 30 to
-        // 34 dB under the note without the guard
+        // A frame is longer than the end of a muted note, which then rings on in the gap: 32 to
+        // 36 dB under the note without the guard. What a hand leaves of it, 74 dB under it here,
+        // does not open the guard
         for semitones in [-5, -2, 2, 5] {
             let mut input: Vec<f32> = generate_guitar_note(146.83);
             let stop = input.len() / 2;
             for (i, sample) in input[stop..].iter_mut().enumerate() {
-                *sample *= (1.0 - i as f32 / (0.005 * SAMPLE_RATE)).max(0.0);
+                *sample *= (1.0 - i as f32 / (0.005 * SAMPLE_RATE)).max(0.0002);
             }
             let mut shifter = new_shifter(semitones);
             let output = process_buffer(&mut shifter, &input);
@@ -1148,6 +1157,24 @@ mod tests {
                 semitones,
                 20.0 * (gap / note).log10()
             );
+        }
+    }
+
+    #[test]
+    fn test_a_note_right_after_another_starts_at_its_own_level() {
+        // A high string right after a low one, against the same note alone: the low one is still
+        // in the frame, and its gains were up to 5 dB too much for the next one's pick
+        let second = SAMPLE_RATE as usize;
+        for (low, high) in [(110.0, 659.3), (82.41, 440.0), (123.5, 392.0)] {
+            let note = |hz: f64| -> Vec<f32> { generate_guitar_note(hz)[..second / 2].to_vec() };
+            let start = |before: Vec<f32>| -> f32 {
+                let mut shifter = new_shifter(-5);
+                let output = process_buffer(&mut shifter, &[before, note(high)].concat());
+                let at = second / 2 + shifter.latency_samples();
+                rms(&output[at..at + second * 30 / 1000])
+            };
+            let louder = 20.0 * (start(note(low)) / start(vec![0.0; second / 2])).log10();
+            assert!(louder.abs() < 1.5, "{high} Hz after {low} Hz: {louder:.1} dB");
         }
     }
 

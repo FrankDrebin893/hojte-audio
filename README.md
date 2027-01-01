@@ -33,8 +33,7 @@ hi-hat follows an electronic kit's pedal. Playing harder changes the sound, not 
 Besides the stereo mix it has six stereo outputs, one per group, for a host with multi-out.
 
 **Pitch Shifter** (`plugins/pitch_shifter`). Shifts a guitar by -12 to +12 semitones for live
-playing. The delay follows the note being played: about 12 ms on the low E string, under 3 ms
-high up the neck.
+playing. The delay is set by a knob and is the same for every note: 10.7 ms at the default.
 
 **Bass Synth** (`plugins/bass`). A plucked string bass, one note at a time, with two voices:
 Metal is picked, Groove is played with a finger and slides between notes that overlap.

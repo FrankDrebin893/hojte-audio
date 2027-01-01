@@ -8,8 +8,8 @@
 //!
 //! Measured on an electric guitar with every fret recorded, against the same strings really played
 //! four frets away, this and the engine's `tilt` take a shifted note, power chord or barre chord
-//! half of the way from where a curve smoothed over most of an octave leaves it to where a second
-//! real pluck of the note is.
+//! about half of the way from where a curve smoothed over most of an octave leaves it to where the
+//! real note one fret further on is.
 //!
 //! Nothing here allocates after `Tone::new`.
 

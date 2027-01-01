@@ -31,11 +31,13 @@ Algorithm (the engine's module comment has it in full):
    notes move, as when the same notes are played there. A tracked partial takes the tone off the partials near
    it (`tone.rs`: 10 % of the frequency or 40 Hz). What is left takes the frame's power smoothed over 30 % of the
    frequency to either side, which is too wide to see the guitar's low end fall, so a fixed curve does
-   it there (`low_end`, 3 dB down at 130 Hz, at most 4.6 dB either way). Under 800 Hz both get a tilt of 0.12 dB per
-   octave and semitone, bass off going down (`tilt`). Level is kept over about 400 ms, for the tracks and the rest
-   apart, and a partial's gain is held over 250 ms, or a chord's beats would make all of it waver. What is left
-   beside a track takes that track's gain: where a note starts or stops inside the frame the two cancel, and
-   with two gains they would not
+   it there (`low_end`, 3 dB down at 130 Hz, at most 4.6 dB either way). Under 800 Hz the partials also
+   get a tilt (`tilt`): against real notes the body of a shifted note still has too much bass going down
+   and too little going up. At 2, 4 and 5 semitones it is 0.7, 1.2 and 1.3 dB an octave down, and 0.6 of
+   that up. Level is kept over about 400 ms, for the tracks and the rest apart, and a partial's gain is
+   held over 250 ms, or a chord's beats would make all of it waver. What is left beside a track takes that track's gain: where a note stops inside the frame the two cancel, and with two
+   gains they would not. While the power rises it takes the lower of that and its own, since it can be the
+   next note's pick
 6. Each partial and region carries a rotation on from frame to frame, so the chunks join. The
    newest chunk of the inverse transform is overlap-added to the output
 7. The output is held to at most 12 dB over what was played at that moment (`guard`): a muted note is

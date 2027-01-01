@@ -73,7 +73,11 @@ From the work on the same note at another fret (2027-01-01), measured on real no
 - **A shorter reach for the guard** (4 or 6 ms to either side instead of 9): gaps a few dB quieter, and a low E, or a low B and a drop A, picked hard
   at the bridge is distorted.
 - **A gain of its own for what is left beside a track**, or the lower of the two: a note cut short leaves up to 3 dB more.
-- **The tilt over 800 Hz**: under 0.1 dB nearer to real notes, and a note's first ms is sharper than the amp's switching test allows.
+- **The tilt over 800 Hz, or on what is not a partial**: under 0.1 dB nearer to real notes, and a note's start is sharper than the amp's switching
+  test allows.
+- **A tilt that is flat under 200 Hz, or that grows over 250 or 500 ms while a partial rings**: no nearer in the first half second, and sines and an octave down
+  are less clean. The late part (after 0.5 s) does come 0.5 dB nearer with the one that grows, so there is something in it: what is left is the bass
+  that builds up as a shifted note rings (next section).
 
 Ideas left open (not tried): Signalsmith Stretch (MIT) read for ideas, and the clock per pluck for chords only with splicing for single
 notes at note starts. Room is the lever that works for the old engine (rig tone 9.8 to 10.6 at Tracking 25, 10 to 10.9 at 50), so
@@ -83,23 +87,49 @@ expect the track to sleep after its first attempts unless the coach brings a new
 
 The bench's truth is the take played slower. What a shifted note should sound like is the same string played at the other fret, and that can be
 measured: EGFxSet (CC BY 4.0, https://zenodo.org/record/7044411) has every fret of every string of an electric guitar, in five pickup settings.
-Shift the clean notes, and power and barre chords summed from them, and compare the balance in thirds of an octave with the note at the fret
-they were moved to. Two real notes a fret apart are about 4.5 dB apart by that measure, which is the floor. 2027-01-01, mean over the three
-kinds and three of the pickup settings after the first 30 ms, in dB (in brackets how far off the mean is), lower is better:
+Shift the clean notes (the three low strings, frets 0 to 12), and power and barre chords summed from them, and compare the balance in thirds of an
+octave with the note at the fret they were moved to. Two real notes a fret apart, one brought to the other's pitch, are about 4.5 dB apart by that
+measure, which is the floor. 2027-01-01, three of the pickup settings, at the default latency (15 ms), the mean after the first 30 ms in dB, lower is
+better. In brackets how far off the mean of the notes is:
 
-| Shift | Latency | Through | Before | With `tone.rs`, `tilt` and `guard` |
-|-------|---------|---------|--------|-------------------------------------|
-| -2 | 25 ms | nothing | 5.31 (1.83) | 4.88 (1.62) |
-| -4 | 25 ms | nothing | 6.34 (2.67) | 5.59 (2.18) |
-| -7 | 25 ms | nothing | 7.11 (3.93) | 6.40 (3.44) |
-| +2 | 25 ms | nothing | 5.29 (1.43) | 4.76 (1.11) |
-| +4 | 25 ms | nothing | 6.38 (2.18) | 5.40 (1.62) |
-| -2 and -4, bridge pickup | 25 ms | the clean amp | 5.40 (2.47) | 4.79 (2.07) |
-| -2 and -4, bridge pickup | 25 ms | the driven amp | 3.38 (1.20) | 3.16 (1.01) |
+| Shift | | Before | With `tone.rs`, `tilt` and `guard` | Single | Power | Barre |
+|-------|-|--------|------------------------------------|--------|-------|-------|
+| -2 | | 5.29 (1.82) | 4.79 (1.41) | 6.2 to 5.3 | 5.0 to 4.6 | 4.7 to 4.4 |
+| -4 | | 6.31 (2.65) | 5.44 (1.92) | 7.8 to 6.2 | 5.9 to 5.1 | 5.2 to 4.9 |
+| -7 | | 7.04 (3.91) | 6.17 (3.10) | 8.7 to 7.2 | 6.8 to 5.9 | 5.7 to 5.4 |
+| +2 | | 5.28 (1.44) | 4.77 (1.14) | 6.0 to 5.3 | 5.1 to 4.6 | 4.7 to 4.4 |
+| +4 | | 6.37 (2.18) | 5.39 (1.59) | 7.6 to 6.2 | 6.0 to 5.1 | 5.5 to 4.9 |
+| -2 and -4 | the clean amp, bridge pickup | 5.39 (2.46) | 4.72 (1.92) | 6.4 to 5.4 | 5.4 to 4.7 | 4.4 to 4.0 |
+| -2 and -4 | the driven amp, bridge pickup | 3.34 (1.15) | 3.11 (0.94) | 3.9 to 3.6 | 3.4 to 3.1 | 2.7 to 2.7 |
 
-The gain is smaller through the driven amp, which makes most of its overtones itself. Two other things read off the same notes, at 4 semitones:
+The driven amp makes most of its overtones itself, so there is less to gain through it. At 50 ms the balance is the same as at 15 (-4: 6.37 to 5.45).
 
-- **Wavering**: how much the level moves at 4 to 15 Hz between 90 and 200 Hz, over the real chord: power chords 3.9 dB before and 1.9 now, barre
-  chords 7.6 and 1.9. Faster movement (15 to 40 Hz) between 800 and 1600 Hz went the other way in barre chords, 2.5 to 4.9 dB.
-- **Gaps**: riffs of notes cut off in 6 ms, level in the gaps against the note: -40.2 dB before and -42.5 now at 25 ms, and -45.0 and -49.8 at
-  +-2 and 15 ms. A single note cut off in 2 ms leaves 8 dB less, one that is muted over 10 ms or more the same as before.
+**Bass**, up to 200 Hz against 315 to 1600 Hz, over the real note, in dB, before and now:
+
+| Shift | | 30 to 150 ms | 150 to 500 ms | 0.5 to 1.2 s |
+|-------|-|--------------|---------------|--------------|
+| -4 | single | 0.3, -1.7 | 2.2, 0.8 | 5.6, 3.7 |
+| | power | 0.2, -1.4 | 3.0, 1.5 | 4.8, 3.3 |
+| | barre | 0.3, -0.8 | 2.5, 1.6 | 4.0, 2.9 |
+| -2 | single | 0.6, -0.5 | 1.7, 0.8 | 2.6, 1.8 |
+| | power | 0.2, -0.5 | 1.6, 0.9 | 2.5, 2.0 |
+| | barre | 0.2, -0.2 | 1.3, 1.0 | 1.9, 1.5 |
+| +4 | single | -2.0, -0.3 | -3.6, -1.6 | -4.5, -2.0 |
+| | power | -0.5, 0.9 | -1.7, -0.2 | -3.2, -0.9 |
+| | barre | -0.5, 0.2 | -1.4, -0.3 | -2.2, 0.1 |
+
+It is right at the pick and builds up while the note rings: the shorter string really played loses its overtones sooner than the longer one.
+
+Three other things read off the same notes:
+
+- **Wavering**: how much the level moves at 4 to 15 Hz between 90 and 200 Hz, over the real chord, before and now. At 15 ms and +-4: power chords 5.4 and
+  3.8 dB, barre chords 8.7 and 4.4. At 15 ms and +-2: 6.1 and 5.7, 9.2 and 6.6. At 25 ms and +-4: 3.9 and 1.9, 7.6 and 1.9. Faster movement (15 to 40 Hz)
+  between 800 and 1600 Hz went the other way in barre chords, 3.1 to 5.4 at 15 ms and +-4.
+- **Gaps**: riffs of notes cut off in 6 ms, level in the gaps against the note at 15 ms: -45.0 before and -49.8 dB now at +-2, -44.9 and -49.5 at +-4. A
+  single note cut off in 2 ms leaves 8 dB less, one that is muted over 10 ms or more the same as before.
+- **Level of a note right after another** (80 pairs of notes at frets 5 to 12, 6 ms apart, the first 30 ms against the same note alone, at -5, -2,
+  +2 and +5): within -2.7 and +1.3 dB, where it was within -1.5 and +0.6. Before the gain of a track was kept from what is beside it while the frame's power rises (`RISING`), a
+  high note after a low one at -5 started up to 5 dB loud.
+
+What it costs on made-up notes (`quality_report`, artifacts at 15 ms): an E major chord is 1.3 to 1.5 dB less clean at -5, -2 and +2
+(-21.7 to -20.2, -26.8 to -25.5, -26.7 to -25.3), E5 is 3 dB less at +12, and A minor is the same or better from -7 to +7. The octave down is where it was.
