@@ -154,7 +154,8 @@ button:focus-visible,
   padding-left: calc(52px + 10px);
   font-size: var(--step--3);
 }
-#moodNote {
+#moodNote,
+#startNote {
   color: var(--alcove-ink);
 }
 .key-seg {

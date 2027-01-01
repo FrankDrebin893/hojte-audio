@@ -1,5 +1,5 @@
 // The Chord Progressions page: key and mode, a row of bars, what usually comes next, mood presets,
-// guitar shapes from the Guitar Chord Atlas and a share link. The theory is in theory.js, the
+// starting points (loops and songs), guitar shapes from the Guitar Chord Atlas and a share link. The theory is in theory.js, the
 // shapes in ../guitar-chords/data.js and diagram.js; this file only reads and draws them.
 // No network, no cookie: the row lives in the URL fragment, a few settings in localStorage.
 (function () {
@@ -103,6 +103,32 @@
     var m = Theory.MOODS.filter(function (m) { return m.id === state.mood; })[0];
     moodNote.textContent = m ? m.name + ': ' + m.note : noMood;
   }
+  // Starting points: a whole row with its mode and tempo, in the player's key. Mode and tempo are not
+  // saved, so what the player set for their own rows comes back
+  var startsEl = document.getElementById('starts');
+  var startBtns = Theory.STARTS.map(function (s) {
+    var b = tabButton(s.name);
+    b.addEventListener('click', function () {
+      state.modeId = Theory.START_MODE;
+      state.perChord = Theory.START_PER_CHORD;
+      state.tempo = s.tempo;
+      state.mood = null;
+      state.row = s.row.slice();
+      update();
+    });
+    startsEl.appendChild(b);
+    return b;
+  });
+  // Lit is read from the row, not remembered: a link lights it too, and an edit puts it out
+  var startNote = document.getElementById('startNote'), noStart = startNote.textContent;
+  function drawStarts() {
+    var id = Theory.startOf(state.modeId, state.perChord, state.row), note = noStart;
+    Theory.STARTS.forEach(function (s, i) {
+      setOn(startBtns[i], s.id === id);
+      if (s.id === id) note = s.note;
+    });
+    startNote.textContent = note;
+  }
   function setOn(b, on) {
     b.setAttribute('aria-pressed', String(on));
     b.firstChild.className = 'led' + (on ? ' on' : '');
@@ -167,7 +193,7 @@
       cell.appendChild(ctl);
       frag.appendChild(cell);
     });
-    var empty = el('li', 'step empty', state.row.length ? '' : 'Your progression is empty. Click a highlighted chord below, or pick a mood preset to start with four chords.');
+    var empty = el('li', 'step empty', state.row.length ? '' : 'Your progression is empty. Click a highlighted chord below, pick a mood, or start from a loop or a song above.');
     if (!state.row.length) frag.appendChild(empty);
     rowEl.replaceChildren(frag);
     document.getElementById('count').textContent = barsUsed() + ' of ' + Theory.MAX_BARS + ' bars';
@@ -448,6 +474,7 @@
     modeBtns.forEach(function (b, i) { setOn(b, Theory.MODES[i].id === state.modeId); });
     moodBtns.forEach(function (b, i) { setOn(b, Theory.MOODS[i].id === state.mood); });
     drawMoodNote();
+    drawStarts();
     perBtns.forEach(function (b, i) {
       b.disabled = !Theory.fitsRow(Math.max(1, state.row.length), i + 1);
       setOn(b, state.perChord === i + 1);

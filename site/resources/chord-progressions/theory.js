@@ -1,5 +1,5 @@
 // The theory behind the Chord Progressions tool: keys, modes, the diatonic chords of a key, the
-// "what usually comes next" table by function, the mood presets and the share fragment.
+// "what usually comes next" table by function, the mood presets, the starting points and the share fragment.
 // Pure functions and tables, no DOM, no network, no clock: scripts/check-progressions.js loads
 // this file in Node and checks it, and the page loads it as a plain script (global `Theory`).
 //
@@ -122,6 +122,31 @@ var Theory = (function () {
     mix: { bright: [1, 7, 4, 1], sad: [6, 5, 4, 1], tense: [1, 3, 4, 5], dreamy: [1, 6, 2, 4], driving: [1, 4, 7, 4] }
   };
 
+  // Starting points: loops and traditional songs a beginner knows, as degrees of Major, one bar a
+  // chord. Traditional only: their chords can be checked against the tune and nothing is to clear.
+  var START_MODE = 'maj', START_PER_CHORD = 1;
+  var STARTS = [
+    { id: 'pop', name: 'Pop four chords', tempo: 90, row: [1, 5, 6, 4],
+      note: 'The four chords of many pop songs.' },
+    { id: 'oldies', name: 'Oldies four chords', tempo: 90, row: [1, 6, 4, 5],
+      note: 'The same four in another order, heard in many songs of the 1950s.' },
+    { id: 'blues', name: 'Twelve-bar blues', tempo: 100, row: [1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 1],
+      note: 'Twelve bars, then round again. Played here with plain chords, not sevenths.' },
+    { id: 'mary', name: 'Mary Had a Little Lamb', tempo: 100, row: [1, 1, 5, 1, 1, 1, 5, 1],
+      note: 'Start singing with the first strum.' },
+    { id: 'world', name: 'He\'s Got the Whole World', tempo: 100, row: [1, 1, 5, 5, 1, 1, 5, 1],
+      note: 'One chord for each line, except the last, which changes half way.' },
+    { id: 'saints', name: 'When the Saints', tempo: 120, row: [1, 1, 1, 1, 1, 1, 5, 5, 1, 1, 4, 4, 1, 5, 1, 1],
+      note: 'Sing "Oh when the" first: the first strum of the song lands on "saints".' }
+  ];
+
+  // The id of the starting point the row is, or null. The key and the tempo may be any.
+  function startOf(modeId, perChord, row) {
+    if (modeId !== START_MODE || perChord !== START_PER_CHORD) return null;
+    for (var i = 0; i < STARTS.length; i++) if (STARTS[i].row.join() === row.join()) return STARTS[i].id;
+    return null;
+  }
+
   function modeById(id) {
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i];
     return null;
@@ -239,6 +264,7 @@ var Theory = (function () {
     DEFAULT_TEMPO: DEFAULT_TEMPO,
     KEYS: KEYS, MODES: MODES, MOODS: MOODS, FUNCTIONS: FUNCTIONS, FUNCTION_OF: FUNCTION_OF, ROLES: ROLES,
     NEXT: NEXT, PRESETS: PRESETS,
+    STARTS: STARTS, START_MODE: START_MODE, START_PER_CHORD: START_PER_CHORD, startOf: startOf,
     modeById: modeById, keyName: keyName, diatonic: diatonic, nextChords: nextChords, moodRow: moodRow,
     fitsRow: fitsRow, encodeShare: encodeShare, decodeShare: decodeShare, defaults: defaults
   };
