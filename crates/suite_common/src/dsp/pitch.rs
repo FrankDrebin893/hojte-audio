@@ -4,6 +4,7 @@
 //! shift of nothing, and the step down to the rate the engine works at. The shifting itself is
 //! in `spectral`, and what keeps the guitar's tone in `tone`.
 
+mod pick;
 mod spectral;
 mod tone;
 

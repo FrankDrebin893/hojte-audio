@@ -9,8 +9,8 @@ milliseconds of each frame.
 - `src/lib.rs` - Plugin entry point, parameters, nih-plug integration
 - DSP: `crates/suite_common/src/dsp/pitch.rs` (`suite_common::dsp::pitch::PitchShifter`: the dry
   signal, the blend, the switch to and from a shift of nothing, the step down to the engine's rate),
-  `crates/suite_common/src/dsp/pitch/spectral.rs` (the engine) and `pitch/tone.rs` (the guitar's tone,
-  read off the partials). Shared with the Guitar Amp's
+  `crates/suite_common/src/dsp/pitch/spectral.rs` (the engine), `pitch/tone.rs` (the guitar's tone,
+  read off the partials) and `pitch/pick.rs` (when a string is picked). Shared with the Guitar Amp's
   pitch pedal, with its tests and the two tools below
 - `src/editor.rs` - egui GUI: orange pedal, four knobs, bypass footswitch (`test_the_controls_do_not_touch` keeps them apart)
 
@@ -38,8 +38,11 @@ Algorithm (the engine's module comment has it in full):
    held over 250 ms, or a chord's beats would make all of it waver. What is left beside a track takes
    that track's gain while a note is being stopped: there the two cancel, and with two gains they would
    not. Otherwise it takes the lower of that and its own, since it can be the next note's pick
-6. Each partial and region carries a rotation on from frame to frame, so the chunks join. The
-   newest chunk of the inverse transform is overlap-added to the output
+6. Each partial and region carries a rotation on from frame to frame, so the chunks join. At a pick
+   (`pitch/pick.rs` finds it in the input) they start over from nothing for what the pick started, or
+   the overtones, which leave the string in step, come out scattered and the note starts softly. What
+   has no more power after the pick than before it is a string that was ringing, and goes on as it was
+   (`find_risen`). The newest chunk of the inverse transform is overlap-added to the output
 7. The output is held to at most 12 dB over what was played at that moment (`guard`): a muted note is
    in the frames for a while after it, and would ring on in the gap. "That moment" is a whole wave of
    55 Hz wide, since a low string picked hard at the bridge is all but silent between its pulses. A
@@ -94,6 +97,8 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch/tests.rs` and cove
   string played there
 - A stopped note is silent in the gap after it, two strings that beat do not move the rest of a chord, and a note
   right after a lower one starts at its own level
+- The pick: its first pulse is as sharp as it was at every latency, and a string that rings goes on through another one's.
+  `pitch/pick.rs` has tests of its own: every pick found where it is, none in a ringing string, noise or a swell
 - Reset and silence
 
 Two ignored tests are tools for working on the sound:

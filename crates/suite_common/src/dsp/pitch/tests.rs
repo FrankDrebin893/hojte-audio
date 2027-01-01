@@ -786,8 +786,9 @@ fn test_a_stopped_note_is_stopped() {
         let output = process_buffer(&mut shifter, &input);
         let stopped = stop + shifter.latency_samples();
         let note = rms(&output[stopped - 8820..stopped]);
-        // From 15 to 45 ms after it
-        let gap = rms(&output[stopped + 662..stopped + 1985]);
+        // From 16 to 46 ms after it. The guard looks 10 ms to either side of the 5 the end takes,
+        // and works in blocks
+        let gap = rms(&output[stopped + 706..stopped + 2029]);
         assert!(
             gap < 0.003 * note,
             "Semitones={}: the gap is at {:.1} dB under the note",
@@ -797,30 +798,101 @@ fn test_a_stopped_note_is_stopped() {
     }
 }
 
+/// A plucked string that fades, its overtones first. All of them leave the pick in step, and
+/// they have the dips of a place for the pick and one for the pickup
+fn generate_pluck(note: f64, num_samples: usize) -> Vec<f32> {
+    let place = |n: f64, share: f64| (PI64 * n * share).sin().abs() + 0.03;
+    let signal: Vec<f64> = (0..num_samples)
+        .map(|i| {
+            let t = i as f64 / SAMPLE_RATE as f64;
+            (1..=(6000.0 / note) as usize)
+                .map(|n| {
+                    let n = n as f64;
+                    let fade = (-t * (1.2 + 0.0016 * n * note)).exp();
+                    let level = place(n, 0.13) * place(n, 0.07) / n;
+                    level * fade * (2.0 * PI64 * n * note * t).sin()
+                })
+                .sum()
+        })
+        .collect();
+    let peak = signal.iter().fold(0.0_f64, |most, sample| most.max(sample.abs()));
+    signal.iter().map(|sample| (0.3 * sample / peak) as f32).collect()
+}
+
+#[test]
+fn test_a_pick_is_as_sharp_as_it_was() {
+    // Its first pulse: what is in the 1 ms before and 2 ms after the pick, of the 6 ms to either
+    // side. With rotations that do not know of the pick it came out 4 to 20 dB under that in
+    // places, spread over the chunk
+    let half = SAMPLE_RATE as usize / 2;
+    let pulse = |signal: &[f32], at: usize| {
+        let power = |part: &[f32]| part.iter().map(|sample| sample * sample).sum::<f32>();
+        10.0 * (power(&signal[at - 40..at + 90]) / power(&signal[at - 264..at + 264])).log10()
+    };
+    for latency_ms in [6.0, 15.0, 25.0, 50.0] {
+        for semitones in [-5, -2, 2, 5] {
+            for note in [110.0, 164.8, 246.9] {
+                let input = [vec![0.0; half], generate_pluck(note, half)].concat();
+                let mut shifter = new_shifter(semitones);
+                shifter.set_latency_ms(latency_ms);
+                let output = process_buffer(&mut shifter, &input);
+                let change = pulse(&output, half + shifter.latency_samples()) - pulse(&input, half);
+                assert!(
+                    change.abs() < 3.0,
+                    "{latency_ms} ms, {note} Hz, semitones={semitones}: {change:.1} dB"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_a_string_rings_on_through_another_ones_pick() {
+    // The pick starts the rotations of its own note over, and a string that rang before it goes
+    // on as it was. With all of them started over its chunks do not join, and it dips by 5 dB
+    // at 5 semitones. Where in the wave of the ringing string the pick falls says how well it can
+    // be told from what is new, so a single moment may be a little worse than the mean
+    let half = SAMPLE_RATE as usize / 2;
+    let around = SAMPLE_RATE as usize / 50;
+    let moments = [0, 61, 122, 183];
+    for latency_ms in [6.0, 15.0, 50.0] {
+        for semitones in [-5, -2, 2, 5] {
+            let changes = moments.map(|moment| {
+                let mut input = generate_sine_wave(147.0, SAMPLE_RATE, 2 * half);
+                for sample in &mut input {
+                    *sample *= 0.1;
+                }
+                let picked = generate_pluck(330.0, half - moment);
+                for (sample, picked) in input[half + moment..].iter_mut().zip(picked) {
+                    *sample += picked;
+                }
+                let mut shifter = new_shifter(semitones);
+                shifter.set_latency_ms(latency_ms);
+                let output = process_buffer(&mut shifter, &input);
+                let pick = half + moment + shifter.latency_samples();
+                let level = |at: usize| {
+                    let ringing = 147.0 * shift_ratio(semitones);
+                    level_at_db(&output[at - around..at + around], SAMPLE_RATE, ringing)
+                };
+                level(pick) - level(pick - 2 * around)
+            });
+            let mean = changes.iter().sum::<f64>() / moments.len() as f64;
+            let most = changes.iter().fold(0.0, |most: f64, change| most.max(change.abs()));
+            assert!(
+                mean.abs() < 1.0 && most < 3.0,
+                "{latency_ms} ms, semitones={semitones}: the ringing string moves by {changes:.1?} dB"
+            );
+        }
+    }
+}
+
 #[test]
 fn test_a_note_right_after_another_starts_at_its_own_level() {
     // A high string right after a low one, against the same note alone. The low one is still in
     // the frame, and with its gains the next one's pick was 4 dB too loud here, and up to 5 dB
     // with real notes. Only notes with a place for the pick and the pickup show it
     let half = SAMPLE_RATE as usize / 2;
-    let pluck = |note: f64| -> Vec<f32> {
-        let place = |n: f64, share: f64| (PI64 * n * share).sin().abs() + 0.03;
-        let signal: Vec<f64> = (0..half)
-            .map(|i| {
-                let t = i as f64 / SAMPLE_RATE as f64;
-                (1..=(6000.0 / note) as usize)
-                    .map(|n| {
-                        let n = n as f64;
-                        let fade = (-t * (1.2 + 0.0016 * n * note)).exp();
-                        let level = place(n, 0.13) * place(n, 0.07) / n;
-                        level * fade * (2.0 * PI64 * n * note * t).sin()
-                    })
-                    .sum()
-            })
-            .collect();
-        let peak = signal.iter().fold(0.0_f64, |most, sample| most.max(sample.abs()));
-        signal.iter().map(|sample| (0.3 * sample / peak) as f32).collect()
-    };
+    let pluck = |note: f64| generate_pluck(note, half);
     for (low, high) in [(110.0, 440.0), (123.5, 493.9)] {
         let start = |before: Vec<f32>| -> f32 {
             let mut shifter = new_shifter(-5);

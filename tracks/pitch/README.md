@@ -1,7 +1,7 @@
 # Track: pitch
 
 Make the pitch shifter (the Pitch Shifter plugin and the Guitar Amp's Pitch pedal: one engine, `crates/suite_common/src/dsp/pitch.rs`,
-`pitch/spectral.rs` and `pitch/tone.rs`) sound like a detuned guitar, also through a drive and an amp. Track issue: #619 (the old track, #358, is closed). The
+`pitch/spectral.rs`, `pitch/tone.rs` and `pitch/pick.rs`) sound like a detuned guitar, also through a drive and an amp. Track issue: #619 (the old track, #358, is closed). The
 loop is `.claude/skills/track/SKILL.md`; how a scorecard is read is `scripts/README.md`, "Tracks".
 
 ## Goal
@@ -49,7 +49,8 @@ compare with the last scores of the old track (rig tone 6.8 to 7.1, shape 0.50 t
 
 From the closed track (#358), measured on the real takes, all dropped:
 
-- **Onset reset** in the spectral engine (start every track and region from the frame's phase at an onset): onsets are not where the shape goes.
+- **Onset reset** in the spectral engine for the sake of the *shape* (start every track and region from the frame's phase at an onset): onsets are not
+  where that goes. For the pick itself it is what works, see "The pick" below.
 - **The clock variants**: a harmonic series moved by one time shift (A2, works on made-up notes, not on real takes), and a clock per
   pluck (shape alone 0.9, rig tone only 7.5). Three families of spectral fixes pass at most 7.5 through the rig.
 - **Hybrid B**: the splicing and the spectral engine switched by a detector; a switch inside a note costs more than it gains.
@@ -138,3 +139,46 @@ Three other things read off the same notes:
 On made-up notes (`quality_report`, artifacts at 15 ms, before and now): the low E string is cleaner going down (-41.4 and -45.9 dB at -5, -41.5 and -47.5 at -12), and
 so are E5 and the chords an octave down (by 3 dB). An E major chord is 0.7 to 1.4 dB less clean at -5, -2 and +2 (-21.7 and -21.0, -26.8 and -25.9, -26.7 and
 -25.3), and E5 is 3 dB less at +12.
+
+**By ear.** A blind test of 18 pairs (2027-01-02: the phrase really played against the same shifted there, 25 ms, which one is shifted?): through a driven amp 3 of 6
+found, with the engine before the work above 1 of 3, which is guessing. Through a clean one 6 of 6, and 3 of 3 with the engine before. So the numbers above did not show
+what gives a clean note away.
+
+### The pick
+
+What a shifted note differed in most, next to how much real notes differ among themselves, was its first 10 ms. All overtones leave the pick in step. With the rotations
+they happened to have they came out scattered over the chunk. Real single notes, 15, 25 and 50 ms latency, before and now, at -4, -2, +2 and +4:
+
+| | Real | Before | Now |
+|-|------|--------|-----|
+| Full strength after, over 800 Hz | 1.2 to 3.3 ms | 2.5 to 5.2, 3.5 to 7.5, 6.2 to 8.2 ms | 2.5 to 3.6, 2.3 to 3.5, 2.1 to 3.5 ms |
+| Peak over mean of a wave in the first 60 ms, 200 to 800 Hz, -4 | 5.6 dB | 4.8, 4.6, 4.6 dB | 5.3, 5.5, 5.4 dB |
+| The same from 60 to 250 ms | 4.8 dB | 4.5, 4.0, 4.1 dB | 4.8, 4.9, 4.8 dB |
+
+The envelope of the pick (1.5 ms steps, 8 ms before to 15 after, three bands) at -2 and 50 ms was 8.0 to 8.4 dB off and is 5.9 to 6.6; two real notes a fret apart are 6.4 to
+7.2 dB apart. At -4 and 15 ms, right after another note, 7.9 to 8.6 and now 6.1 to 7.0 (real: 5.8 to 7.3).
+
+At 6 ms, the shortest, nothing changes: a pick was about as sharp as a real one already.
+
+What it costs: a string that rings on dips at another one's pick, for about 20 ms. 160 recorded pairs (a string at fret 5 to 10 of E or A, another picked over it, at -4, -2, +2
+and +4), the whole ringing string against the same string alone:
+
+| | Median | Worst twentieth | Over 3 dB |
+|-|--------|-----------------|-----------|
+| Really played | -0.2 dB | -1.6 dB | 1 % |
+| Before, 15 and 50 ms | -0.3, -0.3 | -1.6, -1.5 | 0, 0 % |
+| Now, 15 and 50 ms | -0.6, -0.4 | -2.7, -3.0 | 3, 5 % |
+
+Balance, wavering, the gaps in riffs, the artifacts of `quality_report` and the processor time are the same to within the measurement.
+
+Tried on the way:
+
+- **All rotations start over at a pick**: as sharp, and ringing strings dip by 4 to 7 dB.
+- **Only those of partials found after the pick**: a note after another, or the same one again, stays as soft as before.
+- **Other ways to tell what the pick started** (by when the tracker found the partial, by 512 samples to either side instead of 1024, by 5, 8 or 11 dB more power
+  instead of 9): each a little better for ringing strings or for repeated notes, and worse for the other.
+- **A tracked partial's own level from before the pick**, instead of what the short piece before it shows (shorter than a wave of a low string, so it goes by where in the
+  wave the pick falls): 2 % over 3 dB, but the low end of repeated notes (200 to 800 Hz) loses 0.5 dB of what it gained at 15 ms and nearly all of it at 50. With also a
+  check that what has risen peaks at the partial itself, and is not the slope of a note beside it: ringing strings as before the change (1 %, 0 %), repeated notes too.
+  At 15 ms there are 7 ms of the new note to tell by, in which 82 and 196 Hz are one peak. Strings that ring and notes that repeat pull opposite ways here.
+- **Holding the output to what was played before the pick until the pick comes** (a second guard): nothing to take away once the rotations are right.

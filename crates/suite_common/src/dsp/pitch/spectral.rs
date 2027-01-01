@@ -45,8 +45,17 @@
 //! fit the frame is left to the second part, which moves it by the same amount and rotation,
 //! so the two parts agree where they meet.
 //!
+//! At a pick the rotations start over. All overtones of a string leave the pick in step, which is
+//! what makes it a click and the note's waves pulses. With the rotations they happen to have they
+//! would come out scattered over the chunk, and the note would start softly: in 4 ms at the
+//! default latency and 8 ms at the longest, where a real one takes 1 to 3. So for as long as a
+//! pick (`pick`) is in the chunk, whatever it started is rotated by what its shift makes of the
+//! time since the pick: nothing at the pick itself. A string that was ringing already, which has
+//! no more in it after the pick than before, keeps its rotation (`find_risen`).
+//!
 //! Nothing here allocates after `Engine::new`.
 
+use super::pick::PickFinder;
 use super::tone::Tone;
 use realfft::num_complex::Complex32;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
@@ -174,6 +183,16 @@ const GUARD_MOST: f32 = 4.0;
 
 /// What `region_track` has for a region that goes with no track
 const NO_TRACK: usize = usize::MAX;
+
+/// What a pick started is found by the power from a pick on against that from before it, over
+/// this many samples to either side at the most, and of the least it can be read from
+const PICK_MOST: usize = 1024;
+const PICK_LEAST: usize = 40;
+/// Kept clear of the pick before it, and after it taken with it
+const PICK_CLEAR: usize = 24;
+const PICK_EDGE: usize = 8;
+/// With this much more power after it (9 dB) something is the pick's
+const PICK_RISE: f32 = 8.0;
 
 /// Largest sample taken in (60 dB over full scale)
 const INPUT_MOST: f32 = 1000.0;
@@ -387,12 +406,14 @@ fn nearest(list: &[f32], value: f32) -> usize {
     }
 }
 
-/// The steady partials: frequency in bins (rising), the rotation each has run up, its
-/// amplitude in the last frame, the gain that keeps the tone and the frames that gain is made of
+/// The steady partials: frequency in bins (rising), the rotation each has run up, the one it
+/// would have without the last pick, its amplitude in the last frame, the gain that keeps the
+/// tone and the frames that gain is made of
 struct Tracks {
     len: usize,
     freq: Vec<f32>,
     turn: Vec<f32>,
+    kept: Vec<f32>,
     amp: Vec<Complex32>,
     gain: Vec<f32>,
     frames: Vec<f32>,
@@ -404,6 +425,7 @@ impl Tracks {
             len: 0,
             freq: vec![0.0; MAX_TRACKS],
             turn: vec![0.0; MAX_TRACKS],
+            kept: vec![0.0; MAX_TRACKS],
             amp: vec![Complex32::ZERO; MAX_TRACKS],
             gain: vec![1.0; MAX_TRACKS],
             frames: vec![0.0; MAX_TRACKS],
@@ -509,6 +531,12 @@ pub struct Engine {
 
     tracks: Tracks,
     found: Tracks,
+
+    picks: PickFinder,
+    /// Samples from the last pick to the middle of the chunk, while the pick is in the chunk
+    from_pick: Option<f32>,
+    /// For every bin whether the pick started what is there
+    risen: Vec<bool>,
 }
 
 impl Engine {
@@ -554,6 +582,9 @@ impl Engine {
             next_turn: vec![0.0; BINS],
             tracks: Tracks::new(),
             found: Tracks::new(),
+            picks: PickFinder::new(),
+            from_pick: None,
+            risen: vec![false; BINS],
         }
     }
 
@@ -585,6 +616,7 @@ impl Engine {
     /// Forgets the input as well as the output
     pub fn reset(&mut self) {
         self.input.fill(0.0);
+        self.picks = PickFinder::new();
         self.quiet = FRAME;
         self.restart();
     }
@@ -608,6 +640,7 @@ impl Engine {
         self.guard_step = 0.0;
         self.guard_peaks = [0.0; 2];
         self.tracks.len = 0;
+        self.risen.fill(false);
     }
 
     /// Takes a sample in without working anything out, for while the engine is not heard
@@ -652,10 +685,12 @@ impl Engine {
             &self.next_turn,
             &self.tracks.freq,
             &self.tracks.turn,
+            &self.tracks.kept,
             &self.tracks.gain,
             &self.tracks.frames,
             &self.found.freq,
             &self.found.turn,
+            &self.found.kept,
             &self.found.gain,
             &self.found.frames,
         ];
@@ -680,6 +715,7 @@ impl Engine {
                 self.region_track.as_ptr() as usize,
                 self.region_track.capacity(),
             )))
+            .chain(std::iter::once((self.risen.as_ptr() as usize, self.risen.capacity())))
             .chain(self.tone.buffers())
             .collect();
         all.sort_unstable();
@@ -694,6 +730,7 @@ impl Engine {
         let sample = if sample.is_finite() { sample.clamp(-INPUT_MOST, INPUT_MOST) } else { 0.0 };
         self.input[self.input_pos] = sample;
         self.input_pos = (self.input_pos + 1) & INPUT_MASK;
+        self.picks.push(sample);
         self.quiet = if sample.abs() < SILENCE { (self.quiet + 1).min(FRAME) } else { 0 };
     }
 
@@ -748,12 +785,32 @@ impl Engine {
             self.since_track = 0;
         }
 
+        let since_pick = self.picks.since();
+        self.from_pick =
+            (since_pick < chunk + hop).then_some(since_pick as f32 - (chunk / 2) as f32);
+        // The longer a pick is ago the better it can be told what it started. Once it is past the
+        // middle of the chunk most of it has been heard
+        if since_pick < chunk / 2 + hop {
+            self.find_risen(since_pick);
+        }
+
         // Every track runs on by a hop: its rotation, and the phase its amplitude is taken up at
         let per_bin = TAU * hop as f32 / FRAME as f32;
         for j in 0..self.tracks.len {
             let freq = self.tracks.freq[j];
-            self.tracks.turn[j] = wrap(self.tracks.turn[j] + per_bin * (self.ratio - 1.0) * freq);
+            let shift = (self.ratio - 1.0) * freq;
             self.tracks.amp[j] *= turned(per_bin * freq);
+            let turn = wrap(self.tracks.turn[j] + per_bin * shift);
+            let kept = wrap(self.tracks.kept[j] + per_bin * shift);
+            (self.tracks.turn[j], self.tracks.kept[j]) = match self.from_pick {
+                // Nothing is known of it yet that a pick before it did not say
+                _ if since_pick < hop => (turn, turn),
+                None => (turn, turn),
+                Some(_) => (kept, kept),
+            };
+            if let Some(turn) = self.turn_from_pick(freq.round() as usize, shift) {
+                self.tracks.turn[j] = turn;
+            }
         }
 
         self.regions(hop);
@@ -811,6 +868,37 @@ impl Engine {
         for i in 0..chunk {
             let j = (i + FRAME - chunk / 2) & (FRAME - 1);
             self.output[(self.output_pos + i) & OUTPUT_MASK] += self.time[j] * window.synthesis[i];
+        }
+    }
+
+    /// The rotation of what is at a bin and moves by `shift` bins, if a pick in the chunk
+    /// started it
+    fn turn_from_pick(&self, bin: usize, shift: f32) -> Option<f32> {
+        let from_pick = self.from_pick.filter(|_| self.risen[bin.min(BINS - 1)])?;
+        Some(wrap(TAU * (shift * from_pick / FRAME as f32).fract()))
+    }
+
+    /// Says for every bin whether there is more in it since the pick than there was before it
+    fn find_risen(&mut self, since_pick: usize) {
+        let tables = tables();
+        let len = since_pick.saturating_sub(PICK_CLEAR).min(PICK_MOST);
+        if len < PICK_LEAST {
+            self.risen.fill(false);
+            return;
+        }
+        let pick = self.input_pos.wrapping_sub(1 + since_pick);
+        let before = pick.wrapping_sub(PICK_CLEAR + len);
+        let after = pick.wrapping_sub(PICK_EDGE);
+        for (from, side) in [(before, &mut self.model), (after, &mut self.shifted)] {
+            self.time.fill(0.0);
+            for (i, slot) in self.time[..len].iter_mut().enumerate() {
+                let window = 0.5 - 0.5 * (TAU * (i as f32 + 0.5) / len as f32).cos();
+                *slot = self.input[from.wrapping_add(i) & INPUT_MASK] * window;
+            }
+            tables.forward.process_with_scratch(&mut self.time, side, &mut self.scratch).unwrap();
+        }
+        for ((risen, before), after) in self.risen.iter_mut().zip(&self.model).zip(&self.shifted) {
+            *risen = after.norm_sqr() > PICK_RISE * before.norm_sqr();
         }
     }
 
@@ -981,11 +1069,13 @@ impl Engine {
             self.found.freq[j] = freq;
             if old < self.tracks.len && (self.tracks.freq[old] - freq).abs() < TRACK_SAME {
                 self.found.turn[j] = self.tracks.turn[old];
+                self.found.kept[j] = self.tracks.kept[old];
                 self.found.amp[j] = self.tracks.amp[old];
                 self.found.gain[j] = self.tracks.gain[old];
                 self.found.frames[j] = self.tracks.frames[old];
             } else {
                 self.found.turn[j] = self.bin_turn[bin];
+                self.found.kept[j] = self.bin_turn[bin];
                 self.found.amp[j] = Complex32::ZERO;
                 self.found.gain[j] = 1.0;
                 self.found.frames[j] = 0.0;
@@ -1019,10 +1109,11 @@ impl Engine {
             self.region_track.fill(NO_TRACK);
             for bin in 0..BINS {
                 self.next_shift[bin] = (self.ratio - 1.0) * bin as f32;
-                self.next_turn[bin] = wrap(
-                    self.bin_turn[bin]
-                        + 0.5 * per_bin * (self.bin_shift[bin] + self.next_shift[bin]),
-                );
+                let shift = self.next_shift[bin];
+                let on = 0.5 * per_bin * (self.bin_shift[bin] + shift);
+                self.next_turn[bin] = self
+                    .turn_from_pick(bin, shift)
+                    .unwrap_or_else(|| wrap(self.bin_turn[bin] + on));
             }
             return;
         }
@@ -1048,8 +1139,9 @@ impl Engine {
             }
             let from = (freq.round() as usize).min(BINS - 1);
             let mut shift = (self.ratio - 1.0) * freq;
+            let on = 0.5 * per_bin * (self.bin_shift[from] + shift);
             let mut turn =
-                wrap(self.bin_turn[from] + 0.5 * per_bin * (self.bin_shift[from] + shift));
+                self.turn_from_pick(bin, shift).unwrap_or_else(|| wrap(self.bin_turn[from] + on));
             let mut track = NO_TRACK;
             if !tracks.is_empty() {
                 let j = nearest(tracks, freq);
