@@ -77,7 +77,7 @@ Its CLAP ID and VST3 class ID predate the suite and are kept as they were.
 
 Measure DSP changes with `quality_report` before judging them by ear.
 
-Pitch shifter tests are in `crates/suite_common/src/dsp/pitch.rs` and cover:
+Pitch shifter tests are in `crates/suite_common/src/dsp/pitch/tests.rs` and cover:
 - Bit-exact passthrough at 0 semitones, and with Bypass, at any Blend
 - Blend: 100 % unchanged from the shifted output, 0 % the dry input, 50 % a two-note harmony,
   no click while it turns
