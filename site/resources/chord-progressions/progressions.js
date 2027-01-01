@@ -336,6 +336,33 @@
   playBtn.addEventListener('click', togglePlay);
   dockBtn.addEventListener('click', togglePlay);
 
+  // Space is the footswitch from anywhere on the page. Only a button reached with Tab, or a field that takes text, keeps
+  // it: a button that was clicked is still focused, and Space would press it again (a mood off, a chord twice).
+  // :focus-visible cannot tell the two apart once a key is pressed, so how focus last moved is remembered here
+  var byPointer = false, spaceTaken = false;
+  document.addEventListener('pointerdown', function () { byPointer = true; }, true);
+  function keepsSpace(t) {
+    if (t.isContentEditable || t.closest('input, textarea, select')) return true;
+    return !byPointer && !!t.closest('button');
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') byPointer = false;
+    if (e.key !== ' ') return;
+    // held down: the first press decided
+    if (e.repeat) { if (spaceTaken) e.preventDefault(); return; }
+    spaceTaken = !e.defaultPrevented && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
+      !keepsSpace(e.target) && (state.row.length > 0 || engine.isPlaying());
+    if (!spaceTaken) return;
+    e.preventDefault();
+    togglePlay();
+  });
+  // A focused button is pressed when Space comes up again
+  document.addEventListener('keyup', function (e) {
+    if (e.key !== ' ' || !spaceTaken) return;
+    spaceTaken = false;
+    e.preventDefault();
+  });
+
   // On a phone the deck is two screens below the row: a strip at the bottom of the screen holds the same
   // footswitch while the row has chords on screen and the deck's own is not
   var syncDock = function () {};
