@@ -5,7 +5,8 @@
 // its mode and has every function, every function and mood has its plain words, the mood presets stay inside their mode and the row limit,
 // the share fragment round-trips and a broken one falls back, the MIDI file matches known bytes, the WAV header and the
 // look-ahead scheduling (audio.js) hold, and every chord the page can name
-// has a guitar shape in the chosen key, drawn in its easiest (beginner) shape. Exits non-zero and says which one fails.
+// has a guitar shape in the chosen key, drawn in its easiest (beginner) shape, and the starting points (loops and songs)
+// are the chords they are named for. Exits non-zero and says which one fails.
 //   node scripts/check-progressions.js
 'use strict';
 const fs = require('fs');
@@ -98,6 +99,43 @@ T.MODES.forEach((mode) => {
     check(JSON.stringify(T.decodeShare(T.encodeShare(s))) === JSON.stringify(s), w + ': does not round-trip through a link');
   });
 });
+
+// starting points: loops and traditional songs, one bar a chord in Major. The chords of a named song are facts, so
+// they are written out here a second time
+(function () {
+  const starts = T.STARTS || [];
+  const want = {
+    pop: 'I V vi IV',
+    oldies: 'I vi IV V',
+    blues: 'I I I I IV IV I I V IV I I',
+    mary: 'I I V I I I V I',
+    world: 'I I V V I I V I',
+    saints: 'I I I I I I V V I I IV IV I V I I'
+  };
+  const tempo = { pop: 90, oldies: 90, blues: 100, mary: 100, world: 100, saints: 120 };
+  check(starts.map((s) => s.id).join() === Object.keys(want).join(), 'starts: ids are ' + starts.map((s) => s.id).join());
+  check(new Set(starts.map((s) => s.id)).size === starts.length, 'starts: an id is there twice');
+  check(new Set(starts.map((s) => s.row.join())).size === starts.length, 'starts: two have the same chords');
+  const maj = T.modeById('maj');
+  starts.forEach((s) => {
+    const w = 'start ' + s.id;
+    check(s.row.every((d) => Number.isInteger(d) && d >= 1 && d <= 7), w + ': a degree is not 1 to 7');
+    check(s.row.map((d) => maj.numerals[d - 1]).join(' ') === want[s.id], w + ': the chords are ' + s.row.join(' '));
+    check(T.fitsRow(s.row.length, 1), w + ': longer than the row');
+    check(s.tempo === tempo[s.id] && s.tempo >= T.MIN_TEMPO && s.tempo <= T.MAX_TEMPO, w + ': the tempo is ' + s.tempo);
+    check(!!s.name && typeof s.note === 'string' && s.note.trim().length > 0, w + ': has no name or no line');
+    check(T.startOf('maj', 1, s.row) === s.id, w + ': is not found from its row');
+    T.MODES.forEach((m) => check(m.id === 'maj' || T.startOf(m.id, 1, s.row) === null, w + ': is found in ' + m.name));
+    check(T.startOf('maj', 2, s.row) === null, w + ': is found at 2 bars per chord');
+    check(T.startOf('maj', 1, s.row.slice(0, -1)) === null, w + ': is found with its last chord gone');
+    check(T.startOf('maj', 1, [s.row[0] % 7 + 1].concat(s.row.slice(1))) === null, w + ': is found with its first chord changed');
+    for (let key = 0; key < 12; key++) {
+      const x = { keyPc: key, modeId: 'maj', tempo: s.tempo, perChord: 1, row: s.row };
+      check(JSON.stringify(T.decodeShare(T.encodeShare(x))) === JSON.stringify(x), w + ': does not round-trip through a link in key ' + key);
+    }
+  });
+  check(!!T.startOf && T.startOf('maj', 1, []) === null, 'starts: an empty row is found');
+})();
 
 // beginner shapes: the easiest shape of the atlas for each chord the page can name
 const fretsOf = (s) => s.frets.map((f) => (f === null ? 'x' : String(f))).join(' ');
@@ -286,4 +324,4 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 })();
 
 if (errors.length) { console.error(errors.join('\n')); console.error(errors.length + ' problem(s)'); process.exit(1); }
-console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, the beginner shapes, the share link, the MIDI and WAV files, the scheduling), all fine');
+console.log('chord progressions: ' + checks + ' checks (4 modes x 12 keys x 7 chords, 5 moods, 6 starting points, the beginner shapes, the share link, the MIDI and WAV files, the scheduling), all fine');

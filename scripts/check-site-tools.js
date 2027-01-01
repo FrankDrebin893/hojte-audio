@@ -178,6 +178,97 @@ async function chordsProgressions() {
     }
   });
 
+  const START_NONE = 'Loads a progression in your key, in Major, one bar a chord. The page plays the chords; the tune is yours to sing.';
+  const lit = (page, group) => TXT(page, group + ' button[aria-pressed="true"]');
+  const start = (page, name) => page.locator('#starts').getByRole('button', { name, exact: true });
+
+  await step(P, 'starts: each puts its chords on the row and says what it is', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const want = [
+      ['Pop four chords', 4, '90 BPM', 'The four chords of many pop songs.'],
+      ['Oldies four chords', 4, '90 BPM', 'The same four in another order, heard in many songs of the 1950s.'],
+      ['Twelve-bar blues', 12, '100 BPM', 'Twelve bars, then round again. Played here with plain chords, not sevenths.'],
+      ['Mary Had a Little Lamb', 8, '100 BPM', 'Start singing with the first strum.'],
+      ["He's Got the Whole World", 8, '100 BPM', 'One chord for each line, except the last, which changes half way.'],
+      ['When the Saints', 16, '120 BPM', 'Sing "Oh when the" first: the first strum of the song lands on "saints".']
+    ];
+    eq(await TXT(page, '#starts button'), want.map((w) => w[0]), 'the starting points');
+    eq(await page.locator('#startNote').textContent(), START_NONE, 'the line with none pressed');
+    check(await page.locator('#startNote').isVisible(), 'the line is not shown');
+    eq(await page.locator('#row .empty').textContent(), 'Your progression is empty. Click a highlighted chord below, pick a mood, or start from a loop or a song above.', 'the empty row');
+    for (const [name, bars, tempo, note] of want) {
+      await start(page, name).click();
+      eq(await count(page), bars, 'chords of ' + name);
+      eq(await page.locator('#tempoOut').textContent(), tempo, 'the tempo of ' + name);
+      eq(await lit(page, '#starts'), [name], 'the lit button');
+      eq(await page.locator('#startNote').textContent(), note, 'the line of ' + name);
+    }
+    await start(page, 'Mary Had a Little Lamb').click();
+    eq(await names(page), ['C', 'C', 'G', 'C', 'C', 'C', 'G', 'C'], 'Mary in C');
+  });
+
+  await step(P, 'starts: When the Saints from G minor, with a mood and a saved tempo', async () => {
+    const page = await fresh('#k=C&m=maj');
+    await page.locator('#keys button').nth(7).click();
+    await page.locator('#modes button').nth(1).click();
+    await page.locator('#per button').nth(1).click();
+    await page.locator('#tempo').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('#moods button').first().click();
+    eq(await lit(page, '#moods'), ['Bright'], 'the mood before');
+    const saved = () => page.evaluate(() => ['cp-key', 'cp-mode', 'cp-tempo'].map((k) => localStorage.getItem(k)));
+    eq(await saved(), ['7', 'min', '91'], 'what is saved before');
+    const saints = start(page, 'When the Saints');
+    await saints.click();
+    eq([await lit(page, '#keys'), await lit(page, '#modes'), await lit(page, '#moods')], [['G'], ['Major'], []], 'key, mode and mood');
+    eq(await page.locator('#count').textContent(), '16 of 16 bars', 'the bar count');
+    eq(await page.locator('#perOut').textContent(), '1 bar per chord', 'bars per chord');
+    eq(await page.locator('#tempoOut').textContent(), '120 BPM', 'the tempo');
+    eq(await names(page), 'G G G G G G D D G G C C G D G G'.split(' '), 'the chords');
+    eq(await lit(page, '#starts'), ['When the Saints'], 'the lit button');
+    eq(await saved(), ['7', 'min', '91'], 'what is saved after');
+    const b = await fresh(await page.evaluate(() => location.hash));
+    eq(await lit(b, '#starts'), ['When the Saints'], 'the lit button on the page opened from the link');
+    await page.locator('#row .step').last().locator('[data-act="del"]').click();
+    eq(await lit(page, '#starts'), [], 'lit buttons after a chord is removed');
+    eq(await page.locator('#startNote').textContent(), START_NONE, 'the line after a chord is removed');
+    await saints.click();
+    await page.locator('#modes button').nth(1).click();
+    eq(await lit(page, '#starts'), [], 'lit buttons after the mode is changed');
+    await start(page, 'Pop four chords').click();
+    await page.locator('#keys button').nth(2).click();
+    eq(await lit(page, '#starts'), ['Pop four chords'], 'the lit button after the key is changed');
+    await page.locator('#per button').nth(1).click();
+    eq(await lit(page, '#starts'), [], 'lit buttons at 2 bars per chord');
+  });
+
+  await step(P, 'starts: Space after a click plays and stops, and presses nothing', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const mary = start(page, 'Mary Had a Little Lamb');
+    await mary.click();
+    const play = page.locator('#play'), row = await names(page);
+    for (const want of ['true', 'false']) {
+      await page.keyboard.press('Space');
+      eq(await play.getAttribute('aria-pressed'), want, 'the footswitch after Space');
+      eq(await names(page), row, 'the row after Space');
+      eq(await lit(page, '#starts'), ['Mary Had a Little Lamb'], 'the lit button after Space');
+    }
+    // One reached with Tab keeps Space
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Space');
+    eq(await lit(page, '#starts'), ['Twelve-bar blues'], 'the lit button after Space on one reached with Tab');
+    eq(await play.getAttribute('aria-pressed'), 'false', 'the footswitch after Space on one reached with Tab');
+  });
+
+  await step(P, 'starts: the page does not scroll sideways with 16 bars loaded', async () => {
+    const page = await fresh('#k=C&m=maj');
+    await start(page, 'When the Saints').click();
+    for (const width of [1440, 860, 390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways at ' + width);
+    }
+  });
+
   await step(P, 'roles: home, away and tension come first, the music term with them', async () => {
     const page = await fresh('#k=C&m=maj&t=90&b=1&p=I,IV,V,vi');
     const plain = ['home', 'away', 'tension', 'home'], term = ['tonic', 'subdominant', 'dominant', 'tonic'];
