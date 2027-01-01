@@ -154,8 +154,8 @@ const POWER_HOLD: f64 = 19200.0;
 const LET_GO: f64 = 10.0;
 /// A frame with less than this share of the power of the one before it is still falling
 const FALLING: f64 = 0.9;
-/// One with this many times the power of the one before it is rising
-const RISING: f64 = 1.02;
+/// With less than this share something in it is being stopped, be it slowly
+const STOPPING: f64 = 0.97;
 
 /// The guard works in blocks of this many samples, a whole number of them to every hop
 const GUARD_BLOCK: usize = 32;
@@ -908,16 +908,17 @@ impl Engine {
         let over = (self.rest_level.scale - self.track_level.scale).max(0.0);
         let rest_scale = self.rest_level.scale - share * over;
 
-        // While the frame's power rises, what is beside a track can be the start of another note:
-        // a high string right after a low one would be picked with the low one's gain
+        // What is beside a track has that track's gain while a note is being stopped, so that the
+        // two go on cancelling in what comes after it. At other times it can be the next note's
+        // pick, or other strings', and gets no more than its own
         let power = before[tracked] + before[rest];
-        let rising = power > RISING * self.power;
+        let stopping = power < STOPPING * self.power;
         self.power = power;
         for (gain, &track) in self.region_gain.iter_mut().zip(&self.region_track) {
             *gain *= rest_scale;
             if track != NO_TRACK {
                 let beside = self.tracks.gain[track] * self.track_level.scale;
-                *gain = if rising { beside.min(*gain) } else { beside };
+                *gain = if stopping { beside } else { beside.min(*gain) };
             }
         }
     }

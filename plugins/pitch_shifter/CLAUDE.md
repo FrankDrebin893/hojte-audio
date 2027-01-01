@@ -35,9 +35,9 @@ Algorithm (the engine's module comment has it in full):
    get a tilt (`tilt`): against real notes the body of a shifted note still has too much bass going down
    and too little going up. At 2, 4 and 5 semitones it is 0.7, 1.2 and 1.3 dB an octave down, and 0.6 of
    that up. Level is kept over about 400 ms, for the tracks and the rest apart, and a partial's gain is
-   held over 250 ms, or a chord's beats would make all of it waver. What is left beside a track takes that track's gain: where a note stops inside the frame the two cancel, and with two
-   gains they would not. While the power rises it takes the lower of that and its own, since it can be the
-   next note's pick
+   held over 250 ms, or a chord's beats would make all of it waver. What is left beside a track takes
+   that track's gain while a note is being stopped: there the two cancel, and with two gains they would
+   not. Otherwise it takes the lower of that and its own, since it can be the next note's pick
 6. Each partial and region carries a rotation on from frame to frame, so the chunks join. The
    newest chunk of the inverse transform is overlap-added to the output
 7. The output is held to at most 12 dB over what was played at that moment (`guard`): a muted note is
@@ -92,7 +92,8 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch.rs` and cover:
   same string at the fret it is moved to
 - Where the string is picked and heard: every overtone under 2.5 kHz, shifted -5 and +5, against the same
   string played there
-- A stopped note is silent in the gap after it, and two strings that beat do not move the rest of a chord
+- A stopped note is silent in the gap after it, two strings that beat do not move the rest of a chord, and a note
+  right after a lower one starts at its own level
 - Reset and silence
 
 Two ignored tests are tools for working on the sound:

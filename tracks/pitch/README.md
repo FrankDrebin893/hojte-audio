@@ -72,7 +72,8 @@ From the work on the same note at another fret (2027-01-01), measured on real no
 - **Other widths for the tone read off the partials** (`tone.rs`, 10 % of the frequency or 40 Hz): half and twice as wide score about the same.
 - **A shorter reach for the guard** (4 or 6 ms to either side instead of 9): gaps a few dB quieter, and a low E, or a low B and a drop A, picked hard
   at the bridge is distorted.
-- **A gain of its own for what is left beside a track**, or the lower of the two: a note cut short leaves up to 3 dB more.
+- **One rule for what is left beside a track**: with a gain of its own, or the lower of the two, a note that is muted leaves 3 to 8 dB more; with the track's
+  gain chords waver more and a note after a lower one starts too loud. It has the track's while the power falls and the lower of the two otherwise.
 - **The tilt over 800 Hz, or on what is not a partial**: under 0.1 dB nearer to real notes, and a note's start is sharper than the amp's switching
   test allows.
 - **A tilt that is flat under 200 Hz, or that grows over 250 or 500 ms while a partial rings**: no nearer in the first half second, and sines and an octave down
@@ -94,27 +95,27 @@ better. In brackets how far off the mean of the notes is:
 
 | Shift | | Before | With `tone.rs`, `tilt` and `guard` | Single | Power | Barre |
 |-------|-|--------|------------------------------------|--------|-------|-------|
-| -2 | | 5.29 (1.82) | 4.79 (1.41) | 6.2 to 5.3 | 5.0 to 4.6 | 4.7 to 4.4 |
-| -4 | | 6.31 (2.65) | 5.44 (1.92) | 7.8 to 6.2 | 5.9 to 5.1 | 5.2 to 4.9 |
-| -7 | | 7.04 (3.91) | 6.17 (3.10) | 8.7 to 7.2 | 6.8 to 5.9 | 5.7 to 5.4 |
+| -2 | | 5.29 (1.82) | 4.80 (1.43) | 6.2 to 5.3 | 5.0 to 4.6 | 4.7 to 4.4 |
+| -4 | | 6.31 (2.65) | 5.47 (1.96) | 7.8 to 6.3 | 5.9 to 5.2 | 5.2 to 4.9 |
+| -7 | | 7.04 (3.91) | 6.26 (3.20) | 8.7 to 7.3 | 6.8 to 6.0 | 5.7 to 5.4 |
 | +2 | | 5.28 (1.44) | 4.77 (1.14) | 6.0 to 5.3 | 5.1 to 4.6 | 4.7 to 4.4 |
-| +4 | | 6.37 (2.18) | 5.39 (1.59) | 7.6 to 6.2 | 6.0 to 5.1 | 5.5 to 4.9 |
-| -2 and -4 | the clean amp, bridge pickup | 5.39 (2.46) | 4.72 (1.92) | 6.4 to 5.4 | 5.4 to 4.7 | 4.4 to 4.0 |
-| -2 and -4 | the driven amp, bridge pickup | 3.34 (1.15) | 3.11 (0.94) | 3.9 to 3.6 | 3.4 to 3.1 | 2.7 to 2.7 |
+| +4 | | 6.37 (2.18) | 5.39 (1.60) | 7.6 to 6.2 | 6.0 to 5.1 | 5.5 to 4.9 |
+| -2 and -4 | the clean amp, bridge pickup | 5.39 (2.46) | 4.73 (1.94) | 6.4 to 5.4 | 5.4 to 4.8 | 4.4 to 4.1 |
+| -2 and -4 | the driven amp, bridge pickup | 3.34 (1.15) | 3.11 (0.92) | 3.9 to 3.6 | 3.4 to 3.1 | 2.7 to 2.7 |
 
-The driven amp makes most of its overtones itself, so there is less to gain through it. At 50 ms the balance is the same as at 15 (-4: 6.37 to 5.45).
+The driven amp makes most of its overtones itself, so there is less to gain through it. At 50 ms the balance is the same as at 15 (-4: 6.37 to 5.46).
 
 **Bass**, up to 200 Hz against 315 to 1600 Hz, over the real note, in dB, before and now:
 
 | Shift | | 30 to 150 ms | 150 to 500 ms | 0.5 to 1.2 s |
 |-------|-|--------------|---------------|--------------|
-| -4 | single | 0.3, -1.7 | 2.2, 0.8 | 5.6, 3.7 |
-| | power | 0.2, -1.4 | 3.0, 1.5 | 4.8, 3.3 |
-| | barre | 0.3, -0.8 | 2.5, 1.6 | 4.0, 2.9 |
-| -2 | single | 0.6, -0.5 | 1.7, 0.8 | 2.6, 1.8 |
-| | power | 0.2, -0.5 | 1.6, 0.9 | 2.5, 2.0 |
-| | barre | 0.2, -0.2 | 1.3, 1.0 | 1.9, 1.5 |
-| +4 | single | -2.0, -0.3 | -3.6, -1.6 | -4.5, -2.0 |
+| -4 | single | 0.3, -1.8 | 2.2, 0.7 | 5.6, 3.6 |
+| | power | 0.2, -1.4 | 3.0, 1.4 | 4.8, 3.2 |
+| | barre | 0.3, -0.7 | 2.5, 1.6 | 4.0, 2.8 |
+| -2 | single | 0.6, -0.6 | 1.7, 0.6 | 2.6, 1.7 |
+| | power | 0.2, -0.5 | 1.6, 0.8 | 2.5, 2.0 |
+| | barre | 0.2, -0.1 | 1.3, 1.0 | 1.9, 1.5 |
+| +4 | single | -2.0, -0.3 | -3.6, -1.7 | -4.5, -2.1 |
 | | power | -0.5, 0.9 | -1.7, -0.2 | -3.2, -0.9 |
 | | barre | -0.5, 0.2 | -1.4, -0.3 | -2.2, 0.1 |
 
@@ -122,14 +123,18 @@ It is right at the pick and builds up while the note rings: the shorter string r
 
 Three other things read off the same notes:
 
-- **Wavering**: how much the level moves at 4 to 15 Hz between 90 and 200 Hz, over the real chord, before and now. At 15 ms and +-4: power chords 5.4 and
-  3.8 dB, barre chords 8.7 and 4.4. At 15 ms and +-2: 6.1 and 5.7, 9.2 and 6.6. At 25 ms and +-4: 3.9 and 1.9, 7.6 and 1.9. Faster movement (15 to 40 Hz)
-  between 800 and 1600 Hz went the other way in barre chords, 3.1 to 5.4 at 15 ms and +-4.
+- **Wavering**: how much the level moves, over the real chord, before and now, at 15 ms. At 4 to 15 Hz between 90 and 200 Hz: power chords 5.4 and 2.9 dB at
+  +-4, 6.1 and 4.8 at +-2; barre chords 8.7 and 3.9, 9.2 and 6.2. At 25 ms and +-4: 3.9 and 1.3, 7.6 and 2.0. Over every band and speed the mean
+  difference goes down by 0.3 to 0.5 dB. Not all of it does: between 800 and 1600 Hz barre chords are rougher, at 15 to 40 Hz 3.1 and 4.9 (+-4), 0.8 and 2.6
+  (+-2), at 40 to 90 Hz 0.2 and 3.2, -1.5 and 2.9, and power chords at 40 to 90 Hz -0.3 and 2.0, -0.7 and 1.4. Part of it is the overtones that are
+  raised out of a dip, with the noise around them: with at most 3 dB of raise it is 1 dB less, and the balance at -4 is 6.0 dB off instead of 5.5.
 - **Gaps**: riffs of notes cut off in 6 ms, level in the gaps against the note at 15 ms: -45.0 before and -49.8 dB now at +-2, -44.9 and -49.5 at +-4. A
   single note cut off in 2 ms leaves 8 dB less, one that is muted over 10 ms or more the same as before.
-- **Level of a note right after another** (80 pairs of notes at frets 5 to 12, 6 ms apart, the first 30 ms against the same note alone, at -5, -2,
-  +2 and +5): within -2.7 and +1.3 dB, where it was within -1.5 and +0.6. Before the gain of a track was kept from what is beside it while the frame's power rises (`RISING`), a
-  high note after a low one at -5 started up to 5 dB loud.
+- **Level of a note right after another** (80 pairs of notes at frets 5 to 12, 6 ms apart, the first 30 ms against the same note alone, at -5, -2, +2 and +5):
+  within -2.7 and +1.3 dB, where it was within -1.5 and +0.6. With the gain of a track always on what is beside it (`STOPPING`) a high note after a low
+  one at -5 started up to 5 dB loud. Later in the note, 30 to 100 ms in, the level can still be 2 to 3 dB off, which fades within half a second: the scale that
+  keeps the power is held that long.
 
-What it costs on made-up notes (`quality_report`, artifacts at 15 ms): an E major chord is 1.3 to 1.5 dB less clean at -5, -2 and +2
-(-21.7 to -20.2, -26.8 to -25.5, -26.7 to -25.3), E5 is 3 dB less at +12, and A minor is the same or better from -7 to +7. The octave down is where it was.
+On made-up notes (`quality_report`, artifacts at 15 ms, before and now): the low E string is cleaner going down (-41.4 and -45.9 dB at -5, -41.5 and -47.5 at -12), and
+so are E5 and the chords an octave down (by 3 dB). An E major chord is 0.7 to 1.4 dB less clean at -5, -2 and +2 (-21.7 and -21.0, -26.8 and -25.9, -26.7 and
+-25.3), and E5 is 3 dB less at +12.

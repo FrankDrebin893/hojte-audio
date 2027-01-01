@@ -1162,37 +1162,62 @@ mod tests {
 
     #[test]
     fn test_a_note_right_after_another_starts_at_its_own_level() {
-        // A high string right after a low one, against the same note alone: the low one is still
-        // in the frame, and its gains were up to 5 dB too much for the next one's pick
-        let second = SAMPLE_RATE as usize;
-        for (low, high) in [(110.0, 659.3), (82.41, 440.0), (123.5, 392.0)] {
-            let note = |hz: f64| -> Vec<f32> { generate_guitar_note(hz)[..second / 2].to_vec() };
+        // A high string right after a low one, against the same note alone. The low one is still in
+        // the frame, and with its gains the next one's pick was 4 dB too loud here, and up to 5 dB
+        // with real notes. Only notes with a place for the pick and the pickup show it
+        let half = SAMPLE_RATE as usize / 2;
+        let pluck = |note: f64| -> Vec<f32> {
+            let place = |n: f64, share: f64| (PI64 * n * share).sin().abs() + 0.03;
+            let signal: Vec<f64> = (0..half)
+                .map(|i| {
+                    let t = i as f64 / SAMPLE_RATE as f64;
+                    (1..=(6000.0 / note) as usize)
+                        .map(|n| {
+                            let n = n as f64;
+                            let fade = (-t * (1.2 + 0.0016 * n * note)).exp();
+                            let level = place(n, 0.13) * place(n, 0.07) / n;
+                            level * fade * (2.0 * PI64 * n * note * t).sin()
+                        })
+                        .sum()
+                })
+                .collect();
+            let peak = signal.iter().fold(0.0_f64, |most, sample| most.max(sample.abs()));
+            signal.iter().map(|sample| (0.3 * sample / peak) as f32).collect()
+        };
+        for (low, high) in [(110.0, 440.0), (123.5, 493.9)] {
             let start = |before: Vec<f32>| -> f32 {
                 let mut shifter = new_shifter(-5);
-                let output = process_buffer(&mut shifter, &[before, note(high)].concat());
-                let at = second / 2 + shifter.latency_samples();
-                rms(&output[at..at + second * 30 / 1000])
+                let output = process_buffer(&mut shifter, &[before, pluck(high)].concat());
+                let at = half + shifter.latency_samples();
+                rms(&output[at..at + SAMPLE_RATE as usize * 30 / 1000])
             };
-            let louder = 20.0 * (start(note(low)) / start(vec![0.0; second / 2])).log10();
-            assert!(louder.abs() < 1.5, "{high} Hz after {low} Hz: {louder:.1} dB");
+            let louder = 20.0 * (start(pluck(low)) / start(vec![0.0; half])).log10();
+            assert!(louder.abs() < 1.0, "{high} Hz after {low} Hz: {louder:.1} dB");
         }
     }
 
     #[test]
     fn test_a_beat_does_not_move_the_rest_of_a_chord() {
         // Two strings nearly in tune beat. Only they may: a scale that keeps the power of every
-        // frame would take the steady low note 1.2 to 1.6 dB up and down with them
+        // frame would take a steady low note 1.2 to 1.6 dB up and down with them, and a gain read
+        // off every frame would do 4 to 8 dB to a note that lands where they are
         let sample_rate = 48000.0;
-        let input: Vec<f32> = (0..NUM_SAMPLES)
-            .map(|i| {
-                let t = i as f64 / sample_rate as f64;
-                [98.0, 294.0, 299.0]
-                    .iter()
-                    .map(|frequency| (0.1 * (2.0 * PI64 * frequency * t).sin()) as f32)
-                    .sum()
-            })
-            .collect();
-        for semitones in [-5, 5] {
+        let near = 296.5;
+        for (steady, semitones, allowed) in [
+            (98.0, -5, 0.5),
+            (98.0, 5, 0.5),
+            (near / shift_ratio(-5), -5, 2.5),
+            (near / shift_ratio(5), 5, 2.5),
+        ] {
+            let input: Vec<f32> = (0..NUM_SAMPLES)
+                .map(|i| {
+                    let t = i as f64 / sample_rate as f64;
+                    [steady, 294.0, 299.0]
+                        .iter()
+                        .map(|frequency| (0.1 * (2.0 * PI64 * frequency * t).sin()) as f32)
+                        .sum()
+                })
+                .collect();
             let mut shifter = new_shifter(semitones);
             shifter.set_sample_rate(sample_rate);
             let output = process_buffer(&mut shifter, &input);
@@ -1201,14 +1226,13 @@ mod tests {
                 .as_chunks::<2400>()
                 .0
                 .iter()
-                .map(|part| level_at_db(part, sample_rate, 98.0 * shift_ratio(semitones)))
+                .map(|part| level_at_db(part, sample_rate, steady * shift_ratio(semitones)))
                 .collect();
             let most = levels.iter().copied().fold(f64::MIN, f64::max);
             let least = levels.iter().copied().fold(f64::MAX, f64::min);
             assert!(
-                most - least < 0.5,
-                "Semitones={}: the low note moves by {:.2} dB",
-                semitones,
+                most - least < allowed,
+                "Semitones={semitones}: the note at {steady:.0} Hz moves by {:.2} dB",
                 most - least
             );
         }
