@@ -191,6 +191,11 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         run: bash scripts/test-check-notes.sh
 
+      # The names check's cases (a document that names what is no longer in the code), in a scratch repository
+      - name: Test the document names check
+        if: needs.changes.outputs.code == 'true'
+        run: bash scripts/test-check-doc-names.sh
+
       # The long-line check's cases, in a scratch repository
       - name: Test the long-line check
         if: needs.changes.outputs.code == 'true'
@@ -408,6 +413,10 @@ jobs:
       # Markdown only, so it runs for every change, code or not
       - name: Amp notes
         run: bash scripts/check.sh notes
+
+      # A change of only markdown can name what is not there too, so it runs for every change, code or not
+      - name: Document names
+        run: bash scripts/check.sh names
 
       # Plain Node on the runner, no packages, so it runs for every change, code or not
       - name: Guitar chord atlas data

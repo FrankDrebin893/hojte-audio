@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 49] = [
+pub static PRESETS: [Preset; 51] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -926,6 +926,41 @@ pub static PRESETS: [Preset; 49] = [
         mods: MODS_OFF,
         order: USUAL_ORDER,
     },
+    // Bloom. A wide singing lead: the compressor first and then the Drive pedal nearly clean
+    // and turned up, so they push the amp, the Gain a little over the middle, the mids forward,
+    // the lows and the top back, and a long delay and a big hall behind it
+    Preset {
+        name: "Svæv",
+        amp: Amp::Bloom,
+        second: NO_SECOND,
+        dials: [5.5, 4.0, 6.5, 4.5, 4.5, 4.4],
+        gate: (ON, -60.0, 250.0),
+        drive: (ON, [1.0, 5.5, 6.0]),
+        cab: (ON, [5.0, 4.5]),
+        delay: (ON, 430.0, 34.0, 24.0),
+        reverb: (ON, 2.8, 24.0),
+        comp: (ON, [4.0, 4.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Bloom. The same voice up close: no Drive pedal, the Gain higher, a light compressor for
+    // fast runs, a shorter delay and a smaller room
+    Preset {
+        name: "Silke",
+        amp: Amp::Bloom,
+        second: NO_SECOND,
+        dials: [6.5, 4.5, 6.0, 5.0, 5.0, 5.0],
+        gate: (ON, -60.0, 200.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 4.5]),
+        delay: (ON, 320.0, 22.0, 14.0),
+        reverb: (ON, 1.5, 11.0),
+        comp: (ON, [3.0, 4.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
 ];
 
 /// A dial as printed, 0.0 to 10.0, as its parameter stores it
@@ -1080,6 +1115,7 @@ impl Preset {
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
             Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
             Edit::of(&params.fuzz_voicing, crate::fuzz::FuzzVoicing::Smooth),
+            Edit::of(&params.reverb_voicing, crate::reverb::ReverbVoicing::Room),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -1111,6 +1147,7 @@ impl Preset {
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
             && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
             && params.fuzz_voicing.value() == crate::fuzz::FuzzVoicing::Smooth
+            && params.reverb_voicing.value() == crate::reverb::ReverbVoicing::Room
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1193,9 +1230,10 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's and the fuzz's voicing, the switches and every
-            // knob: each begun, set and ended once
-            let held = 6 + preset.switches(&params).len() + preset.knobs(&params).len();
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's, the fuzz's
+            // and the reverb's voicing, the switches and every knob: each begun, set and ended
+            // once
+            let held = 7 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }
@@ -1575,7 +1613,7 @@ mod tests {
     const PRESET_LUFS: f32 = -13.0;
 
     /// The leads, heard over the rest
-    const LEADS: [&str; 6] = ["Flamme", "Lyn", "Sus", "Sværm", "Solo", "Fløjl"];
+    const LEADS: [&str; 8] = ["Flamme", "Lyn", "Sus", "Sværm", "Solo", "Fløjl", "Svæv", "Silke"];
 
     #[test]
     fn test_presets_are_about_as_loud_as_each_other() {

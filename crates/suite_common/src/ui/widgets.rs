@@ -1700,7 +1700,7 @@ pub fn level_meter(painter: &Painter, center: Pos2, height: f32, dbfs: f32) {
 }
 
 /// The colours of lamp `lamp` of a `level_meter_wide`, lit and dark: green up to -15 dBFS, amber
-/// for the next two, red for the last two, so the unlit meter already says where the top is
+/// at -10, red for the last two (-5 and 0), so the unlit meter already says where the top is
 fn level_lamp_colors(lamp: usize) -> (Color32, Color32) {
     match lamp {
         0..=6 => (Color32::from_rgb(70, 220, 90), Color32::from_rgb(30, 92, 42)),

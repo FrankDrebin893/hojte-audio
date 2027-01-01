@@ -19,9 +19,9 @@ Free plugins for your DAW, and a piano practice app. All open source, with no si
 
 ## The Højte DSP plugins
 
-**Guitar Amp** (`plugins/amp`). A guitar amp and a pedal board in one plugin. Sixteen amps of our
+**Guitar Amp** (`plugins/amp`). A guitar amp and a pedal board in one plugin. Seventeen amps of our
 own design, each with its own cabinet (Clear is clean, Roar is a crunch, Thunder is high gain, and
-there are thirteen more), and thirteen pedals that can be dragged into another order: gate, wah, fuzz,
+there are fourteen more), and thirteen pedals that can be dragged into another order: gate, wah, fuzz,
 pitch, compressor, overdrive, phaser, chorus, flanger, tremolo, EQ, delay and reverb. Run two amps
 at once if one feels lonely. The cabinet is heard through one of five microphones, or is your own
 impulse response. It has presets, a looper, a tuner, a metronome and level meters, and adds 0.1 to
@@ -33,8 +33,7 @@ hi-hat follows an electronic kit's pedal. Playing harder changes the sound, not 
 Besides the stereo mix it has six stereo outputs, one per group, for a host with multi-out.
 
 **Pitch Shifter** (`plugins/pitch_shifter`). Shifts a guitar by -12 to +12 semitones for live
-playing. The delay follows the note being played: about 12 ms on the low E string, under 3 ms
-high up the neck.
+playing. The delay is set by a knob and is the same for every note: 10.7 ms at the default.
 
 **Bass Synth** (`plugins/bass`). A plucked string bass, one note at a time, with two voices:
 Metal is picked, Groove is played with a finger and slides between notes that overlap.

@@ -12,9 +12,8 @@ use suite_common::ui::{
     self, chrome_button, drop_panel_with, led_display, led_edit, led_stepper, led_width,
     nameplate_opener_sized, native_edit, panel_knob, param_knob, param_switch, place_caret_on_led,
     print_label, rig_led, signal_lamp, silk_label, stepper, theme, tuner_display, type_into,
-    type_on_tape, Beat, Column, MiniStyle, Motif, Ornament, PedalStyle, Pick, Row, Step, Typed,
-    BENCH_MARGIN, LED_HEIGHT, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH,
-    SLIM_STRIP_HEIGHT, SLIM_SWITCH,
+    type_on_tape, Beat, Column, MiniStyle, Motif, Pick, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
+    SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::Line;
@@ -94,24 +93,14 @@ pub(crate) const PEDAL_TOP: f32 =
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
-pub(crate) const STYLE: PedalStyle = PedalStyle {
-    name: "Guitar Amp",
-    model: "GA-3",
-    paint: ui::theme::PAINT_OXBLOOD,
-    ornament: Ornament::Bolts,
-    jacks: ["In", "Stereo Out"],
-    band_y: 62.0,
-    art: Some(ui::artwork::AMP),
-    support: ui::SupportAt::OverLogo,
-};
-
 // The strip is slim (`SLIM_STRIP_HEIGHT`), and what is on it stands on one line, `STRIP_Y` down
-// from the window's top, in three groups. From the left: the input (its jack, its meter with the
-// Input gain beside it) and the preset display, which opens the list of banks and presets as a
-// plate under it. In the middle the icons of the metronome, the tuner and the settings, the first
-// two with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the Clip lamp,
-// and the output (its meter with the Output knob before it). What is printed by the strip itself
-// (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is at its right end
+// from the window's top, in three groups. From the left: the input (its meter with the Input gain
+// beside it) and the preset display, which opens the list of banks and presets as a plate under it.
+// In the middle the icons of the metronome, the looper, the tuner and the settings,
+// the first three with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the
+// Clip lamp, and the output (its meter with the Output and Width knobs before it). What is printed
+// by the strip itself (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is
+// at its right end
 const STRIP_Y: f32 = (BENCH_MARGIN + SLIM_STRIP_HEIGHT) * 0.5;
 /// The strip runs to the window's edges, so its face ends at the window's right edge
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32;
@@ -239,8 +228,7 @@ pub(crate) const STACK_HEIGHT: f32 = LANE_HEIGHT + TOP_BOARD_HEIGHT + PANEL_GAP 
 // On a lane's head, from the panel's top left corner: the dials in a row, the lane's name,
 // under the jack
 const LANE_JACK_X: f32 = 28.0;
-const LANE_DIAL_FIRST_X: f32 = 86.0;
-const LANE_DIAL_SPACING: f32 = 62.0;
+const LANE_DIAL_INSET: f32 = 86.0;
 const LANE_DIAL_RADIUS: f32 = 15.0;
 // A cabinet's nameplate, centred across the visible cabinet and this far up from its foot
 // (matching where the baked `OWN` badge sits)
@@ -249,6 +237,26 @@ const CAB_PLATE_FOOT: f32 = 34.0;
 const CAB_PLATE_TEXT_SIZE: f32 = 12.0;
 const CAB_NAME_CHARS: usize = 10;
 const JACK_RADIUS: f32 = 8.0;
+
+/// Where the jack of the lane's head is, which the cable goes to and the socket is drawn at: where
+/// its picture has it, or at the left end of the panel of a head drawn by code
+fn head_jack(head: Rect, style: &ui::HeadStyle) -> Pos2 {
+    if let Some(layout) = style.baked_layout {
+        let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+        head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
+    } else {
+        ui::head_faces(head, style).panel.left_top() + vec2(LANE_JACK_X, DIAL_Y)
+    }
+}
+
+/// Where the six dials stand on the panel of a head drawn by code: in an even row between the jack
+/// and the pilot lamp, as far from either end
+fn lane_dials(panel: Rect) -> [Pos2; 6] {
+    let spacing = (panel.width() - 2.0 * LANE_DIAL_INSET) / 5.0;
+    std::array::from_fn(|index| {
+        panel.left_top() + vec2(LANE_DIAL_INSET + spacing * index as f32, DIAL_Y)
+    })
+}
 
 // The blocks of the line, all as wide as each other: the gate, drive, delay and reverb with a trio
 // or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the pitch shifter
@@ -887,12 +895,7 @@ impl Pedals<'_> {
             let (look, _, head, vis_head, _, vis_cab) = self.lane_rects(origin, lane == 1);
             vis_heads[lane] = vis_head;
             vis_cabs[lane] = vis_cab;
-            inputs[lane] = if let Some(layout) = look.head.baked_layout {
-                let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
-                head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
-            } else {
-                head.min + vec2(LANE_JACK_X + 18.0, LANE_HEIGHT * 0.80)
-            };
+            inputs[lane] = head_jack(head, &look.head);
         }
 
         Jacks { inputs, vis_heads, vis_cabs, lanes }
@@ -978,7 +981,8 @@ impl Pedals<'_> {
         }
 
         let own_dials = if second { params.amp2_dials() } else { params.amp_dials() };
-        let jack = if let Some(layout) = look.head.baked_layout {
+        let jack = head_jack(head, &look.head);
+        if let Some(layout) = look.head.baked_layout {
             let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
             // Direct-from-demo baked faceplate: align knobs, plaque hit area, and jack from scaled layout
             for (param, kx) in own_dials.into_iter().zip(layout.knob_x) {
@@ -1009,11 +1013,8 @@ impl Pedals<'_> {
                     self.drawer_ask.set(Some((lane, drawer::What::Amp)));
                 }
             }
-            head.min + vec2(layout.jack[0] * sx, layout.jack[1] * sy)
         } else {
-            let dials = std::array::from_fn::<Pos2, 6, _>(|index| {
-                corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y)
-            });
+            let dials = lane_dials(faces.panel);
             if nameplate_opener_sized(
                 ui,
                 faces.grille.center(),
@@ -1043,7 +1044,6 @@ impl Pedals<'_> {
                     panel_knob(ui, setter, param, at, LANE_DIAL_RADIUS, label, look.knobs, print);
                 }
             }
-            let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
             let caption = ui::panel_caption(dials[0], LANE_DIAL_RADIUS).y;
             print_label(ui.painter(), Pos2::new(jack.x, caption), "In", 11.0, print);
 
@@ -1057,8 +1057,7 @@ impl Pedals<'_> {
                 11.5,
                 lane_name_color,
             );
-            jack
-        };
+        }
 
         // The cabinet it plays through
         let chosen = if second { params.cabinet_second.choice() } else { self.chosen() };
@@ -1333,7 +1332,7 @@ pub fn default_state() -> Arc<EguiState> {
 }
 
 /// The window size `(width, height)` that fits inside a screen `screen_width` logical points wide,
-/// at the zoom the twelve-pedal line fits at, clamped to `0.4..=1.0`
+/// at the zoom the twelve-pedal line fits at, clamped to `MIN_ZOOM..=MAX_ZOOM`
 fn size_for_screen(screen_width: u32) -> (u32, u32) {
     let available = screen_width.saturating_sub(SCREEN_MARGIN) as f32;
     let zoom = if (available - DEFAULT_WIDTH as f32).abs() < 0.5 {
@@ -1652,6 +1651,7 @@ pub fn create(
                             "velvet" => set(setter, &params.amp, crate::Amp::Velvet),
                             "pocket" => set(setter, &params.amp, crate::Amp::Pocket),
                             "solid" => set(setter, &params.amp, crate::Amp::Solid),
+                            "bloom" => set(setter, &params.amp, crate::Amp::Bloom),
                             "dual" => {
                                 set(setter, &params.amp, crate::Amp::Thunder);
                                 set(setter, &params.amp2, crate::Amp::Glow);
@@ -1773,7 +1773,7 @@ fn draw(
         let (right, middle) = (vec2(fit.shift(), 0.0), vec2(fit.shift() / 2.0, 0.0));
         let strip =
             Rect::from_min_size(window, vec2(fit.strip_width(), BENCH_MARGIN + STRIP_HEIGHT));
-        ui::slim_strip(ui, strip, &STYLE);
+        ui::slim_strip(ui, strip);
         // Four recessed dark-wine glass capsules aligned symmetrically to `STRIP_Y`
         let capsule_top = window.y + STRIP_Y - 30.0;
         let capsule_bot = window.y + STRIP_Y + 30.0;

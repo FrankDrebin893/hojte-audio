@@ -11,11 +11,10 @@ The reasons behind choices that the code alone does not explain. What it does is
 - Presets: good defaults first, a browser later. Cabinets: our own at first, a loader later
 - The window is one rig: a strip over one line in signal order, the half stack (head on cabinet)
   among the pedals, each pedal with its own paint and art (#96)
-- The strip's print is 13 points or more (7 px at the default zoom 0.55) and its meters are
-  lit green, amber (-10, -5 dBFS) and red (0), with the unlit state visible. The strip's knobs
-  keep no value readout (`bare_param_knob`; the hover hint and a double click say it). At zoom
-  0.4 the print is about 5 px: the least that reads is the window at 0.55 (it opens there on a
-  1920 screen), and the line is never scaled below 0.5 (#270, below). The plus on the strip is #272's
+- The strip's print is 13 points or more (about 9 px at 0.68, the zoom it opens at on a 1920 screen) and its meters are
+  lit green, amber (-10 dBFS) and red (-5 and 0), with the unlit state visible. The strip's knobs
+  keep no value readout (`bare_param_knob_compact`; the hover hint says it, a double click sets the default). At zoom
+  0.4 the print is about 5 px: too small to read, so the line is never scaled below 0.45 (`MIN_ZOOM`; #270, below). The plus on the strip is #272's
 - The cabinet looks as the cabinet that plays (#100), but its box keeps one size for all
   twelve looks (a lane's, since #177): the pedals stand beside the stack as tall as it, and
   the cables, the controls and every click stay where they are whatever is picked. A real 1x10 and 4x12 differ in size; here only the speakers behind
@@ -89,13 +88,25 @@ The reasons behind choices that the code alone does not explain. What it does is
   out of Roar and Glow at Gain 0, Master 5: the power stage's knee is under the peaks of a
   chord. A cabinet cannot take that out, only weigh it: across the built-in ones the figure
   moves by about 4 dB, and a bright cabinet shows more of it, a dark one less. So the clear
-  cabinets (`1X12 CLEAR`, `1X10 SNAP`, `2X12 CHIME`) are for the top and the lean low mids the
-  ten before them lacked (none of those is over -20 dB at 10 kHz), not a cure for a chord
-  that an amp has already blurred; that is the amps' work
+  cabinets (`1X12 CLEAR`, `1X10 SNAP`, `2X12 CHIME`) are for the lean low mids the ten
+  before them lacked, with a bite at 2.2, 1.3 and 3.8 kHz, not a cure for a chord that an amp
+  has already blurred; that is the amps' work
+- Where the grit came from: what hides the fizz of a clipping amp is that a speaker's cone stops
+  at about 5 kHz, and steeply. Nine of the built-in cabinets rolled off at 5.2 to 7.8 kHz instead
+  and were only 6 to 23 dB down at 8 kHz against 500 Hz to 2 kHz, where the bench's two driven
+  reference renders, crunch and metal, are 24 and 26 dB down (the cabinet alone: each render
+  against the same one without a cabinet). The third, clean acoustic, is 6 dB up there: it is an
+  open, acoustic sound with no fizz to hide, so it says nothing about a guitar speaker's top.
+  `4X12 MID`, `4X12 HEAVY` and `1X15 DEEP` were 35 to 48 dB down and were heard as free of grit;
+  `4X12 TIGHT` was 20 dB down, as `2X12 OPEN` was, and is one of the nine. Now every built-in
+  guitar speaker is more than 23 dB down there
+  (`test_a_built_in_guitar_speaker_hides_the_fizz`), its voice up to 3 kHz left as it was
+  (within 0.4 dB) and up to 2 dB less at 4 kHz. A bright cabinet is made bright with its bite,
+  never with its roll-off
 - `FULL RANGE` is the one built-in cabinet that is no guitar speaker: a woofer and a tweeter,
   60 Hz to 12 kHz, no cone breakup, for an acoustic or a clean sound. The tests that hold a
-  cabinet to a guitar speaker's shape leave it out by its id (`FULL_RANGE_ID`); `1X12 CLEAR`
-  and `2X12 CHIME` are held to 12 dB under their mids at 10 kHz where the others are held to 20
+  cabinet to a guitar speaker's shape leave it out by its id (`FULL_RANGE_ID`). It hides no
+  fizz, on purpose: a driven amp sounds gritty through it
 - No file dialog (the style guide forbids pop-ups): files in one folder, picked from a drawer of cards (stepped through before #448). The
   folder is found through the Windows known-folder call by a hand-written FFI declaration (it
   follows OneDrive), no crate. The choice is a persisted file name, not a parameter, not in
@@ -209,9 +220,9 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The tempo is whole bpm in the display and by tap; the parameter is a float so a host can
   automate between. The Sync button is shown in the standalone program too: nih-plug's
   standalone has a transport (120 bpm, running) that it follows
-- The cluster sits between Save and Output so the strip's order reads: what is picked, the
-  practice click, what goes out. The strip's gaps shrank (the window did not grow) and the
-  cluster's parts stand closer than the strip's others, so it reads as one thing
+- On the strip it is one icon between the preset display and the output, so the strip's order
+  reads: what is picked, the practice tools, what goes out. Its controls were a cluster on the
+  strip until they moved to the icon's plate (#258)
 
 - The click's own signal (follows #181: "unaffected by the currently running preset"): presets
   already never touch the click's settings, so what was left was that the click shared the main
@@ -223,7 +234,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   a click you cannot hear is worse than one in the wrong place. Not a channel pair of the
   main output: a host would have to route the amp's own pair to the same place. The stepper
   stands under the sound beside the meter, because the column had no room for a third row
-  without growing the strip; the strip's gaps gave up 10.5 points each instead
+  without growing the strip (the controls stood on it then; they are on a plate now)
 
 ## Looper
 
@@ -282,7 +293,7 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The pedal's own paint is brass (`PAINT_BRASS`), the nearest hue to the pick's mock-up that is
   at least 45 apart from every paint of the board and holds cream print; the art is a waterfall
   (`Motif::Foss`) at the foot, left of the switch, so the middle (Heel) and the corner (Auto)
-  stay bare. Bite over Sens in a column on the left at radius 14, smaller than a trio's, as the
+  stay bare. Bite over Sens in a column on the left at radius 12, smaller than a trio's, as the
   slot takes the middle; on the right the lamp, the rocker's value on tape and the Auto push
   button (the Delay's Sync idiom) with its lamp above it and its caption under it
 - Auto is a push button, not a stepper or a second switch: it is one of two modes of one
@@ -291,8 +302,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   by itself (a moving cap would need a repaint every frame, against the style guide's rule)
 - The window grew by one pedal (3411 px: the gap between pedals is the same 27 px, so the
   window grew by a pedal and a gap, `editor-state-rig11`); the strip's wide gaps with it, the
-  print of the amp's art regenerated for the new width. The default zoom is still 0.55, so the
-  opening size on a 1920 px screen is 1876 x 358. Not in the factory presets: they switch it off
+  print of the amp's art regenerated for the new width. The default zoom was still 0.55 then,
+  so the opening size on a 1920 px screen was 1876 x 358 (today 0.68, 1876 x 723). Not in the factory presets: they switch it off
 
 ## Look
 
@@ -327,9 +338,8 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The Amps zone is on top in both modes. With two amps it is a low frame with the two drawings side by side. With one it is tall and takes Blend's place too, so the plate has no bare stretch: the drawings one over the other at twice the size, the second unlit, and "Add Amp 2" under them
 - A lane's captions (Cabinet, In) are 15 px, as large as the head's panel lets them be
 
-- The strip has 50 px small footswitches with the LED beside the switch; its band tilts -1.5
-  degrees, pedals -4. The amp is picked with a stepper, not a switch per amp: three switches
-  left no room for a fourth amp. Output stays on the strip next to the output meter and Clip:
+- The amp was first picked with a stepper, not a switch per amp, as three switches left no room for a
+  fourth amp (the drawer that replaced it is in the next point). Output stays on the strip next to the output meter and Clip:
   it is the plugin's level, not the amp's (#97)
 - Each amp has a head of its own, so the amp that plays is seen at a glance as on a real
   stage, and stepping through them shows what changes before it is heard. The looks are in
@@ -339,37 +349,37 @@ The reasons behind choices that the code alone does not explain. What it does is
   gone: a drawer with a miniature head of every amp (a double-click on the head, or the nameplate's one button,
   because a double-click alone cannot be found) replaces the two arrows, so all twelve are seen before one is heard. The
   panel's one line of knobs left no room for full scales at radius 19 with the jack and the
-  pilot lamp beside them, so the dials are radius 18, and a scale is measured by where its
+  pilot lamp beside them, so the dials went to radius 18 then (15 today on a head drawn by
+  code, the picture's own on the others), and a scale is measured by where its
   ticks end, not by a circle round it (#99)
 - The window's size is persisted under a key of its own (`editor-state-rig12`); it is renamed
   whenever the default size changes, so a project saved before opens at the new size. The key
   is not renamed for #270: a saved size is still a size, and it is clamped to the screen at
-  open. The line is drawn in a layer of its own width on `ui::rig_layer()` (3501 x 584 points for
-  the gate, twelve pedals and the stack of today's chain; each block more is 207 points more)
+  open. The line is drawn in a layer of its own width on `ui::rig_layer()` (2684 x 1064 points for
+  the gate and the twelve pedals of today's chain; each block more is 200 points more)
   and scaled by a layer transform, the zoom that fits the layer in the window wide and high,
-  kept between 0.5 and 1.0 (#270). Opening is sized to the screen (the full `3501 x 584`
-  or `1876 x 313` on a `1920 x 1080` screen). The corner handle drags to any size from
-  1301 x 293, no proportions locked: a chain that grows is a line that grows. The slim strip
-  (#267) made it 66 points lower than the 650 it was: the pedals and the stack kept their size
+  kept between 0.45 (`MIN_ZOOM`) and 1.0 (#270). Opening is sized to the screen (at most `2760 x 1064`,
+  `1876 x 723` on a `1920 x 1080` screen). The corner handle drags to any size from
+  1171 x 479, no proportions locked: a chain that grows is a line that grows. The slim strip
+  (#267) made the layer 66 points lower than the 650 it was then; the stack on its console above the pedals made it higher since
 - **The line scales and scrolls (#270).** A block keeps its size and the gap between two is
-  27 points always, so the line is as wide as its blocks (`board::Line::width`) and never
-  stretched to the window. Zoom 0.5 is the least that reads (about 6.5 px for the 13-point
-  captions, 5.5 px for the tapes, as the snapshots of this build show: at 0.4 the tapes and
-  captions are a few pixels high and blur). Under it the window shows part of the line and the wheel over the line,
+  20 points always (`GAP`), so the line is as wide as its blocks (`board::Line::width`) and never
+  stretched to the window. Zoom 0.45 (`MIN_ZOOM`) is the least that reads (about 6 px for the 13-point
+  captions; at 0.4 the tapes and captions are a few pixels high and blur). Under it the window shows part of the line and the wheel over the line,
   or a bar along the foot, scrolls it sideways: the strip stays where it is and stretches with
   the window (what is at its right end moves with the edge, the icons stay in the middle, from
-  2600 points up, `STRIP_MIN_WIDTH`). Sixteen blocks are 4239 points: they fit whole in a window
-  2120 wide, and scroll in one on a 1920 screen. The strip's lit surface is one picture of
-  3391 points whose middle is stretched (`raster::paint_box_wide`, `paint_art_wide`), so a drag of
+  2600 points up, `STRIP_MIN_WIDTH`). Sixteen blocks are 3484 points: they fit whole in a window
+  1568 wide or more, and scroll in a narrower one. The strip is one picture, 2760
+  pixels wide (`artwork::RACK_STRIP`), stretched to the window, so a drag of
   the corner makes no new picture and none is wider than a graphics card's 8192-pixel texture
 - **Decisions of #270 the spec left to the build** (recommendation taken, recorded on the issue):
-  the minimum zoom is 0.5 (the alternative was today's 0.4, which the 1366 laptop window shows
-  whole but unreadable); the opening size stays 0.55 on the 12-pedal width, clamped to the
-  screen; the block order can still be changed by dragging a block by its title (the spec amends
+  the minimum zoom was 0.5, since lowered to 0.45 (the alternative was today's 0.4, which the 1366 laptop window shows
+  whole but unreadable); the opening size stayed 0.55 on the 12-pedal width, clamped to the
+  screen (0.68 today, `DEFAULT_ZOOM`); the block order can still be changed by dragging a block by its title (the spec amends
   "a board that can be rearranged" to the line, and #272 adds the bank and the drag from it, so
   taking the title drag away now would take a capability away until then); the stack draws the
   two lanes the chain has today, lanes three and four come with their parameters in #269
-- The strip is slim (64 px, #261 direction A "Signal Line"): the controls that were on it all
+- The strip is slim (`SLIM_STRIP_HEIGHT`, 64 px when it was picked; #261 direction A "Signal Line"): the controls that were on it all
   at once are behind icons and plates (#258, #259): presets, the metronome and the settings open
   as hardware plates under the strip, one at a time; the Output knob's caption is over its meter
   (the pair is named once, as the input's is), where the pick has it over the knob, because the
@@ -378,7 +388,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   `WIDTH` caption stands beside the knob, on the line to its left (`WIDTH_CAPTION`): over the Output
   meter it would name the wrong knob
 - **#272 (plus, bank and drag; picks #261 A, #262 option 1) and what the build did differently from the
-  frames.** The explore's window is 650 high with the pedals in the middle; the build's is 584 high with
+  frames.** The explore's window is 650 high with the pedals in the middle; the build's was 584 high with
   the heads standing over the pedals, so the sheet (196 high) covers the lower half of the pedals and
   the plus of the gap the bank was opened from stands above it (it stands at the plug's height
   otherwise). The cards are drawn flat in the pedal's paint with a lighter upper half, a card in

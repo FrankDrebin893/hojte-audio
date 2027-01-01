@@ -3,20 +3,33 @@
 
 use super::*;
 
-/// Two notes a major third apart held together, as loud together as `level_db`
-pub(super) fn two_held_notes(level_db: f32) -> Vec<f32> {
+/// G3 and B3, in Hz: a major third in the middle of the neck
+const THIRD_HZ: [f32; 2] = [196.0, 247.0];
+
+/// Two notes held together, as loud together as `level_db`
+fn held_together(notes_hz: [f32; 2], level_db: f32) -> Vec<f32> {
     let len = 2 * SAMPLE_RATE as usize;
-    let (low, high) = (sine(196.0, 1.0, SAMPLE_RATE, len), sine(247.0, 1.0, SAMPLE_RATE, len));
+    let [low, high] = notes_hz.map(|note_hz| sine(note_hz, 1.0, SAMPLE_RATE, len));
     let both: Vec<f32> = low.iter().zip(&high).map(|(a, b)| a + b).collect();
     at_rms_db(&both, level_db)
+}
+
+/// Two notes a major third apart held together, as loud together as `level_db`
+pub(super) fn two_held_notes(level_db: f32) -> Vec<f32> {
+    held_together(THIRD_HZ, level_db)
 }
 
 /// What an amp adds between two held notes and their harmonics, in dB below the whole: the
 /// sum and difference tones a stage makes when it bends, which is what blurs a chord
 pub(super) fn blur_db(settings: &AmpSettings, level_db: f32) -> f64 {
-    let output = run(settings, &two_held_notes(level_db), SAMPLE_RATE);
-    let mut partials = harmonics_of(196.0, SAMPLE_RATE);
-    partials.extend(harmonics_of(247.0, SAMPLE_RATE));
+    pair_blur_db(settings, THIRD_HZ, level_db)
+}
+
+/// `blur_db` of any two notes, in Hz
+pub(super) fn pair_blur_db(settings: &AmpSettings, notes_hz: [f32; 2], level_db: f32) -> f64 {
+    let output = run(settings, &held_together(notes_hz, level_db), SAMPLE_RATE);
+    let mut partials = harmonics_of(notes_hz[0], SAMPLE_RATE);
+    partials.extend(harmonics_of(notes_hz[1], SAMPLE_RATE));
     fit_partials(&output[SAMPLE_RATE as usize..], SAMPLE_RATE, &partials).1
 }
 

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 const ART: [(&str, &[&str]); 6] = [
     ("pitch_shifter", &["pitch_shifter.png"]),
     ("drums", &["drums.png"]),
-    ("amp", &["amp.png", "mini.png"]),
+    ("amp", &["ui/rack_strip.png", "mini.png"]),
     ("bass", &["bass.png"]),
     ("pad", &["pad.png"]),
     ("bells", &["bells.png"]),

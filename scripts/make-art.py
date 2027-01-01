@@ -145,39 +145,6 @@ def fork(draw, rng, x, y, angle, length, width, depth):
                      length * 0.4, width * 0.55, depth - 1)
 
 
-# The amp's print covers the strip across the top of its window (3391 x 125 points of top face,
-# from (10, 10) in the window), so only a band of the picture shows: the loader scales the
-# picture to cover the face and cuts the rest off. This is what that mapping is, in window points
-AMP_FACE = (3391.0, 125.0)
-AMP_ORIGIN = (10.0, 10.0)
-
-
-def amp(w=1920, h=708):
-    """Brushed grain: fine horizontal streaks, light and dark, over the whole strip, and one
-    thin cream pinstripe along its top edge. Quiet everywhere (the strip's controls stand on
-    module plates and its labels need a calm ground), so nothing is kept clear"""
-    rng = np.random.default_rng(7)
-    x, y = grid(w, h)
-    s = AMP_FACE[0] / w
-    top = (h - AMP_FACE[1] / s) / 2          # the picture's row at the top of the face
-    # Streaks: noise stretched along the strip, a little different in every row
-    rows = rng.random((h, 1)).astype(np.float32)
-    long_ = noise(w, h, 400, 91)
-    fine = np.repeat(rows, w, axis=1) * 0.6 + noise(w, h, 90, 92) * 0.4
-    grain = np.clip(0.5 * fine + 0.5 * long_, 0, 1)
-    light = smooth(0.62, 0.95, grain) * 0.10
-    shade = smooth(0.38, 0.05, grain) * 0.14
-    # The pinstripe: two points from the top of the face, one point thick
-    wy = (y - top) * s
-    stripe = np.clip(1 - np.abs(wy - 3.5) / 0.9, 0, 1)
-    layers = [
-        ink(shade, np.array([20, 4, 6], np.float32), 1.0, w, h, 93),
-        ink(light, CREAM, 1.0, w, h, 95),
-        ink(stripe, CREAM, 0.55, w, h, 97),
-    ]
-    return compose(layers, w, h)
-
-
 def mini(w=440, h=1000):
     """One print for every mini pedal, in neutral inks (cream and shadow) so any paint takes it:
     halftone rays from the foot of the pedal, and a hatched band along each side"""
@@ -414,7 +381,7 @@ def clear_zones(name, rgb, alpha):
     return rgb, alpha * keep
 
 
-ART = {"mini": mini, "pitch_shifter": pitch_shifter, "amp": amp, "drums": drums, "bass": bass, "pad": pad, "bells": bells}
+ART = {"mini": mini, "pitch_shifter": pitch_shifter, "drums": drums, "bass": bass, "pad": pad, "bells": bells}
 
 
 def main():

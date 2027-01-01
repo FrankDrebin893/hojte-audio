@@ -69,9 +69,9 @@ use mods::phaser::{self, PhaserSettings};
 use mods::tremolo::{self, TremoloSettings};
 use order::Pedal;
 use pitch::{PitchSettings, LATENCY_MS, SEMITONES};
-use reverb::{ReverbSettings, DECAY_MAX_S, DECAY_MIN_S};
+use reverb::{ReverbSettings, ReverbVoicing, DECAY_MAX_S, DECAY_MIN_S};
 use second::SecondSettings;
-use slots::{EffectKind, SlotMoreParams, SlotParams, StoredChain};
+use slots::{EffectKind, SlotFourthParams, SlotMoreParams, SlotParams, StoredChain};
 use suite_common::dsp::NoteValue;
 use wah::{WahMode, WahSettings};
 
@@ -629,6 +629,46 @@ pub struct GuitarAmpParams {
     /// Off at 0.0 (`comp::blend_share`)
     #[id = "comp_blend"]
     pub comp_blend: FloatParam,
+
+    /// What the reverb sounds like (#731): Room as it was, Plate or Spring. Part of a sound:
+    /// presets hold it
+    #[id = "reverb_voicing"]
+    pub reverb_voicing: EnumParam<ReverbVoicing>,
+
+    // The fourth More value of each slot (#731): `slot<n>_m4`, apart from the other three so that
+    // no id moves. The Reverb's voicing uses it
+    #[nested(id_prefix = "slot1", group = "Slot 1")]
+    pub fourth1: SlotFourthParams,
+    #[nested(id_prefix = "slot2", group = "Slot 2")]
+    pub fourth2: SlotFourthParams,
+    #[nested(id_prefix = "slot3", group = "Slot 3")]
+    pub fourth3: SlotFourthParams,
+    #[nested(id_prefix = "slot4", group = "Slot 4")]
+    pub fourth4: SlotFourthParams,
+    #[nested(id_prefix = "slot5", group = "Slot 5")]
+    pub fourth5: SlotFourthParams,
+    #[nested(id_prefix = "slot6", group = "Slot 6")]
+    pub fourth6: SlotFourthParams,
+    #[nested(id_prefix = "slot7", group = "Slot 7")]
+    pub fourth7: SlotFourthParams,
+    #[nested(id_prefix = "slot8", group = "Slot 8")]
+    pub fourth8: SlotFourthParams,
+    #[nested(id_prefix = "slot9", group = "Slot 9")]
+    pub fourth9: SlotFourthParams,
+    #[nested(id_prefix = "slot10", group = "Slot 10")]
+    pub fourth10: SlotFourthParams,
+    #[nested(id_prefix = "slot11", group = "Slot 11")]
+    pub fourth11: SlotFourthParams,
+    #[nested(id_prefix = "slot12", group = "Slot 12")]
+    pub fourth12: SlotFourthParams,
+    #[nested(id_prefix = "slot13", group = "Slot 13")]
+    pub fourth13: SlotFourthParams,
+    #[nested(id_prefix = "slot14", group = "Slot 14")]
+    pub fourth14: SlotFourthParams,
+    #[nested(id_prefix = "slot15", group = "Slot 15")]
+    pub fourth15: SlotFourthParams,
+    #[nested(id_prefix = "slot16", group = "Slot 16")]
+    pub fourth16: SlotFourthParams,
 }
 
 /// A looper track's level: -60 to +6 dB, 0 dB (the same for all three)
@@ -949,6 +989,23 @@ impl Default for GuitarAmpParams {
             trem_note: EnumParam::new("Tremolo Note", TREM_NOTE),
             width: cut_param("Width", defaults.width),
             comp_blend: cut_param("Comp Blend", defaults.comp.blend),
+            reverb_voicing: EnumParam::new("Reverb Voicing", defaults.reverb.voicing),
+            fourth1: SlotFourthParams::new(1),
+            fourth2: SlotFourthParams::new(2),
+            fourth3: SlotFourthParams::new(3),
+            fourth4: SlotFourthParams::new(4),
+            fourth5: SlotFourthParams::new(5),
+            fourth6: SlotFourthParams::new(6),
+            fourth7: SlotFourthParams::new(7),
+            fourth8: SlotFourthParams::new(8),
+            fourth9: SlotFourthParams::new(9),
+            fourth10: SlotFourthParams::new(10),
+            fourth11: SlotFourthParams::new(11),
+            fourth12: SlotFourthParams::new(12),
+            fourth13: SlotFourthParams::new(13),
+            fourth14: SlotFourthParams::new(14),
+            fourth15: SlotFourthParams::new(15),
+            fourth16: SlotFourthParams::new(16),
         }
     }
 }
@@ -1141,6 +1198,7 @@ impl GuitarAmpParams {
                 pre_delay: self.reverb_pre_delay.value(),
                 tail_low_cut: self.reverb_low_cut.value(),
                 tail_high_cut: self.reverb_high_cut.value(),
+                voicing: self.reverb_voicing.value(),
             },
             out_level: self.out_level.value(),
             width: self.width.value(),
@@ -2595,6 +2653,14 @@ mod tests {
         }
         let mut ids: Vec<String> =
             GuitarAmpParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        // The slots' fourth More values (#731) come after the Reverb's voicing
+        let fourth: Vec<String> =
+            (1..=slots::MAX_SLOTS).map(|slot| format!("slot{slot}_m4")).collect();
+        assert_eq!(ids[ids.len() - slots::MAX_SLOTS..], fourth[..]);
+        ids.truncate(ids.len() - slots::MAX_SLOTS);
+        // The Reverb's voicing (#731) comes after the Comp's Blend
+        assert_eq!(ids[ids.len() - 1], "reverb_voicing");
+        ids.truncate(ids.len() - 1);
         // The Comp's Blend (#730) comes after Width
         assert_eq!(ids[ids.len() - 1], "comp_blend");
         ids.truncate(ids.len() - 1);
@@ -2621,10 +2687,12 @@ mod tests {
         ids.truncate(ids.len() - 2);
         assert_eq!(ids[ids.len() - 1], "drive_voicing");
         ids.truncate(ids.len() - 1);
-        // The slots' More values (#480) are at the end of their block: slot1_m1 to slot16_m3
-        let more = slots::MAX_SLOTS * slots::MORE_KNOBS;
+        // The slots' first three More values (#480) are at the end of their block: slot1_m1 to
+        // slot16_m3. The fourth is further on, above
+        let first = slots::MORE_KNOBS - 1;
+        let more = slots::MAX_SLOTS * first;
         let expected: Vec<String> = (1..=slots::MAX_SLOTS)
-            .flat_map(|slot| (1..=slots::MORE_KNOBS).map(move |m| format!("slot{slot}_m{m}")))
+            .flat_map(|slot| (1..=first).map(move |m| format!("slot{slot}_m{m}")))
             .collect();
         assert_eq!(ids[ids.len() - more..], expected[..]);
         ids.truncate(ids.len() - more);
@@ -3146,6 +3214,20 @@ mod tests {
         // They reach the reverb as the dials say
         let reverb = params.settings(None).reverb;
         assert_eq!((reverb.pre_delay, reverb.tail_low_cut, reverb.tail_high_cut), (0.0, 0.0, 0.0));
+    }
+
+    /// The Reverb's voicing (#731): Room, Plate and Spring, Room by default, in the host's list
+    #[test]
+    fn test_the_reverbs_voicing_is_a_choice_of_three_that_starts_at_room() {
+        let params = GuitarAmpParams::default();
+        let voicing = &params.reverb_voicing;
+        assert_eq!(voicing.default_plain_value(), ReverbVoicing::Room);
+        assert_eq!(ReverbVoicing::ids(), Some(&["room", "plate", "spring"][..]));
+        for (normalized, name) in [(0.0, "Room"), (0.5, "Plate"), (1.0, "Spring")] {
+            assert_eq!(voicing.normalized_value_to_string(normalized, false), name);
+            assert_eq!(voicing.string_to_normalized_value(name), Some(normalized));
+        }
+        assert_eq!(params.settings(None).reverb.voicing, ReverbVoicing::Room);
     }
 }
 

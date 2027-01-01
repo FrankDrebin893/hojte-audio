@@ -18,17 +18,27 @@
 //!    is cut into regions around its peaks and each region is moved as it is, by what its own
 //!    frequency or its track says
 //!
-//! Both parts keep the guitar's tone where it is. The frame's envelope (its power smoothed
-//! over 30 % of the frequency to either side, just under an octave in all) is the tone: the pickup's treble, the body, what is the same
-//! in Hz whatever note is played. What is moved from one frequency to another is scaled by the
-//! envelope there over the envelope here, and the frame keeps its power. Without this six
-//! semitones down took the pickup's treble half an octave down with the notes: against the
-//! same notes played there, 4 to 6 dB less from 1 to 6 kHz and about 4 dB more under 200 Hz.
+//! Both parts keep the guitar's tone where it is: the pickup's treble, the body, and the peaks
+//! and dips that come of where the string is picked and where the pickup sits. On one string
+//! those are the same in Hz whatever fret is played, so what is moved from one frequency to
+//! another is scaled by the tone there over the tone here, and the frame keeps its power.
 //!
-//! The envelope is too wide to see how a guitar falls off at its low end, which is steepest where
-//! the lowest strings have their fundamentals: a curve of its own is used there (`low_end`).
-//! With the envelope alone a note moved six semitones down kept the strong fundamental of the
-//! higher note and was boomy, and one moved up kept the weak one of the lower note and was thin.
+//! - The steady partials are scaled by the tone as the partials themselves show it, overtone by
+//!   overtone (`tone`). The dips of a low string are 600 Hz apart: a tone smoothed over most of an
+//!   octave does not see them, and a shifted note then sounds as if it was picked and heard at
+//!   another place on the string, nearer the neck (bassy, dull) going down and nearer the
+//!   bridge (thin) going up
+//! - What is left has no partials to read. It is scaled by the frame's envelope, its power
+//!   smoothed over 30 % of the frequency to either side, and at the low end, which that is too
+//!   wide to see, by a curve (`low_end`)
+//! - Against real notes that still leaves too much bass in the body of what goes down and too
+//!   little in what goes up. A tilt of the partials' low end makes up for most of it (`tilt`)
+//!
+//! The gains are held over a few hundred ms. Partials that lie close beat, a chord is full of
+//! them, and a gain that followed them would make the whole chord waver with them.
+//!
+//! A frame is longer than a muted note's end, so the engine lets a stopped note ring on for a
+//! while. The output is therefore held to the level of what was played at that moment (`guard`).
 //!
 //! Each track and each region carries a rotation that runs on from frame to frame, so a
 //! partial leaves one chunk in the phase the next one takes it up in. A track that does not
@@ -37,6 +47,7 @@
 //!
 //! Nothing here allocates after `Engine::new`.
 
+use super::tone::Tone;
 use realfft::num_complex::Complex32;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use std::f32::consts::{PI, TAU};
@@ -64,7 +75,7 @@ const LOBE_STEPS: usize = 32;
 const LOBE_TABLE: usize = 2 * LOBE * LOBE_STEPS + 1;
 
 /// Most partials followed at once. A six-string chord has about 150 below 6 kHz
-const MAX_TRACKS: usize = 256;
+pub const MAX_TRACKS: usize = 256;
 
 /// A tracker peak counts when its frequency lies this close to its bin, in bins
 const TRACK_NEAR_BIN: f32 = 0.6;
@@ -119,6 +130,51 @@ const LOW_END: f32 = 11.6;
 /// stays as clean as the tests ask
 const LOW_END_MOST: f32 = 1.7;
 
+/// The tilt in dB per octave for the first semitone, down and up: most of it is for the bass that
+/// is too much going down
+const TILT_DOWN: f32 = 0.4;
+const TILT_UP: f32 = 0.25;
+/// How the tilt grows with the semitones: each adds less, it is largest at half of this many, and
+/// an octave has less than five. Measured from two to seven; an octave down with more of it is
+/// not as clean as the tests ask
+const TILT_TURN: f32 = 15.0;
+/// The bins the tilt ends at (47 and 800 Hz at 48 kHz), and the one it leaves as it is (400 Hz).
+/// Further up it brings a note no closer to the real one
+const TILT_LEAST: f32 = 4.0;
+const TILT_TOP: f32 = 68.0;
+const TILT_MIDDLE: f32 = 34.0;
+
+/// How long a partial's gain and the scale that keeps the frame's power are held, in samples
+/// (250 and 400 ms at 48 kHz): longer than the slow beats of a chord
+const GAIN_HOLD: f32 = 12000.0;
+const POWER_HOLD: f64 = 19200.0;
+
+/// Both are let go when the held power is this much over the frame's (10 dB): more than the
+/// beats of a chord, so it is the end of something loud
+const LET_GO: f64 = 10.0;
+/// A frame with less than this share of the power of the one before it is still falling. Both
+/// this and the next are per frame, and frames are 1.3 to 10.7 ms apart, by the latency
+const FALLING: f64 = 0.9;
+/// With less than this share something in it is being stopped, be it slowly
+const STOPPING: f64 = 0.97;
+
+/// The guard works in blocks of this many samples, a whole number of them to every hop
+const GUARD_BLOCK: usize = 32;
+
+/// How far to either side of a moment the guard looks for how loud the playing was, in samples
+/// (9 ms at 48 kHz): with the block a whole wave of 55 Hz, a low string dropped to A. Picked hard
+/// at the bridge such a string is all but silent between its pulses, and a guard that fits
+/// between them chops the note. Less would leave a shorter tail after a stop
+const GUARD_REACH: usize = 424;
+
+/// How far over the playing's the peaks of the output may go (12 dB): the partials of a shifted
+/// note fall together in other ways than the played note's. A note that was stopped is soon more
+/// than that under anything left of it, so less gains nothing
+const GUARD_MOST: f32 = 4.0;
+
+/// What `region_track` has for a region that goes with no track
+const NO_TRACK: usize = usize::MAX;
+
 /// Largest sample taken in (60 dB over full scale)
 const INPUT_MOST: f32 = 1000.0;
 
@@ -140,6 +196,8 @@ struct Window {
     lobe: Vec<Complex32>,
     /// Largest value of the lobe from each whole number of bins outwards, as a share of its top
     skirt: Vec<f32>,
+    /// Power of a sinusoid of amplitude 1 over the bins of its lobe
+    power: f32,
 }
 
 /// What every engine shares: made once, read only
@@ -216,7 +274,8 @@ fn tables() -> &'static Tables {
                     skirt[bins] = here.max(skirt[bins + 1]);
                 }
 
-                Window { chunk, hop, analysis, synthesis, lobe, skirt }
+                let power = lobe.iter().step_by(LOBE_STEPS).map(|value| value.norm_sqr()).sum();
+                Window { chunk, hop, analysis, synthesis, lobe, skirt, power }
             })
             .collect();
 
@@ -303,6 +362,19 @@ fn low_end(freq: f32) -> f32 {
     1.0 / (1.0 + below * below * below)
 }
 
+/// What the tone still leaves wrong, the same way for every pickup: the body of a note moved down
+/// has too much bass against its middle, and of a note moved up too little. A shorter string loses
+/// its overtones sooner, and in a chord a partial that lands where another string is strong is
+/// taken for one of that string's. A tilt by the semitones of the shift, for the partial at `freq`
+/// bins. Only the partials get it: the start of a note is right without
+fn tilt(ratio: f32, freq: f32) -> f32 {
+    let octaves = ((ratio * freq).clamp(TILT_LEAST, TILT_TOP) / TILT_MIDDLE).log2();
+    let semitones = 12.0 * ratio.log2();
+    let most = if semitones < 0.0 { TILT_DOWN } else { TILT_UP };
+    let per_octave = most * semitones * (1.0 - semitones.abs() / TILT_TURN);
+    (-per_octave * octaves / 20.0 * std::f32::consts::LOG2_10).exp2()
+}
+
 /// Index of the value of a rising list nearest to `value`
 fn nearest(list: &[f32], value: f32) -> usize {
     let above = list.partition_point(|&entry| entry < value);
@@ -315,13 +387,15 @@ fn nearest(list: &[f32], value: f32) -> usize {
     }
 }
 
-/// The steady partials: frequency in bins (rising), the rotation each has run up, and its
-/// amplitude in the last frame
+/// The steady partials: frequency in bins (rising), the rotation each has run up, its
+/// amplitude in the last frame, the gain that keeps the tone and the frames that gain is made of
 struct Tracks {
     len: usize,
     freq: Vec<f32>,
     turn: Vec<f32>,
     amp: Vec<Complex32>,
+    gain: Vec<f32>,
+    frames: Vec<f32>,
 }
 
 impl Tracks {
@@ -331,10 +405,51 @@ impl Tracks {
             freq: vec![0.0; MAX_TRACKS],
             turn: vec![0.0; MAX_TRACKS],
             amp: vec![Complex32::ZERO; MAX_TRACKS],
+            gain: vec![1.0; MAX_TRACKS],
+            frames: vec![0.0; MAX_TRACKS],
         }
     }
 }
 
+/// The scale that keeps the power of what some gains are put on. It is made of the power of many
+/// frames: one that followed the beats of the strongest partials would make everything else
+/// waver with them
+struct Level {
+    scale: f32,
+    /// What the gains do to the power, the sum of the power that is made of, the last frame's,
+    /// and whether the frames are falling after something loud
+    change: f64,
+    sum: f64,
+    last: f64,
+    falling: bool,
+}
+
+impl Level {
+    fn new() -> Self {
+        Self { scale: 1.0, change: 1.0, sum: 0.0, last: 0.0, falling: false }
+    }
+
+    /// Takes a frame's power before and after the gains. `slow`: the share a frame has at least
+    fn hold(&mut self, before: f64, after: f64, slow: f64) {
+        if before == 0.0 {
+            return;
+        }
+        // Something loud is over: what is left once the frame has stopped falling is on its own
+        let over = slow * self.sum > LET_GO * before;
+        self.falling = over || (self.falling && before < FALLING * self.last);
+        self.last = before;
+        if self.falling {
+            self.sum = 0.0;
+        }
+        // A mean of the frames, each counting by its power, that forgets in time all the same
+        self.sum = (1.0 - slow) * self.sum + before;
+        let follow = (before / self.sum).max(slow);
+        self.change += follow * (after / before - self.change);
+        self.scale = (1.0 / self.change.max(1.0e-6)).sqrt() as f32;
+    }
+}
+
+/// One channel of the shifter
 pub struct Engine {
     window: usize,
     /// Output frequency over input frequency
@@ -369,12 +484,22 @@ pub struct Engine {
     gain: Vec<f32>,
     /// The part of it that keeps the guitar's low end, worked out when the ratio changes
     low_gain: Vec<f32>,
-    /// The gain of the region each bin is in (the gain at the region's frequency), and the
-    /// scale on every gain that keeps the frame's power
+    /// The gain of the region each bin is in, and the track it goes with (or `NO_TRACK`)
     region_gain: Vec<f32>,
-    gain_scale: f32,
-    power_before: f64,
-    power_after: f64,
+    region_track: Vec<usize>,
+    /// What keeps the power of the tracks, and of the rest
+    track_level: Level,
+    rest_level: Level,
+    /// The last frame's power
+    power: f64,
+    /// The tone as the partials show it
+    tone: Tone,
+
+    /// What the output is held down by, its change per sample, and the peaks of the last two
+    /// blocks of output
+    guard: f32,
+    guard_step: f32,
+    guard_peaks: [f32; 2],
 
     // What each bin was moved by (in bins) and rotated by in the last frame, and in this one
     bin_shift: Vec<f32>,
@@ -415,9 +540,14 @@ impl Engine {
             gain: vec![1.0; BINS],
             low_gain: vec![1.0; BINS],
             region_gain: vec![1.0; BINS],
-            gain_scale: 1.0,
-            power_before: 0.0,
-            power_after: 0.0,
+            region_track: vec![NO_TRACK; BINS],
+            track_level: Level::new(),
+            rest_level: Level::new(),
+            power: 0.0,
+            tone: Tone::new(FRAME),
+            guard: 1.0,
+            guard_step: 0.0,
+            guard_peaks: [0.0; 2],
             bin_shift: vec![0.0; BINS],
             bin_turn: vec![0.0; BINS],
             next_shift: vec![0.0; BINS],
@@ -446,6 +576,10 @@ impl Engine {
                 .sqrt()
                 .clamp(1.0 / LOW_END_MOST, LOW_END_MOST);
         }
+        // The gains held so far are another shift's
+        self.track_level.sum = 0.0;
+        self.rest_level.sum = 0.0;
+        self.tracks.frames.fill(0.0);
     }
 
     /// Forgets the input as well as the output
@@ -467,9 +601,12 @@ impl Engine {
         self.bin_shift.fill(0.0);
         self.bin_turn.fill(0.0);
         self.envelope.fill(0.0);
-        self.power_before = 0.0;
-        self.power_after = 0.0;
-        self.gain_scale = 1.0;
+        self.track_level = Level::new();
+        self.rest_level = Level::new();
+        self.power = 0.0;
+        self.guard = 1.0;
+        self.guard_step = 0.0;
+        self.guard_peaks = [0.0; 2];
         self.tracks.len = 0;
     }
 
@@ -488,7 +625,11 @@ impl Engine {
                 self.frame();
             }
         }
-        let output = self.output[self.output_pos];
+        if self.since_frame.is_multiple_of(GUARD_BLOCK) {
+            self.guard();
+        }
+        self.guard += self.guard_step;
+        let output = self.output[self.output_pos] * self.guard;
         self.output[self.output_pos] = 0.0;
         self.output_pos = (self.output_pos + 1) & OUTPUT_MASK;
         output
@@ -511,8 +652,12 @@ impl Engine {
             &self.next_turn,
             &self.tracks.freq,
             &self.tracks.turn,
+            &self.tracks.gain,
+            &self.tracks.frames,
             &self.found.freq,
             &self.found.turn,
+            &self.found.gain,
+            &self.found.frames,
         ];
         let complexes = [
             &self.scratch,
@@ -531,6 +676,11 @@ impl Engine {
             .map(|buffer| (buffer.as_ptr() as usize, buffer.capacity()))
             .chain(complexes.iter().map(|buffer| (buffer.as_ptr() as usize, buffer.capacity())))
             .chain(std::iter::once((self.summed.as_ptr() as usize, self.summed.capacity())))
+            .chain(std::iter::once((
+                self.region_track.as_ptr() as usize,
+                self.region_track.capacity(),
+            )))
+            .chain(self.tone.buffers())
             .collect();
         all.sort_unstable();
         all
@@ -545,6 +695,28 @@ impl Engine {
         self.input[self.input_pos] = sample;
         self.input_pos = (self.input_pos + 1) & INPUT_MASK;
         self.quiet = if sample.abs() < SILENCE { (self.quiet + 1).min(FRAME) } else { 0 };
+    }
+
+    /// Holds the next block of the output to the level of what was played at that moment. A note
+    /// that is muted is in the frames until it has left them, and without this it is heard in
+    /// the gap after it, 30 to 40 dB down: nothing clean, and a tail through a distortion
+    fn guard(&mut self) {
+        let peak = |buffer: &[f32], from: usize, len: usize| {
+            let mask = buffer.len() - 1;
+            (0..len).map(|i| buffer[from.wrapping_add(i) & mask].abs()).fold(0.0, f32::max)
+        };
+        // Every sample of the coming block is final: a hop is a whole number of blocks
+        let coming = peak(&self.output, self.output_pos, GUARD_BLOCK);
+        let most = self.guard_peaks.iter().copied().fold(coming, f32::max);
+        self.guard_peaks = [coming, self.guard_peaks[0]];
+
+        // The shortest chunk has not heard that far ahead, and looks further back instead
+        let wave = GUARD_BLOCK + 2 * GUARD_REACH;
+        let back = (tables().windows[self.window].chunk + GUARD_REACH).max(wave);
+        let played = peak(&self.input, self.input_pos.wrapping_sub(back), wave);
+        let allowed = played * GUARD_MOST;
+        let target = if most > allowed { allowed / most } else { 1.0 };
+        self.guard_step = (target - self.guard) / GUARD_BLOCK as f32;
     }
 
     /// Works out one frame and adds its chunk to the output
@@ -585,10 +757,11 @@ impl Engine {
         }
 
         self.regions(hop);
-        self.keep_power();
         self.previous.copy_from_slice(&self.spectrum);
         let floor = LOBE_FLOOR * self.magnitude.iter().copied().fold(0.0, f32::max);
         self.fit(window, floor);
+        self.track_gains(hop);
+        self.keep_power(window);
 
         // The shifted frame: the tracks at their new frequencies, and the rest moved by region
         self.shifted.fill(Complex32::ZERO);
@@ -596,7 +769,7 @@ impl Engine {
             let amp = self.tracks.amp[j];
             let target = self.ratio * self.tracks.freq[j];
             if amp != Complex32::ZERO && target > 0.5 && target < BINS as f32 - 1.5 {
-                let gain = self.gain_scale * self.gain_at(self.tracks.freq[j]);
+                let gain = self.track_level.scale * self.tracks.gain[j];
                 let amp = amp * turned(self.tracks.turn[j]) * gain;
                 add_sinusoid(&mut self.shifted, window, amp, target, floor);
             }
@@ -612,7 +785,7 @@ impl Engine {
                 turn = self.next_turn[bin];
                 rotation = turned(turn);
             }
-            let value = self.spectrum[bin] * rotation * (self.gain_scale * self.region_gain[bin]);
+            let value = self.spectrum[bin] * rotation * self.region_gain[bin];
             let target = bin as isize + whole as isize;
             for (target, weight) in [(target, 1.0 - frac), (target + 1, frac)] {
                 if target >= BINS as isize {
@@ -641,19 +814,9 @@ impl Engine {
         }
     }
 
-    /// The gain of what is moved from `freq` bins
-    #[inline]
-    fn gain_at(&self, freq: f32) -> f32 {
-        let index = (freq.max(0.0) as usize).min(BINS - 2);
-        let frac = (freq - index as f32).clamp(0.0, 1.0);
-        self.gain[index] * (1.0 - frac) + self.gain[index + 1] * frac
-    }
-
     /// The frame's envelope (its power smoothed over a width that grows with frequency), and
     /// for every bin the gain that brings what is moved from it to the envelope where it
-    /// lands, and to the guitar's low end there: a note moves, the tone of the guitar stays.
-    /// The gains are scaled so that the frame keeps its power, so this changes the balance of
-    /// low and high, not the level
+    /// lands, and to the guitar's low end there. These are the gains of what is not a track
     fn envelope_gains(&mut self) {
         self.summed[0] = 0.0;
         for bin in 0..BINS {
@@ -686,25 +849,79 @@ impl Engine {
         }
     }
 
-    /// The scale on every gain that keeps the frame's power as the regions move it. It
-    /// follows the frames' power over a few frames: neighbouring partials beat, and a scale
-    /// worked out anew each frame would beat with them
-    fn keep_power(&mut self) {
-        let mut before = 0.0_f64;
-        let mut after = 0.0_f64;
-        for (magnitude, gain) in self.magnitude.iter().zip(&self.region_gain) {
-            let power = f64::from(*magnitude).powi(2);
-            before += power;
-            after += power * f64::from(*gain).powi(2);
+    /// The gain of every track: the tone where it lands over the tone where it is, as the
+    /// tracks of this frame show it. A track's gain is the mean of what its first frames say,
+    /// and later moves slowly. What a track leaves in the frame has the track's gain as well: where
+    /// a note stops or starts inside the frame the two cancel, and with gains of their own they
+    /// would not. A track that has not fitted a frame yet has no gain to give
+    fn track_gains(&mut self, hop: usize) {
+        self.tone.clear();
+        for j in 0..self.tracks.len {
+            self.tone.add(self.tracks.freq[j], self.tracks.amp[j].norm_sqr());
         }
-        let follow = f64::from(ENVELOPE_FOLLOW);
-        self.power_before += follow * (before - self.power_before);
-        self.power_after += follow * (after - self.power_after);
-        self.gain_scale = if self.power_after > 0.0 {
-            (self.power_before / self.power_after).sqrt() as f32
-        } else {
-            1.0
+        self.tone.read();
+        let slow = 1.0 - (-(hop as f32) / GAIN_HOLD).exp();
+        for j in 0..self.tracks.len {
+            if self.tracks.amp[j] == Complex32::ZERO {
+                continue;
+            }
+            let freq = self.tracks.freq[j];
+            let wanted = self.tone.gain(freq, self.ratio * freq) * tilt(self.ratio, freq);
+            self.tracks.frames[j] += 1.0;
+            let follow = slow.max(1.0 / self.tracks.frames[j]);
+            self.tracks.gain[j] *= (wanted / self.tracks.gain[j]).powf(follow);
+        }
+        // A track without a gain yet has none to share with the region beside it
+        for track in &mut self.region_track {
+            if *track != NO_TRACK && self.tracks.frames[*track] == 0.0 {
+                *track = NO_TRACK;
+            }
+        }
+    }
+
+    /// Scales every gain so that the frame keeps its power: the tracks, with what they leave in
+    /// the frame, by theirs, and the rest by its own. With one scale for both, a note would
+    /// start at a level made for its attack
+    fn keep_power(&mut self, window: &Window) {
+        let (mut before, mut after) = ([0.0_f64; 2], [0.0_f64; 2]);
+        let mut add = |part: usize, power: f32, gain: f32| {
+            before[part] += f64::from(power);
+            after[part] += f64::from(power) * f64::from(gain).powi(2);
         };
+        let (tracked, rest) = (0, 1);
+        for (amp, gain) in self.tracks.amp.iter().zip(&self.tracks.gain).take(self.tracks.len) {
+            add(tracked, amp.norm_sqr() * window.power, *gain);
+        }
+        for (bin, value) in self.spectrum.iter().enumerate() {
+            match self.region_track[bin] {
+                NO_TRACK => add(rest, value.norm_sqr(), self.region_gain[bin]),
+                track => add(tracked, value.norm_sqr(), self.tracks.gain[track]),
+            }
+        }
+        let slow = 1.0 - (-(window.hop as f64) / POWER_HOLD).exp();
+        self.track_level.hold(before[tracked], after[tracked], slow);
+        self.rest_level.hold(before[rest], after[rest], slow);
+        if self.track_level.falling {
+            self.tracks.frames.fill(0.0);
+        }
+        // Under a note that rings the rest is mostly noise, and is not raised over the note
+        let share = (before[tracked] / (before[tracked] + before[rest]).max(1.0e-30)) as f32;
+        let over = (self.rest_level.scale - self.track_level.scale).max(0.0);
+        let rest_scale = self.rest_level.scale - share * over;
+
+        // What is beside a track has that track's gain while a note is being stopped, so that the
+        // two go on cancelling in what comes after it. At other times it can be the next note's
+        // pick, or other strings', and gets no more than its own
+        let power = before[tracked] + before[rest];
+        let stopping = power < STOPPING * self.power;
+        self.power = power;
+        for (gain, &track) in self.region_gain.iter_mut().zip(&self.region_track) {
+            *gain *= rest_scale;
+            if track != NO_TRACK {
+                let beside = self.tracks.gain[track] * self.track_level.scale;
+                *gain = if stopping { beside } else { beside.min(*gain) };
+            }
+        }
     }
 
     /// Frequency of what is in a bin, in bins, from how far its phase has come since the
@@ -765,9 +982,13 @@ impl Engine {
             if old < self.tracks.len && (self.tracks.freq[old] - freq).abs() < TRACK_SAME {
                 self.found.turn[j] = self.tracks.turn[old];
                 self.found.amp[j] = self.tracks.amp[old];
+                self.found.gain[j] = self.tracks.gain[old];
+                self.found.frames[j] = self.tracks.frames[old];
             } else {
                 self.found.turn[j] = self.bin_turn[bin];
                 self.found.amp[j] = Complex32::ZERO;
+                self.found.gain[j] = 1.0;
+                self.found.frames[j] = 0.0;
             }
             self.found.len += 1;
         }
@@ -795,6 +1016,7 @@ impl Engine {
         if peak.is_none() {
             // Nothing stands out: the frame moves as one, by what its bins would
             self.region_gain.copy_from_slice(&self.gain);
+            self.region_track.fill(NO_TRACK);
             for bin in 0..BINS {
                 self.next_shift[bin] = (self.ratio - 1.0) * bin as f32;
                 self.next_turn[bin] = wrap(
@@ -828,16 +1050,19 @@ impl Engine {
             let mut shift = (self.ratio - 1.0) * freq;
             let mut turn =
                 wrap(self.bin_turn[from] + 0.5 * per_bin * (self.bin_shift[from] + shift));
+            let mut track = NO_TRACK;
             if !tracks.is_empty() {
                 let j = nearest(tracks, freq);
                 if (tracks[j] - freq).abs() < REGION_NEAR_TRACK {
                     shift = (self.ratio - 1.0) * tracks[j];
                     turn = self.tracks.turn[j];
+                    track = j;
                 }
             }
             self.next_shift[start..end].fill(shift);
             self.next_turn[start..end].fill(turn);
             self.region_gain[start..end].fill(self.gain[bin]);
+            self.region_track[start..end].fill(track);
             start = end;
             peak = next;
         }
@@ -916,5 +1141,30 @@ impl Engine {
         for (value, model) in self.spectrum.iter_mut().zip(&self.model) {
             *value -= model;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_the_tilt_takes_bass_off_what_goes_down() {
+        // By where it lands, in Hz
+        let db = |semitones: f32, hz: f32| {
+            let ratio = (semitones / 12.0).exp2();
+            20.0 * tilt(ratio, hz / ratio * FRAME as f32 / 48000.0).log10()
+        };
+        // Four semitones have 2.9 times the tilt of the first
+        for (semitones, an_octave) in [(-4.0, -TILT_DOWN * 2.93), (4.0, TILT_UP * 2.93)] {
+            assert!(db(semitones, 400.0).abs() < 0.05);
+            let (low, top) = (db(semitones, 100.0), db(semitones, 800.0));
+            assert!((low - 2.0 * an_octave).abs() < 0.05, "{semitones}: {low:.2} dB at 100 Hz");
+            assert!((top + an_octave).abs() < 0.05, "{semitones}: {top:.2} dB at 800 Hz");
+            assert!((db(semitones, 3200.0) - top).abs() < 0.05);
+        }
+        assert_eq!(tilt(1.0, 20.0), 1.0);
+        // An octave has less of it than five semitones
+        assert!(db(-12.0, 100.0) > db(-5.0, 100.0) + 0.5);
     }
 }

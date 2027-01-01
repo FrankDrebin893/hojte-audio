@@ -143,6 +143,14 @@ the amp's router, `plugins/amp/CLAUDE.md`, that every `notes/` link there exists
 `plugins/amp/src` claims where an id sits ("the very last id", "the last two ids", "last in `GuitarAmpParams`": the order
 test in `lib.rs` and `ids.txt` hold the order, and such a claim goes stale with the next id) (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
+`check.sh names` (part of `quick`, so of the commit hook, and the step `Document names` of CI's lint job, also for a change of only
+markdown) fails when `plugins/*/notes/*.md`, `plugins/*/DESIGN.md`, `plugins/amp/CLAUDE.md` or `ui/STYLE.md` names something in
+backticks that is no longer in the code, naming the document, the line and the name. It reads code spans without a space,
+outside fenced blocks; a name is `UPPER_CASE`, `snake_case`, `CamelCase` or a word right before a `(`, and it is found as a
+whole word in any tracked file that is not markdown, outside comment lines. A removed name that is still a word elsewhere
+passes, and single words (`badge`, `CLIP`) are not checked. A name of somebody else's goes into `scripts/doc-names-allow.txt`
+with its reason; an entry without one, or that is no longer needed, fails (`scripts/test-check-doc-names.sh` tests its cases
+in a scratch repository and is a step of `check.sh` and CI).
 `check.sh long-lines [base]` (part of `quick`, so of the commit hook, and the step `Long comment lines` of CI's lint job, which
 passes the pull request's base) fails when a comment line added in a `*.rs` file is over 100 characters, naming each
 `file:line` and its length: `rustfmt.toml` does not wrap comments. It reads the lines added since the merge base of the base
@@ -153,13 +161,13 @@ rustfmt's and long lines already on `main` pass until somebody edits them; with 
 `check.sh quick` also runs the page's two Node checks (`check.sh` skips them with a line where Node is missing; a step of CI's lint job too, which runs them
 unconditionally): `scripts/check-guitar-chords.js` (every fingering of the Guitar Chord Atlas, read from
 `site/resources/guitar-chords/data.js`) and `scripts/check-progressions.js` (the theory of the Chord Progressions tool,
-`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, mood presets, the share link, and an atlas
+`site/resources/chord-progressions/theory.js`: diatonic chords, next-chord table, the plain words for roles and moods, mood presets, the starting points, the share link, and an atlas
 shape for every chord in all 12 keys; and `chord-progressions/audio.js`: the MIDI file byte for byte for a known row, the WAV header
 and samples, and the look-ahead scheduling over two minutes with late wake-ups, which must hand over every event once on the beat grid),
 and `scripts/check-strumming.js` (the Strumming Trainer's `strum.js`: presets, share fragment, stroke times straight and swung, the strum order of a down and an up, the click, no drift at pass 600).
 `check.sh quick` then runs `scripts/check-site-tools.js`, the page's tools in a real browser (a step of CI's lint job, which
 installs the pinned `playwright-core` and uses the runner's Google Chrome): it opens the Chord Progressions page from `file://` and
-drives mood, add, repeat, key and mode change, the share link round trip, corrupt links, Play and Stop, the WAV and MIDI downloads and
+drives mood, the starting points, add, repeat, key and mode change, the share link round trip, corrupt links, Play and Stop, the WAV and MIDI downloads and
 the empty row, loads the two chord atlases, and drives the Strumming Trainer (its grid and presets, tempo, the share link, Play and Stop with the audio stubbed, no AudioContext before a tap); it fails on a `console.error`, a page error, a failed request for a file of the page, or
 a `var(--name)` that no linked stylesheet declares (it reads the files, not `document.styleSheets`). It prints one line per step.
 `SITE_DIR` points it at a copy of `site/resources` (how its breakages are tried). It needs Node, `playwright-core` or `playwright`

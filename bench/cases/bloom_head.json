@@ -1,0 +1,16 @@
+[
+  {
+    "name": "bloom_head_gain3",
+    "di": "bench/di/di_crunch.wav",
+    "ref": "bench/ref/fx_no_cab_crunch.wav",
+    "cab_off": true,
+    "gain": 0.3
+  },
+  {
+    "name": "bloom_head_gain8",
+    "di": "bench/di/di_crunch.wav",
+    "ref": "bench/ref/fx_no_cab_crunch.wav",
+    "cab_off": true,
+    "gain": 0.8
+  }
+]

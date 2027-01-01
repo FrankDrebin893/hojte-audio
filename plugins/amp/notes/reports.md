@@ -35,6 +35,12 @@ cargo test -p amp --release flat_and_velvet_report -- --ignored --nocapture
 # Glow and Crack, and aliasing
 cargo test -p amp --release pocket_and_solid_report -- --ignored --nocapture
 
+# Bloom against Song and Edge: per Gain loudness and peaks, THD of a held note at the reference level and 12 dB under it, its second
+# and third harmonic, the blur of two notes and how far a ringing note has fallen after 2.5 s; the octave against the third, a softer
+# hand and the ringing note again at six notes from A2 to A5; the blur of every third, fourth and fifth against Edge's; the whole amp's response, how far apart
+# it is from every other amp, and its aliasing at Gain 10
+cargo test -p amp --release bloom_report -- --ignored --nocapture
+
 # The four amps of #263 against the others: total preamp gain, loudness, octave bands, the bite
 # at 3 to 5 kHz, the fizz above 7 kHz, aliasing, palm mutes. render_voices writes each next to its
 # nearest old amp at Gain 3, 5 and 7 as WAV files in target/renders (voices_*.wav)
@@ -49,7 +55,8 @@ cargo test -p amp --release fingerprint_report -- --ignored --nocapture
 # crossed to the other side: one number per kind, side and rate. Save before and after, compare.
 cargo test -p amp --release slot_fingerprint_report -- --ignored --nocapture
 
-# Delay and reverb by themselves: echo times, decay times, density, width, cost.
+# Delay and reverb by themselves: echo times, decay times, density, width, cost; and the reverb's voicings side by side
+# (REVERB VOICINGS): level, brightness, repeats, the drip of the spring, cost against Room.
 cargo test -p amp --release effects_report -- --ignored --nocapture
 
 # Width (#612): at Width 0, 2.5, 5, 7.5 and 10 through Clear and Roar, the improvement loop's scorecard: the mono

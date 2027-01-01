@@ -47,7 +47,7 @@
     <div class="titlerow">
       <h1>Chord Progressions<small>Guitar, standard tuning</small></h1>
     </div>
-    <div class="setup" aria-label="Key, mode and mood">
+    <div class="setup" aria-label="Key, mode, mood and starting points">
       <div class="line key-line" role="group" aria-label="Key">
         <span class="label">Key</span>
         <div class="tabs key-seg" id="keys"></div>
@@ -62,6 +62,12 @@
           <span class="label">Mood</span>
           <div class="tabs" id="moods"></div>
           <span class="hint">Presets, not analysis. A mood keeps your key and mode: Sad in a major key starts on its minor vi chord; choose Minor for a minor key.</span>
+          <p class="hint" id="moodNote" aria-live="polite">Pick a mood to load four chords. A mood changes the chords, not the tempo or the strumming.</p>
+        </div>
+        <div class="line" role="group" aria-label="Start from">
+          <span class="label">Start from</span>
+          <div class="tabs" id="starts"></div>
+          <p class="hint" id="startNote" aria-live="polite">Loads a progression in your key, in Major, one bar a chord. The page plays the chords; the tune is yours to sing.</p>
         </div>
       </div>
     </div>
@@ -81,6 +87,8 @@
       <div>
         <div class="palette" id="palette" role="group" aria-label="Chords of the key"></div>
         <p class="hint" id="full" hidden>The progression is full at 16 bars. Remove a chord or use fewer bars per chord to add more.</p>
+        <p class="hint" id="roleKey"><b>Home</b> (tonic) sounds settled, a good place to start and end. <b>Away</b> (subdominant) is a step out. <b>Tension</b> (dominant) wants to get back home.</p>
+        <p class="hint">The Roman numeral is the chord's place in the key: I is built on the first note, V on the fifth. A capital is a major chord, small letters a minor one, ° a diminished one.</p>
         <div class="next-bar">
           <p class="lead" id="nextLead"></p>
           <ul class="next" id="next" aria-label="Chords that usually follow"></ul>
@@ -95,6 +103,7 @@
     <div class="face">
       <button type="button" class="fs" id="play" aria-pressed="false" aria-label="Play the row"></button>
       <div class="lcd"><b id="tempoOut"></b><span id="perOut"></span><span id="where" aria-hidden="true">&nbsp;</span></div>
+      <p class="hint" id="spaceHint">Space: play / stop</p>
       <p class="hint" id="playNote" role="status"></p>
     </div>
     <div class="deckbody">
@@ -124,7 +133,9 @@
   </section>
 
   <section class="amp" aria-labelledby="amp-h">
-    <h2 class="hl" id="amp-h">Practice with the Guitar Amp</h2>
+    <h2 class="hl" id="amp-h">Play along</h2>
+    <p>No plugin needed: press Play above and strum along with the chord that is lit.</p>
+    <p>Guitar Amp is our free guitar amp plugin. It runs on its own or inside a music program, and takes a guitar with a cable (electric, or with a pickup) through an audio interface. <a href="../../dsp/#guitar-amp">Get Guitar Amp</a>. If you have it:</p>
     <ol class="steps">
       <li>Wear headphones so only your guitar goes into the amp input, then press Play above.</li>
       <li>In <a href="../../dsp/#guitar-amp">Guitar Amp</a>, open the looper and match its Tempo to the BPM above. Set Bars to match your progression (1, 2, 4, 8, or Free), and enable Count-in if needed.</li>
@@ -135,7 +146,7 @@
 
   <section class="about-sec" aria-labelledby="about-h">
     <h2 id="about-h">How progressions work</h2>
-    <p class="about">Choose a key and mode, then click chords to build a progression up to 16 bars. Tonic chords feel like home (the I chord, plus iii and vi which share two notes with it); suggestions come from a curated table of common progressions rather than harmonic analysis, while mood presets load four-chord progressions in your active key. Each chord shows the easiest voicing in the Guitar Chord Atlas with direct links to the rest of the Practice Bench. Your progression, key, mode, tempo, and bar length live in the URL hash for sharing, while playback and WAV/MIDI rendering happen locally in your browser.</p>
+    <p class="about">Choose a key and mode, then click chords to build a progression up to 16 bars. Home chords are the I chord, plus iii and vi which share two notes with it; suggestions come from a curated table of common progressions rather than harmonic analysis, while mood presets load four-chord progressions in your active key. The starting points are common loops and old traditional songs, with one bar to each chord. Each chord shows the easiest voicing in the Guitar Chord Atlas with direct links to the rest of the Practice Bench. Your progression, key, mode, tempo, and bar length live in the URL hash for sharing, while playback and WAV/MIDI rendering happen locally in your browser.</p>
   </section>
 
   <div class="dock" id="dock" hidden>

@@ -1,5 +1,5 @@
 // The Chord Progressions page: key and mode, a row of bars, what usually comes next, mood presets,
-// guitar shapes from the Guitar Chord Atlas and a share link. The theory is in theory.js, the
+// starting points (loops and songs), guitar shapes from the Guitar Chord Atlas and a share link. The theory is in theory.js, the
 // shapes in ../guitar-chords/data.js and diagram.js; this file only reads and draws them.
 // No network, no cookie: the row lives in the URL fragment, a few settings in localStorage.
 (function () {
@@ -97,6 +97,38 @@
     moodsEl.appendChild(b);
     return b;
   });
+  // The line under the moods: the pressed one's, or what index.html says when none is pressed
+  var moodNote = document.getElementById('moodNote'), noMood = moodNote.textContent;
+  function drawMoodNote() {
+    var m = Theory.MOODS.filter(function (m) { return m.id === state.mood; })[0];
+    moodNote.textContent = m ? m.name + ': ' + m.note : noMood;
+  }
+  // Starting points: a whole row with its mode and tempo, in the player's key. Mode and tempo are not
+  // saved, so what the player set for their own rows comes back
+  var startsEl = document.getElementById('starts');
+  var startBtns = Theory.STARTS.map(function (s) {
+    var b = tabButton(s.name);
+    b.addEventListener('click', function () {
+      state.modeId = Theory.START_MODE;
+      state.perChord = Theory.START_PER_CHORD;
+      state.tempo = s.tempo;
+      state.mood = null;
+      state.row = s.row.slice();
+      update();
+    });
+    startsEl.appendChild(b);
+    return b;
+  });
+  // Lit is read from the row, not remembered: a link lights it too, and an edit puts it out
+  var startNote = document.getElementById('startNote'), noStart = startNote.textContent;
+  function drawStarts() {
+    var id = Theory.startOf(state.modeId, state.perChord, state.row), note = noStart;
+    Theory.STARTS.forEach(function (s, i) {
+      setOn(startBtns[i], s.id === id);
+      if (s.id === id) note = s.note;
+    });
+    startNote.textContent = note;
+  }
   function setOn(b, on) {
     b.setAttribute('aria-pressed', String(on));
     b.firstChild.className = 'led' + (on ? ' on' : '');
@@ -111,6 +143,7 @@
     b.appendChild(el('span', 'n'));
     b.appendChild(el('span', 'r'));
     b.appendChild(el('span', 'r f'));
+    b.appendChild(el('span', 'term'));
     b.appendChild(el('i', 'led'));
     b.addEventListener('click', function () { add(i + 1); focusSel = '#palette .pk:nth-child(' + (i + 1) + ')'; });
     function show() { preview = i + 1; drawPreview(); }
@@ -139,7 +172,8 @@
       cell.appendChild(no);
       var l = el('div', 'who');
       l.appendChild(el('div', 'nm', c.name));
-      l.appendChild(el('div', 'fn', c.fn));
+      l.appendChild(el('div', 'fn', Theory.ROLES[c.fn]));
+      l.appendChild(el('div', 'term', c.fn));
       cell.appendChild(l);
       cell.appendChild(figure(c));
       var a = el('a', 'atlas', 'In the atlas');
@@ -159,7 +193,7 @@
       cell.appendChild(ctl);
       frag.appendChild(cell);
     });
-    var empty = el('li', 'step empty', state.row.length ? '' : 'Your progression is empty. Click a highlighted chord below, or pick a mood preset to start with four chords.');
+    var empty = el('li', 'step empty', state.row.length ? '' : 'Your progression is empty. Click a highlighted chord below, pick a mood, or start from a loop or a song above.');
     if (!state.row.length) frag.appendChild(empty);
     rowEl.replaceChildren(frag);
     document.getElementById('count').textContent = barsUsed() + ' of ' + Theory.MAX_BARS + ' bars';
@@ -189,7 +223,7 @@
       var li = el('li'), b = el('button', 'sg');
       b.type = 'button';
       b.appendChild(el('span', 'n', cs[n.degree - 1].name));
-      b.appendChild(el('small', '', n.numeral + ' ' + n.fn));
+      b.appendChild(el('small', '', n.numeral + ' ' + Theory.ROLES[n.fn]));
       b.disabled = !canAdd();
       b.addEventListener('click', function () { add(n.degree); focusSel = '#next li:nth-child(' + (list.indexOf(n) + 1) + ') button'; });
       li.appendChild(b);
@@ -209,7 +243,7 @@
     frag.appendChild(figure(c));
     var t = el('div', 'txt');
     t.appendChild(el('div', 'nm', c.name));
-    t.appendChild(el('div', 'nt', c.numeral + ' · ' + c.fn));
+    t.appendChild(el('div', 'nt', c.numeral + ' · ' + Theory.ROLES[c.fn] + ' (' + c.fn + ')'));
     t.appendChild(el('div', 'nt', c.notes.join(' ')));
     var links = el('div', 'preview-links');
     var aG = el('a', '', 'Guitar Chord Atlas →');
@@ -328,6 +362,33 @@
   playBtn.addEventListener('click', togglePlay);
   dockBtn.addEventListener('click', togglePlay);
 
+  // Space is the footswitch from anywhere on the page. Only a button reached with Tab, or a field that takes text, keeps
+  // it: a button that was clicked is still focused, and Space would press it again (a mood off, a chord twice).
+  // :focus-visible cannot tell the two apart once a key is pressed, so how focus last moved is remembered here
+  var byPointer = false, spaceTaken = false;
+  document.addEventListener('pointerdown', function () { byPointer = true; }, true);
+  function keepsSpace(t) {
+    if (t.isContentEditable || t.closest('input, textarea, select')) return true;
+    return !byPointer && !!t.closest('button');
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') byPointer = false;
+    if (e.key !== ' ') return;
+    // held down: the first press decided
+    if (e.repeat) { if (spaceTaken) e.preventDefault(); return; }
+    spaceTaken = !e.defaultPrevented && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
+      !keepsSpace(e.target) && (state.row.length > 0 || engine.isPlaying());
+    if (!spaceTaken) return;
+    e.preventDefault();
+    togglePlay();
+  });
+  // A focused button is pressed when Space comes up again
+  document.addEventListener('keyup', function (e) {
+    if (e.key !== ' ' || !spaceTaken) return;
+    spaceTaken = false;
+    e.preventDefault();
+  });
+
   // On a phone the deck is two screens below the row: a strip at the bottom of the screen holds the same
   // footswitch while the row has chords on screen and the deck's own is not
   var syncDock = function () {};
@@ -412,6 +473,8 @@
     });
     modeBtns.forEach(function (b, i) { setOn(b, Theory.MODES[i].id === state.modeId); });
     moodBtns.forEach(function (b, i) { setOn(b, Theory.MOODS[i].id === state.mood); });
+    drawMoodNote();
+    drawStarts();
     perBtns.forEach(function (b, i) {
       b.disabled = !Theory.fitsRow(Math.max(1, state.row.length), i + 1);
       setOn(b, state.perChord === i + 1);
@@ -428,10 +491,11 @@
       var c = cs[i];
       b.children[0].textContent = c.name;
       b.children[1].textContent = c.numeral;
-      b.children[2].textContent = c.fn;
-      b.children[3].className = 'led' + (lit.indexOf(i + 1) !== -1 ? ' on' : '');
+      b.children[2].textContent = Theory.ROLES[c.fn];
+      b.children[3].textContent = c.fn;
+      b.children[4].className = 'led' + (lit.indexOf(i + 1) !== -1 ? ' on' : '');
       b.classList.toggle('sug', lit.indexOf(i + 1) !== -1);
-      b.setAttribute('aria-label', 'Add ' + c.name + ', ' + c.numeral + ', ' + c.fn + (lit.indexOf(i + 1) !== -1 ? ', usually next' : ''));
+      b.setAttribute('aria-label', 'Add ' + c.name + ', ' + c.numeral + ', ' + Theory.ROLES[c.fn] + ', ' + c.fn + (lit.indexOf(i + 1) !== -1 ? ', usually next' : ''));
       b.setAttribute('aria-disabled', String(!canAdd()));
     });
     var full = !canAdd();

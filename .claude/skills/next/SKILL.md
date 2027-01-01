@@ -346,6 +346,9 @@ What every sub-session is asked to do, for issue `<n>`:
   that grew, grep each old member where it stands alone (`score.sh` without `score.py`). Fix each hit in the same pass,
   or name it in the pull request as left on purpose (a released section of `CHANGELOG.md`, a line a sibling issue owns).
   The pull request names the old values grepped, so the reviewer can run the same greps
+- A pull request that removes or renames a constant or a drawn part deletes the code only reachable through it in the same
+  pull request (the branch of a shared helper no editor takes any more, its constants, its tests), and the description says what was
+  searched for dead code: each removed name, and the callers of each helper it touched (a `pub` item gets no compiler warning)
 - A spec that states a rule ("the notes claim no id's position") and also lists instances or a search pattern: the list
   and the pattern are where to start, not the scope. Before the first commit write the rule in one sentence, list the
   other ways the text could break it (the synonyms the spec's **Risks** name, then your own: for a position claim `last`,

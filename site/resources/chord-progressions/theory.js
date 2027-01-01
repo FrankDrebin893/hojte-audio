@@ -1,5 +1,5 @@
 // The theory behind the Chord Progressions tool: keys, modes, the diatonic chords of a key, the
-// "what usually comes next" table by function, the mood presets and the share fragment.
+// "what usually comes next" table by function, the mood presets, the starting points and the share fragment.
 // Pure functions and tables, no DOM, no network, no clock: scripts/check-progressions.js loads
 // this file in Node and checks it, and the page loads it as a plain script (global `Theory`).
 //
@@ -64,6 +64,9 @@ var Theory = (function () {
   var FUNCTIONS = ['tonic', 'subdominant', 'dominant'];
   var FUNCTION_OF = [null, 'tonic', 'subdominant', 'tonic', 'subdominant', 'dominant', 'tonic', 'dominant'];
 
+  // The everyday word for each function. The page says it first, with the term after it.
+  var ROLES = { tonic: 'home', subdominant: 'away', dominant: 'tension' };
+
   // What usually comes next, by degree of the chord just played: per function, the degrees that
   // follow it, most usual first. Hand-written, one table per mode; every function is non-empty.
   function row(t, s, d) { return { tonic: t, subdominant: s, dominant: d }; }
@@ -104,12 +107,13 @@ var Theory = (function () {
 
   // Mood presets: a stock progression per mode, as degrees. A preset puts its progression on the
   // row and moves the chords it uses to the front of the next-chord list. Nothing else.
+  // `note` is how it sounds, one line for all four modes, so it claims little about the chords.
   var MOODS = [
-    { id: 'bright', name: 'Bright' },
-    { id: 'sad', name: 'Sad' },
-    { id: 'tense', name: 'Tense' },
-    { id: 'dreamy', name: 'Dreamy' },
-    { id: 'driving', name: 'Driving' }
+    { id: 'bright', name: 'Bright', note: 'cheerful and open.' },
+    { id: 'sad', name: 'Sad', note: 'wistful, it starts on a minor chord.' },
+    { id: 'tense', name: 'Tense', note: 'uneasy, as if something is about to happen.' },
+    { id: 'dreamy', name: 'Dreamy', note: 'soft and floating, in no hurry.' },
+    { id: 'driving', name: 'Driving', note: 'keeps moving and comes round again, good for steady strumming.' }
   ];
   var PRESETS = {
     maj: { bright: [1, 5, 6, 4], sad: [6, 4, 1, 5], tense: [2, 7, 3, 5], dreamy: [4, 1, 3, 6], driving: [1, 4, 5, 4] },
@@ -117,6 +121,31 @@ var Theory = (function () {
     dor: { bright: [1, 4, 7, 4], sad: [1, 5, 7, 1], tense: [1, 2, 6, 5], dreamy: [1, 3, 4, 2], driving: [1, 7, 4, 1] },
     mix: { bright: [1, 7, 4, 1], sad: [6, 5, 4, 1], tense: [1, 3, 4, 5], dreamy: [1, 6, 2, 4], driving: [1, 4, 7, 4] }
   };
+
+  // Starting points: loops and traditional songs a beginner knows, as degrees of Major, one bar a
+  // chord. Traditional only: their chords can be checked against the tune and nothing is to clear.
+  var START_MODE = 'maj', START_PER_CHORD = 1;
+  var STARTS = [
+    { id: 'pop', name: 'Pop four chords', tempo: 90, row: [1, 5, 6, 4],
+      note: 'The four chords of many pop songs.' },
+    { id: 'oldies', name: 'Oldies four chords', tempo: 90, row: [1, 6, 4, 5],
+      note: 'The same four in another order, heard in many songs of the 1950s.' },
+    { id: 'blues', name: 'Twelve-bar blues', tempo: 100, row: [1, 1, 1, 1, 4, 4, 1, 1, 5, 4, 1, 1],
+      note: 'Twelve bars, then round again. Played here with plain chords, not sevenths.' },
+    { id: 'mary', name: 'Mary Had a Little Lamb', tempo: 100, row: [1, 1, 5, 1, 1, 1, 5, 1],
+      note: 'Start singing with the first strum.' },
+    { id: 'world', name: 'He\'s Got the Whole World', tempo: 100, row: [1, 1, 5, 5, 1, 1, 5, 1],
+      note: 'One chord for each line, except the last, which changes half way.' },
+    { id: 'saints', name: 'When the Saints', tempo: 120, row: [1, 1, 1, 1, 1, 1, 5, 5, 1, 1, 4, 4, 1, 5, 1, 1],
+      note: 'Sing "Oh when the" first: the first strum of the song lands on "saints".' }
+  ];
+
+  // The id of the starting point the row is, or null. The key and the tempo may be any.
+  function startOf(modeId, perChord, row) {
+    if (modeId !== START_MODE || perChord !== START_PER_CHORD) return null;
+    for (var i = 0; i < STARTS.length; i++) if (STARTS[i].row.join() === row.join()) return STARTS[i].id;
+    return null;
+  }
 
   function modeById(id) {
     for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return MODES[i];
@@ -233,8 +262,9 @@ var Theory = (function () {
   var api = {
     MAX_BARS: MAX_BARS, MIN_TEMPO: MIN_TEMPO, MAX_TEMPO: MAX_TEMPO, MAX_PER_CHORD: MAX_PER_CHORD,
     DEFAULT_TEMPO: DEFAULT_TEMPO,
-    KEYS: KEYS, MODES: MODES, MOODS: MOODS, FUNCTIONS: FUNCTIONS, FUNCTION_OF: FUNCTION_OF,
+    KEYS: KEYS, MODES: MODES, MOODS: MOODS, FUNCTIONS: FUNCTIONS, FUNCTION_OF: FUNCTION_OF, ROLES: ROLES,
     NEXT: NEXT, PRESETS: PRESETS,
+    STARTS: STARTS, START_MODE: START_MODE, START_PER_CHORD: START_PER_CHORD, startOf: startOf,
     modeById: modeById, keyName: keyName, diatonic: diatonic, nextChords: nextChords, moodRow: moodRow,
     fitsRow: fitsRow, encodeShare: encodeShare, decodeShare: decodeShare, defaults: defaults
   };

@@ -16,10 +16,30 @@ static FOLDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[cfg(target_os = "linux")]
 mod audit;
 
-// The picture on the face is compiled in: a build without it is a build of other sources
+// The strip's picture is compiled in and is what the strip is drawn with: a build without it is a
+// build of other sources (`cargo xtask check-art` looks for it in the bundles)
 #[test]
-fn test_the_pedal_is_drawn_with_its_art() {
-    assert!(STYLE.art == Some(ui::artwork::AMP), "the pedal has lost its art");
+fn test_the_strip_is_drawn_with_its_art() {
+    use nih_plug_egui::egui;
+
+    // A PNG's width and height, in its header
+    let side = |at: usize| {
+        let bytes = ui::artwork::RACK_STRIP[at..at + 4].try_into().expect("four bytes");
+        u32::from_be_bytes(bytes) as usize
+    };
+    let plate = [side(16), side(20)];
+    let ctx = egui::Context::default();
+    ui::install(&ctx);
+    // What a graphics card takes at least, where egui assumes less
+    let input = || egui::RawInput { max_texture_side: Some(8192), ..Default::default() };
+    // The fonts take effect from the next frame on
+    let _ = ctx.run(input(), |_| {});
+    let output = ctx.run(input(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| ui::slim_strip(ui, strip_face()));
+    });
+    let drawn: Vec<_> =
+        output.textures_delta.set.iter().map(|(_, delta)| delta.image.size()).collect();
+    assert!(drawn.contains(&plate), "the strip has lost its art: {plate:?} is not in {drawn:?}");
 }
 
 #[cfg(target_os = "linux")]
@@ -303,9 +323,18 @@ fn look_shots() {
         ("one-clear", Amp::Clear, None),
         ("two-roar-glow", Amp::Roar, Some(Amp::Glow)),
         ("two-velvet-pocket", Amp::Velvet, Some(Amp::Pocket)),
+        ("one-bloom", Amp::Bloom, None),
+        ("two-bloom-song", Amp::Bloom, Some(Amp::Song)),
     ] {
         save(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
     }
+    // The amps' drawer, its cards at their widest and at their narrowest
+    let bloom = rig(Amp::Bloom, None);
+    let risen = Some(drawer::Drawer::risen(0, drawer::What::Amp));
+    save("drawer-amps", harness_of(&bloom, &setter, None, |view| view.drawer = risen));
+    let (narrow, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &bloom, &setter, 0.0);
+    view.borrow_mut().drawer = risen;
+    save("drawer-amps-smallest", narrow);
     let params = rig(Amp::Song, Some(Amp::Solid));
     let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
     for (name, width, height) in [
@@ -339,7 +368,7 @@ fn test_the_logo_and_support_are_centred_on_the_line() {
     harness.run();
     let support = ui::support_rect(&harness.ctx).expect("the editor draws no support print");
     let printed_bottom = support.bottom() - ui::support::HIT_MARGIN;
-    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let logo = ui::slim_print(strip_face()).logo;
     let middle = (logo.top() + printed_bottom) / 2.0;
     assert!((middle - STRIP_Y).abs() < 1.0, "the block's middle {middle} is not on {STRIP_Y}");
     assert!(logo.top() >= STRIP_Y - 30.0 && printed_bottom <= STRIP_Y + 30.0);
@@ -1697,17 +1726,17 @@ const SWITCH: f32 = 25.0;
 const TICKS: f32 = 13.0;
 const LAMP: f32 = 11.0;
 
-/// From left to right, the room each control of a wing takes across, from the window's
-/// left edge: each one must end before the next begins
-fn in_a_row(wing: &[(&str, f32, f32)]) {
-    for pair in wing.windows(2) {
+/// From left to right, the room each control of a row takes along it: each one must end before the
+/// next begins
+fn in_a_row(row: &[(&str, f32, f32)]) {
+    for pair in row.windows(2) {
         let ((a, _, a_right), (b, b_left, _)) = (pair[0], pair[1]);
         assert!(a_right + 4.0 < b_left, "{a} runs into {b}");
     }
 }
 
 /// The strip's face, in window points: the strip runs to the window's edges (as `slim_strip` is
-/// given it), from the top of the window to the lower edge of the box
+/// given it), from the top of the window to the lower edge of the plate
 fn strip_face() -> Rect {
     strip_face_shifted(0.0)
 }
@@ -1727,11 +1756,10 @@ fn strip_shifts() -> [f32; 3] {
 
 /// What stands on the strip, and the room each part takes, in points from the window's top
 /// left corner, from the left to the right of the strip: the print of `ui::slim_strip` (the
-/// logo) and every control
-/// `strip_parts` of a strip `shift` points wider than the default: what is at its right end
-/// moves with it, and what is in the middle half as far
+/// logo) and every control. The strip is `shift` points wider than the default: what is at its
+/// right end moves with it, and what is in the middle half as far
 fn strip_parts_shifted(shift: f32) -> Vec<(&'static str, Rect)> {
-    let print = ui::slim_print(strip_face_shifted(shift), &STYLE);
+    let print = ui::slim_print(strip_face_shifted(shift));
     let (right, middle) = (vec2(shift, 0.0), vec2(shift / 2.0, 0.0));
     let around = |at: Vec2, half: Vec2| Rect::from_center_size(at.to_pos2(), 2.0 * half);
     let meter =
@@ -1830,15 +1858,15 @@ fn test_nothing_on_the_strip_reaches_its_edges_or_the_line_under_it() {
             );
         }
     }
-    // The strip is slim, and the line starts under it, a bench margin away from its box
+    // The strip is slim, and the line starts under it, a bench margin away from it
     assert_eq!(STRIP_HEIGHT, 82.0);
     const {
         assert!(STACK_TOP >= BENCH_MARGIN + STRIP_HEIGHT + BENCH_MARGIN);
     }
-    // The plates open under the box, never over the strip's controls
+    // The plates open under the strip, never over its controls
     const { assert!(PLATE_TOP > BENCH_MARGIN + STRIP_HEIGHT) };
     // The controls end where the print begins
-    let logo = ui::slim_print(strip_face(), &STYLE).logo;
+    let logo = ui::slim_print(strip_face()).logo;
     assert!((PRINT_LEFT - logo.left()).abs() < 0.01);
     // The center line: every row of controls is on it, as the icons are
     assert_eq!(STRIP_Y, INPUT_KNOB.y);
@@ -1927,7 +1955,7 @@ fn test_each_plate_opens_under_the_control_that_opens_it_and_inside_the_window()
     let window = Rect::from_min_size(Pos2::ZERO, vec2(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32));
     for (name, plate, opener) in plate_rects() {
         assert!(window.contains_rect(plate), "{name} {plate:?} is out of the window");
-        // Under the strip's box, and its opener is over it, not in its way
+        // Under the strip, and its opener is over it, not in its way
         assert!(plate.top() > BENCH_MARGIN + STRIP_HEIGHT, "{name}");
         assert!(opener.bottom() < plate.top(), "{name}");
         // Its edge lines up with the opener's: the display's left edge, or under the icon
@@ -2589,9 +2617,16 @@ fn test_the_lanes_fill_the_stack_and_stand_on_the_floor_with_the_pedals() {
 
 #[test]
 fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
-    for (amp, _, faces) in heads() {
+    for (amp, head, faces) in heads() {
         let corner = faces.panel.left_top();
         let jack = corner + vec2(LANE_JACK_X, DIAL_Y);
+        // The cable and the socket go where the panel has it, or where the picture does
+        let plugged = head_jack(head, &looks::look(amp).head);
+        if looks::look(amp).head.baked_layout.is_none() {
+            assert_eq!(plugged, jack, "{amp:?}");
+        } else {
+            assert!(head.contains(plugged), "{amp:?}");
+        }
         let jewel = faces.panel.right() - ui::amp::JEWEL_INSET;
         let row = [
             ("the panel's edge", 0.0, faces.panel.left()),
@@ -2599,7 +2634,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         ];
         let mut dial_rooms = Vec::new();
         for (index, label) in DIALS.iter().enumerate() {
-            let at = corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y);
+            let at = lane_dials(faces.panel)[index];
             let room = ui::panel_knob_rect(at, LANE_DIAL_RADIUS);
             // Its scale, caption and tape all on the panel
             assert!(faces.panel.contains_rect(room), "{amp:?}: {label} is off the panel");
@@ -2623,7 +2658,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
             ("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH),
         ]);
         // The jack's caption over the jack, on the panel
-        let first = corner + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
+        let first = lane_dials(faces.panel)[0];
         let caption = ui::panel_caption(first, LANE_DIAL_RADIUS).y;
         assert!(caption + 7.0 < corner.y + DIAL_Y - JACK);
         assert!(caption - 7.0 > faces.panel.top(), "{amp:?}");
@@ -3735,7 +3770,7 @@ fn test_a_click_on_the_amps_icon_switches_the_second_amp_both_ways() {
 /// Where the first dial of a head stands, as its baked face lays it out
 #[cfg(target_os = "linux")]
 fn first_dial(head: Rect, amp: Amp) -> Pos2 {
-    let layout = looks::look(amp).head.baked_layout.expect("every head is baked");
+    let layout = looks::look(amp).head.baked_layout.expect("a head with a picture");
     let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
     head.left_top() + vec2(layout.knob_x[0] * sx, layout.knob_y * sy)
 }
@@ -3920,6 +3955,44 @@ fn test_a_miniature_head_has_the_look_of_its_amp() {
     }
 }
 
+// A picture has the knobs and the nameplate in it. On a head drawn by code they are painted: the
+// amp's name on the grille and a knob at each dial's place
+#[test]
+fn test_a_miniature_without_a_picture_has_its_name_and_its_knobs() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput, Shape};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        let style = drawer::amp_face(index);
+        if style.artwork.is_some() {
+            continue;
+        }
+        let face = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let drawn = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| drawer::paint_amp(ui, index, face));
+        });
+        let faces = ui::head_faces(face, style);
+        let name = drawn.shapes.iter().any(|shape| match &shape.shape {
+            Shape::Text(text) => {
+                text.galley.text() == amp.model().name.to_uppercase()
+                    && faces.grille.contains_rect(text.visual_bounding_rect())
+            }
+            _ => false,
+        });
+        assert!(name, "{amp:?} has no name on its grille");
+        for at in lane_dials(faces.panel) {
+            // Something no larger than a knob that covers the place: the panel is larger
+            let room = Rect::from_center_size(at, Vec2::splat(4.0 * LANE_DIAL_RADIUS));
+            let knob = drawn.shapes.iter().any(|shape| {
+                let rect = shape.shape.visual_bounding_rect();
+                room.contains_rect(rect) && rect.contains(at)
+            });
+            assert!(knob, "{amp:?} has no knob at {at:?}");
+        }
+    }
+}
+
 // Every card lies on the sheet, apart from the next and clear of Close, and the miniature is on its card
 #[test]
 fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
@@ -3927,9 +4000,10 @@ fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
     for width in [2600.0, WINDOW_WIDTH as f32] {
         let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
         let close = crate::bank::close_rect(sheet);
-        // Every place of the grid, the free ones too: sixteen
+        // Every place of the grid, the free ones too: eighteen
         let places = spec.columns * spec.rows;
-        assert_eq!(places, 16);
+        assert_eq!(places, 18);
+        assert!(Amp::ALL.len() <= places, "every amp is in view without the wheel");
         let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
         for (index, card) in cards.iter().enumerate() {
             assert!(sheet.contains_rect(*card), "{index}");
@@ -5050,7 +5124,7 @@ fn test_the_knobs_of_the_plate_stand_on_it() {
         Rect::from_min_size(Pos2::new(-PEDAL_WIDTH / 2.0, 0.0), vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
     let reach = more::MORE_KNOB_RADIUS + TICKS;
     let tape = tape_reach(more::MORE_KNOB_RADIUS);
-    for count in 1..=crate::slots::MORE_KNOBS {
+    for count in 1..=more::MORE_PLATE_KNOBS {
         let places = more::knob_places(count);
         assert_eq!(places.len(), count);
         for (index, place) in places.iter().enumerate() {
