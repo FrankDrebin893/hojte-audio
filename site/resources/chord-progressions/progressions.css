@@ -508,6 +508,16 @@ button:focus-visible,
 .face .hint {
   flex: 1 1 200px;
 }
+/* The shortcut, where there is a keyboard to press it on */
+.face #spaceHint {
+  display: none;
+  flex: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .face #spaceHint {
+    display: block;
+  }
+}
 .fs {
   flex: none;
   width: 64px;
