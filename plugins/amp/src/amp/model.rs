@@ -259,9 +259,9 @@ pub struct Speaker {
 /// prints how far). New ones may go anywhere: a project stores the id, not the place.
 ///
 /// The cone of a guitar speaker stops radiating at about 5 kHz, and steeply: that is what
-/// hides the fizz of an amp that clips. So a bright one here is bright through its bite (2 to
-/// 4 kHz), not through a top that reaches further, and its `air_ratio` is 1.0, the steepest
-/// there is. The full-range one is no guitar speaker and is left open
+/// hides the fizz of an amp that clips. So a bright one here is bright through its bite, not
+/// through a top that reaches further, and its `air_ratio` is 1.0, the steepest there is. The
+/// full-range one is no guitar speaker and is left open
 /// (`test_a_built_in_guitar_speaker_hides_the_fizz`)
 pub static SPEAKERS: [Speaker; 17] = [
     Speaker { id: "1x10-small", name: "1X10 SMALL", cab: SMALL_CAB },
@@ -305,7 +305,7 @@ const SMALL_CAB: CabModel = CabModel {
 };
 
 /// One 12" speaker in an open back: a soft low end that does not thump, thin low mids
-/// and a glassy top up to 5 kHz, where the cone stops. Clean and airy
+/// and a glassy top up to 5 kHz, where the cone stops. Clean and bright
 const OPEN_ONE_CAB: CabModel = CabModel {
     resonance_hz: 90.0,
     resonance_q: 0.62,

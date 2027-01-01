@@ -1482,9 +1482,9 @@ pub mod tests {
     #[test]
     fn test_a_built_in_guitar_speaker_hides_the_fizz() {
         // What a clipping amp makes above 6 kHz is what sounds gritty through a cabinet that
-        // lets it pass. The bench's two reference renders are 24 and 26 dB down at 8 kHz
-        // against 500 Hz to 2 kHz; nine of these were only 6 to 23 dB down until they were
-        // made to stop at 5 kHz
+        // lets it pass. The cabinets of the bench's crunch and metal references are 24 and
+        // 26 dB down at 8 kHz against 500 Hz to 2 kHz; nine of these were only 6 to 23 dB
+        // down until they were made to stop at about 5 kHz
         for speaker in SPEAKERS.iter().filter(|speaker| speaker.id != FULL_RANGE_ID) {
             let ir = design(&speaker.cab, 48000.0);
             let level = |freq: f32| to_db(ir.magnitude(freq, 48000.0));
