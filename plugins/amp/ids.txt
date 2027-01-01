@@ -91,6 +91,7 @@ param reverb_low_cut
 param reverb_mix
 param reverb_on
 param reverb_pre_delay
+param reverb_voicing
 param slot10_k1
 param slot10_k2
 param slot10_k3
@@ -99,6 +100,7 @@ param slot10_k5
 param slot10_m1
 param slot10_m2
 param slot10_m3
+param slot10_m4
 param slot10_on
 param slot11_k1
 param slot11_k2
@@ -108,6 +110,7 @@ param slot11_k5
 param slot11_m1
 param slot11_m2
 param slot11_m3
+param slot11_m4
 param slot11_on
 param slot12_k1
 param slot12_k2
@@ -117,6 +120,7 @@ param slot12_k5
 param slot12_m1
 param slot12_m2
 param slot12_m3
+param slot12_m4
 param slot12_on
 param slot13_k1
 param slot13_k2
@@ -126,6 +130,7 @@ param slot13_k5
 param slot13_m1
 param slot13_m2
 param slot13_m3
+param slot13_m4
 param slot13_on
 param slot14_k1
 param slot14_k2
@@ -135,6 +140,7 @@ param slot14_k5
 param slot14_m1
 param slot14_m2
 param slot14_m3
+param slot14_m4
 param slot14_on
 param slot15_k1
 param slot15_k2
@@ -144,6 +150,7 @@ param slot15_k5
 param slot15_m1
 param slot15_m2
 param slot15_m3
+param slot15_m4
 param slot15_on
 param slot16_k1
 param slot16_k2
@@ -153,6 +160,7 @@ param slot16_k5
 param slot16_m1
 param slot16_m2
 param slot16_m3
+param slot16_m4
 param slot16_on
 param slot1_k1
 param slot1_k2
@@ -162,6 +170,7 @@ param slot1_k5
 param slot1_m1
 param slot1_m2
 param slot1_m3
+param slot1_m4
 param slot1_on
 param slot2_k1
 param slot2_k2
@@ -171,6 +180,7 @@ param slot2_k5
 param slot2_m1
 param slot2_m2
 param slot2_m3
+param slot2_m4
 param slot2_on
 param slot3_k1
 param slot3_k2
@@ -180,6 +190,7 @@ param slot3_k5
 param slot3_m1
 param slot3_m2
 param slot3_m3
+param slot3_m4
 param slot3_on
 param slot4_k1
 param slot4_k2
@@ -189,6 +200,7 @@ param slot4_k5
 param slot4_m1
 param slot4_m2
 param slot4_m3
+param slot4_m4
 param slot4_on
 param slot5_k1
 param slot5_k2
@@ -198,6 +210,7 @@ param slot5_k5
 param slot5_m1
 param slot5_m2
 param slot5_m3
+param slot5_m4
 param slot5_on
 param slot6_k1
 param slot6_k2
@@ -207,6 +220,7 @@ param slot6_k5
 param slot6_m1
 param slot6_m2
 param slot6_m3
+param slot6_m4
 param slot6_on
 param slot7_k1
 param slot7_k2
@@ -216,6 +230,7 @@ param slot7_k5
 param slot7_m1
 param slot7_m2
 param slot7_m3
+param slot7_m4
 param slot7_on
 param slot8_k1
 param slot8_k2
@@ -225,6 +240,7 @@ param slot8_k5
 param slot8_m1
 param slot8_m2
 param slot8_m3
+param slot8_m4
 param slot8_on
 param slot9_k1
 param slot9_k2
@@ -234,6 +250,7 @@ param slot9_k5
 param slot9_m1
 param slot9_m2
 param slot9_m3
+param slot9_m4
 param slot9_on
 param treble
 param trem_depth

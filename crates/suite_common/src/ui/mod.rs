@@ -10,7 +10,7 @@
 //! - `amp`: the half stack of a rig, covered and not painted: `amp_head` and `cabinet`
 //! - `art`: what is painted on each mini pedal of a rig under its controls
 //! - `frame`: the enclosure every editor is drawn on. `pedal` is one stompbox filling the window;
-//!   `rig` is the bare bench for a `strip` with `mini_pedal`s below it,
+//!   `rig` is the bare bench for a strip (`slim_strip`) with `mini_pedal`s below it,
 //!   joined by `coupler`s and `patch_cable`s
 //! - `plate`: the hardware plate that opens from an icon or a display, and `icons`: the icon with
 //!   a lamp and a switch that opens one
@@ -58,10 +58,10 @@ pub use audio_lamp::{
     HostAudio,
 };
 pub use frame::{
-    coupler, enclosure, jack_socket, lifted, mini_pedal, patch_cable, pedal, rig, rig_layer,
-    slim_print, slim_strip, strip, strip_plate, title_grip, MiniStyle, Ornament, PedalStyle,
-    SlimPrint, SupportAt, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_JACK_X, SLIM_JACK_Y, SLIM_KNOBS,
-    SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH, STRIP_BAND_WIDTH,
+    coupler, enclosure, lifted, mini_pedal, patch_cable, pedal, rig, rig_layer, slim_print,
+    slim_strip, strip, strip_plate, title_grip, MiniStyle, Ornament, PedalStyle, SlimPrint,
+    SupportAt, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED,
+    SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH, STRIP_BAND_WIDTH,
 };
 pub use icons::{
     amps_glyphs, amps_icon, icon_switch, Icon, IconSwitch, AMPS_GLYPH_GAP, AMPS_GLYPH_SIZE,

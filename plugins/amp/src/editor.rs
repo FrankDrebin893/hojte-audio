@@ -12,9 +12,8 @@ use suite_common::ui::{
     self, chrome_button, drop_panel_with, led_display, led_edit, led_stepper, led_width,
     nameplate_opener_sized, native_edit, panel_knob, param_knob, param_switch, place_caret_on_led,
     print_label, rig_led, signal_lamp, silk_label, stepper, theme, tuner_display, type_into,
-    type_on_tape, Beat, Column, MiniStyle, Motif, Ornament, PedalStyle, Pick, Row, Step, Typed,
-    BENCH_MARGIN, LED_HEIGHT, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH,
-    SLIM_STRIP_HEIGHT, SLIM_SWITCH,
+    type_on_tape, Beat, Column, MiniStyle, Motif, Pick, Row, Step, Typed, BENCH_MARGIN, LED_HEIGHT,
+    SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
 use crate::board::Line;
@@ -94,24 +93,14 @@ pub(crate) const PEDAL_TOP: f32 =
 pub(crate) const PEDAL_HEIGHT: f32 = 310.0;
 pub(crate) const PEDAL_WIDTH: f32 = 180.0;
 
-pub(crate) const STYLE: PedalStyle = PedalStyle {
-    name: "Guitar Amp",
-    model: "GA-3",
-    paint: ui::theme::PAINT_OXBLOOD,
-    ornament: Ornament::Bolts,
-    jacks: ["In", "Stereo Out"],
-    band_y: 62.0,
-    art: Some(ui::artwork::AMP),
-    support: ui::SupportAt::OverLogo,
-};
-
 // The strip is slim (`SLIM_STRIP_HEIGHT`), and what is on it stands on one line, `STRIP_Y` down
-// from the window's top, in three groups. From the left: the input (its jack, its meter with the
-// Input gain beside it) and the preset display, which opens the list of banks and presets as a
-// plate under it. In the middle the icons of the metronome, the tuner and the settings, the first
-// two with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the Clip lamp,
-// and the output (its meter with the Output knob before it). What is printed by the strip itself
-// (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is at its right end
+// from the window's top, in three groups. From the left: the input (its meter with the Input gain
+// beside it) and the preset display, which opens the list of banks and presets as a plate under it.
+// In the middle the icons of the metronome, the looper, the tuner and the settings,
+// the first three with a lamp and a switch. From the right: the logo with ♥ SUPPORT under it, the
+// Clip lamp, and the output (its meter with the Output and Width knobs before it). What is printed
+// by the strip itself (`ui::slim_strip`: the logo with SUPPORT, the pair centred on `STRIP_Y`) is
+// at its right end
 const STRIP_Y: f32 = (BENCH_MARGIN + SLIM_STRIP_HEIGHT) * 0.5;
 /// The strip runs to the window's edges, so its face ends at the window's right edge
 const STRIP_FACE_RIGHT: f32 = WINDOW_WIDTH as f32;
@@ -1343,7 +1332,7 @@ pub fn default_state() -> Arc<EguiState> {
 }
 
 /// The window size `(width, height)` that fits inside a screen `screen_width` logical points wide,
-/// at the zoom the twelve-pedal line fits at, clamped to `0.4..=1.0`
+/// at the zoom the twelve-pedal line fits at, clamped to `MIN_ZOOM..=MAX_ZOOM`
 fn size_for_screen(screen_width: u32) -> (u32, u32) {
     let available = screen_width.saturating_sub(SCREEN_MARGIN) as f32;
     let zoom = if (available - DEFAULT_WIDTH as f32).abs() < 0.5 {
@@ -1784,7 +1773,7 @@ fn draw(
         let (right, middle) = (vec2(fit.shift(), 0.0), vec2(fit.shift() / 2.0, 0.0));
         let strip =
             Rect::from_min_size(window, vec2(fit.strip_width(), BENCH_MARGIN + STRIP_HEIGHT));
-        ui::slim_strip(ui, strip, &STYLE);
+        ui::slim_strip(ui, strip);
         // Four recessed dark-wine glass capsules aligned symmetrically to `STRIP_Y`
         let capsule_top = window.y + STRIP_Y - 30.0;
         let capsule_bot = window.y + STRIP_Y + 30.0;

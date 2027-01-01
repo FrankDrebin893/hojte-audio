@@ -652,3 +652,20 @@ fn test_a_proof_runs_on_the_pull_requests_own_branch_and_a_scratch_branch_is_del
         "/next's end-of-run report lost the leftover scratch branch line"
     );
 }
+
+/// A pull request that removes a constant or a drawn part takes the code only it reached with it,
+/// and says what was searched (retro #749: the strip's branch no editor took was left behind)
+#[test]
+fn test_a_removal_takes_its_dead_code_with_it() {
+    let text = read(".claude/skills/next/SKILL.md");
+    let builder = &text[text.find("## The builder").expect("no builder section")
+        ..text.find("## The reviewer").expect("no reviewer section")];
+    let flat = builder.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "deletes the code only reachable through it in the same pull request",
+        "the description says what was searched for dead code",
+        "the callers of each helper it touched",
+    ] {
+        assert!(flat.contains(phrase), "/next's builder lost \"{phrase}\"");
+    }
+}

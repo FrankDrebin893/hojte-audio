@@ -13,7 +13,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 
 - The Gate pedal's `OPEN` lamp is lit while the gate is on and lets the guitar through; `CLIP`
   beside Output is lit for 150 ms after the output went over the safety clip's knee
-- Two level meters on the strip (`level_meter`): `INPUT` in the left wing shows the input before
+- Two level meters on the strip (`level_meter_wide`): `INPUT` at its left end shows the input before
   the input gain, `OUTPUT` by the clip lamp the output in front of the safety clip. They take a
   peak at once and fall 60 dB a second; the window is redrawn for them only while they move,
   30 times a second at most

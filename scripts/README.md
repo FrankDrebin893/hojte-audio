@@ -143,6 +143,14 @@ the amp's router, `plugins/amp/CLAUDE.md`, that every `notes/` link there exists
 `plugins/amp/src` claims where an id sits ("the very last id", "the last two ids", "last in `GuitarAmpParams`": the order
 test in `lib.rs` and `ids.txt` hold the order, and such a claim goes stale with the next id) (`scripts/test-check-notes.sh` tests its
 failures on copies and is a step of `check.sh` and CI).
+`check.sh names` (part of `quick`, so of the commit hook, and the step `Document names` of CI's lint job, also for a change of only
+markdown) fails when `plugins/*/notes/*.md`, `plugins/*/DESIGN.md`, `plugins/amp/CLAUDE.md` or `ui/STYLE.md` names something in
+backticks that is no longer in the code, naming the document, the line and the name. It reads code spans without a space,
+outside fenced blocks; a name is `UPPER_CASE`, `snake_case`, `CamelCase` or a word right before a `(`, and it is found as a
+whole word in any tracked file that is not markdown, outside comment lines. A removed name that is still a word elsewhere
+passes, and single words (`badge`, `CLIP`) are not checked. A name of somebody else's goes into `scripts/doc-names-allow.txt`
+with its reason; an entry without one, or that is no longer needed, fails (`scripts/test-check-doc-names.sh` tests its cases
+in a scratch repository and is a step of `check.sh` and CI).
 `check.sh long-lines [base]` (part of `quick`, so of the commit hook, and the step `Long comment lines` of CI's lint job, which
 passes the pull request's base) fails when a comment line added in a `*.rs` file is over 100 characters, naming each
 `file:line` and its length: `rustfmt.toml` does not wrap comments. It reads the lines added since the merge base of the base

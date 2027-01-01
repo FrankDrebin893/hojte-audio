@@ -384,7 +384,7 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
     use crate::chain::AmpSettings;
     use crate::delay::DelaySettings;
     use crate::order::{ChainOrder, Pedal, Zone};
-    use crate::reverb::ReverbSettings;
+    use crate::reverb::{ReverbSettings, ReverbVoicing};
     for sample_rate in [44_100.0, 192_000.0] {
         let mut chain = AmpChain::new();
         chain.set_sample_rate(sample_rate);
@@ -421,6 +421,9 @@ fn test_the_delay_and_the_reverb_allocate_nothing_in_front_of_the_amp() {
                         pre_delay: dial,
                         tail_low_cut: 1.0 - dial,
                         tail_high_cut: dial,
+                        // Each long enough to sound, and a change while the last one fades out
+                        voicing: ReverbVoicing::ALL
+                            [(block / 30 + usize::from(block % 30 == 2)) % 3],
                         ..ReverbSettings::default()
                     },
                     layout: order.into(),
@@ -594,7 +597,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::mods::phaser::PhaserSettings;
     use crate::mods::tremolo::TremoloSettings;
     use crate::pitch::PitchSettings;
-    use crate::reverb::ReverbSettings;
+    use crate::reverb::{ReverbSettings, ReverbVoicing};
     use crate::slots::EffectKind;
     use crate::wah::{WahMode, WahSettings};
     match kind {
@@ -676,6 +679,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             pre_delay: dial,
             tail_low_cut: 1.0 - dial,
             tail_high_cut: dial,
+            voicing: ReverbVoicing::ALL[(dial * 7.0) as usize % 3],
         }),
     }
 }
