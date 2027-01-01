@@ -97,6 +97,12 @@
     moodsEl.appendChild(b);
     return b;
   });
+  // The line under the moods: the pressed one's, or what index.html says when none is pressed
+  var moodNote = document.getElementById('moodNote'), noMood = moodNote.textContent;
+  function drawMoodNote() {
+    var m = Theory.MOODS.filter(function (m) { return m.id === state.mood; })[0];
+    moodNote.textContent = m ? m.name + ': ' + m.note : noMood;
+  }
   function setOn(b, on) {
     b.setAttribute('aria-pressed', String(on));
     b.firstChild.className = 'led' + (on ? ' on' : '');
@@ -111,6 +117,7 @@
     b.appendChild(el('span', 'n'));
     b.appendChild(el('span', 'r'));
     b.appendChild(el('span', 'r f'));
+    b.appendChild(el('span', 'term'));
     b.appendChild(el('i', 'led'));
     b.addEventListener('click', function () { add(i + 1); focusSel = '#palette .pk:nth-child(' + (i + 1) + ')'; });
     function show() { preview = i + 1; drawPreview(); }
@@ -139,7 +146,8 @@
       cell.appendChild(no);
       var l = el('div', 'who');
       l.appendChild(el('div', 'nm', c.name));
-      l.appendChild(el('div', 'fn', c.fn));
+      l.appendChild(el('div', 'fn', Theory.ROLES[c.fn]));
+      l.appendChild(el('div', 'term', c.fn));
       cell.appendChild(l);
       cell.appendChild(figure(c));
       var a = el('a', 'atlas', 'In the atlas');
@@ -189,7 +197,7 @@
       var li = el('li'), b = el('button', 'sg');
       b.type = 'button';
       b.appendChild(el('span', 'n', cs[n.degree - 1].name));
-      b.appendChild(el('small', '', n.numeral + ' ' + n.fn));
+      b.appendChild(el('small', '', n.numeral + ' ' + Theory.ROLES[n.fn]));
       b.disabled = !canAdd();
       b.addEventListener('click', function () { add(n.degree); focusSel = '#next li:nth-child(' + (list.indexOf(n) + 1) + ') button'; });
       li.appendChild(b);
@@ -209,7 +217,7 @@
     frag.appendChild(figure(c));
     var t = el('div', 'txt');
     t.appendChild(el('div', 'nm', c.name));
-    t.appendChild(el('div', 'nt', c.numeral + ' · ' + c.fn));
+    t.appendChild(el('div', 'nt', c.numeral + ' · ' + Theory.ROLES[c.fn] + ' (' + c.fn + ')'));
     t.appendChild(el('div', 'nt', c.notes.join(' ')));
     var links = el('div', 'preview-links');
     var aG = el('a', '', 'Guitar Chord Atlas →');
@@ -412,6 +420,7 @@
     });
     modeBtns.forEach(function (b, i) { setOn(b, Theory.MODES[i].id === state.modeId); });
     moodBtns.forEach(function (b, i) { setOn(b, Theory.MOODS[i].id === state.mood); });
+    drawMoodNote();
     perBtns.forEach(function (b, i) {
       b.disabled = !Theory.fitsRow(Math.max(1, state.row.length), i + 1);
       setOn(b, state.perChord === i + 1);
@@ -428,10 +437,11 @@
       var c = cs[i];
       b.children[0].textContent = c.name;
       b.children[1].textContent = c.numeral;
-      b.children[2].textContent = c.fn;
-      b.children[3].className = 'led' + (lit.indexOf(i + 1) !== -1 ? ' on' : '');
+      b.children[2].textContent = Theory.ROLES[c.fn];
+      b.children[3].textContent = c.fn;
+      b.children[4].className = 'led' + (lit.indexOf(i + 1) !== -1 ? ' on' : '');
       b.classList.toggle('sug', lit.indexOf(i + 1) !== -1);
-      b.setAttribute('aria-label', 'Add ' + c.name + ', ' + c.numeral + ', ' + c.fn + (lit.indexOf(i + 1) !== -1 ? ', usually next' : ''));
+      b.setAttribute('aria-label', 'Add ' + c.name + ', ' + c.numeral + ', ' + Theory.ROLES[c.fn] + ', ' + c.fn + (lit.indexOf(i + 1) !== -1 ? ', usually next' : ''));
       b.setAttribute('aria-disabled', String(!canAdd()));
     });
     var full = !canAdd();

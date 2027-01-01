@@ -64,6 +64,9 @@ var Theory = (function () {
   var FUNCTIONS = ['tonic', 'subdominant', 'dominant'];
   var FUNCTION_OF = [null, 'tonic', 'subdominant', 'tonic', 'subdominant', 'dominant', 'tonic', 'dominant'];
 
+  // The everyday word for each function. The page says it first, with the term after it.
+  var ROLES = { tonic: 'home', subdominant: 'away', dominant: 'tension' };
+
   // What usually comes next, by degree of the chord just played: per function, the degrees that
   // follow it, most usual first. Hand-written, one table per mode; every function is non-empty.
   function row(t, s, d) { return { tonic: t, subdominant: s, dominant: d }; }
@@ -104,12 +107,13 @@ var Theory = (function () {
 
   // Mood presets: a stock progression per mode, as degrees. A preset puts its progression on the
   // row and moves the chords it uses to the front of the next-chord list. Nothing else.
+  // `note` is how it sounds, one line for all four modes, so it claims little about the chords.
   var MOODS = [
-    { id: 'bright', name: 'Bright' },
-    { id: 'sad', name: 'Sad' },
-    { id: 'tense', name: 'Tense' },
-    { id: 'dreamy', name: 'Dreamy' },
-    { id: 'driving', name: 'Driving' }
+    { id: 'bright', name: 'Bright', note: 'cheerful and open.' },
+    { id: 'sad', name: 'Sad', note: 'wistful, it starts on a minor chord.' },
+    { id: 'tense', name: 'Tense', note: 'uneasy, as if something is about to happen.' },
+    { id: 'dreamy', name: 'Dreamy', note: 'soft and floating, in no hurry.' },
+    { id: 'driving', name: 'Driving', note: 'keeps moving and comes round again, good for steady strumming.' }
   ];
   var PRESETS = {
     maj: { bright: [1, 5, 6, 4], sad: [6, 4, 1, 5], tense: [2, 7, 3, 5], dreamy: [4, 1, 3, 6], driving: [1, 4, 5, 4] },
@@ -233,7 +237,7 @@ var Theory = (function () {
   var api = {
     MAX_BARS: MAX_BARS, MIN_TEMPO: MIN_TEMPO, MAX_TEMPO: MAX_TEMPO, MAX_PER_CHORD: MAX_PER_CHORD,
     DEFAULT_TEMPO: DEFAULT_TEMPO,
-    KEYS: KEYS, MODES: MODES, MOODS: MOODS, FUNCTIONS: FUNCTIONS, FUNCTION_OF: FUNCTION_OF,
+    KEYS: KEYS, MODES: MODES, MOODS: MOODS, FUNCTIONS: FUNCTIONS, FUNCTION_OF: FUNCTION_OF, ROLES: ROLES,
     NEXT: NEXT, PRESETS: PRESETS,
     modeById: modeById, keyName: keyName, diatonic: diatonic, nextChords: nextChords, moodRow: moodRow,
     fitsRow: fitsRow, encodeShare: encodeShare, decodeShare: decodeShare, defaults: defaults

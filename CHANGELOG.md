@@ -10,6 +10,10 @@ GitHub release.
 - The Comp pedal has a More side (the three dots) with one knob, **Blend** (Off, 0.1 to 10): how much of your untouched playing is mixed back in with the compressed sound, for parallel compression. Turned up, soft and hard playing stay further apart and a note dies away more as it does unplugged, at the cost of some sustain; it does not sharpen the pick. At Sustain 5, playing 18 dB apart comes out 8.9 dB apart with Blend Off, 13.1 dB at 5 and 18 dB at 10, where only the untouched signal is left. With Level at 5 the pedal stays within 0.4 LU of switched off (measured at Sustain and Blend 0, 2.5, 5, 7.5 and 10 on two test recordings). Off, the default, sounds exactly as before, and so do saved projects and presets
 - A pedal added as a second of its kind no longer picks up More side settings left behind by the pedal that stood there before: with none of its own remembered, its More side starts Off
 
+### Resources
+
+- Chord Progressions says what each chord does in everyday words: home, away or tension, with the music term (tonic, subdominant, dominant) small below it on the cards and the chord keys. Two lines under the chord keys say what the three words and the Roman numerals mean, and a line under the moods says how the pressed one sounds before you play it: Bright is cheerful and open, Sad starts on a minor chord
+
 ## 1.0.0
 
 The first 1.0 of Højte DSP: six free plugins and standalones for Windows, macOS and Linux.
