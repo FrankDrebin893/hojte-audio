@@ -18,6 +18,7 @@ GitHub release.
 
 - Chord Progressions says what each chord does in everyday words: home, away or tension, with the music term (tonic, subdominant, dominant) small below it on the cards and the chord keys. Two lines under the chord keys say what the three words and the Roman numerals mean, and a line under the moods says how the pressed one sounds before you play it: Bright is cheerful and open, Sad starts on a minor chord
 - On Chord Progressions the space bar plays and stops the loop from anywhere on the page, also right after you click a key, a mood, a chord or the tempo, so you can set up, pick up the guitar and press Space. A button you reach with Tab still takes Space for itself, and with no chords yet Space scrolls the page as before. A line by the footswitch says so on a computer
+- Under the player, Chord Progressions now starts with what anybody can do: press Play and strum along with the lit chord, no plugin needed. Then it says what Guitar Amp is, what it needs (a guitar with a cable and an audio interface) and where to get it, with the three looper steps below for those who have it
 
 ## 1.0.0
 

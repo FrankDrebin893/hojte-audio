@@ -558,6 +558,10 @@ button:focus-visible,
   border-color: var(--brand-orange);
   box-shadow: 0 0 0 2px var(--brand-orange);
 }
+.amp p:not(.hint) {
+  margin: 0 0 var(--space-xs);
+  max-width: 66ch;
+}
 .amp .steps {
   margin: 0 0 var(--space-xs);
   padding-left: 1.4em;
