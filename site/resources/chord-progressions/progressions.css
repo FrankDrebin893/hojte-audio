@@ -154,6 +154,9 @@ button:focus-visible,
   padding-left: calc(52px + 10px);
   font-size: var(--step--3);
 }
+#moodNote {
+  color: var(--alcove-ink);
+}
 .key-seg {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -441,9 +444,11 @@ button:focus-visible,
 .preview {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-s);
-  align-items: center;
-  padding: var(--space-s);
+  gap: 12px;
+  /* its own height, from the top: the notes and links stay put when the chord changes */
+  align-self: start;
+  align-items: start;
+  padding: 16px;
 }
 .preview figure.dg {
   width: 112px;
@@ -608,6 +613,14 @@ button:focus-visible,
   .deckbody,
   .deckbody.files {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1001px) {
+  .pk .f {
+    font-size: var(--step--2);
+  }
+  .pk .term {
+    font-size: var(--step--3);
   }
 }
 /* Seven keys beside the preview are too narrow for "subdominant" here */

@@ -200,6 +200,22 @@ async function chordsProgressions() {
     check(under, 'the role key is not under the chord keys');
   });
 
+  await step(P, 'preview: the notes and links stay where they are when the chord changes', async () => {
+    const page = await fresh('#k=Fs&m=maj&t=90&b=1&p=I,IV,V,vi');
+    for (const width of [1440, 1001, 870, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const tops = new Set();
+      for (let i = 0; i < 7; i++) {
+        await page.locator('#palette .pk').nth(i).focus();
+        tops.add(await page.evaluate(() => {
+          const top = document.getElementById('preview').getBoundingClientRect().top;
+          return [...document.querySelectorAll('#preview .nt, #preview a')].map((e) => Math.round(e.getBoundingClientRect().top - top)).join();
+        }));
+      }
+      eq(tops.size, 1, 'different places of the notes and links at ' + width + ' (' + [...tops].join(' | ') + ')');
+    }
+  });
+
   await step(P, 'roles: no word is wider than its card or key, the page does not scroll sideways', async () => {
     const page = await fresh('#k=Fs&m=maj&t=90&b=1&p=I,ii,V,viio');
     eq(await count(page), 4, 'chords in the row');
