@@ -303,9 +303,18 @@ fn look_shots() {
         ("one-clear", Amp::Clear, None),
         ("two-roar-glow", Amp::Roar, Some(Amp::Glow)),
         ("two-velvet-pocket", Amp::Velvet, Some(Amp::Pocket)),
+        ("one-bloom", Amp::Bloom, None),
+        ("two-bloom-song", Amp::Bloom, Some(Amp::Song)),
     ] {
         save(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
     }
+    // The amps' drawer, its cards at their widest and at their narrowest
+    let bloom = rig(Amp::Bloom, None);
+    let risen = Some(drawer::Drawer::risen(0, drawer::What::Amp));
+    save("drawer-amps", harness_of(&bloom, &setter, None, |view| view.drawer = risen));
+    let (narrow, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &bloom, &setter, 0.0);
+    view.borrow_mut().drawer = risen;
+    save("drawer-amps-smallest", narrow);
     let params = rig(Amp::Song, Some(Amp::Solid));
     let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
     for (name, width, height) in [
@@ -2599,7 +2608,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
         ];
         let mut dial_rooms = Vec::new();
         for (index, label) in DIALS.iter().enumerate() {
-            let at = corner + vec2(LANE_DIAL_FIRST_X + LANE_DIAL_SPACING * index as f32, DIAL_Y);
+            let at = lane_dials(faces.panel)[index];
             let room = ui::panel_knob_rect(at, LANE_DIAL_RADIUS);
             // Its scale, caption and tape all on the panel
             assert!(faces.panel.contains_rect(room), "{amp:?}: {label} is off the panel");
@@ -2623,7 +2632,7 @@ fn test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row() {
             ("the panel's edge", faces.panel.right(), LANE_HEAD_WIDTH),
         ]);
         // The jack's caption over the jack, on the panel
-        let first = corner + vec2(LANE_DIAL_FIRST_X, DIAL_Y);
+        let first = lane_dials(faces.panel)[0];
         let caption = ui::panel_caption(first, LANE_DIAL_RADIUS).y;
         assert!(caption + 7.0 < corner.y + DIAL_Y - JACK);
         assert!(caption - 7.0 > faces.panel.top(), "{amp:?}");
@@ -3735,7 +3744,7 @@ fn test_a_click_on_the_amps_icon_switches_the_second_amp_both_ways() {
 /// Where the first dial of a head stands, as its baked face lays it out
 #[cfg(target_os = "linux")]
 fn first_dial(head: Rect, amp: Amp) -> Pos2 {
-    let layout = looks::look(amp).head.baked_layout.expect("every head is baked");
+    let layout = looks::look(amp).head.baked_layout.expect("a head with a picture");
     let (sx, sy) = (LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
     head.left_top() + vec2(layout.knob_x[0] * sx, layout.knob_y * sy)
 }
@@ -3927,9 +3936,10 @@ fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
     for width in [2600.0, WINDOW_WIDTH as f32] {
         let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
         let close = crate::bank::close_rect(sheet);
-        // Every place of the grid, the free ones too: sixteen
+        // Every place of the grid, the free ones too: eighteen
         let places = spec.columns * spec.rows;
-        assert_eq!(places, 16);
+        assert_eq!(places, 18);
+        assert!(Amp::ALL.len() <= places, "every amp is in view without the wheel");
         let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
         for (index, card) in cards.iter().enumerate() {
             assert!(sheet.contains_rect(*card), "{index}");

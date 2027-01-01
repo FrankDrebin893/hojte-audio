@@ -56,14 +56,15 @@ pub(crate) struct Spec {
     pub rows: usize,
 }
 
-/// The amps: a head at a third of its size and its name beside it, two rows of eight (sixteen
-/// places; the drawer scrolls from the seventeenth amp on, as the cabinets' does)
+/// The amps: a head at a quarter of its size and its name beside it, two rows of nine (eighteen
+/// places, the most that fit the narrowest window; the drawer scrolls from the nineteenth amp
+/// on, as the cabinets' does)
 pub(crate) const AMPS: Spec = Spec {
     title: "Amps",
-    full: vec2(420.0, 236.0),
+    full: vec2(super::LANE_HEAD_WIDTH, super::LANE_HEIGHT),
     face_width: 140.0,
     card: vec2(270.0, 96.0),
-    columns: 8,
+    columns: 9,
     fill: true,
     rows: 2,
 };
@@ -376,6 +377,33 @@ pub(super) fn amp_face(index: usize) -> &'static suite_common::ui::HeadStyle {
     &crate::looks::look(crate::Amp::ALL[index]).head
 }
 
+/// The miniature on card `index`: the head as it stands in its lane. A picture has the knobs and
+/// the nameplate in it; a head drawn by code gets them here
+fn paint_amp(ui: &Ui, index: usize, face: Rect) {
+    let style = amp_face(index);
+    let faces = ui::amp_head(ui, face, style, true);
+    if style.artwork.is_none() {
+        let amp = crate::Amp::ALL[index];
+        let painter = ui.painter();
+        for at in super::lane_dials(faces.panel) {
+            let cap = looks::look(amp).knobs;
+            ui::widgets::knob_with(
+                painter,
+                at,
+                super::LANE_DIAL_RADIUS,
+                0.5,
+                None,
+                cap,
+                style.print,
+            );
+        }
+        let plate =
+            Rect::from_center_size(faces.grille.center(), vec2(super::NAMEPLATE_WIDTH, 30.0));
+        ui::amp::mounted_plate(painter, plate, style.panel);
+        ui::print_label(painter, plate.center(), amp.model().name, 22.0, style.print);
+    }
+}
+
 /// The amps' drawer, if it is open. A click on a card picks the amp for the drawer's lane as a
 /// step of the old selector did, through the dial memory
 pub(super) fn show_amps(
@@ -392,11 +420,8 @@ pub(super) fn show_amps(
     let (params, setter) = (pedals.params, pedals.setter);
     let cards = amp_cards(params, open.lane);
     let note = format!("For Amp {} · click one to play it", open.lane + 1);
-    let paint = |ui: &Ui, index: usize, face: Rect| {
-        ui::amp_head(ui, face, amp_face(index), true);
-    };
     let heads = pedals.heads.get();
-    let picked = show(ui, window, visible, slot, &cards, &note, &heads, &paint, now);
+    let picked = show(ui, window, visible, slot, &cards, &note, &heads, &paint_amp, now);
     if let Some(amp) = picked.map(|index| crate::Amp::ALL[index]) {
         if open.lane == 0 {
             crate::dial_memory::switch_amp(params, setter, amp);
