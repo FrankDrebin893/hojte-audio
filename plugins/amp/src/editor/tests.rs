@@ -5105,7 +5105,7 @@ fn test_the_knobs_of_the_plate_stand_on_it() {
         Rect::from_min_size(Pos2::new(-PEDAL_WIDTH / 2.0, 0.0), vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
     let reach = more::MORE_KNOB_RADIUS + TICKS;
     let tape = tape_reach(more::MORE_KNOB_RADIUS);
-    for count in 1..=crate::slots::MORE_KNOBS {
+    for count in 1..=more::MORE_PLATE_KNOBS {
         let places = more::knob_places(count);
         assert_eq!(places.len(), count);
         for (index, place) in places.iter().enumerate() {
