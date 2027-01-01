@@ -49,7 +49,8 @@ cargo test -p amp --release fingerprint_report -- --ignored --nocapture
 # crossed to the other side: one number per kind, side and rate. Save before and after, compare.
 cargo test -p amp --release slot_fingerprint_report -- --ignored --nocapture
 
-# Delay and reverb by themselves: echo times, decay times, density, width, cost.
+# Delay and reverb by themselves: echo times, decay times, density, width, cost; and the reverb's voicings side by side
+# (REVERB VOICINGS): level, brightness, repeats, the drip of the spring, cost against Room.
 cargo test -p amp --release effects_report -- --ignored --nocapture
 
 # Width (#612): at Width 0, 2.5, 5, 7.5 and 10 through Clear and Roar, the improvement loop's scorecard: the mono

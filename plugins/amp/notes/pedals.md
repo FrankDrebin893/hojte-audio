@@ -69,6 +69,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   800 Hz, `tail_high_cut_hz` 10 kHz down to 1.5 kHz, log scale; the high-pass is the tail less its low-pass, so at full it is 1.1 dB
   down at 2 kHz and 0.5 dB at 6 kHz), smoothed like Mix with the coefficients redone every `TICK`. A cut comes in over the first
   `CUT_RAMP` of a turn above Off, and the filters follow the tail while a cut is Off, so Off to the first turn does not step
+- The Reverb's voicing (#731, `ReverbSettings::voicing`, `reverb_voicing`, a slot's More 4): a row of `REVERB_VOICINGS` each, line and
+  diffuser lengths, damping, the top, the level of the tail; the audio path asks the row, never the voicing. Room is the reverb from before
+  to the bit (`test_room_is_the_reverb_that_was_to_the_bit`, hashes taken before the change). Plate: shorter lines (11 to 79 ms), a shelf of 6 dB
+  from 3.5 kHz on what goes into them and less damping. Spring (`springs: true`): four lines of 29 to 37 ms that each feed only
+  themselves, no diffusers, and in every line's loop the `Chirp`, 24 allpasses stretched to hold back what is near 3.7 kHz, so 3 kHz comes
+  about 5 ms after 500 Hz in the first echo and twice that in the second. Its stages hand over a sample late and so run side by side: one after
+  the other they cost twice Room. The level is set at Mix 20 %, where the limiter on the tail does nothing (at Mix 100 % it hides the
+  differences). A change of voicing: the tail fades out in 10 ms (`FADE_MS`), the buffers are emptied in that block (`clear`, what `reset`
+  costs) and the new one builds from silence; an idle reverb takes it at once. Every voicing's filters are made in `set_sample_rate`
 - The pitch shifter (`pitch.rs`, the algorithm of the Pitch Shifter plugin in
   `suite_common::dsp::pitch`) stands on either side of the amp (behind the cabinet since #268, one
   instance a channel at the host's rate); in front it is on one channel at the amp's

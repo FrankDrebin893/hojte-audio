@@ -52,6 +52,7 @@ use crate::drive::DriveVoicing;
 use crate::fuzz::FuzzVoicing;
 use crate::order::ChainOrder;
 use crate::presets::{self, Edit, MATCH_TOLERANCE};
+use crate::reverb::ReverbVoicing;
 use crate::slots::{Block, Chain, Live, SlotValues, MAX_SLOTS};
 use crate::user_cab;
 use crate::wah::WahMode;
@@ -194,6 +195,7 @@ enum Control<'a> {
     Wah(&'a EnumParam<WahMode>),
     Voicing(&'a EnumParam<DriveVoicing>),
     FuzzVoicing(&'a EnumParam<FuzzVoicing>),
+    ReverbVoicing(&'a EnumParam<ReverbVoicing>),
 }
 
 impl Control<'_> {
@@ -209,6 +211,7 @@ impl Control<'_> {
             Control::Wah(param) => param.unmodulated_plain_value().to_index() as f32,
             Control::Voicing(param) => param.unmodulated_plain_value().to_index() as f32,
             Control::FuzzVoicing(param) => param.unmodulated_plain_value().to_index() as f32,
+            Control::ReverbVoicing(param) => param.unmodulated_plain_value().to_index() as f32,
         }
     }
 
@@ -223,6 +226,7 @@ impl Control<'_> {
             Control::Wah(param) => param.default_plain_value().to_index() as f32,
             Control::Voicing(param) => param.default_plain_value().to_index() as f32,
             Control::FuzzVoicing(param) => param.default_plain_value().to_index() as f32,
+            Control::ReverbVoicing(param) => param.default_plain_value().to_index() as f32,
         }
     }
 
@@ -241,6 +245,9 @@ impl Control<'_> {
             Control::FuzzVoicing(param) => {
                 param.preview_normalized(FuzzVoicing::from_index(plain as usize))
             }
+            Control::ReverbVoicing(param) => {
+                param.preview_normalized(ReverbVoicing::from_index(plain as usize))
+            }
         }
     }
 
@@ -255,6 +262,7 @@ impl Control<'_> {
             Control::Wah(param) => param.unmodulated_normalized_value(),
             Control::Voicing(param) => param.unmodulated_normalized_value(),
             Control::FuzzVoicing(param) => param.unmodulated_normalized_value(),
+            Control::ReverbVoicing(param) => param.unmodulated_normalized_value(),
         }
     }
 
@@ -269,6 +277,9 @@ impl Control<'_> {
             Control::Wah(param) => Edit::of(param, WahMode::from_index(plain as usize)),
             Control::Voicing(param) => Edit::of(param, DriveVoicing::from_index(plain as usize)),
             Control::FuzzVoicing(param) => Edit::of(param, FuzzVoicing::from_index(plain as usize)),
+            Control::ReverbVoicing(param) => {
+                Edit::of(param, ReverbVoicing::from_index(plain as usize))
+            }
         }
     }
 
@@ -284,6 +295,7 @@ impl Control<'_> {
             Control::Wah(_) => enum_id::<WahMode>(plain as usize).to_owned(),
             Control::Voicing(_) => enum_id::<DriveVoicing>(plain as usize).to_owned(),
             Control::FuzzVoicing(_) => enum_id::<FuzzVoicing>(plain as usize).to_owned(),
+            Control::ReverbVoicing(_) => enum_id::<ReverbVoicing>(plain as usize).to_owned(),
         }
     }
 
@@ -303,6 +315,9 @@ impl Control<'_> {
             Control::Wah(_) => enum_index::<WahMode>(text).map(|index| index as f32),
             Control::Voicing(_) => enum_index::<DriveVoicing>(text).map(|index| index as f32),
             Control::FuzzVoicing(_) => enum_index::<FuzzVoicing>(text).map(|index| index as f32),
+            Control::ReverbVoicing(_) => {
+                enum_index::<ReverbVoicing>(text).map(|index| index as f32)
+            }
         }
     }
 }
@@ -317,8 +332,8 @@ fn enum_index<T: Enum>(id: &str) -> Option<usize> {
 
 /// Every parameter a preset holds, by its id: all of them but `LEFT_ALONE`. The amp comes
 /// first, so the host hears it change before its dials do
-fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 85] {
-    use Control::{FuzzVoicing, Knob, Mic, Note, Switch, Voicing, Wah, Whole};
+fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 86] {
+    use Control::{FuzzVoicing, Knob, Mic, Note, ReverbVoicing, Switch, Voicing, Wah, Whole};
     [
         ("amp", Control::Amp(&params.amp)),
         ("gain", Knob(&params.gain)),
@@ -406,6 +421,8 @@ fn controls(params: &GuitarAmpParams) -> [(&'static str, Control<'_>); 85] {
         ("reverb_pre_delay", Knob(&params.reverb_pre_delay)),
         ("reverb_low_cut", Knob(&params.reverb_low_cut)),
         ("reverb_high_cut", Knob(&params.reverb_high_cut)),
+        // Its voicing (#731): a file from before names none, and loads Room
+        ("reverb_voicing", ReverbVoicing(&params.reverb_voicing)),
         ("fuzz_voicing", FuzzVoicing(&params.fuzz_voicing)),
         // The wah: likewise
         ("wah_on", Switch(&params.wah_on)),
@@ -859,6 +876,7 @@ pub(crate) mod tests {
             Control::Wah(param) => param.as_ptr(),
             Control::Voicing(param) => param.as_ptr(),
             Control::FuzzVoicing(param) => param.as_ptr(),
+            Control::ReverbVoicing(param) => param.as_ptr(),
         }
     }
 
@@ -1124,9 +1142,9 @@ pub(crate) mod tests {
     fn test_a_slot_gates_more_values_survive_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let gate = Block { slot: 12, kind: EffectKind::Gate };
-        let values = SlotValues { on: true, more: [0.3, 0.6, 0.9], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.3, 0.6, 0.9, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(gate, values);
-        assert_eq!(kept.more, [0.3, 0.6, 0.9]);
+        assert_eq!(kept.more, [0.3, 0.6, 0.9, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
@@ -1188,6 +1206,28 @@ pub(crate) mod tests {
         let now = UserPreset::capture(&params);
         let moved =
             UserPreset::parse(&params, &format!("{}fuzz_voicing = gated\n", now.to_text(&params)));
+        assert_ne!(moved, now);
+        assert!(!moved.matches(&params));
+    }
+
+    #[test]
+    fn test_a_preset_from_before_the_reverb_voicing_plays_room_and_a_new_one_keeps_it() {
+        let params = GuitarAmpParams::default();
+        let room = ReverbVoicing::Room.to_index() as f32;
+        let old = UserPreset::parse(&params, SAVED);
+        assert_eq!(old.value(&params, "reverb_voicing"), room);
+        for (id, voicing) in [("plate", ReverbVoicing::Plate), ("spring", ReverbVoicing::Spring)] {
+            let voiced = UserPreset::parse(&params, &format!("{SAVED}reverb_voicing = {id}\n"));
+            assert_eq!(voiced.value(&params, "reverb_voicing"), voicing.to_index() as f32);
+            let written = voiced.to_text(&params);
+            assert!(written.lines().any(|line| line == format!("reverb_voicing = {id}")));
+            assert_eq!(UserPreset::parse(&params, &written), voiced);
+        }
+        let unknown = UserPreset::parse(&params, &format!("{SAVED}reverb_voicing = nonsense\n"));
+        assert_eq!(unknown.value(&params, "reverb_voicing"), room);
+        let now = UserPreset::capture(&params);
+        let text = format!("{}reverb_voicing = spring\n", now.to_text(&params));
+        let moved = UserPreset::parse(&params, &text);
         assert_ne!(moved, now);
         assert!(!moved.matches(&params));
     }
@@ -1522,9 +1562,9 @@ pub(crate) mod tests {
     fn test_a_slot_eqs_cuts_survive_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let eq = Block { slot: 12, kind: EffectKind::Eq };
-        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(eq, values);
-        assert_eq!(kept.more, [0.4, 0.9, 0.0]);
+        assert_eq!(kept.more, [0.4, 0.9, 0.0, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
     }
 
@@ -1534,25 +1574,30 @@ pub(crate) mod tests {
     fn test_a_slot_drives_voicing_survives_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let drive = Block { slot: 12, kind: EffectKind::Drive };
-        let values = SlotValues { on: true, more: [0.5, 1.0, 1.0], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.5, 1.0, 1.0, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(drive, values);
-        assert_eq!(kept.more, [0.5, 0.0, 0.0]);
+        assert_eq!(kept.more, [0.5, 0.0, 0.0, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
         let chorus = Block { slot: 12, kind: EffectKind::Chorus };
-        assert_eq!(tidy(chorus, values).more, [0.0; 3]);
+        assert_eq!(tidy(chorus, values).more, [0.0; 4]);
     }
 
-    /// A Reverb on a slot of its own keeps all three More dials in a saved preset's line (#603)
+    /// A Reverb on a slot of its own keeps all three More dials (#603) and its voicing (#731) in a
+    /// saved preset's line
     #[test]
     fn test_a_slot_reverbs_more_dials_survive_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let reverb = Block { slot: 12, kind: EffectKind::Reverb };
-        let values = SlotValues { on: true, more: [0.6, 0.0, 1.0], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.6, 0.0, 1.0, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(reverb, values);
-        assert_eq!(kept.more, [0.6, 0.0, 1.0]);
+        assert_eq!(kept.more, [0.6, 0.0, 1.0, 1.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
-        // A line from before reads all three Off
-        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 3]);
+        // A line from before reads all three Off and plays Room, with its More dials or without
+        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 4]);
+        assert_eq!(
+            SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5,0.6,0,1").unwrap().more,
+            [0.6, 0.0, 1.0, 0.0]
+        );
     }
 
     /// A Comp on a slot of its own keeps its Blend (More 1) in a saved preset's line (#730)
@@ -1560,12 +1605,12 @@ pub(crate) mod tests {
     fn test_a_slot_comps_blend_survives_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let comp = Block { slot: 12, kind: EffectKind::Comp };
-        let values = SlotValues { on: true, more: [0.5, 1.0, 1.0], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.5, 1.0, 1.0, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(comp, values);
-        assert_eq!(kept.more, [0.5, 0.0, 0.0]);
+        assert_eq!(kept.more, [0.5, 0.0, 0.0, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
         // A line from before reads Off
-        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 3]);
+        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 4]);
     }
 
     /// The Comp's Blend (#730): a preset file holds it, and a file from before loads it Off
@@ -1586,11 +1631,11 @@ pub(crate) mod tests {
     fn test_a_slot_delays_more_dials_survive_a_saved_preset_line() {
         use crate::slots::{EffectKind, SlotValues};
         let delay = Block { slot: 12, kind: EffectKind::Delay };
-        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0], ..SlotValues::DEFAULT };
+        let values = SlotValues { on: true, more: [0.4, 0.9, 1.0, 1.0], ..SlotValues::DEFAULT };
         let kept = tidy(delay, values);
-        assert_eq!(kept.more, [0.4, 0.9, 1.0]);
+        assert_eq!(kept.more, [0.4, 0.9, 1.0, 0.0]);
         assert_eq!(SlotValues::from_text(&kept.to_text()), Some(kept));
         // A line from before reads all three Off
-        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 3]);
+        assert_eq!(SlotValues::from_text("1:0.5,0.5,0.5,0.5,0.5").unwrap().more, [0.0; 4]);
     }
 }

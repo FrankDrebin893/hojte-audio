@@ -1,34 +1,143 @@
-//! Stereo reverb behind the delay: a smooth, dark tail that leaves the attack and the low
-//! notes of the guitar alone
+//! Stereo reverb behind the delay: a tail that leaves the attack and the low notes of the guitar
+//! alone, in one of three voicings (#731): Room, smooth and dark; Plate, bright and dense; Spring,
+//! a short bounce that repeats with a drip on each pick
 
 use crate::delay::{follow, read_cubic, soft_limit, SILENCE};
 use crate::dsp::filters::{Biquad, BiquadCoeffs, OnePoleLp, ANTI_DENORMAL};
 use crate::dsp::smoothing_coeff;
 use crate::effect::{mono_through_stereo, Effect, EffectSettings, Rates};
 use crate::order::Zone;
+use nih_plug::prelude::Enum;
 use std::f64::consts::TAU;
 
 pub const DECAY_MIN_S: f32 = 0.3;
 pub const DECAY_MAX_S: f32 = 6.0;
 
-const LINES: usize = 8;
-// The delay lines of the network. Unrelated lengths, made mutually prime in samples, so
-// their echoes never line up. The shortest is the pre-delay: nothing of the tail is heard
-// before it, which keeps the attack of the dry signal clear. Long lines cost nothing and
-// give the tail more resonances, closer together, which is what keeps it from ringing
-const LINE_MS: [f32; LINES] = [15.1, 27.7, 41.3, 56.9, 73.1, 91.9, 111.7, 133.3];
+/// What the reverb sounds like (#731)
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReverbVoicing {
+    /// The reverb as it always was
+    #[default]
+    #[id = "room"]
+    #[name = "Room"]
+    Room,
+    /// Bright and dense: full almost at once, and the highs last longer
+    #[id = "plate"]
+    #[name = "Plate"]
+    Plate,
+    /// The reverb of a guitar amp: a short bounce that repeats, its highs arriving after its lows
+    #[id = "spring"]
+    #[name = "Spring"]
+    Spring,
+}
 
-// Every second line is read at a place that drifts slowly back and forth by this much, each
-// at its own rate. The resonances of the network move with it, so none stands out as a tone
+impl ReverbVoicing {
+    pub const ALL: [ReverbVoicing; 3] =
+        [ReverbVoicing::Room, ReverbVoicing::Plate, ReverbVoicing::Spring];
+
+    fn tuning(self) -> &'static ReverbTuning {
+        &REVERB_VOICINGS[self as usize]
+    }
+}
+
+/// What sets a voicing apart. Everything the audio path does differently is a number here
+#[derive(Clone, Copy, Debug)]
+struct ReverbTuning {
+    /// The delay lines. Unrelated lengths, made mutually prime in samples, so their echoes never
+    /// line up. The shortest is the pre-delay: nothing of the tail is heard before it, which
+    /// keeps the attack of the dry signal clear. The more delay there is in all, the more
+    /// resonances the tail has and the closer together, which is what keeps it from ringing
+    line_ms: &'static [f32],
+    /// Allpasses in front of the lines: they smear a pick attack into a burst, so the lines are
+    /// fed something dense and do not answer a palm mute with single echoes. In Room the longest
+    /// rings for 0.15 s by itself, which is why they are no longer: a short decay stays short
+    diffuser_ms: &'static [f32],
+    /// How much an allpass smears
+    diffuser_gain: f32,
+    /// At `DAMPING_HZ` the tail lasts this share of the decay time, and less above
+    damping_ratio: f64,
+    /// What is done to the top of what goes into the lines, and so to the top of the tail
+    top: Top,
+    /// Level of the tail at mix 1.0, at a decay of `LEVEL_REFERENCE_S`
+    wet_gain: f32,
+    /// The lines are springs: each repeats by itself, through the chirp (`Chirp`), and feeds no
+    /// other. Else they mix into each other (`mix_lines`)
+    springs: bool,
+}
+
+/// The top of a voicing's tail
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Top {
+    Flat,
+    /// A shelf: from this frequency up, this many dB more
+    Lift {
+        hz: f32,
+        db: f32,
+    },
+    /// A low-pass (12 dB an octave) at this frequency
+    Cut {
+        hz: f32,
+    },
+}
+
+/// By `ReverbVoicing`. Room is the reverb that was before there were voicings, to the bit: do
+/// not touch it
+const REVERB_VOICINGS: [ReverbTuning; 3] = [
+    ReverbTuning {
+        line_ms: &[15.1, 27.7, 41.3, 56.9, 73.1, 91.9, 111.7, 133.3],
+        diffuser_ms: &[1.3, 2.3, 3.7, 5.9, 8.3, 11.3],
+        diffuser_gain: 0.6,
+        damping_ratio: 0.5,
+        top: Top::Flat,
+        // About as loud as the playing itself
+        wet_gain: 0.19,
+        springs: false,
+    },
+    ReverbTuning {
+        line_ms: &[11.3, 17.9, 25.3, 33.1, 42.7, 53.9, 66.1, 79.3],
+        diffuser_ms: &[1.1, 1.9, 2.9, 4.3, 6.1, 8.9],
+        diffuser_gain: 0.7,
+        damping_ratio: 0.8,
+        top: Top::Lift { hz: 3500.0, db: 6.0 },
+        wet_gain: 0.157,
+        springs: false,
+    },
+    ReverbTuning {
+        // Of 400 sets of four, the one whose tail is the most evenly loud against Room's over three
+        // recordings of playing and every decay: a spring rings at its own notes, and a phrase
+        // that meets many of them comes out louder than one that misses them
+        line_ms: &[29.21, 32.11, 34.47, 36.83],
+        diffuser_ms: &[],
+        diffuser_gain: 0.0,
+        damping_ratio: 0.4,
+        top: Top::Cut { hz: 3700.0 },
+        wet_gain: 0.254,
+        springs: true,
+    },
+];
+
+/// The most delay lines a voicing has
+const LINES: usize = 8;
+/// The most diffusers a voicing has
+const DIFFUSERS: usize = 6;
+/// The delay lines of a voicing of springs
+const SPRINGS: usize = 4;
+
+/// Stages of the chirp, one behind the other in every spring. They set how far apart the lows
+/// and the highs of an echo arrive: about 0.2 ms a stage between 500 Hz and 3 kHz
+const CHIRP_STAGES: usize = 24;
+/// The frequency the chirp holds back the most: below it, the higher the later. It is what is
+/// left of an echo last, the drip
+const CHIRP_HZ: f32 = 3700.0;
+/// How much more the chirp holds back `CHIRP_HZ` than the lows: (1 + gain)^2 / (1 - gain)^2 times
+const CHIRP_GAIN: f32 = 0.6;
+
+// Every second line of a voicing that is not springs is read at a place that drifts slowly back
+// and forth by this much, each at its own rate. The resonances of the network move with it, so
+// none stands out as a tone
 const MOD_DEPTH_MS: f32 = 0.3;
 const MOD_HZ: [f32; LINES / 2] = [0.37, 0.53, 0.71, 0.89];
 const MOD_START: [f32; LINES / 2] = [0.0, 0.25, 0.5, 0.75];
-
-// Allpasses in front of the network: they smear a pick attack into a burst, so the lines
-// are fed something dense and do not answer a palm mute with single echoes. The longest
-// rings for 0.15 s by itself, which is why they are no longer: a short decay stays short
-const DIFFUSER_MS: [f32; 6] = [1.3, 2.3, 3.7, 5.9, 8.3, 11.3];
-const DIFFUSER_GAIN: f32 = 0.6;
 
 // Only what is above this goes into the reverb: low notes stay tight
 const LOW_CUT_HZ: f32 = 150.0;
@@ -39,9 +148,8 @@ const DECAY_HZ: f64 = 1000.0;
 // low-pass below takes so much at `DECAY_HZ` that making up for all of it would leave the
 // lows ringing on
 const LOW_STRETCH: f64 = 1.12;
-// At this frequency the tail lasts this share of the decay time, and less above
+/// Where a voicing's `damping_ratio` holds
 const DAMPING_HZ: f64 = 5000.0;
-const DAMPING_RATIO: f64 = 0.5;
 
 // Which way round the input goes into each line, and each line into the two outputs. The
 // output patterns have nothing in common, so left and right are unrelated; neither is a
@@ -49,11 +157,15 @@ const DAMPING_RATIO: f64 = 0.5;
 const INPUT_SIGNS: [f32; LINES] = [1.0, 1.0, -1.0, 1.0, -1.0, -1.0, 1.0, -1.0];
 const LEFT_SIGNS: [f32; LINES] = [1.0, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0];
 const RIGHT_SIGNS: [f32; LINES] = [1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0];
+// Which way round each spring is heard on the two sides: all four on both, and half of them the
+// other way round on the other side. Chosen with the lengths of the springs, for sides that are
+// unrelated and as loud as each other
+const SPRINGS_LEFT: [f32; SPRINGS] = [1.0, 1.0, -1.0, 1.0];
+const SPRINGS_RIGHT: [f32; SPRINGS] = [1.0, -1.0, -1.0, -1.0];
 
-// Level of the tail at mix 1.0, at a decay of `LEVEL_REFERENCE_S`: about as loud as the
-// playing itself. A longer tail holds more energy; turning it down by the fourth root of
-// the decay takes back half of that (in dB), so the Decay dial is not a volume dial as well
-const WET_GAIN: f32 = 0.19;
+// The decay at which a voicing's `wet_gain` is the level of its tail. A longer tail holds more
+// energy; turning it down by the fourth root of the decay takes back half of that (in dB), so
+// the Decay dial is not a volume dial as well
 const LEVEL_REFERENCE_S: f32 = 2.0;
 
 // The decay is read once per this many samples and the gains move in straight lines between
@@ -64,7 +176,7 @@ const DECAY_SETTLED: f32 = 1e-3;
 // How fast the mix follows its dial
 const DIAL_SMOOTH_MS: f32 = 20.0;
 const DIAL_SETTLED: f32 = 1e-5;
-// Fade of the input to the network when the reverb is switched
+// Fade of the input to the network when the reverb is switched, and of the tail when its voicing is
 const FADE_MS: f32 = 10.0;
 
 /// Pre-delay (#603): the time before the tail starts, on top of the network's own shortest
@@ -99,6 +211,8 @@ pub struct ReverbSettings {
     pub tail_low_cut: f32,
     /// More side: High cut of the tail, 0.0 to 1.0, Off at 0.0 (`tail_high_cut_hz`)
     pub tail_high_cut: f32,
+    /// More side: what the reverb sounds like (#731)
+    pub voicing: ReverbVoicing,
 }
 
 impl Default for ReverbSettings {
@@ -110,6 +224,7 @@ impl Default for ReverbSettings {
             pre_delay: 0.0,
             tail_low_cut: 0.0,
             tail_high_cut: 0.0,
+            voicing: ReverbVoicing::Room,
         }
     }
 }
@@ -143,6 +258,7 @@ fn cut_amount(dial: f32) -> f32 {
 /// The More side of a block's settings, as `run` takes it
 #[derive(Clone, Copy)]
 struct MoreDials {
+    voicing: ReverbVoicing,
     /// Where the pre-delay is set, in samples: 0.0 while it is Off
     pre_samples: f32,
     low_cut: f32,
@@ -159,23 +275,27 @@ fn audible(sample: f32) -> f32 {
     }
 }
 
+// The buffers of the diffusers and lines are as long as the longest voicing needs. A voicing uses
+// the first `len` samples of each, and the rest of them are zeros
 struct Diffuser {
     buffer: Vec<f32>,
+    len: usize,
     position: usize,
 }
 
 impl Diffuser {
-    fn process(&mut self, input: f32) -> f32 {
+    fn process(&mut self, input: f32, gain: f32) -> f32 {
         let delayed = self.buffer[self.position];
-        let output = delayed - DIFFUSER_GAIN * input;
-        self.buffer[self.position] = audible(input + DIFFUSER_GAIN * output);
-        self.position = if self.position + 1 == self.buffer.len() { 0 } else { self.position + 1 };
+        let output = delayed - gain * input;
+        self.buffer[self.position] = audible(input + gain * output);
+        self.position = if self.position + 1 == self.len { 0 } else { self.position + 1 };
         output
     }
 }
 
 struct Line {
     buffer: Vec<f32>,
+    len: usize,
     write: usize,
     // In samples. A line that stays put is exactly this long
     delay: usize,
@@ -184,7 +304,159 @@ struct Line {
 impl Line {
     fn push(&mut self, sample: f32) {
         self.buffer[self.write] = sample;
-        self.write = if self.write + 1 == self.buffer.len() { 0 } else { self.write + 1 };
+        self.write = if self.write + 1 == self.len { 0 } else { self.write + 1 };
+    }
+}
+
+/// One sample of every spring
+type Coils = [f32; SPRINGS];
+
+/// What makes a spring a spring: a chain of `CHIRP_STAGES` allpasses in every spring's loop, each
+/// one stretched (its delay is `1 / (2 * CHIRP_HZ)`), so that the lows come through first and what
+/// is near `CHIRP_HZ` last. An echo that has been round twice has been through it twice, and is
+/// spread out twice as far.
+///
+/// The stages hand over to each other one sample late. That is `CHIRP_STAGES` samples of delay,
+/// which the lines are shorter by, and lets all stages run at once instead of one after the other
+struct Chirp {
+    // What the stages keep, a row per sample and a place in it per stage
+    rows: Vec<[Coils; CHIRP_STAGES]>,
+    at: usize,
+    // So many of the stages are one sample shorter than there are rows: the delay of a stage is no
+    // whole number of samples, and on average they have it
+    shorter: usize,
+    // What each stage gives out, behind what goes into the first: one sample ago and now, the two
+    // changing places every sample
+    given: [[Coils; CHIRP_STAGES + 1]; 2],
+    odd: bool,
+}
+
+impl Chirp {
+    fn new() -> Self {
+        Self {
+            rows: Vec::new(),
+            at: 0,
+            shorter: 0,
+            given: [[[0.0; SPRINGS]; CHIRP_STAGES + 1]; 2],
+            odd: false,
+        }
+    }
+
+    /// Allocates. Not for the audio thread
+    fn set_sample_rate(&mut self, sample_rate: f32) {
+        let delay = sample_rate / (2.0 * CHIRP_HZ);
+        let rows = delay.ceil() as usize;
+        self.shorter = ((rows as f32 - delay) * CHIRP_STAGES as f32).round() as usize;
+        self.rows = vec![[[0.0; SPRINGS]; CHIRP_STAGES]; rows];
+        self.clear();
+    }
+
+    fn clear(&mut self) {
+        self.rows.fill([[0.0; SPRINGS]; CHIRP_STAGES]);
+        self.at = 0;
+        self.given = [[[0.0; SPRINGS]; CHIRP_STAGES + 1]; 2];
+        self.odd = false;
+    }
+
+    /// How long it holds a frequency back, in samples, the handing over included
+    fn delay_at(&self, freq_hz: f64, sample_rate: f32) -> f64 {
+        let gain = CHIRP_GAIN as f64;
+        let stage = |rows: f64| {
+            let turn = TAU * freq_hz / sample_rate as f64 * rows;
+            rows * (1.0 - gain * gain) / (1.0 + gain * gain + 2.0 * gain * turn.cos())
+        };
+        let rows = self.rows.len() as f64;
+        let shorter = self.shorter as f64;
+        CHIRP_STAGES as f64
+            + shorter * stage(rows - 1.0)
+            + (CHIRP_STAGES as f64 - shorter) * stage(rows)
+    }
+
+    /// One sample of every spring. Gives what comes out, and whether nothing but zeros was kept
+    #[inline]
+    fn process(&mut self, input: Coils) -> (Coils, bool) {
+        let next = if self.at + 1 == self.rows.len() { 0 } else { self.at + 1 };
+        // A stage's input is what the one before it gave out a sample ago
+        let [even, odd] = &mut self.given;
+        let (given, handed) = if self.odd { (odd, even) } else { (even, odd) };
+        handed[0] = input;
+
+        // What a stage kept a whole delay ago is in the row that is written now, and for the
+        // shorter stages, which have kept it one sample less, in the next
+        let mut bits = 0u32;
+        let mut pass = |given: &[f32; SPRINGS], kept: Coils, handed: &mut Coils| -> Coils {
+            let mut new = [0.0; SPRINGS];
+            for spring in 0..SPRINGS {
+                new[spring] = audible(given[spring] - CHIRP_GAIN * kept[spring]);
+                bits |= new[spring].to_bits();
+                handed[spring] = kept[spring] + CHIRP_GAIN * new[spring];
+            }
+            new
+        };
+        for stage in 0..self.shorter {
+            let kept = self.rows[next][stage];
+            self.rows[self.at][stage] = pass(&handed[stage], kept, &mut given[stage + 1]);
+        }
+        for stage in self.shorter..CHIRP_STAGES {
+            let kept = self.rows[self.at][stage];
+            self.rows[self.at][stage] = pass(&handed[stage], kept, &mut given[stage + 1]);
+        }
+        self.at = next;
+        self.odd = !self.odd;
+        (given[CHIRP_STAGES], bits << 1 == 0)
+    }
+}
+
+/// What a voicing needs at a sample rate, worked out off the audio thread
+#[derive(Clone, Copy)]
+struct Setup {
+    diffuser_len: [usize; DIFFUSERS],
+    line_delay: [usize; LINES],
+    line_len: [usize; LINES],
+    top: Option<BiquadCoeffs>,
+    // The longest buffer: after this many zeros in a row the diffusers and lines hold nothing else
+    idle_after: usize,
+}
+
+impl Setup {
+    const NONE: Setup = Setup {
+        diffuser_len: [0; DIFFUSERS],
+        line_delay: [0; LINES],
+        line_len: [0; LINES],
+        top: None,
+        idle_after: 0,
+    };
+
+    fn of(tuning: &ReverbTuning, sample_rate: f32) -> Setup {
+        let samples = |time_ms: f32| (time_ms * 0.001 * sample_rate).round() as usize;
+        let mut setup = Setup::NONE;
+        let mut taken = Vec::new();
+        for (len, &time_ms) in setup.diffuser_len.iter_mut().zip(tuning.diffuser_ms) {
+            *len = prime_to(samples(time_ms), &taken);
+            taken.push(*len);
+        }
+        // A moving line needs room for its drift and for the interpolation
+        let drift = (MOD_DEPTH_MS * 0.001 * sample_rate).ceil() as usize + 4;
+        for (index, &time_ms) in tuning.line_ms.iter().enumerate() {
+            let (handed_over, room) = match (tuning.springs, index % 2) {
+                (true, _) => (CHIRP_STAGES, 0),
+                (false, 1) => (0, drift),
+                (false, _) => (0, 0),
+            };
+            let delay = prime_to(samples(time_ms) - handed_over, &taken);
+            taken.push(delay);
+            setup.line_delay[index] = delay;
+            setup.line_len[index] = delay + room;
+        }
+        let q = std::f32::consts::FRAC_1_SQRT_2;
+        setup.top = match tuning.top {
+            Top::Flat => None,
+            Top::Lift { hz, db } => Some(BiquadCoeffs::high_shelf(hz, q, db, sample_rate)),
+            Top::Cut { hz } => Some(BiquadCoeffs::lowpass(hz, q, sample_rate)),
+        };
+        // The diffusers are shorter than the lines, and go quiet before them
+        setup.idle_after = setup.line_len.into_iter().max().unwrap_or(0);
+        setup
     }
 }
 
@@ -239,13 +511,22 @@ fn prime_to(wanted: usize, taken: &[usize]) -> usize {
     len
 }
 
-/// A feedback delay network of eight lines behind four diffusers. The input is the average
-/// of the channels; left and right of the tail are unrelated
+/// A feedback delay network of eight lines behind six diffusers (Room, Plate), or four springs
+/// (Spring). The input is the average of the channels; left and right of the tail are unrelated
 pub struct Reverb {
     sample_rate: f32,
+    // The voicing that plays, and what each needs at this sample rate
+    voicing: ReverbVoicing,
+    setups: [Setup; REVERB_VOICINGS.len()],
+    // Level of the tail: 1.0, but for the fade to another voicing
+    fade: f32,
+
     low_cut: Biquad,
-    diffusers: [Diffuser; DIFFUSER_MS.len()],
+    // The voicing's `Top`
+    top: Biquad,
+    diffusers: [Diffuser; DIFFUSERS],
     lines: [Line; LINES],
+    chirp: Chirp,
     damping_state: [f32; LINES],
     // Where each moving line is in its drift, 0.0 to 1.0
     mod_phase: [f32; LINES / 2],
@@ -297,8 +578,6 @@ pub struct Reverb {
 
     // Samples in a row that only zeros went into the lines
     quiet_run: usize,
-    // The longest buffer: after this many the diffusers and lines hold nothing but zeros
-    idle_after: usize,
     // Everything is zeros and at rest
     idle: bool,
 }
@@ -307,9 +586,18 @@ impl Reverb {
     pub fn new() -> Self {
         let mut reverb = Self {
             sample_rate: 44100.0,
+            voicing: ReverbVoicing::Room,
+            setups: [Setup::NONE; REVERB_VOICINGS.len()],
+            fade: 1.0,
             low_cut: Biquad::new(),
-            diffusers: std::array::from_fn(|_| Diffuser { buffer: Vec::new(), position: 0 }),
-            lines: std::array::from_fn(|_| Line { buffer: Vec::new(), write: 0, delay: 0 }),
+            top: Biquad::new(),
+            diffusers: std::array::from_fn(|_| Diffuser {
+                buffer: Vec::new(),
+                len: 0,
+                position: 0,
+            }),
+            lines: std::array::from_fn(|_| Line { buffer: Vec::new(), len: 0, write: 0, delay: 0 }),
+            chirp: Chirp::new(),
             damping_state: [0.0; LINES],
             mod_phase: MOD_START,
             mod_step: [0.0; LINES / 2],
@@ -338,7 +626,6 @@ impl Reverb {
             tail_highs: [OnePoleLp::new(); 2],
             tone_dials: [f32::NAN; 2],
             quiet_run: 0,
-            idle_after: 0,
             idle: true,
         };
         reverb.set_sample_rate(44100.0);
@@ -348,25 +635,22 @@ impl Reverb {
     /// Allocates the delay lines. Not for the audio thread
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
-        let samples = |time_ms: f32| (time_ms * 0.001 * sample_rate).round() as usize;
-
-        let mut taken = Vec::new();
-        for (diffuser, time_ms) in self.diffusers.iter_mut().zip(DIFFUSER_MS) {
-            let len = prime_to(samples(time_ms), &taken);
-            taken.push(len);
-            diffuser.buffer = vec![0.0; len];
+        self.setups = std::array::from_fn(|index| Setup::of(&REVERB_VOICINGS[index], sample_rate));
+        // Every buffer as long as the voicing that needs the most of it
+        let longest =
+            |len: &dyn Fn(&Setup) -> usize| self.setups.iter().map(len).max().unwrap_or(0);
+        for (index, diffuser) in self.diffusers.iter_mut().enumerate() {
+            diffuser.buffer = vec![0.0; longest(&|setup| setup.diffuser_len[index])];
         }
-        self.mod_depth = MOD_DEPTH_MS * 0.001 * sample_rate;
-        for (index, (line, time_ms)) in self.lines.iter_mut().zip(LINE_MS).enumerate() {
-            line.delay = prime_to(samples(time_ms), &taken);
-            taken.push(line.delay);
-            // A moving line needs room for its drift and for the interpolation
-            let room = if index % 2 == 1 { self.mod_depth.ceil() as usize + 4 } else { 0 };
-            line.buffer = vec![0.0; line.delay + room];
+        for (index, line) in self.lines.iter_mut().enumerate() {
+            line.buffer = vec![0.0; longest(&|setup| setup.line_len[index])];
             // Written to once here, so the memory is there before the audio thread needs it
             line.buffer.fill(1.0);
             std::hint::black_box(&mut line.buffer[..]);
+            line.buffer.fill(0.0);
         }
+        self.chirp.set_sample_rate(sample_rate);
+        self.mod_depth = MOD_DEPTH_MS * 0.001 * sample_rate;
         for (step, rate_hz) in self.mod_step.iter_mut().zip(MOD_HZ) {
             *step = rate_hz / sample_rate;
         }
@@ -384,31 +668,78 @@ impl Reverb {
         self.decay_coeff = smoothing_coeff(DECAY_SMOOTH_MS, sample_rate / TICK as f32);
         self.dial_coeff = smoothing_coeff(DIAL_SMOOTH_MS, sample_rate);
         self.feed_step = 1.0 / (FADE_MS * 0.001 * sample_rate);
-        // The diffusers are shorter than the lines, and go quiet before them
-        self.idle_after = self.lines.iter().map(|line| line.buffer.len()).max().unwrap_or(0);
+        self.take_voicing(self.voicing);
         self.reset();
+    }
+
+    /// Sets the network up for a voicing. Only for when the buffers hold nothing but zeros, since
+    /// each voicing uses its own share of them. Does not allocate
+    fn take_voicing(&mut self, voicing: ReverbVoicing) {
+        self.voicing = voicing;
+        let setup = &self.setups[voicing as usize];
+        for (diffuser, &len) in self.diffusers.iter_mut().zip(&setup.diffuser_len) {
+            diffuser.len = len;
+            diffuser.position = 0;
+        }
+        for (index, line) in self.lines.iter_mut().enumerate() {
+            line.delay = setup.line_delay[index];
+            line.len = setup.line_len[index];
+            line.write = 0;
+        }
+        self.top.set(setup.top.unwrap_or(BiquadCoeffs::IDENTITY));
+        // The next tick works the gains out anew
+        self.primed = false;
+        self.ramping = false;
+        self.until_tick = 0;
+    }
+
+    /// Where the fade to another voicing ends: the tail has been turned down to nothing and is
+    /// dropped, what waits in the pre-delay with it, and the new voicing builds from silence,
+    /// the input fading in
+    fn change_voicing(&mut self, voicing: ReverbVoicing) {
+        self.clear();
+        self.settle();
+        self.take_voicing(voicing);
+        self.feed = 0.0;
+        self.fade = 1.0;
     }
 
     /// Drops the tail. Does not allocate
     pub fn reset(&mut self) {
+        self.clear();
+        self.pre_now = 0.0;
+        self.rest();
+    }
+
+    /// Fills the buffers with zeros, as much of them as the voicing uses
+    fn clear(&mut self) {
         for diffuser in &mut self.diffusers {
-            diffuser.buffer.fill(0.0);
+            diffuser.buffer[..diffuser.len].fill(0.0);
             diffuser.position = 0;
         }
         for line in &mut self.lines {
-            line.buffer.fill(0.0);
+            line.buffer[..line.len].fill(0.0);
             line.write = 0;
+        }
+        if self.voicing.tuning().springs {
+            self.chirp.clear();
         }
         self.pre.fill(0.0);
         self.pre_write = 0;
-        self.pre_now = 0.0;
         self.pre_dirty = false;
-        self.rest();
     }
 
     /// For when the buffers hold nothing but zeros
     fn rest(&mut self) {
+        self.settle();
+        self.fade = 1.0;
+        self.idle = true;
+    }
+
+    /// Puts everything but the buffers where it starts from
+    fn settle(&mut self) {
         self.low_cut.reset();
+        self.top.reset();
         for filter in self.tail_lows.iter_mut().chain(&mut self.tail_highs) {
             filter.reset();
         }
@@ -419,7 +750,6 @@ impl Reverb {
         self.primed = false;
         self.until_tick = 0;
         self.quiet_run = 0;
-        self.idle = true;
     }
 
     /// True when there is nothing left to hear of earlier input: the next block comes out as
@@ -437,17 +767,26 @@ impl Reverb {
             .chain(diffusers)
             .chain([&self.pre])
             .map(|buffer| (buffer.as_ptr() as usize, buffer.capacity()))
+            .chain([(self.chirp.rows.as_ptr() as usize, self.chirp.rows.capacity())])
             .collect()
     }
 
     /// Gains, damping and level for a decay time
     fn design(&self, decay_s: f32) -> Loop {
         let mut design = Loop::REST;
+        let tuning = self.voicing.tuning();
+        // Lines that mix into each other are scaled for it, springs are not; a pass through a
+        // spring is the line and the chirp
+        let (share, chirp) = if tuning.springs {
+            (1.0, self.chirp.delay_at(DECAY_HZ, self.sample_rate))
+        } else {
+            ((LINES as f64).sqrt(), 0.0)
+        };
         let cosine =
             (TAU * DAMPING_HZ.min(0.45 * self.sample_rate as f64) / self.sample_rate as f64).cos();
         let decay_cosine = (TAU * DECAY_HZ / self.sample_rate as f64).cos();
-        for (index, line) in self.lines.iter().enumerate() {
-            let pass_s = line.delay as f64 / self.sample_rate as f64;
+        for (index, line) in self.lines[..tuning.line_ms.len()].iter().enumerate() {
+            let pass_s = (line.delay as f64 + chirp) / self.sample_rate as f64;
             // What a pass leaves at `DECAY_HZ`, where the decay time is the setting
             let wanted = 10.0f64.powf(-3.0 * pass_s / decay_s as f64);
             // A one-pole low-pass makes the highs die faster: its pole is where its gain at
@@ -457,7 +796,7 @@ impl Reverb {
             let most = wanted.powf(1.0 / LOW_STRETCH);
             let (mut gain, mut pole) = (wanted, 0.0);
             for _ in 0..4 {
-                let high = (wanted.powf(1.0 / DAMPING_RATIO) / gain).min(1.0 - 1e-9);
+                let high = (wanted.powf(1.0 / tuning.damping_ratio) / gain).min(1.0 - 1e-9);
                 let (lost, lost_at_cosine) = (1.0 - high * high, 1.0 - high * high * cosine);
                 pole = (lost_at_cosine
                     - (lost_at_cosine * lost_at_cosine - lost * lost).max(0.0).sqrt())
@@ -466,10 +805,10 @@ impl Reverb {
                     (1.0 - pole) / (1.0 - 2.0 * pole * decay_cosine + pole * pole).sqrt();
                 gain = (wanted / at_decay_hz).min(most);
             }
-            design.gains[index] = (gain / (LINES as f64).sqrt()) as f32;
+            design.gains[index] = (gain / share) as f32;
             design.damping[index] = (1.0 - pole) as f32;
         }
-        design.level = WET_GAIN * (LEVEL_REFERENCE_S / decay_s).powf(0.25);
+        design.level = tuning.wet_gain * (LEVEL_REFERENCE_S / decay_s).powf(0.25);
         design
     }
 
@@ -586,6 +925,81 @@ impl Reverb {
         (tail[0], tail[1])
     }
 
+    /// One sample of Room or Plate: diffusers and lines that mix into each other. Gives the tail,
+    /// left and right, and whether only zeros went into the lines
+    #[inline]
+    fn network(&mut self, input: f64) -> (f32, f32, bool) {
+        let tuning = self.voicing.tuning();
+        let mut diffused = match tuning.top {
+            Top::Flat => input as f32,
+            _ => self.top.process(input) as f32,
+        };
+        for diffuser in &mut self.diffusers {
+            diffused = diffuser.process(diffused, tuning.diffuser_gain);
+        }
+
+        // What comes out of the lines: the even ones stay put, the odd ones drift
+        let mut reads = [0.0f32; LINES];
+        for pair in 0..LINES / 2 {
+            let still = &self.lines[2 * pair];
+            reads[2 * pair] = still.buffer[still.write];
+
+            let phase = self.mod_phase[pair] + self.mod_step[pair];
+            self.mod_phase[pair] = if phase >= 1.0 { phase - 1.0 } else { phase };
+            // A parabola per half turn, close to a sine and as smooth where it turns
+            let turn = 2.0 * self.mod_phase[pair] - 1.0;
+            let drift = 4.0 * turn * (1.0 - turn.abs());
+            let moving = &self.lines[2 * pair + 1];
+            let delay = moving.delay as f32 + self.mod_depth * drift;
+            let whole = delay as usize;
+            reads[2 * pair + 1] =
+                read_cubic(&moving.buffer[..moving.len], moving.write, whole, delay - whole as f32);
+        }
+
+        let (mut tail_left, mut tail_right) = (0.0, 0.0);
+        let mut fed = [0.0f32; LINES];
+        for line in 0..LINES {
+            tail_left += LEFT_SIGNS[line] * reads[line];
+            tail_right += RIGHT_SIGNS[line] * reads[line];
+            let state = &mut self.damping_state[line];
+            *state += self.current.damping[line] * (reads[line] - *state) + ANTI_DENORMAL;
+            fed[line] = *state * self.current.gains[line];
+        }
+        mix_lines(&mut fed);
+
+        let mut quiet = true;
+        for line in 0..LINES {
+            let sample = audible(fed[line] + INPUT_SIGNS[line] * diffused);
+            quiet &= sample == 0.0;
+            self.lines[line].push(sample);
+        }
+        (tail_left, tail_right, quiet)
+    }
+
+    /// One sample of Spring: four lines that each repeat by themselves, through the chirp, which
+    /// is heard too. Gives what `network` gives
+    #[inline]
+    fn springs(&mut self, input: f64) -> (f32, f32, bool) {
+        let input = self.top.process(input) as f32;
+        let reads = std::array::from_fn(|spring| {
+            let line = &self.lines[spring];
+            line.buffer[line.write]
+        });
+        let (echoes, mut quiet) = self.chirp.process(reads);
+
+        let (mut tail_left, mut tail_right) = (0.0, 0.0);
+        for (spring, echo) in echoes.into_iter().enumerate() {
+            tail_left += SPRINGS_LEFT[spring] * echo;
+            tail_right += SPRINGS_RIGHT[spring] * echo;
+            let state = &mut self.damping_state[spring];
+            *state += self.current.damping[spring] * (echo - *state) + ANTI_DENORMAL;
+            let sample = audible(*state * self.current.gains[spring] + input);
+            quiet &= sample == 0.0;
+            self.lines[spring].push(sample);
+        }
+        (tail_left, tail_right, quiet)
+    }
+
     /// Adds the tail to a block in place. The network is fed the average of the channels
     pub fn process(&mut self, settings: &ReverbSettings, left: &mut [f32], right: &mut [f32]) {
         debug_assert_eq!(left.len(), right.len());
@@ -593,6 +1007,7 @@ impl Reverb {
         let decay_s = settings.decay_s.clamp(DECAY_MIN_S, DECAY_MAX_S);
         let mix = settings.mix.clamp(0.0, 1.0);
         let more = MoreDials {
+            voicing: settings.voicing,
             // In samples: 0.0 while it is Off
             pre_samples: pre_delay_ms(settings.pre_delay)
                 .map_or(0.0, |ms| ms * 0.001 * self.sample_rate),
@@ -612,7 +1027,10 @@ impl Reverb {
                 else {
                     return;
                 };
-                // Nothing is heard yet, so there is nothing to smooth
+                // Nothing is heard yet, so there is nothing to smooth or to fade
+                if self.voicing != settings.voicing {
+                    self.take_voicing(settings.voicing);
+                }
                 self.mix = mix;
                 [self.tail_low, self.tail_high] = [more.low_cut, more.high_cut];
                 self.set_tone();
@@ -654,6 +1072,16 @@ impl Reverb {
         let feed_target = if on { 1.0 } else { 0.0 };
 
         for index in start..left.len() {
+            // Another voicing: the tail fades out, and the new one starts from silence. Back to
+            // the one that plays before it is gone, and it fades in again
+            if self.voicing != more.voicing {
+                self.fade -= self.feed_step;
+                if self.fade <= 0.0 {
+                    self.change_voicing(more.voicing);
+                }
+            } else if self.fade < 1.0 {
+                self.fade = (self.fade + self.feed_step).min(1.0);
+            }
             if self.until_tick == 0 {
                 self.tick(decay_s);
                 self.set_tone();
@@ -688,56 +1116,22 @@ impl Reverb {
             let input = 0.5 * (left[index] + right[index]) * self.feed;
             let input = self.pre_stage(input, more.pre_samples);
             let pre_active = self.pre_now > 0.0;
-            let mut diffused = self.low_cut.process(input as f64) as f32;
-            for diffuser in &mut self.diffusers {
-                diffused = diffuser.process(diffused);
-            }
+            let input = self.low_cut.process(input as f64);
+            let (tail_left, tail_right, quiet) = if self.voicing.tuning().springs {
+                self.springs(input)
+            } else {
+                self.network(input)
+            };
 
-            // What comes out of the lines: the even ones stay put, the odd ones drift
-            let mut reads = [0.0f32; LINES];
-            for pair in 0..LINES / 2 {
-                let still = &self.lines[2 * pair];
-                reads[2 * pair] = still.buffer[still.write];
-
-                let phase = self.mod_phase[pair] + self.mod_step[pair];
-                self.mod_phase[pair] = if phase >= 1.0 { phase - 1.0 } else { phase };
-                // A parabola per half turn, close to a sine and as smooth where it turns
-                let turn = 2.0 * self.mod_phase[pair] - 1.0;
-                let drift = 4.0 * turn * (1.0 - turn.abs());
-                let moving = &self.lines[2 * pair + 1];
-                let delay = moving.delay as f32 + self.mod_depth * drift;
-                let whole = delay as usize;
-                reads[2 * pair + 1] =
-                    read_cubic(&moving.buffer, moving.write, whole, delay - whole as f32);
-            }
-
-            let (mut tail_left, mut tail_right) = (0.0, 0.0);
-            let mut fed = [0.0f32; LINES];
-            for line in 0..LINES {
-                tail_left += LEFT_SIGNS[line] * reads[line];
-                tail_right += RIGHT_SIGNS[line] * reads[line];
-                let state = &mut self.damping_state[line];
-                *state += self.current.damping[line] * (reads[line] - *state) + ANTI_DENORMAL;
-                fed[line] = *state * self.current.gains[line];
-            }
-            mix_lines(&mut fed);
-
-            let mut quiet = true;
-            for line in 0..LINES {
-                let sample = audible(fed[line] + INPUT_SIGNS[line] * diffused);
-                quiet &= sample == 0.0;
-                self.lines[line].push(sample);
-            }
-
-            (tail_left, tail_right) = self.toned(tail_left, tail_right);
-            let level = self.mix * self.current.level;
+            let (tail_left, tail_right) = self.toned(tail_left, tail_right);
+            let level = self.mix * self.current.level * self.fade;
             left[index] += soft_limit(level * tail_left);
             right[index] += soft_limit(level * tail_right);
 
             self.quiet_run = if quiet { self.quiet_run + 1 } else { 0 };
             // What is still on its way through the pre-delay is not heard yet: the reverb is
             // not idle until the buffer has held nothing for its whole length
-            if self.quiet_run >= self.idle_after
+            if self.quiet_run >= self.setups[self.voicing as usize].idle_after
                 && (!pre_active || self.pre_quiet_run >= self.pre_len)
             {
                 self.rest();

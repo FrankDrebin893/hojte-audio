@@ -338,7 +338,7 @@ macro_rules! effects {
 effects! {
     Gate {
         id: "gate", knobs: 2, more: 3,
-        slot: |p, on, [k1, k2, ..], [m1, m2, m3], _| GateSettings {
+        slot: |p, on, [k1, k2, ..], [m1, m2, m3, ..], _| GateSettings {
             on,
             threshold_db: p.gate_thresh.preview_plain(k1),
             release_ms: p.gate_release.preview_plain(k2),
@@ -422,7 +422,7 @@ effects! {
     },
     Eq {
         id: "eq", knobs: 4, more: 2,
-        slot: |p, on, [k1, k2, k3, k4, _], [m1, m2, _], _| EqSettings {
+        slot: |p, on, [k1, k2, k3, k4, _], [m1, m2, ..], _| EqSettings {
             on,
             low: p.eq_low.preview_plain(k1),
             mid: p.eq_mid.preview_plain(k2),
@@ -483,7 +483,7 @@ effects! {
     },
     Delay {
         id: "delay", knobs: 5, more: 3,
-        slot: |p, on, [k1, k2, k3, k4, k5], [m1, m2, m3], tempo_bpm| DelaySettings {
+        slot: |p, on, [k1, k2, k3, k4, k5], [m1, m2, m3, ..], tempo_bpm| DelaySettings {
             on,
             time_ms: crate::delay_time_ms(
                 p.delay_time.preview_plain(k1),
@@ -502,8 +502,8 @@ effects! {
         home: |s, _| s.delay
     },
     Reverb {
-        id: "reverb", knobs: 2, more: 3,
-        slot: |p, on, [k1, k2, ..], [m1, m2, m3], _| ReverbSettings {
+        id: "reverb", knobs: 2, more: 4,
+        slot: |p, on, [k1, k2, ..], [m1, m2, m3, m4], _| ReverbSettings {
             on,
             decay_s: p.reverb_decay.preview_plain(k1),
             mix: p.reverb_mix.preview_plain(k2),
@@ -511,6 +511,9 @@ effects! {
             pre_delay: p.reverb_pre_delay.preview_plain(m1),
             tail_low_cut: p.reverb_low_cut.preview_plain(m2),
             tail_high_cut: p.reverb_high_cut.preview_plain(m3),
+            // and the voicing (#731), a stepped value mapped from its 0..1 position by the kind,
+            // 0.0 being Room, so a slot from before plays as it did (the Drive's pattern)
+            voicing: p.reverb_voicing.preview_plain(m4),
         },
         pedal: Some(Pedal::Reverb), effect: ReverbEffect, settings: ReverbSettings,
         home: |s, _| s.reverb
@@ -588,8 +591,10 @@ mod tests {
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz | EffectKind::Comp => 1,
                 EffectKind::Eq => 2,
-                // Three dials each: the Gate's, the Delay's (#602) and the Reverb's (#603)
-                EffectKind::Gate | EffectKind::Delay | EffectKind::Reverb => 3,
+                // Three dials each: the Gate's and the Delay's (#602)
+                EffectKind::Gate | EffectKind::Delay => 3,
+                // Three dials (#603) and the voicing (#731)
+                EffectKind::Reverb => 4,
                 _ => 0,
             };
             assert_eq!(more_of(kind), more, "{kind:?}");

@@ -1,5 +1,5 @@
 use super::*;
-use crate::slots::{MAX_SLOTS, MORE_KNOBS};
+use crate::slots::MAX_SLOTS;
 use nih_plug_egui::egui::{CornerRadius, Painter, Stroke, StrokeKind};
 
 // The More side of a pedal (#480, the plate picked on the issue): a pedal whose kind has a More
@@ -37,10 +37,14 @@ const MORE_PLATE_CORNER: f32 = 7.0;
 const MORE_KNOBS_Y: f32 = 175.0;
 /// How far apart the knobs stand (three of the trio's size and their scales fit the plate)
 const MORE_KNOB_PITCH: f32 = 52.0;
+/// The knobs that fit the plate. The Reverb's fourth control, its voicing (#731), is not on it
+/// until its new plate is picked (the issue's second milestone): the host's list of parameters
+/// has it
+pub(crate) const MORE_PLATE_KNOBS: usize = 3;
 /// The radius of a knob of the plate
 pub(crate) const MORE_KNOB_RADIUS: f32 = 15.0;
 
-/// What a pedal's More list is: how many of a slot's `MORE_KNOBS` a kind uses, what each is
+/// What a pedal's More list is: how many of a slot's More values a kind uses, what each is
 /// called, and which of them are not a knob but a row of positions (`steps`: their labels, none
 /// for a knob). The window is given `SHIPPED`; a test gives it a list for a kind that has none,
 /// to draw the whole of the pattern
@@ -266,8 +270,7 @@ impl Pedals<'_> {
         let controls: Vec<ParamPtr> = match src {
             Src::Slot(..) => self
                 .params
-                .more_of_slot(block.slot as usize)
-                .knobs()
+                .more_knobs_of_slot(block.slot as usize)
                 .map(|knob| knob.as_ptr())
                 .to_vec(),
             // The gate that is always first stands on no slot: its More are its own parameters
@@ -278,7 +281,7 @@ impl Pedals<'_> {
             ],
             Src::Own => self.params.more_params_of(block),
         };
-        let count = (self.more.count)(block.kind).min(MORE_KNOBS).min(controls.len());
+        let count = (self.more.count)(block.kind).min(MORE_PLATE_KNOBS).min(controls.len());
         if count == 0 {
             return;
         }
@@ -294,7 +297,7 @@ impl Pedals<'_> {
             ui.interact(plate, Id::new(("more-plate", slot)), Sense::click_and_drag());
             paint_plate(ui.painter(), plate, paint);
             // Only a slot has More values of its own to turn (the gate's are `own_knob`s)
-            let knobs = self.params.more_of_slot((slot as usize).min(MAX_SLOTS - 1)).knobs();
+            let knobs = self.params.more_knobs_of_slot((slot as usize).min(MAX_SLOTS - 1));
             for (index, offset) in knob_places(count).into_iter().enumerate() {
                 let caption = (self.more.caption)(block.kind, index);
                 let steps = (self.more.steps)(block.kind, index);

@@ -1080,6 +1080,7 @@ impl Preset {
             Edit::of(&params.wah_mode, crate::wah::WahSettings::default().mode),
             Edit::of(&params.drive_voicing, crate::drive::DriveVoicing::Soft),
             Edit::of(&params.fuzz_voicing, crate::fuzz::FuzzVoicing::Smooth),
+            Edit::of(&params.reverb_voicing, crate::reverb::ReverbVoicing::Room),
         ]
         .into_iter()
         .chain(self.switches(params).into_iter().map(|(param, on)| Edit::of(param, on)))
@@ -1111,6 +1112,7 @@ impl Preset {
             && params.wah_mode.value() == crate::wah::WahSettings::default().mode
             && params.drive_voicing.value() == crate::drive::DriveVoicing::Soft
             && params.fuzz_voicing.value() == crate::fuzz::FuzzVoicing::Smooth
+            && params.reverb_voicing.value() == crate::reverb::ReverbVoicing::Room
             && self.switches(params).into_iter().all(|(param, on)| param.value() == on)
             && self.knobs(params).into_iter().all(|(param, value)| {
                 (param.unmodulated_normalized_value() - param.preview_normalized(value)).abs()
@@ -1193,9 +1195,10 @@ mod tests {
             preset.load(&params, &ParamSetter::new(&host));
             let told = host.told.lock().unwrap();
             assert!(as_one_edit(&told), "{}", preset.name);
-            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's and the fuzz's voicing, the switches and every
-            // knob: each begun, set and ended once
-            let held = 6 + preset.switches(&params).len() + preset.knobs(&params).len();
+            // The two amps, the pitch shifter's semitones, the wah's mode, the drive's, the fuzz's
+            // and the reverb's voicing, the switches and every knob: each begun, set and ended
+            // once
+            let held = 7 + preset.switches(&params).len() + preset.knobs(&params).len();
             assert_eq!(told.len(), 3 * held, "{}", preset.name);
             assert!(told[0].1 == params.amp.as_ptr(), "{} begins with the amp", preset.name);
         }

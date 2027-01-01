@@ -17,6 +17,11 @@ fn settings(decay_s: f32, mix: f32) -> ReverbSettings {
     ReverbSettings { on: true, decay_s, mix, ..ReverbSettings::default() }
 }
 
+/// `settings` in a voicing
+fn voiced(voicing: ReverbVoicing, decay_s: f32, mix: f32) -> ReverbSettings {
+    ReverbSettings { voicing, ..settings(decay_s, mix) }
+}
+
 fn off() -> ReverbSettings {
     ReverbSettings { on: false, ..settings(0.5, 1.0) }
 }
@@ -54,9 +59,19 @@ fn without(output: &[f32], dry: &[f32]) -> Vec<f32> {
 
 /// The tail of a single full-scale sample at mix 1.0, left and right
 fn impulse_response(decay_s: f32, sample_rate: f32, len_s: f32) -> (Vec<f32>, Vec<f32>) {
+    response_of(ReverbVoicing::Room, decay_s, sample_rate, len_s)
+}
+
+/// `impulse_response` of a voicing
+fn response_of(
+    voicing: ReverbVoicing,
+    decay_s: f32,
+    sample_rate: f32,
+    len_s: f32,
+) -> (Vec<f32>, Vec<f32>) {
     let mut input = vec![0.0; seconds(len_s, sample_rate)];
     input[0] = 1.0;
-    let (left, right) = run(&settings(decay_s, 1.0), &input, sample_rate);
+    let (left, right) = run(&voiced(voicing, decay_s, 1.0), &input, sample_rate);
     (without(&left, &input), without(&right, &input))
 }
 
@@ -67,21 +82,27 @@ fn decay_at(response: &[f32], sample_rate: f32, centre_hz: f32) -> f32 {
 
 #[test]
 fn test_line_lengths_share_no_factor() {
-    for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
-        let reverb = new_reverb(sample_rate);
-        let lengths: Vec<usize> = reverb
-            .lines
+    for (sample_rate, voicing) in [44100.0, 48000.0, 96000.0, 192000.0]
+        .into_iter()
+        .flat_map(|rate| ReverbVoicing::ALL.map(|voicing| (rate, voicing)))
+    {
+        let mut reverb = new_reverb(sample_rate);
+        reverb.take_voicing(voicing);
+        let tuning = voicing.tuning();
+        let lengths: Vec<usize> = reverb.lines[..tuning.line_ms.len()]
             .iter()
             .map(|line| line.delay)
-            .chain(reverb.diffusers.iter().map(|d| d.buffer.len()))
+            .chain(reverb.diffusers[..tuning.diffuser_ms.len()].iter().map(|d| d.len))
             .collect();
         for (index, &a) in lengths.iter().enumerate() {
             for &b in &lengths[index + 1..] {
                 assert_eq!(gcd(a, b), 1, "{} and {} at {} Hz", a, b, sample_rate);
             }
         }
-        for (line, time_ms) in reverb.lines.iter().zip(LINE_MS) {
-            let wanted = time_ms * 0.001 * sample_rate;
+        // A spring's line is shorter by what its chirp hands over late
+        let handed_over = if tuning.springs { CHIRP_STAGES as f32 } else { 0.0 };
+        for (line, time_ms) in reverb.lines.iter().zip(tuning.line_ms) {
+            let wanted = time_ms * 0.001 * sample_rate - handed_over;
             assert!((line.delay as f32 - wanted).abs() < 0.01 * wanted + 8.0);
         }
     }
@@ -98,18 +119,18 @@ fn test_mixing_keeps_the_energy() {
 
 #[test]
 fn test_decay_time_follows_the_setting() {
-    for sample_rate in [44100.0, 96000.0] {
-        for decay_s in [0.5, 2.0] {
-            let (left, right) = impulse_response(decay_s, sample_rate, 0.75 * decay_s + 0.3);
-            for channel in [&left, &right] {
-                let measured = decay_at(channel, sample_rate, 1000.0);
-                assert!(
-                    (measured / decay_s - 1.0).abs() < 0.2,
-                    "{} Hz, set {} s: {} s",
-                    sample_rate,
-                    decay_s,
-                    measured
-                );
+    for voicing in ReverbVoicing::ALL {
+        for sample_rate in [44100.0, 96000.0] {
+            for decay_s in [0.5, 2.0] {
+                let (left, right) =
+                    response_of(voicing, decay_s, sample_rate, 0.75 * decay_s + 0.3);
+                for channel in [&left, &right] {
+                    let measured = decay_at(channel, sample_rate, 1000.0);
+                    assert!(
+                        (measured / decay_s - 1.0).abs() < 0.2,
+                        "{voicing:?}, {sample_rate} Hz, set {decay_s} s: {measured} s"
+                    );
+                }
             }
         }
     }
@@ -117,119 +138,154 @@ fn test_decay_time_follows_the_setting() {
 
 #[test]
 fn test_highs_die_faster() {
-    let (left, _) = impulse_response(2.0, SAMPLE_RATE, 1.8);
-    let (mid, high) = (decay_at(&left, SAMPLE_RATE, 1000.0), decay_at(&left, SAMPLE_RATE, 5000.0));
-    assert!((0.35..0.65).contains(&(high / mid)), "{} s at 1 kHz, {} s at 5 kHz", mid, high);
+    // Plate's highs last longer than Room's (#731). Spring has next to none left up there: its
+    // bound is only that they do not outlast the middle
+    for (voicing, bound) in [
+        (ReverbVoicing::Room, 0.35..0.65),
+        (ReverbVoicing::Plate, 0.65..0.9),
+        (ReverbVoicing::Spring, 0.0..1.0),
+    ] {
+        let (left, _) = response_of(voicing, 2.0, SAMPLE_RATE, 1.8);
+        let (mid, high) =
+            (decay_at(&left, SAMPLE_RATE, 1000.0), decay_at(&left, SAMPLE_RATE, 5000.0));
+        assert!(bound.contains(&(high / mid)), "{voicing:?}: {mid} s at 1 kHz, {high} s at 5 kHz");
+    }
 }
 
 #[test]
 fn test_tail_has_no_lows_and_starts_after_the_attack() {
-    // An octave of noise, and how loud its tail is against it
-    let tail_of = |centre_hz: f32| {
-        let input = octave_band(&noise(0.5, seconds(2.0, SAMPLE_RATE)), SAMPLE_RATE, centre_hz);
-        let (left, _) = run(&settings(1.0, 1.0), &input, SAMPLE_RATE);
-        let from = seconds(1.0, SAMPLE_RATE);
-        to_db(rms(&without(&left, &input)[from..]) / rms(&input[from..]))
-    };
-    let (low, mid) = (tail_of(62.5), tail_of(500.0));
-    assert!(low < mid - 8.0, "{} dB around 62.5 Hz, {} dB around 500 Hz", low, mid);
+    for voicing in ReverbVoicing::ALL {
+        // An octave of noise, and how loud its tail is against it
+        let tail_of = |centre_hz: f32| {
+            let input = octave_band(&noise(0.5, seconds(2.0, SAMPLE_RATE)), SAMPLE_RATE, centre_hz);
+            let (left, _) = run(&voiced(voicing, 1.0, 1.0), &input, SAMPLE_RATE);
+            let from = seconds(1.0, SAMPLE_RATE);
+            to_db(rms(&without(&left, &input)[from..]) / rms(&input[from..]))
+        };
+        let (low, mid) = (tail_of(62.5), tail_of(500.0));
+        assert!(low < mid - 8.0, "{voicing:?}: {low} dB around 62.5 Hz, {mid} dB around 500 Hz");
 
-    let (left, right) = impulse_response(1.0, SAMPLE_RATE, 0.2);
-    let start = seconds(0.010, SAMPLE_RATE);
-    assert!(peak(&left[..start]) == 0.0 && peak(&right[..start]) == 0.0);
-    assert!(peak(&left[start..seconds(0.03, SAMPLE_RATE)]) > 0.0);
+        let (left, right) = response_of(voicing, 1.0, SAMPLE_RATE, 0.2);
+        let start = seconds(0.010, SAMPLE_RATE);
+        assert!(peak(&left[..start]) == 0.0 && peak(&right[..start]) == 0.0);
+        assert!(peak(&left[start..seconds(0.045, SAMPLE_RATE)]) > 0.0);
+    }
 }
 
 #[test]
 fn test_tail_is_dense_and_does_not_ring() {
-    let (left, _) = impulse_response(2.0, SAMPLE_RATE, 1.2);
-    let window = seconds(0.01, SAMPLE_RATE);
-    // 3.0 is noise. Single echoes standing out push it up, a tail that rings on a few
-    // tones pulls it down towards 1.5
-    let mut values: Vec<f32> =
-        left[seconds(0.15, SAMPLE_RATE)..].chunks_exact(window).map(kurtosis).collect();
-    values.sort_by(|a, b| a.total_cmp(b));
-    let (lowest, median, highest) = (values[0], values[values.len() / 2], values[values.len() - 1]);
-    assert!((2.4..3.6).contains(&median), "median {}", median);
-    assert!(lowest > 1.9 && highest < 8.0, "{} to {}", lowest, highest);
+    for voicing in ReverbVoicing::ALL {
+        let (left, _) = response_of(voicing, 2.0, SAMPLE_RATE, 1.2);
+        let window = seconds(0.01, SAMPLE_RATE);
+        // 3.0 is noise. Single echoes standing out push it up, a tail that rings on a few
+        // tones pulls it down towards 1.5
+        let mut values: Vec<f32> =
+            left[seconds(0.15, SAMPLE_RATE)..].chunks_exact(window).map(kurtosis).collect();
+        values.sort_by(|a, b| a.total_cmp(b));
+        let (lowest, median, highest) =
+            (values[0], values[values.len() / 2], values[values.len() - 1]);
+        assert!(lowest > 1.9 && median > 2.4, "{voicing:?}: {lowest}, median {median}");
+        // The echoes of Spring are meant to be heard, so nothing holds them down
+        if voicing != ReverbVoicing::Spring {
+            assert!(median < 3.6 && highest < 8.0, "{voicing:?}: median {median}, to {highest}");
+        }
+    }
 }
 
 #[test]
 fn test_left_and_right_of_the_tail_differ() {
-    let input = guitar_di(SAMPLE_RATE)[..seconds(3.0, SAMPLE_RATE)].to_vec();
-    let (left, right) = run(&settings(2.0, 1.0), &input, SAMPLE_RATE);
-    let (tail_left, tail_right) = (without(&left, &input), without(&right, &input));
-    assert!(rms(&tail_left) > 0.01);
-    let alike = correlation(&tail_left, &tail_right);
-    assert!(alike.abs() < 0.3, "correlation {}", alike);
-    let balance = to_db(rms(&tail_left) / rms(&tail_right));
-    assert!(balance.abs() < 1.5, "left against right {} dB", balance);
+    for voicing in ReverbVoicing::ALL {
+        let input = guitar_di(SAMPLE_RATE)[..seconds(3.0, SAMPLE_RATE)].to_vec();
+        let (left, right) = run(&voiced(voicing, 2.0, 1.0), &input, SAMPLE_RATE);
+        let (tail_left, tail_right) = (without(&left, &input), without(&right, &input));
+        assert!(rms(&tail_left) > 0.01);
+        let alike = correlation(&tail_left, &tail_right);
+        assert!(alike.abs() < 0.3, "{voicing:?}: correlation {alike}");
+        let balance = to_db(rms(&tail_left) / rms(&tail_right));
+        assert!(balance.abs() < 1.5, "{voicing:?}: left against right {balance} dB");
 
-    // The dry signal is the same on both sides: until the tail starts there is nothing else
-    let first = input.iter().position(|sample| sample.abs() >= SILENCE).unwrap();
-    let start = first + seconds(0.010, SAMPLE_RATE);
-    assert!(first > seconds(0.1, SAMPLE_RATE));
-    assert_eq!(left[..start], input[..start]);
-    assert_eq!(right[..start], input[..start]);
+        // The dry signal is the same on both sides: until the tail starts there is nothing else
+        let first = input.iter().position(|sample| sample.abs() >= SILENCE).unwrap();
+        let start = first + seconds(0.010, SAMPLE_RATE);
+        assert!(first > seconds(0.1, SAMPLE_RATE));
+        assert_eq!(left[..start], input[..start]);
+        assert_eq!(right[..start], input[..start]);
+    }
 }
 
 #[test]
 fn test_mono_sum_keeps_the_dry_level() {
-    let input = guitar_di(SAMPLE_RATE)[..seconds(3.0, SAMPLE_RATE)].to_vec();
-    let (left, right) = run(&settings(2.0, 1.0), &input, SAMPLE_RATE);
-    let mono: Vec<f32> = left.iter().zip(&right).map(|(l, r)| 0.5 * (l + r)).collect();
-    let dry = dot(&mono, &input) / dot(&input, &input);
-    // The tail of a held note is partly in step with the note itself
-    assert!((dry - 1.0).abs() < 0.15, "dry signal in the mono sum: {}", dry);
-    assert!(rms(&mono) >= rms(&input));
+    for voicing in ReverbVoicing::ALL {
+        let input = guitar_di(SAMPLE_RATE)[..seconds(3.0, SAMPLE_RATE)].to_vec();
+        let (left, right) = run(&voiced(voicing, 2.0, 1.0), &input, SAMPLE_RATE);
+        let mono: Vec<f32> = left.iter().zip(&right).map(|(l, r)| 0.5 * (l + r)).collect();
+        let dry = dot(&mono, &input) / dot(&input, &input);
+        // The tail of a held note is partly in step with the note itself
+        assert!((dry - 1.0).abs() < 0.15, "{voicing:?}: dry signal in the mono sum: {dry}");
+        assert!(rms(&mono) >= rms(&input));
+    }
 }
 
 #[test]
 fn test_mix_one_is_wet_but_usable() {
-    // The tail about as loud as the playing, at every decay
-    let input = guitar_di(SAMPLE_RATE)[..seconds(6.0, SAMPLE_RATE)].to_vec();
-    for decay_s in [DECAY_MIN_S, 2.0, DECAY_MAX_S] {
-        let (left, _) = run(&settings(decay_s, 1.0), &input, SAMPLE_RATE);
-        let level = to_db(rms(&without(&left, &input)) / rms(&input));
-        assert!((-12.0..4.0).contains(&level), "decay {} s: tail at {} dB", decay_s, level);
+    for voicing in ReverbVoicing::ALL {
+        // The tail about as loud as the playing, at every decay
+        let input = guitar_di(SAMPLE_RATE)[..seconds(6.0, SAMPLE_RATE)].to_vec();
+        for decay_s in [DECAY_MIN_S, 2.0, DECAY_MAX_S] {
+            let (left, _) = run(&voiced(voicing, decay_s, 1.0), &input, SAMPLE_RATE);
+            let level = to_db(rms(&without(&left, &input)) / rms(&input));
+            assert!(
+                (-12.0..4.0).contains(&level),
+                "{voicing:?}, decay {decay_s} s: tail at {level} dB"
+            );
+        }
     }
 }
 
 #[test]
 fn test_tail_at_full_scale_stays_under_the_output_clip() {
-    // Full-scale noise for 10 s into the longest decay at mix 1.0: the tail alone is
-    // rounded off under 1.0 instead of reaching three times that
-    let input = noise(1.0, seconds(10.0, SAMPLE_RATE));
-    let (left, right) = run(&settings(DECAY_MAX_S, 1.0), &input, SAMPLE_RATE);
-    for channel in [&left, &right] {
-        let tail = peak(&without(channel, &input));
-        assert!(tail < 1.0, "Tail at {}", tail);
+    for voicing in ReverbVoicing::ALL {
+        // Full-scale noise for 10 s into the longest decay at mix 1.0: the tail alone is
+        // rounded off under 1.0 instead of reaching three times that
+        let input = noise(1.0, seconds(10.0, SAMPLE_RATE));
+        let (left, right) = run(&voiced(voicing, DECAY_MAX_S, 1.0), &input, SAMPLE_RATE);
+        for channel in [&left, &right] {
+            let tail = peak(&without(channel, &input));
+            assert!(tail < 1.0, "Tail at {}", tail);
+        }
     }
 }
 
 #[test]
 fn test_off_is_transparent_once_the_tail_has_died() {
-    let mut reverb = new_reverb(SAMPLE_RATE);
-    let input = noise(0.5, seconds(0.2, SAMPLE_RATE));
-    run_blocks(&mut reverb, &settings(DECAY_MIN_S, 1.0), &input, BLOCK);
-    assert!(!reverb.is_idle());
+    for voicing in ReverbVoicing::ALL {
+        let off = || ReverbSettings { voicing, ..off() };
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let input = noise(0.5, seconds(0.2, SAMPLE_RATE));
+        run_blocks(&mut reverb, &voiced(voicing, DECAY_MIN_S, 1.0), &input, BLOCK);
+        assert!(!reverb.is_idle());
 
-    // Switched off, the tail rings out: 120 dB at this decay is 0.6 s
-    let (trail, _) = run_blocks(&mut reverb, &off(), &vec![0.0; seconds(0.1, SAMPLE_RATE)], BLOCK);
-    assert!(peak(&trail[seconds(0.05, SAMPLE_RATE)..]) > 0.001);
-    let (late, _) = run_blocks(&mut reverb, &off(), &vec![0.0; seconds(1.4, SAMPLE_RATE)], BLOCK);
-    assert!(reverb.is_idle());
-    assert!(late[seconds(1.3, SAMPLE_RATE)..].iter().all(|&sample| sample == 0.0));
-    assert!(reverb.lines.iter().all(|line| line.buffer.iter().all(|&sample| sample == 0.0)));
-    assert!(reverb
-        .diffusers
-        .iter()
-        .all(|diffuser| diffuser.buffer.iter().all(|&sample| sample == 0.0)));
+        // Switched off, the tail rings out: 120 dB at this decay is 0.6 s
+        let (trail, _) =
+            run_blocks(&mut reverb, &off(), &vec![0.0; seconds(0.1, SAMPLE_RATE)], BLOCK);
+        assert!(peak(&trail[seconds(0.05, SAMPLE_RATE)..]) > 0.001);
+        let (late, _) =
+            run_blocks(&mut reverb, &off(), &vec![0.0; seconds(1.4, SAMPLE_RATE)], BLOCK);
+        assert!(reverb.is_idle());
+        assert!(late[seconds(1.3, SAMPLE_RATE)..].iter().all(|&sample| sample == 0.0));
+        assert!(reverb.lines.iter().all(|line| line.buffer.iter().all(|&sample| sample == 0.0)));
+        assert!(reverb
+            .diffusers
+            .iter()
+            .all(|diffuser| diffuser.buffer.iter().all(|&sample| sample == 0.0)));
 
-    let (left, right) = run_blocks(&mut reverb, &off(), &input, BLOCK);
-    assert_eq!(left, input);
-    assert_eq!(right, input);
-    assert!(reverb.is_idle());
+        assert!(reverb.chirp.rows.iter().flatten().flatten().all(|&sample| sample == 0.0));
+
+        let (left, right) = run_blocks(&mut reverb, &off(), &input, BLOCK);
+        assert_eq!(left, input);
+        assert_eq!(right, input);
+        assert!(reverb.is_idle());
+    }
 }
 
 #[test]
@@ -244,130 +300,149 @@ fn test_off_from_the_start_leaves_both_channels_untouched() {
 
 #[test]
 fn test_mix_zero_is_transparent() {
-    let input = guitar_di(SAMPLE_RATE)[..seconds(1.0, SAMPLE_RATE)].to_vec();
-    let (left, right) = run(&settings(DECAY_MAX_S, 0.0), &input, SAMPLE_RATE);
-    assert_eq!(left, input);
-    assert_eq!(right, input);
+    for voicing in ReverbVoicing::ALL {
+        let input = guitar_di(SAMPLE_RATE)[..seconds(1.0, SAMPLE_RATE)].to_vec();
+        let (left, right) = run(&voiced(voicing, DECAY_MAX_S, 0.0), &input, SAMPLE_RATE);
+        assert_eq!(left, input);
+        assert_eq!(right, input);
+    }
 }
 
 #[test]
 fn test_tail_dies_to_exact_silence_and_is_not_slower() {
-    // Denormal numbers in the tail would make its blocks many times slower
-    let mut reverb = new_reverb(SAMPLE_RATE);
-    let setting = settings(DECAY_MIN_S, 1.0);
-    let playing = block_time_us(&mut reverb, &setting, &noise(0.5, seconds(0.25, SAMPLE_RATE)));
-    // 100 dB at this decay is half a second: three of these end a little before
-    let silence = vec![0.0; seconds(0.13, SAMPLE_RATE)];
-    let mut slowest: f64 = 0.0;
-    for _ in 0..3 {
-        slowest = slowest.max(block_time_us(&mut reverb, &setting, &silence));
-    }
-    assert!(!reverb.is_idle());
-    assert!(
-        slowest < playing * SLOWED_DOWN,
-        "{:.1} us per block playing, {:.1} us in the tail",
-        playing,
-        slowest
-    );
+    for voicing in ReverbVoicing::ALL {
+        // Denormal numbers in the tail would make its blocks many times slower
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let setting = voiced(voicing, DECAY_MIN_S, 1.0);
+        let playing = block_time_us(&mut reverb, &setting, &noise(0.5, seconds(0.25, SAMPLE_RATE)));
+        // 100 dB at this decay is half a second: three of these end a little before
+        let silence = vec![0.0; seconds(0.13, SAMPLE_RATE)];
+        let mut slowest: f64 = 0.0;
+        for _ in 0..3 {
+            slowest = slowest.max(block_time_us(&mut reverb, &setting, &silence));
+        }
+        assert!(!reverb.is_idle());
+        assert!(
+            slowest < playing * SLOWED_DOWN,
+            "{:.1} us per block playing, {:.1} us in the tail",
+            playing,
+            slowest
+        );
 
-    let (left, right) =
-        run_blocks(&mut reverb, &setting, &vec![0.0; seconds(0.6, SAMPLE_RATE)], BLOCK);
-    assert!(reverb.is_idle());
-    let end = seconds(0.55, SAMPLE_RATE);
-    assert!(left[end..].iter().chain(&right[end..]).all(|&sample| sample == 0.0));
+        let (left, right) =
+            run_blocks(&mut reverb, &setting, &vec![0.0; seconds(0.6, SAMPLE_RATE)], BLOCK);
+        assert!(reverb.is_idle());
+        let end = seconds(0.55, SAMPLE_RATE);
+        assert!(left[end..].iter().chain(&right[end..]).all(|&sample| sample == 0.0));
+    }
 }
 
 #[test]
 fn test_decay_change_does_not_click() {
-    let input = sine(440.0, 0.5, SAMPLE_RATE, seconds(3.0, SAMPLE_RATE));
-    // The dry sine and the loudest a tail of it gets
-    let limit = |output: &[f32]| 1.5 * peak(output) * std::f32::consts::TAU * 440.0 / SAMPLE_RATE;
-    for (from_s, to_s) in [(DECAY_MIN_S, DECAY_MAX_S), (DECAY_MAX_S, DECAY_MIN_S), (1.0, 2.0)] {
-        let mut reverb = new_reverb(SAMPLE_RATE);
-        let half = input.len() / 2;
-        let (mut output, _) =
-            run_blocks(&mut reverb, &settings(from_s, 1.0), &input[..half], BLOCK);
-        output.extend(run_blocks(&mut reverb, &settings(to_s, 1.0), &input[half..], BLOCK).0);
-        let step = largest_step(&output[half - 100..]);
-        assert!(
-            step < limit(&output),
-            "{} to {} s: step {} against {}",
-            from_s,
-            to_s,
-            step,
-            limit(&output)
-        );
-        assert_eq!(reverb.decay_s, to_s);
-        assert!(reverb.current == reverb.design(to_s));
+    for voicing in ReverbVoicing::ALL {
+        let input = sine(440.0, 0.5, SAMPLE_RATE, seconds(3.0, SAMPLE_RATE));
+        // The dry sine and the loudest a tail of it gets
+        let limit =
+            |output: &[f32]| 1.5 * peak(output) * std::f32::consts::TAU * 440.0 / SAMPLE_RATE;
+        for (from_s, to_s) in [(DECAY_MIN_S, DECAY_MAX_S), (DECAY_MAX_S, DECAY_MIN_S), (1.0, 2.0)] {
+            let mut reverb = new_reverb(SAMPLE_RATE);
+            let half = input.len() / 2;
+            let (mut output, _) =
+                run_blocks(&mut reverb, &voiced(voicing, from_s, 1.0), &input[..half], BLOCK);
+            output.extend(
+                run_blocks(&mut reverb, &voiced(voicing, to_s, 1.0), &input[half..], BLOCK).0,
+            );
+            let step = largest_step(&output[half - 100..]);
+            assert!(
+                step < limit(&output),
+                "{} to {} s: step {} against {}",
+                from_s,
+                to_s,
+                step,
+                limit(&output)
+            );
+            assert_eq!(reverb.decay_s, to_s);
+            assert!(reverb.current == reverb.design(to_s));
+        }
     }
 }
 
 #[test]
 fn test_toggling_does_not_click_and_leaves_a_tail() {
-    let input = sine(440.0, 0.5, SAMPLE_RATE, seconds(1.5, SAMPLE_RATE));
-    let on = settings(1.5, 1.0);
-    let off = ReverbSettings { on: false, ..on };
-    let mut reverb = new_reverb(SAMPLE_RATE);
-    let mut output = Vec::new();
-    for (index, block) in input.chunks(BLOCK).enumerate() {
-        let now =
-            if (index * BLOCK / seconds(0.3, SAMPLE_RATE)).is_multiple_of(2) { &on } else { &off };
-        output.extend(run_blocks(&mut reverb, now, block, BLOCK).0);
-    }
-    let limit = 1.5 * peak(&output) * std::f32::consts::TAU * 440.0 / SAMPLE_RATE;
-    assert!(largest_step(&output) < limit, "step {} against {}", largest_step(&output), limit);
+    for voicing in ReverbVoicing::ALL {
+        let input = sine(440.0, 0.5, SAMPLE_RATE, seconds(1.5, SAMPLE_RATE));
+        let on = voiced(voicing, 1.5, 1.0);
+        let off = ReverbSettings { on: false, ..on };
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let mut output = Vec::new();
+        for (index, block) in input.chunks(BLOCK).enumerate() {
+            let now = if (index * BLOCK / seconds(0.3, SAMPLE_RATE)).is_multiple_of(2) {
+                &on
+            } else {
+                &off
+            };
+            output.extend(run_blocks(&mut reverb, now, block, BLOCK).0);
+        }
+        let limit = 1.5 * peak(&output) * std::f32::consts::TAU * 440.0 / SAMPLE_RATE;
+        assert!(largest_step(&output) < limit, "step {} against {}", largest_step(&output), limit);
 
-    let mut reverb = new_reverb(SAMPLE_RATE);
-    run_blocks(&mut reverb, &on, &input, BLOCK);
-    let (trail, _) = run_blocks(&mut reverb, &off, &vec![0.0; seconds(0.5, SAMPLE_RATE)], BLOCK);
-    assert!(peak(&trail[seconds(0.3, SAMPLE_RATE)..]) > 0.01);
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        run_blocks(&mut reverb, &on, &input, BLOCK);
+        let (trail, _) =
+            run_blocks(&mut reverb, &off, &vec![0.0; seconds(0.5, SAMPLE_RATE)], BLOCK);
+        assert!(peak(&trail[seconds(0.3, SAMPLE_RATE)..]) > 0.01);
+    }
 }
 
 #[test]
 fn test_output_does_not_depend_on_block_size() {
-    // Playing, a silence long enough to fall idle in, playing again, and a new decay
-    let mut input = guitar_di(SAMPLE_RATE)[..seconds(0.6, SAMPLE_RATE)].to_vec();
-    input.extend(vec![0.0; seconds(1.0, SAMPLE_RATE)]);
-    input.extend(noise(0.3, seconds(0.4, SAMPLE_RATE)));
-    let half = seconds(1.8, SAMPLE_RATE);
-    let pass = |block: usize| {
-        let mut reverb = new_reverb(SAMPLE_RATE);
-        let (mut left, mut right) =
-            run_blocks(&mut reverb, &settings(DECAY_MIN_S, 0.8), &input[..half], block);
-        let (l, r) = run_blocks(&mut reverb, &settings(1.5, 0.5), &input[half..], block);
-        left.extend(l);
-        right.extend(r);
-        assert!(!reverb.is_idle());
-        (left, right)
-    };
-    let whole = pass(input.len());
-    for block in [1, 7, 64, 500] {
-        assert!(pass(block) == whole, "block of {}", block);
+    for voicing in ReverbVoicing::ALL {
+        // Playing, a silence long enough to fall idle in, playing again, and a new decay
+        let mut input = guitar_di(SAMPLE_RATE)[..seconds(0.6, SAMPLE_RATE)].to_vec();
+        input.extend(vec![0.0; seconds(1.0, SAMPLE_RATE)]);
+        input.extend(noise(0.3, seconds(0.4, SAMPLE_RATE)));
+        let half = seconds(1.8, SAMPLE_RATE);
+        let pass = |block: usize| {
+            let mut reverb = new_reverb(SAMPLE_RATE);
+            let (mut left, mut right) =
+                run_blocks(&mut reverb, &voiced(voicing, DECAY_MIN_S, 0.8), &input[..half], block);
+            let (l, r) = run_blocks(&mut reverb, &voiced(voicing, 1.5, 0.5), &input[half..], block);
+            left.extend(l);
+            right.extend(r);
+            assert!(!reverb.is_idle());
+            (left, right)
+        };
+        let whole = pass(input.len());
+        for block in [1, 7, 64, 500] {
+            assert!(pass(block) == whole, "block of {}", block);
+        }
     }
 }
 
 #[test]
 fn test_output_is_bounded_at_all_sample_rates() {
-    for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
-        for decay_s in [DECAY_MIN_S, DECAY_MAX_S] {
-            let mut signal = noise(1.0, seconds(0.5, sample_rate));
-            signal.extend((0..seconds(0.5, sample_rate)).map(|i| {
-                if (i / 100) % 2 == 0 {
-                    1.0
-                } else {
-                    -1.0
+    for voicing in ReverbVoicing::ALL {
+        for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
+            for decay_s in [DECAY_MIN_S, DECAY_MAX_S] {
+                let mut signal = noise(1.0, seconds(0.5, sample_rate));
+                signal.extend((0..seconds(0.5, sample_rate)).map(|i| {
+                    if (i / 100) % 2 == 0 {
+                        1.0
+                    } else {
+                        -1.0
+                    }
+                }));
+                let (left, right) = run(&voiced(voicing, decay_s, 1.0), &signal, sample_rate);
+                for channel in [&left, &right] {
+                    assert!(channel.iter().all(|sample| sample.is_finite()));
+                    assert!(
+                        peak(channel) < 8.0,
+                        "{voicing:?}, {} Hz, {} s: peak {}",
+                        sample_rate,
+                        decay_s,
+                        peak(channel)
+                    );
                 }
-            }));
-            let (left, right) = run(&settings(decay_s, 1.0), &signal, sample_rate);
-            for channel in [&left, &right] {
-                assert!(channel.iter().all(|sample| sample.is_finite()));
-                assert!(
-                    peak(channel) < 8.0,
-                    "{} Hz, {} s: peak {}",
-                    sample_rate,
-                    decay_s,
-                    peak(channel)
-                );
             }
         }
     }
@@ -378,9 +453,11 @@ fn test_nothing_is_allocated_after_the_sample_rate_is_set() {
     let layout = |reverb: &Reverb| {
         let lines = reverb.lines.iter().map(|line| &line.buffer);
         let diffusers = reverb.diffusers.iter().map(|diffuser| &diffuser.buffer);
+        let chirp = &reverb.chirp.rows;
         lines
             .chain(diffusers)
             .map(|buffer| (buffer.as_ptr() as usize, buffer.len(), buffer.capacity()))
+            .chain([(chirp.as_ptr() as usize, chirp.len(), chirp.capacity())])
             .collect::<Vec<_>>()
     };
     let mut reverb = new_reverb(192000.0);
@@ -389,6 +466,7 @@ fn test_nothing_is_allocated_after_the_sample_rate_is_set() {
     for (index, block) in input.chunks(BLOCK).enumerate() {
         let setting = ReverbSettings {
             on: (index / 100) % 2 == 0,
+            voicing: ReverbVoicing::ALL[(index / 30) % 3],
             ..settings([DECAY_MIN_S, DECAY_MAX_S, 1.0][(index / 60) % 3], 1.0)
         };
         run_blocks(&mut reverb, &setting, block, BLOCK);
@@ -399,12 +477,14 @@ fn test_nothing_is_allocated_after_the_sample_rate_is_set() {
 
 #[test]
 fn test_reset_starts_over() {
-    let mut reverb = new_reverb(SAMPLE_RATE);
-    let input = guitar_di(SAMPLE_RATE)[..seconds(0.5, SAMPLE_RATE)].to_vec();
-    let first = run_blocks(&mut reverb, &settings(2.0, 1.0), &input, BLOCK);
-    reverb.reset();
-    assert!(reverb.is_idle());
-    assert!(run_blocks(&mut reverb, &settings(2.0, 1.0), &input, BLOCK) == first);
+    for voicing in ReverbVoicing::ALL {
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let input = guitar_di(SAMPLE_RATE)[..seconds(0.5, SAMPLE_RATE)].to_vec();
+        let first = run_blocks(&mut reverb, &voiced(voicing, 2.0, 1.0), &input, BLOCK);
+        reverb.reset();
+        assert!(reverb.is_idle());
+        assert!(run_blocks(&mut reverb, &voiced(voicing, 2.0, 1.0), &input, BLOCK) == first);
+    }
 }
 
 /// Decay 1 s, all wet, with the three More dials at these positions
@@ -800,6 +880,499 @@ fn level_at_fast(signal: &[f32], sample_rate: f32, freq_hz: f64) -> f64 {
         cosine += *sample as f64 * c;
     }
     2.0 * sine.hypot(cosine) / signal.len() as f64
+}
+
+/// How loud the tail of a recording of playing is, both sides together, in dB against it
+fn tail_level_db(input: &[f32], voicing: ReverbVoicing, decay_s: f32, mix: f32) -> f32 {
+    let (left, right) = run(&voiced(voicing, decay_s, mix), input, SAMPLE_RATE);
+    let (left, right) = (without(&left, input), without(&right, input));
+    to_db((0.5 * (dot(&left, &left) + dot(&right, &right)) / dot(input, input)).sqrt())
+}
+
+/// How loud the octaves around 1 and 8 kHz are in the tail of one sample, in dB
+fn tail_octaves_db(voicing: ReverbVoicing, decay_s: f32) -> [f32; 2] {
+    let (left, _) = response_of(voicing, decay_s, SAMPLE_RATE, decay_s);
+    [1000.0, 8000.0].map(|centre_hz| to_db(rms(&octave_band(&left, SAMPLE_RATE, centre_hz))))
+}
+
+/// The level of a response around a frequency over time: an octave of it, squared and smoothed
+/// over 2 ms
+fn envelope(response: &[f32], sample_rate: f32, centre_hz: f32) -> Vec<f32> {
+    let coeff = crate::dsp::smoothing_coeff(1.0, sample_rate);
+    let (mut once, mut twice) = (0.0, 0.0);
+    octave_band(response, sample_rate, centre_hz)
+        .iter()
+        .map(|sample| {
+            once += coeff * (sample * sample - once);
+            twice += coeff * (once - twice);
+            twice
+        })
+        .collect()
+}
+
+/// When the first echo of a spring arrives at a frequency, in ms: how much later than a short
+/// swell of that tone (15 ms wide) its middle comes out of the shortest spring
+fn first_echo_ms(sample_rate: f32, freq_hz: f32) -> f32 {
+    let mut reverb = new_reverb(sample_rate);
+    reverb.take_voicing(ReverbVoicing::Spring);
+    reverb.tick(1.5);
+    let at = 0.012 * sample_rate;
+    let swell: Vec<f32> = sine(freq_hz, 1.0, sample_rate, seconds(0.055, sample_rate))
+        .iter()
+        .enumerate()
+        .map(|(index, sample)| {
+            let away = (index as f32 - at) / (0.004 * sample_rate);
+            sample * (-away * away).exp()
+        })
+        .collect();
+    let echo: Vec<f32> = swell
+        .iter()
+        .map(|&sample| {
+            reverb.springs(sample as f64);
+            let newest = usize::from(!reverb.chirp.odd);
+            reverb.chirp.given[newest][CHIRP_STAGES][0]
+        })
+        .collect();
+    1000.0 * (middle_of(&echo) - middle_of(&swell)) as f32 / sample_rate
+}
+
+/// The middle of a signal's energy, in samples from its start
+fn middle_of(signal: &[f32]) -> f64 {
+    let (mut moment, mut energy) = (0.0f64, 0.0f64);
+    for (at, sample) in signal.iter().enumerate() {
+        let power = (*sample as f64).powi(2);
+        moment += at as f64 * power;
+        energy += power;
+    }
+    moment / energy
+}
+
+/// How a tail repeats: the time after which its level (of the octave around 500 Hz, its fall
+/// taken out) is most like itself again, from 10 to 60 ms, and how like, 1.0 being the same
+fn repeat_of(voicing: ReverbVoicing, decay_s: f32) -> (f32, f32) {
+    let (left, _) = response_of(voicing, decay_s, SAMPLE_RATE, 0.25);
+    let level: Vec<f32> = envelope(&left, SAMPLE_RATE, 500.0)
+        .iter()
+        .enumerate()
+        .step_by(48)
+        .skip(20)
+        .map(|(at, level)| {
+            to_db(level.sqrt()).max(-120.0) + 60.0 * at as f32 / (decay_s * SAMPLE_RATE)
+        })
+        .collect();
+    let mean = level.iter().sum::<f32>() / level.len() as f32;
+    let level: Vec<f32> = level.iter().map(|now| now - mean).collect();
+    (10..=60)
+        .map(|lag| (lag as f32, correlation(&level[..level.len() - lag], &level[lag..])))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap()
+}
+
+/// The recordings the level of a voicing is held on, by name
+fn played() -> [(&'static str, Vec<f32>); 3] {
+    [
+        ("phrase", guitar_di(SAMPLE_RATE)),
+        ("clean", clean_di(SAMPLE_RATE)),
+        ("chords", power_chords(SAMPLE_RATE, 4.0)),
+    ]
+}
+
+/// The three voicings at the same Mix and Decay are as loud as each other: a voicing is not a
+/// volume control (#731)
+#[test]
+fn test_every_voicing_is_as_loud_as_room() {
+    for (name, input) in played() {
+        for (decay_s, mix) in
+            [(DECAY_MIN_S, 1.0), (0.5, 0.2), (1.5, 0.2), (1.5, 1.0), (3.0, 0.5), (DECAY_MAX_S, 1.0)]
+        {
+            let room = tail_level_db(&input, ReverbVoicing::Room, decay_s, mix);
+            for voicing in [ReverbVoicing::Plate, ReverbVoicing::Spring] {
+                let against = tail_level_db(&input, voicing, decay_s, mix) - room;
+                assert!(
+                    against.abs() <= 1.5,
+                    "{voicing:?}, {name}, decay {decay_s} s, mix {mix}: {against} dB against Room"
+                );
+            }
+        }
+    }
+}
+
+/// Plate is the bright one and full sooner than Room, Spring has little left above 5 kHz
+#[test]
+fn test_plate_is_brighter_than_room_and_spring_is_darker() {
+    for decay_s in [0.5, 1.5, 4.0] {
+        let [room, plate, spring] =
+            ReverbVoicing::ALL.map(|voicing| tail_octaves_db(voicing, decay_s));
+        let brighter = (plate[1] - plate[0]) - (room[1] - room[0]);
+        assert!(brighter >= 4.0, "decay {decay_s} s: Plate's top {brighter} dB over Room's");
+        let darker = room[1] - spring[1];
+        assert!(darker >= 10.0, "decay {decay_s} s: Spring {darker} dB under Room at 8 kHz");
+    }
+    // Single echoes stand out of Room 20 ms in, and of Plate no more
+    let early = |voicing| {
+        let (left, _) = response_of(voicing, 2.0, SAMPLE_RATE, 0.1);
+        kurtosis(&left[seconds(0.02, SAMPLE_RATE)..seconds(0.03, SAMPLE_RATE)])
+    };
+    let (room, plate) = (early(ReverbVoicing::Room), early(ReverbVoicing::Plate));
+    assert!(plate < 6.0 && plate < 0.5 * room, "Plate {plate}, Room {room}");
+}
+
+/// What makes Spring a spring: a bounce that comes back every 25 to 45 ms, and the lows of it
+/// before the highs
+#[test]
+fn test_spring_bounces_and_drips() {
+    for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0, 384000.0] {
+        let mut reverb = new_reverb(sample_rate);
+        reverb.take_voicing(ReverbVoicing::Spring);
+        // Every spring by itself, from the lows to where the top is cut
+        for line in &reverb.lines[..SPRINGS] {
+            for freq_hz in [200.0, 500.0, 1000.0, 3000.0] {
+                let round = line.delay as f64 + reverb.chirp.delay_at(freq_hz, sample_rate);
+                let round_ms = 1000.0 * round / sample_rate as f64;
+                assert!(
+                    (25.0..=45.0).contains(&round_ms),
+                    "{sample_rate} Hz: {round_ms} ms round a spring at {freq_hz} Hz"
+                );
+            }
+        }
+        let [low, high] = [500.0, 3000.0].map(|hz| first_echo_ms(sample_rate, hz));
+        assert!(
+            high - low >= 3.0,
+            "{sample_rate} Hz: 500 Hz after {low} ms, 3 kHz after {high} ms"
+        );
+    }
+    // And it is heard in the tail of all four
+    let (every_ms, alike) = repeat_of(ReverbVoicing::Spring, 2.0);
+    assert!((25.0..=45.0).contains(&every_ms) && alike > 0.4, "{every_ms} ms, {alike}");
+}
+
+/// The chirp holds a frequency back as long as `delay_at` says, and passes them all alike
+#[test]
+fn test_the_chirp_delays_what_it_says_and_changes_no_level() {
+    for sample_rate in [44100.0, 96000.0] {
+        for freq_hz in [300.0, 1000.0, 3000.0] {
+            let mut chirp = Chirp::new();
+            chirp.set_sample_rate(sample_rate);
+            let input = sine(freq_hz, 0.5, sample_rate, seconds(0.4, sample_rate));
+            let output: Vec<f32> =
+                input.iter().map(|&x| chirp.process([x; SPRINGS]).0[1]).collect();
+            let half = input.len() / 2;
+            let level = to_db(rms(&output[half..]) / rms(&input[half..]));
+            assert!(level.abs() < 0.05, "{level} dB at {freq_hz} Hz");
+
+            // A short swell of the tone: its middle comes out that much later
+            let swell: Vec<f32> = (0..input.len())
+                .map(|at| {
+                    let away = (at as f32 - half as f32) / (0.02 * sample_rate);
+                    input[at] * (-away * away).exp()
+                })
+                .collect();
+            let mut chirp = Chirp::new();
+            chirp.set_sample_rate(sample_rate);
+            let output: Vec<f32> =
+                swell.iter().map(|&x| chirp.process([x; SPRINGS]).0[3]).collect();
+            let (late, said) = (
+                middle_of(&output) - middle_of(&swell),
+                chirp.delay_at(freq_hz as f64, sample_rate),
+            );
+            assert!(
+                (late / said - 1.0).abs() < 0.03,
+                "{sample_rate} Hz, {freq_hz} Hz: {late} samples late, {said} said"
+            );
+        }
+    }
+}
+
+/// Pre-delay, Low cut and High cut work on every voicing (#731)
+#[test]
+fn test_the_more_dials_work_on_every_voicing() {
+    for voicing in ReverbVoicing::ALL {
+        let dialled =
+            |pre_delay, low, high| ReverbSettings { voicing, ..more(pre_delay, low, high) };
+        let plain = dialled(0.0, 0.0, 0.0);
+        let change_db = |dials: &ReverbSettings, freq_hz: f32| {
+            let input = sine(freq_hz, 0.3, SAMPLE_RATE, seconds(2.0, SAMPLE_RATE));
+            let level = |settings: &ReverbSettings| {
+                let (left, _) = run(settings, &input, SAMPLE_RATE);
+                let tail = without(&left, &input);
+                level_at_fast(&tail[seconds(1.0, SAMPLE_RATE)..], SAMPLE_RATE, freq_hz as f64)
+            };
+            20.0 * (level(dials) / level(&plain)).log10()
+        };
+        let low = change_db(&dialled(0.0, 1.0, 0.0), 200.0);
+        assert!(low < -12.0, "{voicing:?}: Low cut {low} dB at 200 Hz");
+        let high = change_db(&dialled(0.0, 0.0, 1.0), 6000.0);
+        assert!(high < -11.5, "{voicing:?}: High cut {high} dB at 6 kHz");
+
+        let mut input = vec![0.0; seconds(0.3, SAMPLE_RATE)];
+        input[0] = 1.0;
+        let start = |settings: &ReverbSettings| {
+            let (left, _) = run(settings, &input, SAMPLE_RATE);
+            without(&left, &input).iter().position(|&sample| sample != 0.0).unwrap()
+        };
+        let later = start(&dialled(1.0, 0.0, 0.0)) - start(&plain);
+        assert!(later.abs_diff(seconds(0.1, SAMPLE_RATE)) <= 1, "{voicing:?}: {later}");
+    }
+}
+
+/// Every voicing to the other two
+fn changes() -> Vec<(ReverbVoicing, ReverbVoicing)> {
+    let pairs = ReverbVoicing::ALL.into_iter().flat_map(|a| ReverbVoicing::ALL.map(|b| (a, b)));
+    pairs.filter(|(a, b)| a != b).collect()
+}
+
+/// The tail of a held note through a change of voicing, against the tails of the two voicings by
+/// themselves from where the note starts: a new tail builds from silence, as one does there
+#[test]
+fn test_a_change_of_voicing_while_sounding_steps_no_higher_than_the_tail_itself() {
+    for sample_rate in [44100.0, 192000.0] {
+        let input = sine(440.0, 0.5, sample_rate, seconds(2.0, sample_rate));
+        let half = input.len() / 2;
+        let own = ReverbVoicing::ALL.map(|voicing| {
+            let (left, _) = run(&voiced(voicing, 1.0, 1.0), &input, sample_rate);
+            largest_step(&without(&left, &input))
+        });
+        for (from, to) in changes() {
+            let mut reverb = new_reverb(sample_rate);
+            let (mut left, _) =
+                run_blocks(&mut reverb, &voiced(from, 1.0, 1.0), &input[..half], BLOCK);
+            left.extend(run_blocks(&mut reverb, &voiced(to, 1.0, 1.0), &input[half..], BLOCK).0);
+            let turned = largest_step(&without(&left, &input)[half - 100..]);
+            let itself = own[from as usize].max(own[to as usize]);
+            assert!(
+                turned <= itself,
+                "{sample_rate} Hz, {from:?} to {to:?}: step {turned} against {itself}"
+            );
+        }
+    }
+}
+
+/// A change fades the tail out over 10 ms, and the new voicing builds from silence: what follows
+/// has nothing of the old tail in it
+#[test]
+fn test_a_change_of_voicing_drops_the_tail_and_builds_from_silence() {
+    let fade = seconds(0.001 * FADE_MS, SAMPLE_RATE);
+    for (from, to) in changes() {
+        let (from, to) = (voiced(from, 2.0, 1.0), voiced(to, 2.0, 1.0));
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        run_blocks(&mut reverb, &from, &noise(0.5, seconds(0.5, SAMPLE_RATE)), BLOCK);
+        // Silence goes in: the old tail is gone after the fade, and the reverb falls idle
+        let silence = vec![0.0; seconds(0.3, SAMPLE_RATE)];
+        let (left, right) = run_blocks(&mut reverb, &to, &silence, BLOCK);
+        let (early, late) = (peak(&left[..fade / 4]), peak(&left[3 * fade / 4..fade]));
+        assert!(early > 0.05 && late < 0.5 * early, "{early} to {late}");
+        for channel in [&left, &right] {
+            assert!(channel[fade + 2..].iter().all(|&sample| sample == 0.0), "{from:?} {to:?}");
+        }
+        assert!(reverb.is_idle() && reverb.voicing == to.voicing);
+        // What is played from here on is played by a reverb that never was another voicing
+        let played = guitar_di(SAMPLE_RATE)[..seconds(0.5, SAMPLE_RATE)].to_vec();
+        let output = run_blocks(&mut reverb, &to, &played, BLOCK);
+        assert!(output == run(&to, &played, SAMPLE_RATE), "{from:?} {to:?}");
+    }
+}
+
+/// A pedal that is idle takes a voicing at once, and one that is turned back before the fade is
+/// over keeps its tail
+#[test]
+fn test_an_idle_reverb_takes_a_voicing_at_once_and_a_change_undone_in_time_keeps_the_tail() {
+    let input = guitar_di(SAMPLE_RATE)[..seconds(0.6, SAMPLE_RATE)].to_vec();
+    for (from, to) in changes() {
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        reverb.take_voicing(from);
+        reverb.reset();
+        let to = voiced(to, 1.0, 0.7);
+        assert!(run_blocks(&mut reverb, &to, &input, BLOCK) == run(&to, &input, SAMPLE_RATE));
+
+        let from = voiced(from, 1.0, 1.0);
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        run_blocks(&mut reverb, &from, &noise(0.5, seconds(0.5, SAMPLE_RATE)), BLOCK);
+        let blink = vec![0.0; seconds(0.005, SAMPLE_RATE)];
+        run_blocks(&mut reverb, &to, &blink, BLOCK);
+        let rest = vec![0.0; seconds(0.2, SAMPLE_RATE)];
+        let (left, _) = run_blocks(&mut reverb, &from, &rest, BLOCK);
+        assert!(reverb.voicing == from.voicing && reverb.fade == 1.0);
+        assert!(peak(&left[seconds(0.1, SAMPLE_RATE)..]) > 0.05);
+    }
+}
+
+#[test]
+fn test_a_change_of_voicing_does_not_depend_on_the_block_size() {
+    let input = guitar_di(SAMPLE_RATE)[..seconds(1.2, SAMPLE_RATE)].to_vec();
+    let parts: Vec<(ReverbSettings, &[f32])> = [
+        voiced(ReverbVoicing::Room, 1.0, 0.8),
+        ReverbSettings { pre_delay: 0.4, ..voiced(ReverbVoicing::Spring, 1.0, 0.8) },
+        // Undone before the fade is over, as the next part is short
+        voiced(ReverbVoicing::Plate, 2.0, 0.5),
+        voiced(ReverbVoicing::Spring, 1.0, 0.8),
+        voiced(ReverbVoicing::Plate, 2.0, 0.5),
+    ]
+    .into_iter()
+    .zip([0..20_000, 20_000..40_000, 40_000..40_200, 40_200..48_000, 48_000..57_600])
+    .map(|(settings, part)| (settings, &input[part]))
+    .collect();
+    let pass = |block: usize| {
+        let mut reverb = new_reverb(SAMPLE_RATE);
+        let mut output = Vec::new();
+        for (settings, part) in &parts {
+            let (left, right) = run_blocks(&mut reverb, settings, part, block);
+            output.extend(left);
+            output.extend(right);
+        }
+        output
+    };
+    let whole = pass(input.len());
+    for block in [1, 7, 64, 500] {
+        assert!(pass(block) == whole, "block of {block}");
+    }
+}
+
+/// The voicings side by side (#731), for `effects_report`
+fn print_voicings() {
+    println!("\n== REVERB VOICINGS ==");
+    println!("\nDecay time (s) around 250 Hz, 1, 3 and 5 kHz, left channel");
+    for voicing in ReverbVoicing::ALL {
+        for decay_s in [0.5, 1.5, 4.0] {
+            let (left, _) = response_of(voicing, decay_s, SAMPLE_RATE, decay_s + 0.3);
+            let times = [250.0, 1000.0, 3000.0, 5000.0].map(|hz| decay_at(&left, SAMPLE_RATE, hz));
+            println!(
+                "  {:<7} set {:.1}: {:.2} {:.2} {:.2} {:.2}, 5k / 1k {:.2}",
+                format!("{voicing:?}"),
+                decay_s,
+                times[0],
+                times[1],
+                times[2],
+                times[3],
+                times[3] / times[1]
+            );
+        }
+    }
+    println!(
+        "\nDensity: kurtosis in 10 ms windows of the tail of one sample, decay 2 s (3.0 is noise)"
+    );
+    println!(
+        "{:>9} {:>7} {:>7} {:>7} {:>7} | from 0.15 s: low/median/high",
+        "", "20 ms", "40 ms", "60 ms", "100 ms"
+    );
+    let window = seconds(0.01, SAMPLE_RATE);
+    for voicing in ReverbVoicing::ALL {
+        let (left, _) = response_of(voicing, 2.0, SAMPLE_RATE, 1.2);
+        let at = |time_s: f32| {
+            let from = seconds(time_s, SAMPLE_RATE);
+            kurtosis(&left[from..from + window])
+        };
+        let mut late: Vec<f32> =
+            left[seconds(0.15, SAMPLE_RATE)..].chunks_exact(window).map(kurtosis).collect();
+        late.sort_by(|a, b| a.total_cmp(b));
+        println!(
+            "{:>9} {:>7.1} {:>7.1} {:>7.1} {:>7.1} | {:.1} {:.1} {:.1}",
+            format!("{voicing:?}"),
+            at(0.02),
+            at(0.04),
+            at(0.06),
+            at(0.1),
+            late[0],
+            late[late.len() / 2],
+            late[late.len() - 1]
+        );
+    }
+    println!("\nWhen the tail of one sample is full: ms until the level (10 ms) is within 6 dB of its most");
+    for voicing in ReverbVoicing::ALL {
+        let (left, _) = response_of(voicing, 2.0, SAMPLE_RATE, 0.6);
+        let levels: Vec<f32> =
+            left.windows(window).step_by(48).map(|part| to_db(rms(part))).collect();
+        let most = levels.iter().copied().fold(f32::MIN, f32::max);
+        let full = levels.iter().position(|&level| level > most - 6.0).unwrap();
+        println!("  {voicing:?}: {full}");
+    }
+    println!("\nTail at Mix 20 % against the playing (dB), and against Room's");
+    let decays = [DECAY_MIN_S, 0.5, 1.0, 1.5, 2.0, 3.0, DECAY_MAX_S];
+    println!("{:>18} {}", "decay", decays.map(|decay_s| format!("{decay_s:>13.1}")).concat());
+    for (name, input) in played() {
+        let room = decays.map(|decay_s| tail_level_db(&input, ReverbVoicing::Room, decay_s, 0.2));
+        for voicing in ReverbVoicing::ALL {
+            let row: Vec<String> = decays
+                .iter()
+                .zip(room)
+                .map(|(&decay_s, room)| {
+                    let level = tail_level_db(&input, voicing, decay_s, 0.2);
+                    format!("{:>6.1} ({:>+4.1})", level, level - room)
+                })
+                .collect();
+            println!("{:>8} {:>9} {}", name, format!("{voicing:?}"), row.concat());
+        }
+    }
+    println!("\nTail of one sample: the octave around 8 kHz against the one around 1 kHz (dB), and 8 kHz against Room's");
+    for decay_s in [0.5, 1.5, 4.0] {
+        let room = tail_octaves_db(ReverbVoicing::Room, decay_s);
+        for voicing in ReverbVoicing::ALL {
+            let [mid, high] = tail_octaves_db(voicing, decay_s);
+            println!(
+                "  decay {decay_s:.1} {:<7} {:>6.1} {:>6.1}",
+                format!("{voicing:?}"),
+                high - mid,
+                high - room[1]
+            );
+        }
+    }
+    println!("\nWhat a tail repeats after (ms), and how alike; and the first echo of a spring (ms) around 500 Hz and 3 kHz");
+    for voicing in ReverbVoicing::ALL {
+        let (every, alike) = repeat_of(voicing, 2.0);
+        println!("  {:<7} {every:.0} ms, {alike:.2}", format!("{voicing:?}"));
+    }
+    for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
+        let [low, high] = [500.0, 3000.0].map(|hz| first_echo_ms(sample_rate, hz));
+        println!("  {sample_rate:.0} Hz: {low:.1} and {high:.1}, {:.1} apart", high - low);
+    }
+    println!("\nLeft and right, guitar phrase, decay 2 s: correlation, left against right (dB)");
+    let di = guitar_di(SAMPLE_RATE);
+    for voicing in ReverbVoicing::ALL {
+        let (left, right) = run(&voiced(voicing, 2.0, 1.0), &di, SAMPLE_RATE);
+        let (left, right) = (without(&left, &di), without(&right, &di));
+        println!(
+            "  {voicing:?}: {:.2}, {:+.1}",
+            correlation(&left, &right),
+            to_db(rms(&left) / rms(&right))
+        );
+    }
+    println!("\nCost per block of {BLOCK} samples (median, microseconds), playing and in the tail, and playing");
+    println!("against Room; and the block a change of voicing empties the buffers in (the slowest of it)");
+    for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0, 384000.0] {
+        let playing = guitar_di(sample_rate);
+        let silence = vec![0.0; seconds(0.5, sample_rate)];
+        let mut room = 0.0;
+        for voicing in ReverbVoicing::ALL {
+            let setting = voiced(voicing, 1.8, 0.5);
+            // The fastest of five runs, so that what else the machine does is not counted
+            let mut reverb = new_reverb(sample_rate);
+            let (mut play, mut tail) = (f64::MAX, f64::MAX);
+            for _ in 0..5 {
+                play = play.min(block_time_us(&mut reverb, &setting, &playing));
+                tail = tail.min(block_time_us(&mut reverb, &setting, &silence));
+            }
+            if voicing == ReverbVoicing::Room {
+                room = play;
+            }
+            let other = voiced(ReverbVoicing::ALL[(voicing as usize + 1) % 3], 1.8, 0.5);
+            let mut slowest = 0.0f64;
+            let (mut left, mut right) = (playing.clone(), playing.clone());
+            for (l, r) in left.chunks_mut(BLOCK).zip(right.chunks_mut(BLOCK)).take(200) {
+                let start = Instant::now();
+                reverb.process(&other, l, r);
+                slowest = slowest.max(start.elapsed().as_secs_f64() * 1e6);
+            }
+            println!(
+                "{:>8.0} {:<7} {:>6.2} {:>6.2} {:>5.2}x  {:>6.1} of {:.0} us",
+                sample_rate,
+                format!("{voicing:?}"),
+                play,
+                tail,
+                play / room,
+                slowest,
+                BLOCK as f64 / sample_rate as f64 * 1e6
+            );
+        }
+    }
 }
 
 /// Prints what the delay and the reverb do, and what they cost:
@@ -1219,6 +1792,8 @@ fn effects_report() {
         );
     }
 
+    print_voicings();
+
     println!("\n== TAILS AND COST ==");
     println!("\nSeconds from the end of the input until idle, at mix 1.0, and the peak of what was still");
     println!("coming out in the last 10 ms before that and in the 10 ms a second earlier, in dBFS");
@@ -1411,6 +1986,17 @@ fn render_effects() {
             input,
         );
         write_wav(&dir.join(format!("amp_fx_{}.wav", name)), &[&left, &right], rate);
+    }
+
+    // The voicings one after the other (#731), on the same playing at the same dials: the phrase,
+    // palm mutes and a single pick
+    for voicing in ReverbVoicing::ALL {
+        let name = format!("{voicing:?}").to_lowercase();
+        for (played, input) in [("phrase", &phrase), ("mutes", &mutes), ("pick", &click)] {
+            let (left, right) = run(&voiced(voicing, 1.5, 0.5), input, SAMPLE_RATE);
+            let file = format!("amp_fx_reverb_{name}_{played}.wav");
+            write_wav(&dir.join(file), &[&left, &right], rate);
+        }
     }
 
     // The dials moved and the effects switched while the playing goes on

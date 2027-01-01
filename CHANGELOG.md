@@ -8,6 +8,7 @@ GitHub release.
 ### Guitar Amp
 
 - The Comp pedal has a More side (the three dots) with one knob, **Blend** (Off, 0.1 to 10): how much of your untouched playing is mixed back in with the compressed sound, for parallel compression. Turned up, soft and hard playing stay further apart and a note dies away more as it does unplugged, at the cost of some sustain; it does not sharpen the pick. At Sustain 5, playing 18 dB apart comes out 8.9 dB apart with Blend Off, 13.1 dB at 5 and 18 dB at 10, where only the untouched signal is left. With Level at 5 the pedal stays within 0.4 LU of switched off (measured at Sustain and Blend 0, 2.5, 5, 7.5 and 10 on two test recordings). Off, the default, sounds exactly as before, and so do saved projects and presets
+- The Reverb has a voicing, **Reverb Voicing** in the DAW's list of parameters: **Room** (the reverb as it was, and the default), **Plate** (bright and dense, its highs last longer) or **Spring** (the short bounce of a guitar amp's spring, with a drip on each pick). All three are as loud as each other at the same Decay and Mix, and Decay, Mix and the More side work on each. A second Reverb has its own, as its slot's More 4. Changing it lets the tail go in 10 ms and the new one builds from your next notes. It is not on the pedal yet. Saved projects and presets open on Room and sound exactly as before
 - A pedal added as a second of its kind no longer picks up More side settings left behind by the pedal that stood there before: with none of its own remembered, its More side starts Off
 
 ## 1.0.0

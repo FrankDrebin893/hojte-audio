@@ -47,11 +47,12 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
-- **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (3) More values after its
-  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`,
+- **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (4) More values after its
+  `KNOBS`, the parameters `slot<n>_m1` to `slot<n>_m3` (`SlotMoreParams`, fields `more1`..`more16`) and `slot<n>_m4`
+  (#731, `SlotFourthParams`, fields `fourth1`..`fourth16`, in a struct of its own since no id may move; all four: `more_knobs_of_slot`;
   parameters of `GuitarAmpParams` named "Slot n More j"; 0.0 to 1.0, default 0.0, the position every kind maps to
   the sound it had before). `SlotValues::more` carries them through `Memory`, `StoredChain` and a preset's slot line
-  (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, so a line without More is the line of before; a
+  (`<on>:<k1>..<k5>` and `,<m1>,<m2>,<m3>` only when one is not 0.0, and `,<m4>` only when that is not, so a line without More is the line of before; a
   line from before reads them 0.0). A kind says how many it uses with `more:` in the table (`more_count`, the one list of
   which kinds have a More side and how long it is): a kind with 0 has none handed out by `params_of`, its `tidy` keeps
   none, and its `slot:` closure ignores them. A pedal's own More parameters (a block on its own slot) are named
