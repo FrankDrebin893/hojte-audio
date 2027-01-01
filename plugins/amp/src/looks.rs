@@ -15,9 +15,10 @@ use crate::cab_stage::CabStatus;
 use crate::user_cab;
 use crate::Amp;
 
-/// How tall the grille across the top of every head is: room for the nameplate, and the rest
-/// of the head for the panel with its one line of knobs
-pub(crate) const GRILLE_HEIGHT: f32 = 40.0;
+/// How tall the grille across the top of a head drawn by code is (one with a picture has its own):
+/// nearly two thirds of the box of a head in its lane, as on the pictures, which leaves the panel
+/// room for its one line of knobs and the lane's name
+pub(crate) const GRILLE_HEIGHT: f32 = 186.0;
 
 /// An amp's head, and the caps of the knobs on its panel
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,9 +34,10 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
 const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
 const PILOT_GREEN: Color32 = rgb(60, 214, 92);
+const PILOT_ROSE: Color32 = rgb(232, 92, 150);
 
 /// The looks, in the order of `Amp::ALL`
-const LOOKS: [Look; 16] = [
+const LOOKS: [Look; 17] = [
     // Clear: ivory, a wheat cloth with a fine gold thread, a chrome panel and chrome knobs
     Look {
         head: HeadStyle {
@@ -581,6 +583,34 @@ const LOOKS: [Look; 16] = [
         },
         knobs: KnobCap::Fluted,
     },
+    // Bloom: dusky plum levant piped in pale silver, a silver cloth, a chrome panel, the black
+    // machined knobs and a rose lamp. Drawn by code until its picture is made
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Levant,
+            covering: rgb(68, 42, 82),
+            piping: Some(rgb(206, 198, 210)),
+            grille: Grille::Silver,
+            cloth: rgb(172, 172, 168),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::BrushedChrome,
+            print: INK,
+            panel_stripe: None,
+            jewel: PILOT_ROSE,
+            corners: Some(Corners::Chrome),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 140, 60),
+                tubes_x: &[],
+                tube_y: 0.47,
+                intensity: 0.45,
+                plaque_mask: None,
+            }),
+            artwork: None,
+            baked_layout: None,
+        },
+        knobs: KnobCap::MachinedDark,
+    },
 ];
 
 /// The look of `amp`'s head
@@ -627,7 +657,7 @@ const STEEL_MESH: Color32 = rgb(150, 150, 148);
 const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 
 /// The amps' own cabinets, in the order of `Amp::ALL`
-const OWN_CABS: [CabStyle; 16] = [
+const OWN_CABS: [CabStyle; 17] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
     CabStyle {
         artwork: Some(artwork::CAB_CLEAR),
@@ -770,6 +800,13 @@ const OWN_CABS: [CabStyle; 16] = [
         artwork: Some(artwork::CAB_SOLID),
         baked_own: true,
         ..cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10)
+    },
+    // Bloom: two 12" in a closed box, dusky plum piped in pale silver with a silver cloth and
+    // chrome corners like its head's. Drawn by code until its picture is made
+    CabStyle {
+        piping: Some(rgb(206, 198, 210)),
+        corners: Some(Corners::Chrome),
+        ..cab(Tolex::Levant, rgb(68, 42, 82), Grille::Silver, SILVER_CLOTH, Speakers::Two12)
     },
 ];
 
@@ -992,6 +1029,7 @@ mod tests {
             (Amp::Velvet, Tolex::Levant, Plate::DarkWood, KnobCap::CreamChickenHead),
             (Amp::Pocket, Tolex::Smooth, Plate::BrushedChrome, KnobCap::GoldTop),
             (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
+            (Amp::Bloom, Tolex::Levant, Plate::BrushedChrome, KnobCap::MachinedDark),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -1001,7 +1039,7 @@ mod tests {
 
     // Each head is told from the others at a glance: of its covering, its grille, its panel
     // and its knobs, at least two differ from any other head's (there are only four of
-    // some, so with sixteen amps some are shared), and so does the colour of its covering
+    // some, so with seventeen amps some are shared), and so does the colour of its covering
     #[test]
     fn test_no_two_heads_are_alike() {
         for (i, a) in LOOKS.iter().enumerate() {
@@ -1103,6 +1141,7 @@ mod tests {
             (Amp::Velvet, Tolex::Levant, Grille::SaltPepper, Speakers::One15, None),
             (Amp::Pocket, Tolex::Smooth, Grille::Basketweave, Speakers::One8, None),
             (Amp::Solid, Tolex::Smooth, Grille::Silver, Speakers::Two10, None),
+            (Amp::Bloom, Tolex::Levant, Grille::Silver, Speakers::Two12, Some(Corners::Chrome)),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);
