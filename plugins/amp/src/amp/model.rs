@@ -871,7 +871,7 @@ const SOLID_AMP_CAB: CabModel = CabModel {
 
 /// Bloom's own: two 12" speakers in a closed box, voiced for one note at a time. A firm low end
 /// that stops early, the low mids held back so the neck pickup does not go woolly, a broad lift
-/// around 2.5 kHz that keeps the pick in the note, and then a steep, smooth top: nothing of the
+/// around 2.5 kHz that keeps the pick in the note, and then a steep, smooth top: little of the
 /// clipping's fizz gets through above 5 kHz, and the cone breaks up little
 const BLOOM_AMP_CAB: CabModel = CabModel {
     resonance_hz: 105.0,
@@ -2298,17 +2298,18 @@ static SOLID: AmpModel = AmpModel {
     cab: SOLID_AMP_CAB,
 };
 
-/// Modern singing lead: one note at a time, long and round. Four stages share the work, so none is
-/// driven far past its knee and the break-up comes in over a wide range of playing. Every stage
-/// turns the signal over, and the low ceiling is on one side in the first two, on the other in the
-/// third and back again in the fourth: so the last three all flatten the same half of the note,
-/// and their even harmonics add up instead of cancelling. At Gain 5 that puts the octave over the
-/// third harmonic up to D4 and about level with it above, at least 5 dB better off than Song's and
-/// Edge's as it leaves the head: round where theirs is hard. The lows are cut in front of every
-/// stage after the first, and the low mids are put back after the clipping instead (`mud_cut` is a
-/// lift here). A wide bell at 1 kHz pushes the voice of the guitar into the clipping, and the
-/// stages' own low-passes and the fizz filter keep the top smooth. The power stage gives way more
-/// slowly than any other amp's, so the pick gets through and the note settles in behind it
+/// Modern singing lead: one note at a time, long and round. Four stages share the work, so at Gain
+/// 5 none is driven far past its knee, and the break-up comes in over a wide range of playing.
+/// Every stage turns the signal over, and the low ceiling is on one side in the first two, on the
+/// other in the third and back again in the fourth: so the last three all flatten the same half of
+/// the note, and their even harmonics add up instead of cancelling. At Gain 5 that puts the octave
+/// over the third harmonic up to D4 and about level with it above, at least 5 dB better off than
+/// Song's and Edge's as it leaves the head: round where theirs is hard. The lows are cut in front
+/// of every stage after the first, and the low mids are put back after the clipping instead
+/// (`mud_cut` is a lift here). A wide bell at 1 kHz pushes the voice of the guitar into the
+/// clipping, and the stages' own low-passes and the fizz filter keep the top smooth. The power
+/// stage gives way more slowly than any other amp's, so the pick gets through and the note settles
+/// in behind it
 static BLOOM: AmpModel = AmpModel {
     name: "Bloom",
     model_number: "BL-50",

@@ -123,9 +123,9 @@ fn test_bloom_cleans_up_when_picked_softer() {
 #[test]
 fn test_bloom_keeps_two_notes_clearer_than_edge() {
     // Edge is the older lead that sustains. Thirds, fourths and fifths between G2 and A4, where
-    // the least any pair has in hand is 0.9 dB at Gain 7.5 and 0.1 at 10; from there to A5 the
-    // two are within 2 dB of each other either way. `bloom_report` tries every pair, which takes
-    // minutes, and this some from either end and the middle
+    // the least any pair has in hand is 0.9 dB at Gain 7.5 and 0.1 at 10; from there to A5 Bloom
+    // is at most 2 dB behind. `bloom_report` tries every pair, which takes minutes, and this some
+    // from either end and the middle
     for (low, interval) in [(G2, 3), (G2, 7), (52, 4), (A3, 7), (A4 - 5, 5)] {
         for gain in [0.0, 0.25, 0.5, 0.75] {
             let clearer = clearer_than_edge_db(low, interval, gain);
