@@ -5,6 +5,13 @@ GitHub release.
 
 ## Unreleased
 
+### Pitch Shifter
+
+- A shifted note sounds more like the same note played at the other fret. Where you pick a string and where the pickup sits take out some of its overtones, and those gaps stay put whatever fret you play. The shifter used to move them along with the note: going down it got boomy and dull, going up thin. Now it reads the guitar's tone overtone by overtone and keeps it where it was. Checked against recorded notes of an electric guitar at every fret, single notes, power chords and barre chords shifted down 2, 4 and 7 semitones and up 2 and 4, each against the same strings really played there: the balance was 5.3 to 7.1 dB off and is now 4.8 to 6.4, where two real notes one fret apart are already about 4.5 dB apart
+- The low end of a held chord wavers much less. The shifter's level correction followed the slow beating between the strings, and took the whole chord up and down with it. In chords of recorded notes shifted 4 semitones, the bass moved 4 to 8 dB more than in the same chords really played, and now 2 dB more
+- A note you cut short leaves less of itself in the gap after it: 2 to 5 dB less over fast riffs put together from recorded notes, which matters most in front of a distorted amp. A note you mute slowly ends as before
+- The latency and every knob are as they were; a saved project that shifts sounds a little different, on purpose. The Pitch pedal in the Guitar Amp is the same
+
 ### Guitar Amp
 
 - A new amp, **Bloom** (BL-50), seventeen in all: a modern lead for one note at a time, long and round. At Gain 5, against Song and Edge: the octave in a held note is louder than the harsher third harmonic up to D4 and about level with it from there to A5 (as it leaves the head), where in both of them the third is on top all the way from A2. From A3 up a ringing note holds on longer than through Song (an E4 has fallen 6 dB after two and a half seconds, Song's 13). Two notes a third, a fourth or a fifth apart blur less than through Edge, from G2 to A4. Picked softer it cleans up about as far as Edge, not as far as Song. Its voice sits at 1 to 2.5 kHz and its response above 6 kHz is lower than either's. It has a cabinet of its own, two 12" speakers in a closed box. Its plum head and cabinet are drawn by the plugin until they get pictures like the others'

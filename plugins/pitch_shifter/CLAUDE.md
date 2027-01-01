@@ -8,8 +8,9 @@ milliseconds of each frame.
 
 - `src/lib.rs` - Plugin entry point, parameters, nih-plug integration
 - DSP: `crates/suite_common/src/dsp/pitch.rs` (`suite_common::dsp::pitch::PitchShifter`: the dry
-  signal, the blend, the switch to and from a shift of nothing, the step down to the engine's rate)
-  and `crates/suite_common/src/dsp/pitch/spectral.rs` (the engine). Shared with the Guitar Amp's
+  signal, the blend, the switch to and from a shift of nothing, the step down to the engine's rate),
+  `crates/suite_common/src/dsp/pitch/spectral.rs` (the engine) and `pitch/tone.rs` (the guitar's tone,
+  read off the partials). Shared with the Guitar Amp's
   pitch pedal, with its tests and the two tools below
 - `src/editor.rs` - egui GUI: orange pedal, four knobs, bypass footswitch (`test_the_controls_do_not_touch` keeps them apart)
 
@@ -25,14 +26,23 @@ Algorithm (the engine's module comment has it in full):
 4. Each tracked partial is fitted to the frame as a sinusoid, taken out, and put back at its
    shifted frequency. What is left (attacks, noise, bends, what the tracker has not caught yet)
    is cut into regions around its peaks and each region is moved as it is
-5. What is moved is scaled to the envelope where it lands (the frame's power smoothed over 30 % of
-   the frequency to either side), so the guitar's own tone (its pickup's treble, its body) stays where it is in Hz
-   while the notes move, as when the same notes are played there. Under about 200 Hz the envelope is
-   too wide to see the guitar's low end fall, so a fixed curve does it there (`low_end`, 3 dB down at
-   130 Hz, at most 4.6 dB either way). The frame keeps its power
+5. What is moved is scaled to the tone where it lands, so the guitar's own tone (its pickup's treble, its
+   body, the overtones missing for where it is picked and heard) stays where it is in Hz while the
+   notes move, as when the same notes are played there. A tracked partial takes the tone off the partials near
+   it (`tone.rs`: 10 % of the frequency or 40 Hz). What is left takes the frame's power smoothed over 30 % of the
+   frequency to either side, which is too wide to see the guitar's low end fall, so a fixed curve does
+   it there (`low_end`, 3 dB down at 130 Hz, at most 4.6 dB either way). Under 800 Hz both get a tilt of 0.12 dB per
+   octave and semitone, bass off going down (`tilt`). Level is kept over about 400 ms, for the tracks and the rest
+   apart, and a partial's gain is held over 250 ms, or a chord's beats would make all of it waver. What is left
+   beside a track takes that track's gain: where a note starts or stops inside the frame the two cancel, and
+   with two gains they would not
 6. Each partial and region carries a rotation on from frame to frame, so the chunks join. The
    newest chunk of the inverse transform is overlap-added to the output
-7. 0 semitones: the engine rests and the input passes through bit-exactly, 2 samples late
+7. The output is held to at most 12 dB over what was played at that moment (`guard`): a muted note is
+   in the frames for a while after it, and would ring on in the gap. "That moment" is a whole wave of
+   55 Hz wide, since a low string picked hard at the bridge is all but silent between its pulses. A
+   lower note picked that way (a bass's low E) is touched a little
+8. 0 semitones: the engine rests and the input passes through bit-exactly, 2 samples late
 
 Each stereo channel has an engine of its own.
 
@@ -52,7 +62,8 @@ pedal does, at +-1 and +-2 semitones it can be heard as a short doubling. That i
 The delay is fixed by Max Latency and does not depend on the note. At the default it is 10.7 ms
 (48 kHz), where single strings come out 40 to 50 dB clean and full chords 18 to 37 dB;
 5.3 ms costs single notes about 10 dB, and chords little. It costs 4 to 5 % of a core per channel
-at any setting, in a frame every 2.7 to 10.7 ms (about a tenth of a 64-sample block at 48 kHz).
+up to 15 ms, 2.5 % at 30 ms and 1.5 % at 50 ms, in a frame every 2.7 to 10.7 ms (about a tenth of a
+64-sample block at 48 kHz).
 
 Why not the splicing shifter this replaced (variable-rate playback with waveform-matched splices,
 until 0.3.0): a splice needs a period to land on. A string's partials are not whole multiples,
@@ -77,6 +88,9 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch.rs` and cover:
   the same guitar played there, partial by partial
 - The guitar's low end: the fundamental of a string picked near the bridge, shifted -6 to +6, against the
   same string at the fret it is moved to
+- Where the string is picked and heard: every overtone under 2.5 kHz, shifted -5 and +5, against the same
+  string played there
+- A stopped note is silent in the gap after it, and two strings that beat do not move the rest of a chord
 - Reset and silence
 
 Two ignored tests are tools for working on the sound:
@@ -108,7 +122,9 @@ scripts/pitch-bench/run.sh <takes> <out> -4 15 <name>
 
 # The same against the take played slower with the guitar's tone put back where it was
 # (keep_tone.py): what the same notes played there sound like. Use it for the balance of low
-# and high, since the take played slower moves the tone with the notes. Its own output folder
+# and high, since the take played slower moves the tone with the notes. Its own output folder.
+# It only knows the tone in broad strokes: overtone by overtone, judge by real notes
+# (`tracks/pitch/README.md`, "Real notes")
 KEEP_TONE=1 scripts/pitch-bench/run.sh <takes> <out> -6 15 <name>
 ```
 

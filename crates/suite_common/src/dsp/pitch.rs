@@ -2,9 +2,10 @@
 //!
 //! `PitchShifter` is what the plugins hold: the dry signal, the blend, the switch to and from a
 //! shift of nothing, and the step down to the rate the engine works at. The shifting itself is
-//! in `spectral`.
+//! in `spectral`, and what keeps the guitar's tone in `tone`.
 
 mod spectral;
+mod tone;
 
 use spectral::{Engine, CHUNKS};
 
@@ -1049,6 +1050,139 @@ mod tests {
                 "Semitones={}: the fundamental is {:.1} dB off the string played there",
                 semitones,
                 error
+            );
+        }
+    }
+
+    #[test]
+    fn test_a_shifted_note_sounds_picked_where_it_was() {
+        // Where a string is picked and heard takes out some of its overtones, the same in Hz at
+        // every fret. Gains that only know the tone in broad strokes move those dips with the
+        // note, which then sounds as if it was picked nearer the neck or the bridge: 6.3 and
+        // 6.7 dB off on average, where these are 4.0 and 5.1
+        let sample_rate = 48000.0;
+        let wave_speed = 2.0 * 0.648 * 82.41;
+        let level = |frequency: f64, n: f64| {
+            let heard = |metres: f64| (2.0 * PI64 * frequency * metres / wave_speed).sin().abs();
+            // The string's wound core is never quite silent at a place
+            (heard(0.09) + 0.3) * (heard(0.055) + 0.3) / n
+        };
+        let play = |note: f64| -> Vec<f32> {
+            (0..NUM_SAMPLES)
+                .map(|i| {
+                    let t = i as f64 / sample_rate as f64;
+                    let sum: f64 = (1..=(4000.0 / note) as usize)
+                        .map(|n| {
+                            let frequency = n as f64 * note;
+                            let phase = (n * n) as f64;
+                            level(frequency, n as f64) * (2.0 * PI64 * frequency * t + phase).sin()
+                        })
+                        .sum();
+                    (0.2 * sum) as f32
+                })
+                .collect()
+        };
+        for (note, semitones) in [(110.0, -5), (98.0, 5)] {
+            let wanted_note = note * shift_ratio(semitones);
+            let mut shifter = new_shifter(semitones);
+            shifter.set_sample_rate(sample_rate);
+            let output = process_buffer(&mut shifter, &play(note));
+            let wanted = play(wanted_note);
+            let errors: Vec<f64> = (1..)
+                .map(|n| n as f64 * wanted_note)
+                .take_while(|&frequency| frequency < 2500.0)
+                .map(|frequency| {
+                    level_at_db(&output[SETTLE..], sample_rate, frequency)
+                        - level_at_db(&wanted[SETTLE..], sample_rate, frequency)
+                })
+                .collect();
+            let mean = errors.iter().map(|error| error.abs()).sum::<f64>() / errors.len() as f64;
+            assert!(
+                mean < 5.6,
+                "Semitones={}: partials {:.1} dB off the string played there, on average",
+                semitones,
+                mean
+            );
+        }
+    }
+
+    #[test]
+    fn test_the_partials_get_the_tilt() {
+        // Two tones too far apart to be one curve keep their levels but for the tilt: 0.12 dB per
+        // octave and semitone, over the 2.6 octaves from 133 Hz to where it ends at 800 Hz
+        let sample_rate = 48000.0;
+        let input: Vec<f32> = (0..NUM_SAMPLES)
+            .map(|i| {
+                let t = i as f64 / sample_rate as f64;
+                let tone = |frequency: f64| (2.0 * PI64 * frequency * t).sin();
+                (0.2 * tone(100.0) + 0.2 * tone(3000.0)) as f32
+            })
+            .collect();
+        let mut shifter = new_shifter(5);
+        shifter.set_sample_rate(sample_rate);
+        let output = process_buffer(&mut shifter, &input);
+        let level = |hz: f64| level_at_db(&output[SETTLE..], sample_rate, hz * shift_ratio(5));
+        let change = level(3000.0) - level(100.0);
+        assert!((change + 1.55).abs() < 0.3, "the treble changed by {change:.2} dB");
+    }
+
+    #[test]
+    fn test_a_stopped_note_is_stopped() {
+        // A frame is longer than the end of a muted note, which then rings on in the gap: 30 to
+        // 34 dB under the note without the guard
+        for semitones in [-5, -2, 2, 5] {
+            let mut input: Vec<f32> = generate_guitar_note(146.83);
+            let stop = input.len() / 2;
+            for (i, sample) in input[stop..].iter_mut().enumerate() {
+                *sample *= (1.0 - i as f32 / (0.005 * SAMPLE_RATE)).max(0.0);
+            }
+            let mut shifter = new_shifter(semitones);
+            let output = process_buffer(&mut shifter, &input);
+            let stopped = stop + shifter.latency_samples();
+            let note = rms(&output[stopped - 8820..stopped]);
+            // From 15 to 45 ms after it
+            let gap = rms(&output[stopped + 662..stopped + 1985]);
+            assert!(
+                gap < 0.003 * note,
+                "Semitones={}: the gap is at {:.1} dB under the note",
+                semitones,
+                20.0 * (gap / note).log10()
+            );
+        }
+    }
+
+    #[test]
+    fn test_a_beat_does_not_move_the_rest_of_a_chord() {
+        // Two strings nearly in tune beat. Only they may: a scale that keeps the power of every
+        // frame would take the steady low note 1.2 to 1.6 dB up and down with them
+        let sample_rate = 48000.0;
+        let input: Vec<f32> = (0..NUM_SAMPLES)
+            .map(|i| {
+                let t = i as f64 / sample_rate as f64;
+                [98.0, 294.0, 299.0]
+                    .iter()
+                    .map(|frequency| (0.1 * (2.0 * PI64 * frequency * t).sin()) as f32)
+                    .sum()
+            })
+            .collect();
+        for semitones in [-5, 5] {
+            let mut shifter = new_shifter(semitones);
+            shifter.set_sample_rate(sample_rate);
+            let output = process_buffer(&mut shifter, &input);
+            // In parts of 50 ms, a quarter of a beat
+            let levels: Vec<f64> = output[SETTLE..]
+                .as_chunks::<2400>()
+                .0
+                .iter()
+                .map(|part| level_at_db(part, sample_rate, 98.0 * shift_ratio(semitones)))
+                .collect();
+            let most = levels.iter().copied().fold(f64::MIN, f64::max);
+            let least = levels.iter().copied().fold(f64::MAX, f64::min);
+            assert!(
+                most - least < 0.5,
+                "Semitones={}: the low note moves by {:.2} dB",
+                semitones,
+                most - least
             );
         }
     }
