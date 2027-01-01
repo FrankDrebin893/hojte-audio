@@ -261,7 +261,13 @@ pub struct Speaker {
 
 /// The built-in cabinets, in the order the Speaker display steps through them. Each has a
 /// voice of its own, further apart than the amps' own cabinets are (`speaker_report`
-/// prints how far). New ones may go anywhere: a project stores the id, not the place
+/// prints how far). New ones may go anywhere: a project stores the id, not the place.
+///
+/// The cone of a guitar speaker stops radiating at about 5 kHz, and steeply: that is what
+/// hides the fizz of an amp that clips. So a bright one here is bright through its bite, not
+/// through a top that reaches further, and its `air_ratio` is 1.0, the steepest there is. The
+/// full-range one is no guitar speaker and is left open
+/// (`test_a_built_in_guitar_speaker_hides_the_fizz`)
 pub static SPEAKERS: [Speaker; 17] = [
     Speaker { id: "1x10-small", name: "1X10 SMALL", cab: SMALL_CAB },
     Speaker { id: "1x12-open", name: "1X12 OPEN", cab: OPEN_ONE_CAB },
@@ -304,15 +310,15 @@ const SMALL_CAB: CabModel = CabModel {
 };
 
 /// One 12" speaker in an open back: a soft low end that does not thump, thin low mids
-/// and a glassy top that reaches high. Clean and airy
+/// and a glassy top up to 5 kHz, where the cone stops. Clean and bright
 const OPEN_ONE_CAB: CabModel = CabModel {
     resonance_hz: 90.0,
     resonance_q: 0.62,
     body: [200.0, 0.8, -2.5],
     dip: [650.0, 1.0, -2.25],
     bite: [3600.0, 0.6, 5.0],
-    rolloff_hz: 6600.0,
-    air_ratio: 1.15,
+    rolloff_hz: 5000.0,
+    air_ratio: 1.0,
     breakup_hz: [1500.0, 7500.0],
     breakup_count: 24,
     breakup_db: 1.8,
@@ -328,8 +334,8 @@ const OPEN_TWO_CAB: CabModel = CabModel {
     body: [250.0, 0.8, 2.0],
     dip: [600.0, 1.0, -2.75],
     bite: [2200.0, 1.0, 5.0],
-    rolloff_hz: 5200.0,
-    air_ratio: 1.5,
+    rolloff_hz: 4800.0,
+    air_ratio: 1.0,
     breakup_hz: [1200.0, 6500.0],
     breakup_count: 26,
     breakup_db: 2.2,
@@ -345,8 +351,8 @@ const CRISP_CAB: CabModel = CabModel {
     body: [180.0, 1.0, -1.0],
     dip: [480.0, 0.8, -9.75],
     bite: [3000.0, 0.8, 8.0],
-    rolloff_hz: 6200.0,
-    air_ratio: 1.2,
+    rolloff_hz: 5000.0,
+    air_ratio: 1.0,
     breakup_hz: [1500.0, 8000.0],
     breakup_count: 26,
     breakup_db: 2.0,
@@ -379,8 +385,8 @@ const TIGHT_CAB: CabModel = CabModel {
     body: [180.0, 0.8, 2.0],
     dip: [800.0, 1.0, -6.0],
     bite: [3300.0, 1.0, 7.0],
-    rolloff_hz: 5200.0,
-    air_ratio: 1.15,
+    rolloff_hz: 4600.0,
+    air_ratio: 1.0,
     breakup_hz: [1000.0, 5500.0],
     breakup_count: 26,
     breakup_db: 3.0,
@@ -430,8 +436,8 @@ const PUNCH_CAB: CabModel = CabModel {
     body: [350.0, 0.8, 6.0],
     dip: [1800.0, 1.0, -6.0],
     bite: [3700.0, 0.8, 6.0],
-    rolloff_hz: 6200.0,
-    air_ratio: 1.2,
+    rolloff_hz: 4900.0,
+    air_ratio: 1.0,
     breakup_hz: [1100.0, 7000.0],
     breakup_count: 26,
     breakup_db: 2.6,
@@ -458,7 +464,7 @@ const HEAVY_CAB: CabModel = CabModel {
 
 /// One 12" speaker in an open back, voiced for clear notes: a lean low end (7.5 dB down at
 /// 120 Hz), the low mids, where a chord turns to mud, held back, the pick's edge around
-/// 2.2 kHz well forward and a top that stays open to 8 kHz. Wiry and bright, for a
+/// 2.2 kHz well forward and a top that stays open to 5 kHz. Wiry and bright, for a
 /// single-coil bridge pickup played clean
 const CLEAR_CAB: CabModel = CabModel {
     resonance_hz: 130.0,
@@ -466,8 +472,8 @@ const CLEAR_CAB: CabModel = CabModel {
     body: [300.0, 0.7, -3.0],
     dip: [800.0, 1.0, -1.0],
     bite: [2200.0, 0.6, 7.5],
-    rolloff_hz: 7800.0,
-    air_ratio: 1.1,
+    rolloff_hz: 5400.0,
+    air_ratio: 1.0,
     breakup_hz: [1800.0, 8500.0],
     breakup_count: 20,
     breakup_db: 1.2,
@@ -484,8 +490,8 @@ const SNAP_CAB: CabModel = CabModel {
     body: [400.0, 0.8, -3.0],
     dip: [800.0, 1.2, -1.0],
     bite: [1300.0, 0.9, 7.0],
-    rolloff_hz: 5500.0,
-    air_ratio: 1.25,
+    rolloff_hz: 5000.0,
+    air_ratio: 1.0,
     breakup_hz: [1600.0, 7500.0],
     breakup_count: 20,
     breakup_db: 1.5,
@@ -494,16 +500,16 @@ const SNAP_CAB: CabModel = CabModel {
 };
 
 /// Two 12" speakers with light cones in an open back: a full, round low end, the low
-/// mids scooped around 380 Hz and a chime high up at 3.8 kHz with air above it. Bright
-/// and wide, for clean chords that ring
+/// mids scooped around 380 Hz and a chime high up at 3.8 kHz. Bright and wide, for clean
+/// chords that ring
 const CHIME_CAB: CabModel = CabModel {
     resonance_hz: 88.0,
     resonance_q: 0.97,
     body: [150.0, 0.8, 1.0],
     dip: [380.0, 1.0, -5.25],
     bite: [3800.0, 0.8, 6.0],
-    rolloff_hz: 7600.0,
-    air_ratio: 1.15,
+    rolloff_hz: 5200.0,
+    air_ratio: 1.0,
     breakup_hz: [1500.0, 8500.0],
     breakup_count: 22,
     breakup_db: 1.5,
@@ -541,8 +547,8 @@ const SEALED_CAB: CabModel = CabModel {
     body: [1500.0, 1.0, 6.0],
     dip: [2200.0, 1.2, -4.0],
     bite: [3000.0, 1.0, 7.5],
-    rolloff_hz: 6000.0,
-    air_ratio: 1.1,
+    rolloff_hz: 5400.0,
+    air_ratio: 1.0,
     breakup_hz: [1200.0, 6000.0],
     breakup_count: 24,
     breakup_db: 2.0,
