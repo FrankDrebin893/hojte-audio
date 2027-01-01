@@ -927,9 +927,8 @@ pub static PRESETS: [Preset; 51] = [
         order: USUAL_ORDER,
     },
     // Bloom. A wide singing lead: the compressor first and then the Drive pedal nearly clean
-    // and turned up, so they push the amp and not the other way round, the Gain at the middle
-    // where the note is roundest, the mids forward, the lows and the top back, and a long delay
-    // and a big hall behind it
+    // and turned up, so they push the amp, the Gain a little over the middle, the mids forward,
+    // the lows and the top back, and a long delay and a big hall behind it
     Preset {
         name: "Svæv",
         amp: Amp::Bloom,
@@ -945,8 +944,8 @@ pub static PRESETS: [Preset; 51] = [
         mods: MODS_OFF,
         order: USUAL_ORDER,
     },
-    // Bloom. The same voice up close: the amp alone does the sustaining, the Gain higher, a
-    // light compressor for fast runs, a short delay and a small room
+    // Bloom. The same voice up close: no Drive pedal, the Gain higher, a light compressor for
+    // fast runs, a shorter delay and a smaller room
     Preset {
         name: "Silke",
         amp: Amp::Bloom,

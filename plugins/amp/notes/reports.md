@@ -36,7 +36,8 @@ cargo test -p amp --release flat_and_velvet_report -- --ignored --nocapture
 cargo test -p amp --release pocket_and_solid_report -- --ignored --nocapture
 
 # Bloom against Song and Edge: per Gain loudness and peaks, THD of a held note at the reference level and 12 dB under it, its second
-# and third harmonic, the blur of two notes and how far a ringing note has fallen after 2.5 s; the whole amp's response, how far apart
+# and third harmonic, the blur of two notes and how far a ringing note has fallen after 2.5 s; the octave against the third, a softer
+# hand and the ringing note again at six notes from A2 to A5; the whole amp's response, how far apart
 # it is from every other amp, and its aliasing at Gain 10
 cargo test -p amp --release bloom_report -- --ignored --nocapture
 
