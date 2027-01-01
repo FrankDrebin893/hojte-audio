@@ -60,9 +60,11 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
   chrome button at its right, opens it with a single click. The panel holds, left to right, the input
-  jack the cable from the pedals goes into with its `In` caption, the six dials as
-  `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption above, value tape under, in the panel's print and the amp's
-  cap), and the jewel pilot lamp, lit while the amp is On. Tests hold every scale, caption and
+  jack the cable from the pedals goes into, the six dials in the amp's cap, and the jewel pilot lamp. On a head with a
+  picture (`baked_layout`) the `In`, the captions and the lamp, always lit, are in the picture: the code draws the jack
+  over the picture's, the caps (`panel_knob_bare`, at the picture's own `knob_radius`, no scale and no value tape) and a glow
+  over the lamp that follows the sound while the amp is On. On a head drawn by code the dials are `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption
+  above, value tape under, in the panel's print), the jack has its `In` caption, and the lamp is lit while the amp is On. Tests hold every scale, caption and
   tape on the panel and apart, and the nameplate's buttons on the grille under the handle.
 
   The cabinet (`ui::cabinet`) looks as the cabinet that plays, and changes the moment another

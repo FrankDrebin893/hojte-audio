@@ -12,8 +12,8 @@ The reasons behind choices that the code alone does not explain. What it does is
 - The window is one rig: a strip over one line in signal order, the half stack (head on cabinet)
   among the pedals, each pedal with its own paint and art (#96)
 - The strip's print is 13 points or more (about 9 px at 0.68, the zoom it opens at on a 1920 screen) and its meters are
-  lit green, amber (-10, -5 dBFS) and red (0), with the unlit state visible. The strip's knobs
-  keep no value readout (`bare_param_knob_compact`; the hover hint and a double click say it). At zoom
+  lit green, amber (-10 dBFS) and red (-5 and 0), with the unlit state visible. The strip's knobs
+  keep no value readout (`bare_param_knob_compact`; the hover hint says it, a double click sets the default). At zoom
   0.4 the print is about 5 px: too small to read, so the line is never scaled below 0.45 (`MIN_ZOOM`; #270, below). The plus on the strip is #272's
 - The cabinet looks as the cabinet that plays (#100), but its box keeps one size for all
   twelve looks (a lane's, since #177): the pedals stand beside the stack as tall as it, and
@@ -302,8 +302,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   by itself (a moving cap would need a repaint every frame, against the style guide's rule)
 - The window grew by one pedal (3411 px: the gap between pedals is the same 27 px, so the
   window grew by a pedal and a gap, `editor-state-rig11`); the strip's wide gaps with it, the
-  print of the amp's art regenerated for the new width. The default zoom is still 0.55, so the
-  opening size on a 1920 px screen is 1876 x 358. Not in the factory presets: they switch it off
+  print of the amp's art regenerated for the new width. The default zoom was still 0.55 then,
+  so the opening size on a 1920 px screen was 1876 x 358 (today 0.68, 1876 x 723). Not in the factory presets: they switch it off
 
 ## Look
 
@@ -349,7 +349,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   gone: a drawer with a miniature head of every amp (a double-click on the head, or the nameplate's one button,
   because a double-click alone cannot be found) replaces the two arrows, so all twelve are seen before one is heard. The
   panel's one line of knobs left no room for full scales at radius 19 with the jack and the
-  pilot lamp beside them, so the dials are radius 18, and a scale is measured by where its
+  pilot lamp beside them, so the dials went to radius 18 then (15 today on a head drawn by
+  code, the picture's own on the others), and a scale is measured by where its
   ticks end, not by a circle round it (#99)
 - The window's size is persisted under a key of its own (`editor-state-rig12`); it is renamed
   whenever the default size changes, so a project saved before opens at the new size. The key
@@ -373,8 +374,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   the corner makes no new picture and none is wider than a graphics card's 8192-pixel texture
 - **Decisions of #270 the spec left to the build** (recommendation taken, recorded on the issue):
   the minimum zoom was 0.5, since lowered to 0.45 (the alternative was today's 0.4, which the 1366 laptop window shows
-  whole but unreadable); the opening size stays 0.55 on the 12-pedal width, clamped to the
-  screen; the block order can still be changed by dragging a block by its title (the spec amends
+  whole but unreadable); the opening size stayed 0.55 on the 12-pedal width, clamped to the
+  screen (0.68 today, `DEFAULT_ZOOM`); the block order can still be changed by dragging a block by its title (the spec amends
   "a board that can be rearranged" to the line, and #272 adds the bank and the drag from it, so
   taking the title drag away now would take a capability away until then); the stack draws the
   two lanes the chain has today, lanes three and four come with their parameters in #269
