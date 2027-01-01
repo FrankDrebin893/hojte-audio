@@ -79,6 +79,15 @@ jobs:
       - name: Check the screenshots
         run: dotnet run --project piano/tools/readme-screenshots/ReadmeScreenshots.csproj -c Release -- --check
 
+      - name: Print what the screenshots drew (temporary)
+        if: failure()
+        run: |
+          Get-ChildItem site/piano/screenshots/*.new.png | ForEach-Object {
+            "SHOT-BEGIN $($_.Name)"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' -ne ''
+            "SHOT-END"
+          }
+
       - name: Keep what the screenshots drew
         if: failure()
         uses: actions/upload-artifact@v7
