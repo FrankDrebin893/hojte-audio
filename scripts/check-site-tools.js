@@ -94,8 +94,8 @@ const results = [];
 let browser = null;
 let current = null; // what the step in progress has collected
 
-async function newPage(url) {
-  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+async function newPage(url, options) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, ...options });
   page.on('console', (m) => { if (m.type() === 'error') current.problems.push('console.error: ' + m.text()); });
   page.on('pageerror', (e) => current.problems.push('pageerror: ' + e.message));
   page.on('requestfailed', (r) => {
@@ -154,6 +154,87 @@ async function chordsProgressions() {
       for (const c of await names(page)) check(pal.includes(c), 'mood ' + moods[i] + ' put ' + c + ', which is not a chord of the key');
     }
     eq(await page.locator('#palette .pk .n').first().textContent(), 'C', 'first chord of C major');
+  });
+
+  await step(P, 'moods: the pressed mood says how it sounds, none pressed says what a mood does', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const none = 'Pick a mood to load four chords. A mood changes the chords, not the tempo or the strumming.';
+    const lines = [
+      'Bright: cheerful and open.',
+      'Sad: wistful, it starts on a minor chord.',
+      'Tense: uneasy, as if something is about to happen.',
+      'Dreamy: soft and floating, in no hurry.',
+      'Driving: keeps moving and comes round again, good for steady strumming.'
+    ];
+    const note = page.locator('#moodNote'), moods = page.locator('#moods button');
+    eq(await note.textContent(), none, 'the line with no mood pressed');
+    check(await note.isVisible(), 'the mood line is not shown');
+    eq(await moods.count(), lines.length, 'moods');
+    for (let i = 0; i < lines.length; i++) {
+      await moods.nth(i).click();
+      eq(await note.textContent(), lines[i], 'the line of mood ' + (i + 1));
+      await moods.nth(i).click();
+      eq(await note.textContent(), none, 'the line after mood ' + (i + 1) + ' is pressed again');
+    }
+  });
+
+  await step(P, 'roles: home, away and tension come first, the music term with them', async () => {
+    const page = await fresh('#k=C&m=maj&t=90&b=1&p=I,IV,V,vi');
+    const plain = ['home', 'away', 'tension', 'home'], term = ['tonic', 'subdominant', 'dominant', 'tonic'];
+    eq(await TXT(page, '#row .step .fn'), plain, 'the words on the cards');
+    eq(await TXT(page, '#row .step .term'), term, 'the terms on the cards');
+    eq(await TXT(page, '#palette .pk .f'), ['home', 'away', 'home', 'away', 'tension', 'home', 'tension'], 'the words on the chord keys');
+    eq(await TXT(page, '#palette .pk .term'), ['tonic', 'subdominant', 'tonic', 'subdominant', 'dominant', 'tonic', 'dominant'], 'the terms on the chord keys');
+    for (const sel of ['#row .step', '#palette .pk']) {
+      const under = await page.locator(sel).evaluateAll((els) => els.every((e) =>
+        e.querySelector('.term').getBoundingClientRect().top >= e.querySelector('.fn, .f').getBoundingClientRect().bottom - 1));
+      check(under, sel + ': a term is not below its plain word');
+    }
+    check(/^Add F, IV, away, subdominant/.test(await page.locator('#palette .pk').nth(3).getAttribute('aria-label')), 'the label of the F key');
+    await page.locator('#palette .pk').nth(3).hover();
+    eq(await page.locator('#preview .nt').first().textContent(), 'IV · away (subdominant)', 'the preview of F');
+    for (const c of await TXT(page, '#next small')) check(/^\S+ (home|away|tension)$/.test(c), 'a chip says ' + c);
+    const key = page.locator('#roleKey');
+    check(/^Home \(tonic\).*Away \(subdominant\).*Tension \(dominant\)/.test((await key.textContent()).trim()), 'the role key says ' + await key.textContent());
+    const under = await page.evaluate(() => document.getElementById('roleKey').getBoundingClientRect().top >= document.getElementById('palette').getBoundingClientRect().bottom);
+    check(under, 'the role key is not under the chord keys');
+  });
+
+  await step(P, 'preview: the notes and links stay where they are when the chord changes', async () => {
+    const page = await fresh('#k=Fs&m=maj&t=90&b=1&p=I,IV,V,vi');
+    for (const width of [1440, 1001, 870, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const tops = new Set();
+      for (let i = 0; i < 7; i++) {
+        await page.locator('#palette .pk').nth(i).focus();
+        tops.add(await page.evaluate(() => {
+          const top = document.getElementById('preview').getBoundingClientRect().top;
+          return [...document.querySelectorAll('#preview .nt, #preview a')].map((e) => Math.round(e.getBoundingClientRect().top - top)).join();
+        }));
+      }
+      eq(tops.size, 1, 'different places of the notes and links at ' + width + ' (' + [...tops].join(' | ') + ')');
+    }
+  });
+
+  await step(P, 'roles: no word is wider than its card or key, the page does not scroll sideways', async () => {
+    const page = await fresh('#k=Fs&m=maj&t=90&b=1&p=I,ii,V,viio');
+    eq(await count(page), 4, 'chords in the row');
+    for (const width of [1440, 1001, 1000, 861, 860, 641, 640, 390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      // the words' own width (a Range), not the width of the box they may spill out of
+      const wide = await page.evaluate(() => {
+        const out = [];
+        document.querySelectorAll('#row .step .fn, #row .step .term, #palette .pk .f, #palette .pk .term').forEach((e) => {
+          const r = document.createRange();
+          r.selectNodeContents(e);
+          const w = r.getBoundingClientRect(), b = e.closest('.step, .pk').getBoundingClientRect();
+          if (w.left < b.left + 2 || w.right > b.right - 2) out.push(e.textContent + ' in ' + e.closest('.step, .pk').className);
+        });
+        return out;
+      });
+      eq(wide, [], 'words wider than their box at ' + width);
+      if (width <= 390) check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways at ' + width);
+    }
   });
 
   await step(P, 'add: from the palette and from the list; full at 16 bars refuses', async () => {
@@ -272,6 +353,103 @@ async function chordsProgressions() {
     eq(await play.getAttribute('aria-pressed'), 'false', 'the pedal after Stop');
     await page.waitForFunction(() => document.getElementById('where').textContent.trim() === '');
     eq(await page.locator('#row .step.now').count(), 0, 'chords still marked after Stop');
+  });
+
+  // Real key presses throughout: what a focused button does with Space is the browser's own doing
+  const ROW = '#k=C&m=maj&t=120&b=1&p=I,IV,V,I';
+  const playing = async (page) => (await page.locator('#play').getAttribute('aria-pressed')) === 'true';
+  const scrolled = (page) => page.evaluate(() => scrollY);
+
+  await step(P, 'Space: plays and stops from the page itself, without scrolling it', async () => {
+    const page = await fresh(ROW);
+    await page.keyboard.press('Space');
+    check(await playing(page), 'Space does not play');
+    await page.waitForFunction(() => /^Bar \d+ of 4, beat \d/.test(document.getElementById('where').textContent));
+    await page.keyboard.press('Space');
+    check(!(await playing(page)), 'a second Space does not stop');
+    // A scroll is animated, so it would show within this
+    await page.waitForTimeout(300);
+    eq(await scrolled(page), 0, 'the scroll position after Space');
+    for (const mod of ['Shift', 'Control', 'Alt', 'Meta']) {
+      await page.keyboard.press(mod + '+Space');
+      check(!(await playing(page)), mod + '+Space plays');
+    }
+  });
+
+  await step(P, 'Space: plays after a click on a mood, a chord, the tempo or a link, and presses none of them', async () => {
+    const page = await fresh('#k=C&m=maj');
+    const mood = page.locator('#moods button').first();
+    await mood.click();
+    const moodRow = await names(page);
+    eq(moodRow.length, 4, 'chords of the mood');
+    const toggles = async (what, row) => {
+      for (const want of [true, false]) {
+        await page.keyboard.press('Space');
+        eq(await playing(page), want, 'playing, Space after ' + what);
+        eq(await names(page), row, 'the row, Space after ' + what);
+        eq(await mood.getAttribute('aria-pressed'), 'true', 'the mood, Space after ' + what);
+      }
+    };
+    await toggles('a click on a mood', moodRow);
+    await page.locator('#tempo').click();
+    eq(await page.evaluate(() => document.activeElement.id), 'tempo', 'the focus after a click on the tempo');
+    await toggles('a click on the tempo', moodRow);
+    // The slider and a link have no use for Space, so they give it up when they were reached with Tab too
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    eq(await page.evaluate(() => document.activeElement.id), 'tempo', 'the focus after Tab back to the tempo');
+    await toggles('Tab to the tempo', moodRow);
+    await page.locator('#palette .pk').nth(3).click();
+    const longer = await names(page);
+    eq(longer, moodRow.concat('F'), 'the row after the click on F');
+    await toggles('a click on a chord', longer);
+    await page.locator('#row .step a').first().focus();
+    await toggles('a link is focused', longer);
+  });
+
+  await step(P, 'Space: after a click on the footswitch it stops once, held down it toggles once', async () => {
+    const page = await fresh(ROW);
+    // Chromium does not press a button whose keydown was taken, Firefox needs the keyup taken too: so that is read here
+    await page.evaluate(() => addEventListener('keyup', (e) => { window.__upTaken = e.defaultPrevented; }));
+    await page.locator('#play').click();
+    check(await playing(page), 'the click does not play');
+    await page.keyboard.press('Space');
+    eq(await page.evaluate(() => window.__upTaken), true, 'the keyup of a Space the page took is taken');
+    check(!(await playing(page)), 'Space after a click on the footswitch does not stop');
+    // A second down with no up between is a repeat, as a held key sends
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.down('Space');
+      check(await playing(page), 'Space held down toggles again (press ' + (i + 1) + ')');
+    }
+    await page.keyboard.up('Space');
+    check(await playing(page), 'letting go of Space stops');
+  });
+
+  await step(P, 'Space: a button reached with Tab keeps it', async () => {
+    const page = await fresh(ROW);
+    // A click first, so that the Tab is what gives the button its Space back
+    await page.locator('#modes button').first().click();
+    await page.keyboard.press('Tab');
+    const second = page.locator('#modes button').nth(1);
+    check(await second.evaluate((b) => b === document.activeElement), 'Tab does not reach the second mode');
+    await page.keyboard.press('Space');
+    eq(await second.getAttribute('aria-pressed'), 'true', 'the mode after Space');
+    check(!(await playing(page)), 'Space on a button reached with Tab plays');
+  });
+
+  await step(P, 'Space: on an empty row it scrolls the page and plays nothing', async () => {
+    const page = await fresh('#k=C&m=maj');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => scrollY > 100);
+    check(!(await playing(page)), 'Space plays an empty row');
+  });
+
+  await step(P, 'Space: the line by the footswitch is there with a mouse, not on a touch screen', async () => {
+    const desk = await fresh(ROW);
+    check(await desk.locator('#spaceHint').isVisible(), 'the line is not shown on a computer');
+    eq(await desk.locator('#spaceHint').textContent(), 'Space: play / stop', 'the line');
+    const touch = await newPage(progUrl + ROW, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    check(await touch.locator('#spaceHint').isHidden(), 'the line is shown on a touch screen');
   });
 
   await step(P, 'phone dock: Play and Stop are in reach of the row, and agree with the deck', async () => {

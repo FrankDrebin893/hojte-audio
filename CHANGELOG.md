@@ -14,6 +14,11 @@ GitHub release.
 - Less grit from nine of the built-in cabinets: 1X12 OPEN, 2X12 OPEN, 4X10 CRISP, 4X12 TIGHT, 2X12 PUNCH, 1X12 CLEAR, 1X10 SNAP, 2X12 CHIME and 1X12 SEAL. They let more of an amp's fizz through than a guitar speaker should; now they stop at about 5 kHz, 7 to 20 dB quieter at 8 kHz, and are still the brighter ones. Below 3 kHz they sound as before, and at 4 kHz they are up to 2 dB softer, so each keeps its own voice. It is heard most with gain, but clean sounds lose some air too, most through 1X12 OPEN, 2X12 CHIME, 2X12 PUNCH, 4X10 CRISP and 1X12 CLEAR. FULL RANGE, the cabinet that hides nothing, is as open as it was. The amps' own cabinets and the other seven have not changed. A saved project that plays through one of the nine sounds a little darker, on purpose
 - A pedal added as a second of its kind no longer picks up More side settings left behind by the pedal that stood there before: with none of its own remembered, its More side starts Off
 
+### Resources
+
+- Chord Progressions says what each chord does in everyday words: home, away or tension, with the music term (tonic, subdominant, dominant) small below it on the cards and the chord keys. Two lines under the chord keys say what the three words and the Roman numerals mean, and a line under the moods says how the pressed one sounds before you play it: Bright is cheerful and open, Sad starts on a minor chord
+- On Chord Progressions the space bar plays and stops the loop from anywhere on the page, also right after you click a key, a mood, a chord or the tempo, so you can set up, pick up the guitar and press Space. A button you reach with Tab still takes Space for itself, and with no chords yet Space scrolls the page as before. A line by the footswitch says so on a computer
+
 ## 1.0.0
 
 The first 1.0 of Højte DSP: six free plugins and standalones for Windows, macOS and Linux.
