@@ -6,6 +6,8 @@ use std::time::Instant;
 
 const SAMPLE_RATE: f32 = 48000.0;
 const BLOCK: usize = 64;
+/// The rate in front of the amp at a host's 48 kHz
+const FRONT_RATE: f32 = 192000.0;
 
 fn new_reverb(sample_rate: f32) -> Reverb {
     let mut reverb = Reverb::new();
@@ -884,9 +886,39 @@ fn level_at_fast(signal: &[f32], sample_rate: f32, freq_hz: f64) -> f64 {
 
 /// How loud the tail of a recording of playing is, both sides together, in dB against it
 fn tail_level_db(input: &[f32], voicing: ReverbVoicing, decay_s: f32, mix: f32) -> f32 {
-    let (left, right) = run(&voiced(voicing, decay_s, mix), input, SAMPLE_RATE);
+    tail_level_at_db(input, SAMPLE_RATE, voicing, decay_s, mix)
+}
+
+/// `tail_level_db` at any rate
+fn tail_level_at_db(
+    input: &[f32],
+    sample_rate: f32,
+    voicing: ReverbVoicing,
+    decay_s: f32,
+    mix: f32,
+) -> f32 {
+    let (left, right) = run(&voiced(voicing, decay_s, mix), input, sample_rate);
     let (left, right) = (without(&left, input), without(&right, input));
     to_db((0.5 * (dot(&left, &left) + dot(&right, &right)) / dot(input, input)).sqrt())
+}
+
+/// `tail_level_db` of the pedal in front of the amp, where it has one channel and the oversampled
+/// rate. `input` is a recording at that rate
+fn front_tail_level_db(
+    input: &[f32],
+    front_rate: f32,
+    voicing: ReverbVoicing,
+    decay_s: f32,
+    mix: f32,
+) -> f32 {
+    let mut pedal = ReverbEffect::new();
+    pedal.set_sample_rate(Rates { host: SAMPLE_RATE, oversampled: front_rate });
+    let mut output = input.to_vec();
+    for block in output.chunks_mut(BLOCK) {
+        pedal.process_front(&voiced(voicing, decay_s, mix), block);
+    }
+    let tail = without(&output, input);
+    to_db((dot(&tail, &tail) / dot(input, input)).sqrt())
 }
 
 /// How loud the octaves around 1 and 8 kHz are in the tail of one sample, in dB
@@ -969,11 +1001,11 @@ fn repeat_of(voicing: ReverbVoicing, decay_s: f32) -> (f32, f32) {
 }
 
 /// The recordings the level of a voicing is held on, by name
-fn played() -> [(&'static str, Vec<f32>); 3] {
+fn played(sample_rate: f32) -> [(&'static str, Vec<f32>); 3] {
     [
-        ("phrase", guitar_di(SAMPLE_RATE)),
-        ("clean", clean_di(SAMPLE_RATE)),
-        ("chords", power_chords(SAMPLE_RATE, 4.0)),
+        ("phrase", guitar_di(sample_rate)),
+        ("clean", clean_di(sample_rate)),
+        ("chords", power_chords(sample_rate, 4.0)),
     ]
 }
 
@@ -981,7 +1013,7 @@ fn played() -> [(&'static str, Vec<f32>); 3] {
 /// volume control (#731)
 #[test]
 fn test_every_voicing_is_as_loud_as_room() {
-    for (name, input) in played() {
+    for (name, input) in played(SAMPLE_RATE) {
         for (decay_s, mix) in
             [(DECAY_MIN_S, 1.0), (0.5, 0.2), (1.5, 0.2), (1.5, 1.0), (3.0, 0.5), (DECAY_MAX_S, 1.0)]
         {
@@ -992,6 +1024,30 @@ fn test_every_voicing_is_as_loud_as_room() {
                     against.abs() <= 1.5,
                     "{voicing:?}, {name}, decay {decay_s} s, mix {mix}: {against} dB against Room"
                 );
+            }
+        }
+    }
+}
+
+/// The same in front of the amp, where the two sides of the tail become one channel (#731): heard
+/// as on two, half of a voicing's lines would cancel there. At the amp's rate for a host at 44.1
+/// kHz as well, since the lines are a few samples longer or shorter at each
+#[test]
+fn test_every_voicing_is_as_loud_as_room_in_front_of_the_amp() {
+    let settings = [(DECAY_MIN_S, 0.2), (1.5, 0.2), (1.5, 1.0), (DECAY_MAX_S, 0.2)];
+    for front_rate in [176_400.0, FRONT_RATE] {
+        for (name, input) in played(front_rate) {
+            for (decay_s, mix) in settings {
+                let level =
+                    |voicing| front_tail_level_db(&input, front_rate, voicing, decay_s, mix);
+                let room = level(ReverbVoicing::Room);
+                for voicing in [ReverbVoicing::Plate, ReverbVoicing::Spring] {
+                    let against = level(voicing) - room;
+                    assert!(
+                        against.abs() <= 1.5,
+                        "{voicing:?}, {name}, {front_rate} Hz, decay {decay_s} s, mix {mix}: {against} dB"
+                    );
+                }
             }
         }
     }
@@ -1227,6 +1283,39 @@ fn test_a_change_of_voicing_does_not_depend_on_the_block_size() {
     }
 }
 
+/// How loud each voicing's tail is, by recording and decay, for `print_voicings`
+fn print_levels(
+    place: &str,
+    sample_rate: f32,
+    level_db: impl Fn(&[f32], ReverbVoicing, f32, f32) -> f32 + Sync,
+) {
+    println!("\nTail at Mix 20 % against the playing (dB), and against Room's, {place}");
+    let decays = [DECAY_MIN_S, 0.5, 1.0, 1.5, 2.0, 3.0, DECAY_MAX_S];
+    println!("{:>18} {}", "decay", decays.map(|decay_s| format!("{decay_s:>13.1}")).concat());
+    // A thread for each recording, since a report over every rate takes minutes one by one
+    std::thread::scope(|scope| {
+        let level_db = &level_db;
+        let tables = played(sample_rate).map(|(name, input)| {
+            scope.spawn(move || {
+                let level = |voicing| decays.map(|decay_s| level_db(&input, voicing, decay_s, 0.2));
+                let levels = ReverbVoicing::ALL.map(level);
+                (name, levels)
+            })
+        });
+        for table in tables {
+            let (name, levels) = table.join().unwrap();
+            for (voicing, row) in ReverbVoicing::ALL.into_iter().zip(levels) {
+                let row: Vec<String> = row
+                    .iter()
+                    .zip(levels[0])
+                    .map(|(level, room)| format!("{level:>6.1} ({:>+5.2})", level - room))
+                    .collect();
+                println!("{:>8} {:>9} {}", name, format!("{voicing:?}"), row.concat());
+            }
+        }
+    });
+}
+
 /// The voicings side by side (#731), for `effects_report`
 fn print_voicings() {
     println!("\n== REVERB VOICINGS ==");
@@ -1285,22 +1374,17 @@ fn print_voicings() {
         let full = levels.iter().position(|&level| level > most - 6.0).unwrap();
         println!("  {voicing:?}: {full}");
     }
-    println!("\nTail at Mix 20 % against the playing (dB), and against Room's");
-    let decays = [DECAY_MIN_S, 0.5, 1.0, 1.5, 2.0, 3.0, DECAY_MAX_S];
-    println!("{:>18} {}", "decay", decays.map(|decay_s| format!("{decay_s:>13.1}")).concat());
-    for (name, input) in played() {
-        let room = decays.map(|decay_s| tail_level_db(&input, ReverbVoicing::Room, decay_s, 0.2));
-        for voicing in ReverbVoicing::ALL {
-            let row: Vec<String> = decays
-                .iter()
-                .zip(room)
-                .map(|(&decay_s, room)| {
-                    let level = tail_level_db(&input, voicing, decay_s, 0.2);
-                    format!("{:>6.1} ({:>+4.1})", level, level - room)
-                })
-                .collect();
-            println!("{:>8} {:>9} {}", name, format!("{voicing:?}"), row.concat());
-        }
+    for rate in [44_100.0, SAMPLE_RATE, 96_000.0, 192_000.0] {
+        let place = format!("behind the cabinet, {rate:.0} Hz");
+        print_levels(&place, rate, |input, voicing, decay_s, mix| {
+            tail_level_at_db(input, rate, voicing, decay_s, mix)
+        });
+    }
+    for front_rate in [176_400.0, FRONT_RATE, 352_800.0, 384_000.0] {
+        let place = format!("in front of the amp, {front_rate:.0} Hz");
+        print_levels(&place, front_rate, |input, voicing, decay_s, mix| {
+            front_tail_level_db(input, front_rate, voicing, decay_s, mix)
+        });
     }
     println!("\nTail of one sample: the octave around 8 kHz against the one around 1 kHz (dB), and 8 kHz against Room's");
     for decay_s in [0.5, 1.5, 4.0] {

@@ -58,11 +58,23 @@ struct ReverbTuning {
     damping_ratio: f64,
     /// What is done to the top of what goes into the lines, and so to the top of the tail
     top: Top,
-    /// Level of the tail at mix 1.0, at a decay of `LEVEL_REFERENCE_S`
-    wet_gain: f32,
+    /// How the lines are heard behind the cabinet, on two channels
+    back: Heard,
+    /// How they are heard in front of the amp, where the two sides are averaged into one channel
+    /// (`Reverb::on_one_channel`)
+    front: Heard,
     /// The lines are springs: each repeats by itself, through the chirp (`Chirp`), and feeds no
     /// other. Else they mix into each other (`mix_lines`)
     springs: bool,
+}
+
+/// How the lines of a voicing are heard
+#[derive(Clone, Copy, Debug)]
+struct Heard {
+    /// Which way round each line is heard on the left and on the right
+    sides: [[f32; LINES]; 2],
+    /// Level of the tail at mix 1.0, at a decay of `LEVEL_REFERENCE_S`
+    wet_gain: f32,
 }
 
 /// The top of a voicing's tail
@@ -90,7 +102,8 @@ const REVERB_VOICINGS: [ReverbTuning; 3] = [
         damping_ratio: 0.5,
         top: Top::Flat,
         // About as loud as the playing itself
-        wet_gain: 0.19,
+        back: Heard { sides: [LEFT_SIGNS, RIGHT_SIGNS], wet_gain: 0.19 },
+        front: Heard { sides: [LEFT_SIGNS, RIGHT_SIGNS], wet_gain: 0.19 },
         springs: false,
     },
     ReverbTuning {
@@ -99,7 +112,8 @@ const REVERB_VOICINGS: [ReverbTuning; 3] = [
         diffuser_gain: 0.7,
         damping_ratio: 0.8,
         top: Top::Lift { hz: 3500.0, db: 6.0 },
-        wet_gain: 0.157,
+        back: Heard { sides: [LEFT_SIGNS, RIGHT_SIGNS], wet_gain: 0.157 },
+        front: Heard { sides: [PLATE_FRONT; 2], wet_gain: 0.109 },
         springs: false,
     },
     ReverbTuning {
@@ -111,7 +125,8 @@ const REVERB_VOICINGS: [ReverbTuning; 3] = [
         diffuser_gain: 0.0,
         damping_ratio: 0.4,
         top: Top::Cut { hz: 3700.0 },
-        wet_gain: 0.254,
+        back: Heard { sides: [SPRINGS_LEFT, SPRINGS_RIGHT], wet_gain: 0.254 },
+        front: Heard { sides: [SPRINGS_FRONT; 2], wet_gain: 0.178 },
         springs: true,
     },
 ];
@@ -126,6 +141,8 @@ const SPRINGS: usize = 4;
 /// Stages of the chirp, one behind the other in every spring. They set how far apart the lows
 /// and the highs of an echo arrive: about 0.2 ms a stage between 500 Hz and 3 kHz
 const CHIRP_STAGES: usize = 24;
+/// The stages hand over to each other so many times, a sample late each time
+const CHIRP_HAND_OVERS: usize = CHIRP_STAGES - 1;
 /// The frequency the chirp holds back the most: below it, the higher the later. It is what is
 /// left of an echo last, the drip
 const CHIRP_HZ: f32 = 3700.0;
@@ -160,12 +177,18 @@ const RIGHT_SIGNS: [f32; LINES] = [1.0, 1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0];
 // Which way round each spring is heard on the two sides: all four on both, and half of them the
 // other way round on the other side. Chosen with the lengths of the springs, for sides that are
 // unrelated and as loud as each other
-const SPRINGS_LEFT: [f32; SPRINGS] = [1.0, 1.0, -1.0, 1.0];
-const SPRINGS_RIGHT: [f32; SPRINGS] = [1.0, -1.0, -1.0, -1.0];
+const SPRINGS_LEFT: [f32; LINES] = [1.0, 1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
+const SPRINGS_RIGHT: [f32; LINES] = [1.0, -1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0];
+// In front of the amp the two sides become one, and half of the lines would cancel in it. There
+// both sides are one of these, all the lines: of all ways round, the ones whose tail is the most
+// evenly loud against Room's over three recordings, decays from 0.3 to 6 s and hosts at 44.1 and
+// 48 kHz. Room keeps its own two, as it always was
+const PLATE_FRONT: [f32; LINES] = [1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, -1.0];
+const SPRINGS_FRONT: [f32; LINES] = [1.0, -1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
 
-// The decay at which a voicing's `wet_gain` is the level of its tail. A longer tail holds more
-// energy; turning it down by the fourth root of the decay takes back half of that (in dB), so
-// the Decay dial is not a volume dial as well
+// The decay at which `Heard::wet_gain` is the level of the tail. A longer tail holds more energy;
+// turning it down by the fourth root of the decay takes back half of that (in dB), so the Decay
+// dial is not a volume dial as well
 const LEVEL_REFERENCE_S: f32 = 2.0;
 
 // The decay is read once per this many samples and the gains move in straight lines between
@@ -316,7 +339,7 @@ type Coils = [f32; SPRINGS];
 /// is near `CHIRP_HZ` last. An echo that has been round twice has been through it twice, and is
 /// spread out twice as far.
 ///
-/// The stages hand over to each other one sample late. That is `CHIRP_STAGES` samples of delay,
+/// The stages hand over to each other one sample late. That is `CHIRP_HAND_OVERS` samples of delay,
 /// which the lines are shorter by, and lets all stages run at once instead of one after the other
 struct Chirp {
     // What the stages keep, a row per sample and a place in it per stage
@@ -367,7 +390,7 @@ impl Chirp {
         };
         let rows = self.rows.len() as f64;
         let shorter = self.shorter as f64;
-        CHIRP_STAGES as f64
+        CHIRP_HAND_OVERS as f64
             + shorter * stage(rows - 1.0)
             + (CHIRP_STAGES as f64 - shorter) * stage(rows)
     }
@@ -439,7 +462,7 @@ impl Setup {
         let drift = (MOD_DEPTH_MS * 0.001 * sample_rate).ceil() as usize + 4;
         for (index, &time_ms) in tuning.line_ms.iter().enumerate() {
             let (handed_over, room) = match (tuning.springs, index % 2) {
-                (true, _) => (CHIRP_STAGES, 0),
+                (true, _) => (CHIRP_HAND_OVERS, 0),
                 (false, 1) => (0, drift),
                 (false, _) => (0, 0),
             };
@@ -520,6 +543,8 @@ pub struct Reverb {
     setups: [Setup; REVERB_VOICINGS.len()],
     // Level of the tail: 1.0, but for the fade to another voicing
     fade: f32,
+    // The two sides are averaged into one channel behind this, as in front of the amp
+    one_channel: bool,
 
     low_cut: Biquad,
     // The voicing's `Top`
@@ -589,6 +614,7 @@ impl Reverb {
             voicing: ReverbVoicing::Room,
             setups: [Setup::NONE; REVERB_VOICINGS.len()],
             fade: 1.0,
+            one_channel: false,
             low_cut: Biquad::new(),
             top: Biquad::new(),
             diffusers: std::array::from_fn(|_| Diffuser {
@@ -630,6 +656,12 @@ impl Reverb {
         };
         reverb.set_sample_rate(44100.0);
         reverb
+    }
+
+    /// A reverb for where its two sides are averaged into one channel (`mono_through_stereo`), in
+    /// front of the amp: as loud in every voicing there as `new` is on two
+    fn on_one_channel() -> Self {
+        Self { one_channel: true, ..Self::new() }
     }
 
     /// Allocates the delay lines. Not for the audio thread
@@ -771,6 +803,16 @@ impl Reverb {
             .collect()
     }
 
+    /// How the voicing's lines are heard where the reverb stands
+    fn heard(&self) -> &'static Heard {
+        let tuning = self.voicing.tuning();
+        if self.one_channel {
+            &tuning.front
+        } else {
+            &tuning.back
+        }
+    }
+
     /// Gains, damping and level for a decay time
     fn design(&self, decay_s: f32) -> Loop {
         let mut design = Loop::REST;
@@ -808,7 +850,7 @@ impl Reverb {
             design.gains[index] = (gain / share) as f32;
             design.damping[index] = (1.0 - pole) as f32;
         }
-        design.level = tuning.wet_gain * (LEVEL_REFERENCE_S / decay_s).powf(0.25);
+        design.level = self.heard().wet_gain * (LEVEL_REFERENCE_S / decay_s).powf(0.25);
         design
     }
 
@@ -958,9 +1000,10 @@ impl Reverb {
 
         let (mut tail_left, mut tail_right) = (0.0, 0.0);
         let mut fed = [0.0f32; LINES];
+        let [to_left, to_right] = &self.heard().sides;
         for line in 0..LINES {
-            tail_left += LEFT_SIGNS[line] * reads[line];
-            tail_right += RIGHT_SIGNS[line] * reads[line];
+            tail_left += to_left[line] * reads[line];
+            tail_right += to_right[line] * reads[line];
             let state = &mut self.damping_state[line];
             *state += self.current.damping[line] * (reads[line] - *state) + ANTI_DENORMAL;
             fed[line] = *state * self.current.gains[line];
@@ -987,10 +1030,11 @@ impl Reverb {
         });
         let (echoes, mut quiet) = self.chirp.process(reads);
 
+        let [to_left, to_right] = &self.heard().sides;
         let (mut tail_left, mut tail_right) = (0.0, 0.0);
         for (spring, echo) in echoes.into_iter().enumerate() {
-            tail_left += SPRINGS_LEFT[spring] * echo;
-            tail_right += SPRINGS_RIGHT[spring] * echo;
+            tail_left += to_left[spring] * echo;
+            tail_right += to_right[spring] * echo;
             let state = &mut self.damping_state[spring];
             *state += self.current.damping[spring] * (echo - *state) + ANTI_DENORMAL;
             let sample = audible(*state * self.current.gains[spring] + input);
@@ -1169,7 +1213,7 @@ impl Effect for ReverbEffect {
     type Settings = ReverbSettings;
 
     fn new() -> Self {
-        ReverbEffect { front: Reverb::new(), back: Reverb::new() }
+        ReverbEffect { front: Reverb::on_one_channel(), back: Reverb::new() }
     }
 
     fn set_sample_rate(&mut self, rates: Rates) {
