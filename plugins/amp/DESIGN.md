@@ -90,8 +90,8 @@ The reasons behind choices that the code alone does not explain. What it does is
   chord. A cabinet cannot take that out, only weigh it: across the built-in ones the figure
   moves by about 4 dB, and a bright cabinet shows more of it, a dark one less. So the clear
   cabinets (`1X12 CLEAR`, `1X10 SNAP`, `2X12 CHIME`) are for the lean low mids the ten
-  before them lacked, with a bite at 2.2, 1.3 and 3.8 kHz, not a cure for a chord that an amp has already
-  blurred; that is the amps' work
+  before them lacked, with a bite at 2.2, 1.3 and 3.8 kHz, not a cure for a chord that an amp
+  has already blurred; that is the amps' work
 - Where the grit came from: what hides the fizz of a clipping amp is that a speaker's cone stops
   at about 5 kHz, and steeply. Nine of the built-in cabinets rolled off at 5.2 to 7.8 kHz instead
   and were only 6 to 23 dB down at 8 kHz against 500 Hz to 2 kHz, where the bench's two driven
@@ -99,10 +99,11 @@ The reasons behind choices that the code alone does not explain. What it does is
   against the same one without a cabinet). The third, clean acoustic, is 6 dB up there: it is an
   open, acoustic sound with no fizz to hide, so it says nothing about a guitar speaker's top.
   `4X12 MID`, `4X12 HEAVY` and `1X15 DEEP` were 35 to 48 dB down and were heard as free of grit;
-  `4X12 TIGHT` was 20 dB down, as `2X12 OPEN` was, and is one of the nine. Now every built-in guitar speaker is more than 23 dB down
-  there (`test_a_built_in_guitar_speaker_hides_the_fizz`), its voice up to 3 kHz left as it
-  was (within 0.4 dB) and up to 2 dB less at 4 kHz. A bright cabinet is made bright with its
-  bite, never with its roll-off
+  `4X12 TIGHT` was 20 dB down, as `2X12 OPEN` was, and is one of the nine. Now every built-in
+  guitar speaker is more than 23 dB down there
+  (`test_a_built_in_guitar_speaker_hides_the_fizz`), its voice up to 3 kHz left as it was
+  (within 0.4 dB) and up to 2 dB less at 4 kHz. A bright cabinet is made bright with its bite,
+  never with its roll-off
 - `FULL RANGE` is the one built-in cabinet that is no guitar speaker: a woofer and a tweeter,
   60 Hz to 12 kHz, no cone breakup, for an acoustic or a clean sound. The tests that hold a
   cabinet to a guitar speaker's shape leave it out by its id (`FULL_RANGE_ID`). It hides no
