@@ -4,8 +4,8 @@
 //!
 //! The tables are in the order the cards stand in, column by column. The words and the cabinets to
 //! try are a judgement from the models and the measurements. Dirt is set by hand in a band for
-//! each group (Acoustic and Clean 1 to 2, Crunch 3 to 6, High gain 7 to 10); Low end and Bright are measured.
-//! `chain/tests/guide_meters.rs` holds both.
+//! each group (Acoustic and Clean 1 to 2, Crunch 3 to 6, High gain 7 to 10); Low end and Bright are
+//! measured. `chain/tests/guide_meters.rs` holds both.
 
 use crate::Amp;
 

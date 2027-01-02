@@ -623,8 +623,8 @@ const LOOKS: [Look; 18] = [
         knobs: KnobCap::MachinedDark,
     },
     // Folk: the top of an acoustic guitar, rendered by `scripts/folk-art.py`. Spruce bound in ivory
-    // round an oval sound hole, with the name on the maker's label inside it, the knobs on a rosewood
-    // bridge and an amber lamp. The covering and the felt here are the fallback's
+    // round an oval sound hole, with the name on the maker's label inside it, the knobs on a
+    // rosewood bridge and an amber lamp. The covering and the felt here are the fallback's
     Look {
         head: HeadStyle {
             tolex: Tolex::Smooth,

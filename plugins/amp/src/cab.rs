@@ -1592,7 +1592,7 @@ pub mod tests {
                 let more = lift(*freq_hz) - lift(6000.0) - gain_db;
                 assert!((0.0..1.0).contains(&more), "{freq_hz} Hz at {sample_rate}: {more:.2}");
             }
-            // What is left of a knock on it from 30 to 60 ms later, when every other cabinet is done
+            // What is left of a knock on it 30 to 60 ms later, when every other cabinet is done
             let (from, to) = ((0.03 * sample_rate) as usize, (0.06 * sample_rate) as usize);
             let left = |ir: &CabIr| {
                 let knock = impulse_response(ir, sample_rate, to);

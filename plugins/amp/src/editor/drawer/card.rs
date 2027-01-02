@@ -21,7 +21,7 @@ const WORDS_SIZE: f32 = 20.0;
 const RADIUS: f32 = 8.0;
 /// How long a card takes to light up under the pointer, in seconds
 const LIGHT_S: f32 = 0.1;
-/// From the niche to the print beside it, from the print to the card's edge, and what a lamp takes of it
+/// From the niche to the print beside it, from the print to the card's edge, and what a lamp takes
 const BESIDE_NICHE: f32 = 13.0;
 const RIGHT_EDGE: f32 = 12.0;
 const LAMP_ROOM: f32 = 20.0;

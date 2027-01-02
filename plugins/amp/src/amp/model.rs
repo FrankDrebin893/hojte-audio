@@ -937,12 +937,13 @@ const BLOOM_AMP_CAB: CabModel = CabModel {
 };
 
 /// Folk's own: no speaker but the body of a small steel-string guitar. Its three modes are what was
-/// measured between the strings and a microphone in front of one (`DESIGN.md`, Cabinet): the air in the
-/// body, the top, and the top moving across. The first two stand between two notes of the neck, as
-/// a maker tunes them, so none of them howls: 101 Hz is between G and G#, 190.5 between F# and G. A
-/// real body lifts those two by 17 dB, here they are 5.5 and 9 dB high: an electric guitar has far
-/// more of its level down there already, and two notes of the neck would drown the rest. The dip under 1 kHz is as wide as it is in
-/// the wood, and there is no cone, so the top stays open to 8 kHz
+/// measured between the strings and a microphone in front of one (`DESIGN.md`, Cabinet): the air in
+/// the body, the top, and the top moving across. The first two stand between two notes of the neck,
+/// as a maker tunes them, so none of them howls: 101 Hz is between G and G#, 190.5 between F# and
+/// G. A real body lifts those two by 17 dB, here they are 5.5 and 9 dB high: an electric guitar
+/// has far more of its level down there already, and two notes of the neck would drown the rest.
+/// The dip under 1 kHz is as wide as it is in the wood, and there is no cone, so the top stays open
+/// to 8 kHz
 const FOLK_CAB: CabModel = CabModel {
     resonance_hz: 98.0,
     resonance_q: 0.75,
@@ -2473,8 +2474,8 @@ static BLOOM: AmpModel = AmpModel {
 };
 
 /// Folk: an electric guitar heard as a small acoustic one, played with the fingers. Wood's clean
-/// stages, their Gain lift and its power stage, so it is as clear as Wood; the mud between 200 and
-/// 400 Hz is taken out before them and the pick's top is not pushed as far, and the body does the rest
+/// stages and its power stage, so it is as clear as Wood; the mud between 200 and 400 Hz is taken
+/// out before them and the pick's top is not pushed as far, and the body does the rest
 static FOLK: AmpModel = AmpModel {
     name: "Folk",
     model_number: "FK-20",

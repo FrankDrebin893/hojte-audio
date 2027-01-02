@@ -2633,8 +2633,8 @@ fn test_cabinet_switches_without_a_click_and_keeps_its_level() {
             run(&AmpSettings { cab_on: false, ..with_amp(amp, 0.5) }, &chords, SAMPLE_RATE);
         let fizz = |output: &[f32]| band_level_db(output, SAMPLE_RATE, Some(8000.0), None);
         // Clear and Glow keep their tops dark in the stages themselves, and Wood's and Folk's
-        // cabinets are the body of an acoustic guitar, which lets the top through. Snap's own cabinet
-        // lets more of the top through on purpose: 5.4 dB come off above 8 kHz here
+        // cabinets are the body of an acoustic guitar, which lets the top through. Snap's own
+        // cabinet lets more of the top through on purpose: 5.4 dB come off above 8 kHz here
         if !matches!(amp, Amp::Clear | Amp::Glow | Amp::Wood | Amp::Folk) {
             let (with, without) = (fizz(&with), fizz(&without));
             let least = if amp == Amp::Snap { 5.0 } else { 6.0 };

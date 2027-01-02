@@ -69,7 +69,7 @@ fn test_the_dirt_meter_is_in_the_band_of_the_amps_group() {
     }
 }
 
-// The acoustic and clean amps measure no distortion at Gain 5: only the other two columns have an order
+// The acoustic and clean amps measure no distortion at Gain 5: only the other two have an order
 #[test]
 fn test_dirt_follows_the_measured_distortion_within_crunch_and_high_gain() {
     for group in [Group::Crunch, Group::High] {
