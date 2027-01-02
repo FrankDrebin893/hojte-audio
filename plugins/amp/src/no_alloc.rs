@@ -592,6 +592,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::drive::{DriveSettings, DriveVoicing};
     use crate::eq::EqSettings;
     use crate::extras::BlockSettings;
+    use crate::freeze::FreezeSettings;
     use crate::fuzz::{FuzzSettings, FuzzVoicing};
     use crate::gate::GateSettings;
     use crate::mods::chorus::ChorusSettings;
@@ -689,6 +690,13 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             tone: 1.0 - dial,
             level: dial,
             tight: dial,
+        }),
+        EffectKind::Freeze => BlockSettings::Freeze(FreezeSettings {
+            on,
+            swell: dial,
+            tone: 1.0 - dial,
+            motion: dial,
+            level: dial,
         }),
         EffectKind::Buzzsaw => BlockSettings::Buzzsaw(BuzzsawSettings {
             on,

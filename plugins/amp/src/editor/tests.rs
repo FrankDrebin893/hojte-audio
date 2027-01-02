@@ -356,6 +356,9 @@ fn look_shots() {
     // The two that play from a slot only, beside the other ones that distort
     params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // The ones that came after the distortions, beside what they stand next to
+    params.chain.put(chain_of(&[Comp], &[Delay, Freeze, Reverb]));
+    save_look("freeze", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }

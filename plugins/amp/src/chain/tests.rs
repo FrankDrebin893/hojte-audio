@@ -12,6 +12,7 @@ use crate::drive::DriveSettings;
 use crate::dsp::shaper::{asym_clip, AsymClipper};
 use crate::effects::{BlockSettings, Body};
 use crate::eq::EqSettings;
+use crate::freeze::FreezeSettings;
 use crate::fuzz::FuzzSettings;
 use crate::gate::tests::{decaying_note, gain_trace, hiss, transitions as gate_changes};
 use crate::gate::GateSettings;
@@ -38,6 +39,7 @@ mod dial_reach;
 mod distortions;
 mod drive_reach;
 mod flat_and_velvet;
+mod freeze;
 mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
@@ -7213,6 +7215,13 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Freeze => BlockSettings::Freeze(FreezeSettings {
+            on: true,
+            swell: 0.2,
+            tone: 0.6,
+            motion: 0.7,
+            level: 0.6,
+        }),
         EffectKind::Buzzsaw => BlockSettings::Buzzsaw(BuzzsawSettings {
             on: true,
             dist: 0.7,
@@ -7243,6 +7252,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Freeze(s) => BlockSettings::Freeze(FreezeSettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7271,7 +7281,7 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Freeze(_) => {}
     }
     settings
 }

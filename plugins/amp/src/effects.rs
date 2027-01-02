@@ -12,7 +12,7 @@
 //! - `BlockSettings`: what a block of the chain is told, one variant a kind
 //! - `Body`: the effect itself, one variant a kind
 //! - the dispatch, `Body::new`, `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`,
-//!   `process_front` and `process_back`, and the same for the pedal on its own parameters
+//!   `hear`, `process_front` and `process_back`, and the same for the pedal on its own parameters
 //!   (`set_up_home`, `put_away`, `rest`, `rest_with_amp`, `tell_home`): a `match` on the enum,
 //!   so it is static (no `dyn`, no heap) and a kind left out of the table does not compile
 //! - `home_settings`, what a pedal on its own parameters is told, `pedal_of` and `kind_of`
@@ -31,6 +31,7 @@ use crate::distortion::{Distortion, DistortionSettings};
 use crate::drive::{DriveEffect, DriveSettings};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::eq::{Eq, EqSettings};
+use crate::freeze::{Freeze, FreezeSettings};
 use crate::fuzz::{Fuzz, FuzzSettings};
 use crate::gate::{Gate, GateSettings};
 use crate::mods::chorus::{Chorus, ChorusSettings};
@@ -142,6 +143,13 @@ macro_rules! effects {
                         }
                         (Body::$kind(_), _) => 0,
                     )*
+                }
+            }
+
+            /// The guitar as it arrives, before the piece is processed. Does not allocate
+            pub fn hear(&mut self, guitar: &[f32], lag: usize) {
+                match self {
+                    $(Body::$kind(effect) => Effect::hear(effect, guitar, lag),)*
                 }
             }
 
@@ -531,6 +539,15 @@ effects! {
         pedal: Some(Pedal::Delay), effect: DelayEffect, settings: DelaySettings,
         home: |s, _| s.delay
     },
+    // Came after the twelve, as the distortions
+    Freeze {
+        id: "freeze", knobs: 4, more: 0,
+        slot: |_, on, [swell, tone, motion, level, _], _, _| FreezeSettings {
+            on, swell, tone, motion, level,
+        },
+        pedal: None, effect: Freeze, settings: FreezeSettings,
+        home: |_, _| FreezeSettings::default()
+    },
     Reverb {
         id: "reverb", knobs: 2, more: 4,
         slot: |p, on, [k1, k2, ..], [m1, m2, m3, m4], _| ReverbSettings {
@@ -580,6 +597,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Freeze(_), BlockSettings::Freeze(_)) => EffectKind::Freeze,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +634,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Freeze, "freeze", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -644,7 +663,7 @@ mod tests {
             CARDS,
             [
                 Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Tremolo, Delay, Freeze, Reverb
             ]
         );
     }

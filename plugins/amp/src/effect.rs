@@ -139,6 +139,14 @@ pub trait Effect {
         0
     }
 
+    /// The guitar as it arrives at the plugin, before the input gain, the gate and everything else,
+    /// one channel at the host's rate: for a pedal that has to know when the strings are struck
+    /// (`strike.rs`), which behind a high-gain amp cannot be heard. Called with every piece, before
+    /// that piece is processed, whether the pedal is on or not. `lag` is how many of these samples
+    /// later the pedal hears what is played, where a pitch shifter in front of it holds it up. Does
+    /// not allocate
+    fn hear(&mut self, _guitar: &[f32], _lag: usize) {}
+
     /// Passes on what is not read at every call (the drive's dials and switch over the next
     /// `steps` samples of the oversampled rate, the gate's), `None` where the block is not
     /// there: everything off. `snap` where nothing is heard of the pedal yet

@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// A snow crystal in a round field (wide, four knobs)
+    Snowflake,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +91,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Snowflake => snowflake(&print),
     }
 }
 
@@ -515,6 +518,25 @@ fn lightning(print: &Print) {
         (12.0, -54.0),
     ];
     print.path(&bolt.map(|(dx, dy)| (x + dx, y + dy)), LINE, SILK);
+}
+
+fn snowflake(print: &Print) {
+    // How far out of an arm each pair of twigs leaves it, and how long it is
+    const TWIGS: [(f32, f32); 3] = [(11.0, 8.5), (23.0, 15.0), (34.0, 9.0)];
+    let (x, y) = ROUND_CENTER;
+    print.disc(ROUND_CENTER, 49.0, print.coat());
+    for arm in 0..6 {
+        let sixth = std::f32::consts::TAU / 6.0;
+        let (sin, cos) = (arm as f32 * sixth).sin_cos();
+        let at =
+            |across: f32, out: f32| (x + across * cos + out * sin, y + across * sin - out * cos);
+        print.line(ROUND_CENTER, at(0.0, 45.0));
+        for (out, len) in TWIGS {
+            for side in [-1.0, 1.0] {
+                print.line(at(0.0, out), at(side * len * sixth.sin(), out + len * sixth.cos()));
+            }
+        }
+    }
 }
 
 fn sawblade(print: &Print) {

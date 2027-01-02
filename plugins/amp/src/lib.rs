@@ -23,6 +23,7 @@ mod effect;
 mod effects;
 mod eq;
 mod extras;
+mod freeze;
 mod fuzz;
 pub mod gate;
 mod guide;
@@ -46,6 +47,7 @@ mod settings;
 mod slots;
 pub mod standalone;
 mod stomp;
+mod strike;
 #[cfg(test)]
 mod test_util;
 mod tuner;

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Freeze in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py freeze     [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` they write `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -116,9 +117,39 @@ def sawblade():
     return p
 
 
+def crystal():
+    """A snow crystal, and the frost that has grown line after line from it over the pane"""
+    p, (cx, cy) = Print(), MIDDLE
+    # One arm, upwards: its stem, and pairs of twigs (how far out they leave it, how long they are)
+    strokes = [((0, 0), (0, 73))]
+    for at, reach in ((37, 27), (56, 13)):
+        for side in (-1, 1):
+            strokes.append(((0, at), (side * reach * math.sin(math.pi / 3), at + reach * math.cos(math.pi / 3))))
+    away = np.full_like(p.x, 1e9)
+    for i in range(6):
+        c, s = math.cos(i * math.pi / 3), math.sin(i * math.pi / 3)
+        for (x0, y0), (x1, y1) in strokes:
+            x0, y0, x1, y1 = x0 * c - y0 * s, x0 * s + y0 * c, x1 * c - y1 * s, x1 * s + y1 * c
+            dx, dy = x1 - x0, y1 - y0
+            u, v = p.x - cx - x0, p.y - cy - y0
+            t = np.clip((u * dx + v * dy) / (dx * dx + dy * dy), 0, 1)
+            away = np.minimum(away, np.hypot(u - t * dx, v - t * dy))
+    # The plate it grew from has six sides, each across an arm
+    side = [(cx + 24 * math.cos(math.pi * (i / 3)), cy + 24 * math.sin(math.pi * (i / 3))) for i in range(6)]
+    plate = p.around(side)
+    outline = np.minimum(away - 5, plate)
+    field = np.hypot(p.x - cx, p.y - cy) - 92
+    for i in range(1, 9):
+        p.line(outline - 8.5 * i, *DARK, within=field)
+    p.line(outline, *LIGHT)
+    p.line(p.around([(cx + 0.5 * (x - cx), cy + 0.5 * (y - cy)) for x, y in side]), *LIGHT)
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "freeze": dict(paint="#37637d", dark="#153243", light="#e2dfcc", grain=0.20, rough=0.30, draw=crystal),
 }
 
 

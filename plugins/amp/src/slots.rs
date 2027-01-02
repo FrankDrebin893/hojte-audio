@@ -18,7 +18,8 @@
 //! reads them as it always did, so a host's automation of them keeps working and nothing is
 //! copied or renamed. Every other block (a second delay, a pedal on the wrong slot, anything
 //! on slots the pedals do not own) keeps its values in the slot parameters, which the audio reads
-//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw) has no
+//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw,
+//! the Freeze) has no
 //! parameters of its own at all, only ever a slot's, and is in no project until it is put in.
 //! A pedal the chain does not hold is not played, whatever its own switch says. A project or
 //! preset from before has no `chain` and opens as `Chain::from_order` of its `chain-order`: the
@@ -90,10 +91,11 @@ pub enum EffectKind {
     Reverb,
     Distortion,
     Buzzsaw,
+    Freeze,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 15] = [
+    pub const ALL: [EffectKind; 16] = [
         EffectKind::Gate,
         EffectKind::Drive,
         EffectKind::Comp,
@@ -109,6 +111,7 @@ impl EffectKind {
         EffectKind::Reverb,
         EffectKind::Distortion,
         EffectKind::Buzzsaw,
+        EffectKind::Freeze,
     ];
 
     /// Frozen: what a saved project calls the kind (one line of the table, `effects.rs`)
@@ -910,7 +913,7 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
             (p.reverb_on.as_ptr(), vec![p.reverb_decay.as_ptr(), p.reverb_mix.as_ptr()])
         }
         // No parameters of their own, so no block of theirs is at home (`Chain::is_home`)
-        EffectKind::Distortion | EffectKind::Buzzsaw => {
+        EffectKind::Distortion | EffectKind::Buzzsaw | EffectKind::Freeze => {
             unreachable!("{kind:?} only plays from a slot")
         }
     }
@@ -1674,6 +1677,7 @@ mod tests {
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
             BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
             BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
+            BlockSettings::Freeze(s) => vec![s.swell, s.tone, s.motion, s.level],
         }
     }
 
@@ -1723,16 +1727,18 @@ mod tests {
             assert!(told.is_on());
             assert_eq!(numbers(told), knobs[..kind.knob_count()], "{kind:?}");
             let tight = match told {
-                BlockSettings::Distortion(s) => s.tight,
-                BlockSettings::Buzzsaw(s) => s.tight,
+                BlockSettings::Distortion(s) => Some(s.tight),
+                BlockSettings::Buzzsaw(s) => Some(s.tight),
+                // No More side
+                BlockSettings::Freeze(_) => None,
                 other => panic!("{other:?}"),
             };
-            assert_eq!(tight, more[0], "{kind:?}");
+            assert_eq!(tight, (kind.more_count() > 0).then_some(more[0]), "{kind:?}");
             assert_eq!(kind.home(), None);
             assert!(kind.can_be_in(Zone::Front) && kind.can_be_in(Zone::Back), "{kind:?}");
             kinds += 1;
         }
-        assert_eq!(kinds, 2);
+        assert_eq!(kinds, 3);
     }
 
     /// It stands on no slot of its own, so the line as it always was does not hold it, and put in

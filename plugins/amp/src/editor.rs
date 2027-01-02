@@ -410,6 +410,9 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         EffectKind::Buzzsaw => {
             look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
         }
+        EffectKind::Freeze => {
+            look("Freeze", theme::PAINT_ICE, Motif::Snowflake, ui::artwork::PEDAL_FREEZE)
+        }
     }
 }
 
@@ -449,7 +452,7 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq | EffectKind::Buzzsaw => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
         EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
@@ -459,7 +462,7 @@ pub(crate) fn paint_miniature_listed(
         EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
             &TRIO_KNOBS
         }
-        EffectKind::Eq | EffectKind::Buzzsaw => &QUAD_KNOBS,
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -775,6 +778,12 @@ impl Pedals<'_> {
                 let knobs =
                     [(TRIO_KNOBS[0], "Dist"), (TRIO_KNOBS[1], "Tone"), (TRIO_KNOBS[2], "Level")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
+            }
+            EffectKind::Freeze => {
+                let [swell, tone, motion, level] = QUAD_KNOBS;
+                let knobs =
+                    [(swell, "Swell"), (tone, "Tone"), (motion, "Motion"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
             }
             EffectKind::Buzzsaw => {
                 let [dist, low, high, level] = QUAD_KNOBS;
