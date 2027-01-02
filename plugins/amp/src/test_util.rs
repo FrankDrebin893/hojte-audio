@@ -336,8 +336,9 @@ pub fn power_chords(sample_rate: f32, seconds: f32) -> Vec<f32> {
     recording
 }
 
-/// Em, C, G and D on six strings, each held for `bar_s` seconds, at -24 dBFS RMS
+/// Em, C, G and D on six strings that ring on, each held for `bar_s` seconds, at -24 dBFS RMS
 pub fn held_chords(sample_rate: f32, bar_s: f32) -> Vec<f32> {
+    let ringing = Pluck { decay_s: 16.0, damping: 0.08, ..Pluck::OPEN };
     const CHORDS: [[u8; 6]; 4] = [
         [40, 47, 52, 55, 59, 64],
         [36, 43, 48, 52, 55, 60],
@@ -349,7 +350,7 @@ pub fn held_chords(sample_rate: f32, bar_s: f32) -> Vec<f32> {
         for (string, note) in notes.into_iter().enumerate() {
             let start = bar as f32 * bar_s + string as f32 * 0.006;
             let freq = 440.0 * 2.0f32.powf((f32::from(note) - 69.0) / 12.0);
-            add_note(&mut recording, sample_rate, start, 0.98 * bar_s, freq, Pluck::OPEN, 1.0);
+            add_note(&mut recording, sample_rate, start, 0.98 * bar_s, freq, ringing, 1.0);
         }
     }
     set_rms_db(&mut recording, MADE_UP_DB);
