@@ -406,11 +406,6 @@ effects! {
         },
         pedal: Some(Pedal::Comp), effect: Comp, settings: CompSettings, home: |s, _| s.comp
     },
-    Swell {
-        id: "swell", knobs: 3, more: 0,
-        slot: |_, on, [rise, sens, level, ..], _, _| SwellSettings { on, rise, sens, level },
-        pedal: None, effect: Swell, settings: SwellSettings, home: |_, _| SwellSettings::default()
-    },
     Fuzz {
         id: "fuzz", knobs: 2, more: 1,
         slot: |p, on, [k1, k2, ..], [m1, ..], _| FuzzSettings {
@@ -463,6 +458,11 @@ effects! {
         },
         pedal: None, effect: Buzzsaw, settings: BuzzsawSettings,
         home: |_, _| BuzzsawSettings::default()
+    },
+    Swell {
+        id: "swell", knobs: 3, more: 0,
+        slot: |_, on, [rise, sens, level, ..], _, _| SwellSettings { on, rise, sens, level },
+        pedal: None, effect: Swell, settings: SwellSettings, home: |_, _| SwellSettings::default()
     },
     Eq {
         id: "eq", knobs: 4, more: 2,
@@ -659,7 +659,7 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Swell, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus,
+                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Swell, Eq, Phaser, Chorus,
                 Flanger, Tremolo, Delay, Reverb
             ]
         );
