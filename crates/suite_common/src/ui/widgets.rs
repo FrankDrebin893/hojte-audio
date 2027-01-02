@@ -123,7 +123,7 @@ pub fn knob_with(
 }
 
 /// Draws only the knob cap and its rotating pointer (no scale ticks).
-fn knob_cap_and_pointer(
+pub fn knob_cap_and_pointer(
     painter: &Painter,
     center: Pos2,
     radius: f32,

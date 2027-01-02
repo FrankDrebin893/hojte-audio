@@ -6,7 +6,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (`SPEAKERS` in `amp/model.rs`: `1X10 SMALL`, `1X12 OPEN`, `2X12 OPEN`, `4X10 CRISP`,
   `4X12 MID`, `4X12 TIGHT`, `1X15 DEEP`, `1X8 TINY`, `2X12 PUNCH`, `4X12 HEAVY`, and the clear ones of the cabinets work that followed the ten: `1X12 CLEAR`, `1X10 SNAP`, `2X12 CHIME` and `FULL RANGE`, a woofer and a tweeter for clean and acoustic sounds, the one that is no guitar speaker, and the three of #562: `1X12 SEAL` (ids `1x12-closed`; a sealed single 12", tight at 95 Hz, honk at 1.5 kHz, bite at 3 kHz, top gone by 6 kHz), `2X12 VINT` (`2x12-vintage`; soft 85 Hz, thick 250 Hz, clear 1 kHz honk, wool-like top from 4.5 kHz, a lot of breakup) and `1X12 HUSH` (`1x12-hush`; no honk, a steep smooth top from about 4 kHz, breakup under 1 dB, a fizz-tamer); the names are at most ten letters, as the nameplate shows them; designs of their own, not the amps'), picked from
   the cabinets' drawer (a double-click on the cabinet, or the button on its nameplate at its foot, #446 and #448) after `OWN` (the second amp's has no file, only its own amp's
-  cabinet and these). A built-in cabinet is stored as `speaker:<id>` in the cabinet choice;
+  cabinet and these). What the drawer says about each (its column, words and sentence) is in `guide::CABS`: a new cabinet takes an entry. A built-in cabinet is stored as `speaker:<id>` in the cabinet choice;
   the ids are frozen (a test holds them), the order may change. One this build does not have
   plays the amp's own and is shown with `?`. Picking the cabinet that already plays changes
   nothing, to the bit. The chain designs them all when the sample rate is set

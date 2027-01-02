@@ -95,12 +95,12 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      head panics on the index, so `test_a_miniature_head_has_the_look_of_its_amp`, `test_the_head_panel_holds_the_jack_the_dials_and_the_lamp_in_a_row`,
      `test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel` and
      `test_the_nameplate_and_its_button_sit_on_the_grille_clear_of_the_handle` (`editor/tests.rs`) fail (seen), and each reads the new head
-  4. The amp drawer (`editor/drawer.rs`, `show_amps`): a card place for the amp, the click test
-     `test_a_click_on_each_card_picks_that_amp_for_that_lane_and_leaves_the_other_alone` and three snapshots (all seen),
-     `test_the_amp_drawer_looks_as_it_did`, `test_the_amp_drawer_for_the_second_lane_looks_as_it_did` and
-     `test_the_amp_drawer_at_the_default_window_looks_as_it_did` (`editor/tests.rs`; `amp_drawer.png`, `amp_drawer_second.png`,
-     `amp_drawer_default_window.png` and, with a preset in it, `preset_menu.png`): `scripts/update-snapshots.sh amp`
-     once, then look at the changed images and run `python3 -I scripts/snapshot-diff.py amp`. The editor's `match` on an amp's
+  4. `guide.rs`: its entry in `AMPS` (the group, two or three words, a sentence, three meters, three cabinets to try; seen:
+     `test_every_amp_and_every_built_in_cabinet_has_one_entry`). Dirt is a hand-set number in its group's band
+     (`test_the_dirt_meter_is_in_the_band_of_the_amps_group`); Low end and Bright are measured:
+     `test_the_low_end_and_bright_meters_are_what_each_amp_measures` (`chain/tests/guide_meters.rs`) prints the numbers to write.
+     An amp in the Clean column bends nothing at Gain 5. The amps' drawer has its place from the table
+     (`test_every_amp_card_and_the_panel_lie_on_the_sheet_apart_and_clear_of_close`). The editor's `match` on an amp's
      id (`editor.rs`, where the drawer's card sets the amp) takes the id too
   5. Two factory presets in `presets.rs`: `test_every_amp_has_presets` wants at least two, and
      `test_presets_are_about_as_loud_as_each_other` settles their `Master` values (both seen; measure
@@ -111,7 +111,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `CHANGELOG.md`
   8. The guard command, run before any report, in the background and waited with `scripts/wait-check.sh`
      (`scripts/run-report.sh <log> <this command>`): `cargo +<pin> test -p amp --lib -- amp:: cab:: presets:: looks::
-     test_gain_dial_adds_distortion test_level_is_consistent test_snap_keeps test_switching_ amp_drawer a_click_on_each_card
+     test_gain_dial_adds_distortion test_level_is_consistent test_snap_keeps test_switching_ guide amp_drawer amp_card a_click_on_each_card
      a_miniature_head head_panel_holds line_under_the_dials nameplate_and_its_button` (`<pin>` is read from `ci.yml` as `/next`
      says, never written down). It does not run the whole suite, only these filters, and passes on `main` (the size and time of the last run are in `scripts/check.sh`'s output). Every snapshot test in it
      fails until the images are regenerated (step 4), and that is not a guard. The full `scripts/check.sh` still runs once at the end
@@ -158,8 +158,11 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   amp, in the order of `Amp::ALL`. The sound stays in `amp/model.rs`
 - `src/board.rs` - The signal line under the strip, from the chain model (`Line`): the gate, the
   blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers between them, the cables that go under the console, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the bank, the dashed place a dragged card opens, the cross on a block's corner that takes it out, and the two dashed sides of an empty chain (#272)
-- `src/editor/drawer.rs` - The picker drawer (#447): the bank's kind of sheet with cards that hold a miniature, a name and
-  a mark for each lane that plays it; the amps' (`show_amps`), the cabinets' (`show_cabs`, #448: files, a `?` card, an `Open folder` card, rows that scroll). `View.drawer` holds the open one
+- `src/editor/drawer.rs` - The picker drawer (#447, #778): the bank's kind of sheet with compact cards in columns and a panel
+  that reads about one; the amps' (`show_amps`), the cabinets' (`show_cabs`: the player's files, a `?` card, an `Open folder`
+  card). `View.drawer` holds the open one
+- `src/guide.rs` - What the drawers say about each amp and built-in cabinet: group, words, sentence, meters, cabinets to
+  try. Words only, no sound; read `notes/look.md` before editing it
 - `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line
   (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
   a plate and the other way round). A card for each of twelve effects (the Gate is the line's first piece and

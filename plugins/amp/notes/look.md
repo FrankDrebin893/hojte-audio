@@ -266,27 +266,31 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   rocker a bare slot) with the count under it; a pedal not in the chain is dimmed. `SHEET_HEIGHT` is
   250, which leaves the tops of the pedals and the gaps' plus in view above it. The ghost under a
   dragged card is the same miniature
-- **The amp drawer** (#447, `editor/drawer.rs`, built to be reused for cabinets by #448): a sheet like
-  the bank's (handle, title `AMPS` and a note naming the lane, Close), two rows of nine cards (eighteen
-  places since Bloom, the cards at least 270 wide, the most that fit the narrowest window; more amps scroll one row with the wheel, as the cabinets' drawer does), each a
-  miniature head at a quarter of its size (`ui::amp_head` drawn into `ui::miniature`, in the look of
-  `looks::look`, so a new amp has one with nothing else to do; no dial captions or tapes), its name
-  and an `On Amp 1` / `On Amp 2` mark for each lane it plays on. The amp that plays on the drawer's lane
-  has the brass outline. Opened by a double-click on a head (it is a hit area under the dials, jack and
-  switch, so they keep their own clicks) or the nameplate's button; `View.drawer` is one more surface
-  beside `plate` and `effects`, so opening one closes the others. A click on a card picks (`dial_memory::switch_amp` /
-  `switch_second_amp`) and the drawer stays open; it closes on Close, Escape, a click outside (a click on
-  a head is not outside, so the second double-click on it can close) or the second double-click. `drawer::Spec`
-  holds a kind of drawer's size and cards, `drawer::show` draws any list of `Card`s
-- **The cabinet drawer** (#448, `drawer::CABS`, `show_cabs`): the same sheet titled `CABINETS`, cards of a cabinet
-  miniature (`ui::cabinet` at 90 wide, no plate, in `looks::cab_look`) and its name, rows of eight, two rows high. The
-  cards, in order (`cab_choices`): what is chosen but not there (a `?` card in the amp's own look, first lane
-  only, picking it changes nothing), `OWN`, the seventeen of `SPEAKERS`, the files of the cabinets folder (first
-  lane only; the charcoal file look) and an `Open folder` card (a brass folder; it creates the folder and shows it).
-  More cards than two rows scroll: the wheel over the sheet moves the rows one at a time (`Drawer.row`, so a card
-  is never half cut) and a thin bar at the right edge says where. A click picks the choice as a step did
-  (`params.cabinet` and the loader for the first lane, `cabinet_second.set_choice` for the second), a card
-  already playing sets nothing. With any file in the folder the `Open folder` card is on the third row
+- **The drawers, read first** (#447, #448, #778, `editor/drawer.rs`): a sheet like the bank's, `SHEET_HEIGHT` 576 points
+  (the first lane's head stays in view above it), titled `AMPS` or `CABINETS` with a note naming the lane and Close. Compact
+  cards in columns at the left, a large **panel** at the right (`panel_rect`, 996 points where there is room). The panel reads
+  about the card under the pointer, and about the one playing when the pointer is on none; pointing changes the panel and
+  never the sound. Every word in it is in `guide.rs`. A click on a card picks and the drawer stays open; it closes on Close,
+  Escape, a click outside (a click on a head or cabinet is not outside) or the second double-click. With two amps a brass
+  disc with `1` or `2` stands on the card of what each plays (the card of the amp's own cabinet marks the drawer's lane
+  alone, as the other lane's own is another cabinet); the drawer's lane has the brass outline. A miniature has a light
+  backing, so a black cabinet shows on the dark card, and a pictured head gets its knobs (`drawer::paint_amp`)
+- **Amps**: columns `Clean`, `Crunch` (four down, then beside) and `High gain`, in the order of `guide::AMPS`
+  (`amp_card_rect`); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
+  and two or three words. A column holds six: a seventh wraps beside it and the layout test says when that runs into the next.
+  The panel: a large miniature, the name, a sentence, three meters (`Dirt`, `Low end`, `Bright`, ten boxes; Dirt set by hand in
+  its group's band, the other two measured, all held by `chain/tests/guide_meters.rs`), the tone curve of the amp's own cabinet and three cabinets under `Also try`, each a
+  button that plays it on the drawer's lane (the one playing is outlined). Opened by a double-click on a head (a hit area
+  under the dials, jack and switch) or the nameplate's button; `View.drawer` is one more surface beside `plate` and `effects`
+- **Cabinets**: columns `Small`, `One 12"`, `Two 12"`, `Big` (`cab_card_rect`, by `guide::CABS`), then `Full range` and the
+  amp's own (`made for` the amp), and for the first lane `Your files`: `Open folder` and under it the player's files, four in
+  view, the wheel over the sheet moving them one at a time (`Drawer.row`, a thin bar beside them). A choice that is not there
+  is the first of them, marked `?`; picking it changes nothing. Only the built-in guitar cabinets have a miniature on their
+  card (`ui::cabinet`, no plate). The panel: a large miniature, the name, a sentence and the tone curve computed from the
+  cabinet's designed response (`cab::design_ir` at 48 kHz, 60 Hz to 10 kHz, without the Mic and Resonance dials), with the
+  cabinet playing on the lane in grey behind it; a file of the player's has its name and miniature alone, and no grey curve
+  is drawn while a file plays. A click picks the choice as a step did (`params.cabinet` and the loader for the first lane,
+  `cabinet_second.set_choice` for the second), a card already playing sets nothing
 - **Typed text** is taken in two places only: the name of a new preset bank, on its row of the
   preset plate, and the name of a new preset, on the plate's foot after Save
   (`type_on_tape`, 24 letters, the last 15 shown). Both are `type_into`: the letters on the tape or display with a `_` after them,

@@ -352,6 +352,11 @@ The reasons behind choices that the code alone does not explain. What it does is
   pilot lamp beside them, so the dials went to radius 18 then (15 today on a head drawn by
   code, the picture's own on the others), and a scale is measured by where its
   ticks end, not by a circle round it (#99)
+- Looks alone did not say which to pick (#778), so the drawers group the amps by how each is described and played (Clean,
+  Crunch, High gain) and the cabinets by size, and a panel reads about the one under the pointer. The words are a table
+  beside the looks (`guide.rs`), the tone curves come from the cabinet as designed and Low end and Bright are measured, so
+  neither drifts from the sound. Dirt is set by hand in a band for each group: measured distortion at Gain 5 read Roar (a
+  crunch amp) dirtier than most high gain ones
 - The window's size is persisted under a key of its own (`editor-state-rig12`); it is renamed
   whenever the default size changes, so a project saved before opens at the new size. The key
   is not renamed for #270: a saved size is still a size, and it is clamped to the screen at

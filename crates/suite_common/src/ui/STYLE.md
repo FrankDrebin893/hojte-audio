@@ -108,8 +108,14 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   `ui::plus_button` in a gap of the line that opens it, `ui::cross_button` on a block that takes it out
   and `ui::dashed_frame` for the place a dragged card will land in; the amp's `bank.rs`; its cards
   are miniatures of the real pedals, painted at full size into `ui::miniature`'s scaled layer, which
-  answers no clicks, with their captions and value tapes left off; the amp's picker drawer, `editor/drawer.rs`, is the same sheet with
-  cards that hold a miniature head or cabinet, a name and an `On Amp n` mark, the pick outlined in brass, the sheet staying open after a click, and rows that scroll by the wheel a row at a time when there are more cards than it holds). No other pop-ups, no menus or dropdowns, no widgets of egui's own. A
+  answers no clicks, with their captions and value tapes left off; the amp's picker drawer, `editor/drawer.rs`, is the same sheet read
+  first (#778): compact cards in headed columns, outlined in brass for what plays, and a large panel at the right that reads
+  about the card under the pointer, else the one playing. A card is a name and two or three words, with a miniature on a
+  light backing for an amp or a built-in guitar cabinet; the amp's own cabinet, full range and the player's files have none,
+  and `Open folder` is drawn as a button. With two amps a brass disc with `1` or `2` marks what each plays (the amp's own
+  cabinet marks the drawer's lane alone). The sheet stays open after a click, and only the player's files scroll, by the
+  wheel, a row at a time. Its words, sentences, note and axis labels are `mono` (IBM Plex Mono) on the dark metal, its
+  names and headings the display face). No other pop-ups, no menus or dropdowns, no widgets of egui's own. A
   plate keeps the amp's plate look: a dark plate with a chrome edge, label-tape rows, steppers
   and lit lamps. One is open at a time; it closes on a click outside it, on escape, or on its
   icon
@@ -140,7 +146,7 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   stands over the badge (`SupportAt::UnderLogo`, the Drums' Choke); `slim_strip` prints it centred under its
   logo, the pair centred on the strip's line. Each editor's `test_support_stands_clear_of_everything_else` holds it apart from the rest of the window
 - **Fonts, by role:** `display` (Bebas Neue) for every caption, in capitals; `model` (Bowlby One SC)
-  only for the name on the band; `mono` (IBM Plex Mono) only for values on label tape
+  only for the name on the band; `mono` (IBM Plex Mono) only for values on label tape (and for the small print and sentences of the amp's picker drawer)
 - **Top to bottom:** jack captions, knobs, name band, footswitches. Model number bottom left and
   the logo badge bottom right come from `ui::pedal` and stay there
 - **Knobs:** every continuous parameter is a `param_knob`. Radius about 48 for the one main control,

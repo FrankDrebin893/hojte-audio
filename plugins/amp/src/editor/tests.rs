@@ -335,6 +335,33 @@ fn look_shots() {
     let (narrow, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &bloom, &setter, 0.0);
     view.borrow_mut().drawer = risen;
     save("drawer-amps-smallest", narrow);
+    // The same pointed at another amp, and with two amps
+    let (mut pointed, view) = bank_harness(&bloom, &setter);
+    view.borrow_mut().drawer = risen;
+    pointed.run_ok();
+    hover(&mut pointed, drawer::amp_card_rect(amp_sheet(), Amp::Glow).center());
+    save("drawer-amps-pointed", pointed);
+    let pair = rig(Amp::Roar, Some(Amp::Glow));
+    save("drawer-amps-two", harness_of(&pair, &setter, None, |view| view.drawer = risen));
+    // The cabinets' drawer: on the amp's own, pointed at another, with the player's files, with
+    // two amps and at the narrowest
+    let roar = rig(Amp::Roar, None);
+    with_cabinet_files("look_shots", &["room mic.wav", "a.wav", "b.wav", "c.wav", "d.wav"], || {
+        for (name, point) in [("drawer-cabs", None), ("drawer-cabs-pointed", Some(5))] {
+            let (mut harness, view) = bank_harness(&roar, &setter);
+            open_cabinet_drawer(&view, &mut harness, 0);
+            if let Some(speaker) = point {
+                let files = ["a.wav", "b.wav", "c.wav", "d.wav", "room mic.wav"];
+                let choices = drawer::cab_choices("", &files.map(str::to_owned), false);
+                hover(&mut harness, card_of(&choices, 1 + speaker, 0));
+            }
+            save(name, harness);
+        }
+        let (mut harness, view) = line_harness(MIN_WIDTH, MIN_HEIGHT, &pair, &setter, 0.0);
+        view.borrow_mut().drawer = Some(drawer::Drawer::risen(1, drawer::What::Cabinet));
+        harness.run_ok();
+        save("drawer-cabs-two-smallest", harness);
+    });
     let params = rig(Amp::Song, Some(Amp::Solid));
     let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
     for (name, width, height) in [
@@ -3650,7 +3677,7 @@ fn head_places(params: &GuitarAmpParams) -> [Rect; 2] {
 
 #[cfg(target_os = "linux")]
 fn amp_sheet() -> Rect {
-    drawer::AMPS.risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+    drawer::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
 }
 
 #[cfg(target_os = "linux")]
@@ -3905,9 +3932,9 @@ fn test_a_click_on_each_card_picks_that_amp_for_that_lane_and_leaves_the_other_a
         harness.run_ok();
         let (own, other) =
             if lane == 0 { (&params.amp, &params.amp2) } else { (&params.amp2, &params.amp) };
-        for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        for amp in Amp::ALL {
             host.sets.lock().unwrap().clear();
-            click(&mut harness, drawer::AMPS.card_rect(amp_sheet(), index).center());
+            click(&mut harness, drawer::amp_card_rect(amp_sheet(), amp).center());
             let sets = host.sets.lock().unwrap().clone();
             // Picking the amp that plays already sets nothing; any other sets this lane's amp
             if own.value() == amp {
@@ -3993,30 +4020,52 @@ fn test_a_miniature_without_a_picture_has_its_name_and_its_knobs() {
     }
 }
 
-// Every card lies on the sheet, apart from the next and clear of Close, and the miniature is on its card
+// Every card and the panel lie on the sheet, apart from each other and clear of Close, in the
+// window as it is and at its narrowest, and the sheet leaves the first lane's head in view
 #[test]
-fn test_every_amp_card_lies_on_the_sheet_apart_and_clear_of_close() {
-    let spec = &drawer::AMPS;
-    for width in [2600.0, WINDOW_WIDTH as f32] {
-        let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
-        let close = crate::bank::close_rect(sheet);
-        // Every place of the grid, the free ones too: eighteen
-        let places = spec.columns * spec.rows;
-        assert_eq!(places, 18);
-        assert!(Amp::ALL.len() <= places, "every amp is in view without the wheel");
-        let cards: Vec<Rect> = (0..places).map(|i| spec.card_rect(sheet, i)).collect();
-        for (index, card) in cards.iter().enumerate() {
-            assert!(sheet.contains_rect(*card), "{index}");
-            assert!(!card.intersects(close), "{index}");
-            assert!(card.contains_rect(spec.face_rect(*card)), "{index}");
-            for other in &cards[index + 1..] {
-                assert!(!card.intersects(*other));
-            }
+fn test_every_amp_card_and_the_panel_lie_on_the_sheet_apart_and_clear_of_close() {
+    for width in [STRIP_MIN_WIDTH, WINDOW_WIDTH as f32, 3600.0] {
+        let sheet = drawer::risen_rect(width, WINDOW_HEIGHT as f32);
+        let mut rects: Vec<Rect> =
+            Amp::ALL.iter().map(|&amp| drawer::amp_card_rect(sheet, amp)).collect();
+        rects.push(drawer::panel_rect(sheet, drawer::What::Amp));
+        assert_drawer_layout(sheet, &rects);
+        let panel = rects[rects.len() - 1];
+        for index in 0..3 {
+            assert!(panel.contains_rect(drawer::also_try_rect(panel, index)), "{index}");
         }
     }
     // The first lane's head is still in view above the sheet
-    let top = WINDOW_HEIGHT as f32 - spec.height();
+    let top = WINDOW_HEIGHT as f32 - drawer::SHEET_HEIGHT;
     assert!(top > STACK_TOP + LANE_HEIGHT * 0.5, "{top}");
+}
+
+/// `rects` lie on `sheet`, apart from each other and clear of Close
+fn assert_drawer_layout(sheet: Rect, rects: &[Rect]) {
+    let close = crate::bank::close_rect(sheet);
+    for (index, rect) in rects.iter().enumerate() {
+        assert!(sheet.contains_rect(*rect), "{index}: {rect:?} off {sheet:?}");
+        assert!(!rect.intersects(close), "{index}: {rect:?} under Close");
+        for other in &rects[index + 1..] {
+            assert!(!rect.intersects(*other), "{index}: {rect:?} over {other:?}");
+        }
+    }
+}
+
+// The columns are the groups of the guide's table: how each amp is described and played
+#[test]
+fn test_the_amps_stand_in_the_columns_of_their_groups() {
+    use crate::guide::Gain;
+    let sheet = drawer::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
+    let span = |gain: Gain| {
+        crate::guide::AMPS
+            .iter()
+            .filter(|told| told.gain == gain)
+            .map(|told| drawer::amp_card_rect(sheet, told.amp))
+            .fold(Rect::NOTHING, Rect::union)
+    };
+    let [clean, crunch, high] = Gain::ALL.map(span);
+    assert!(clean.right() < crunch.left() && crunch.right() < high.left());
 }
 
 #[test]
@@ -4075,8 +4124,8 @@ fn test_the_amp_drawer_closes_on_escape_close_a_click_outside_and_a_second_doubl
     assert!(view.borrow().drawer.is_none());
     // A click on the sheet's bare metal leaves it open
     open(&view, &mut harness);
-    let between = drawer::AMPS.card_rect(amp_sheet(), 0).right() + 3.0;
-    click(&mut harness, Pos2::new(between, amp_sheet().top() + 80.0));
+    let between = drawer::amp_card_rect(amp_sheet(), Amp::Clear).right() + 3.0;
+    click(&mut harness, Pos2::new(between, amp_sheet().top() + 120.0));
     assert!(view.borrow().drawer.is_some(), "a click on the bare metal leaves it open");
     // The second double-click on the head it opened for closes it
     let [first, _] = head_places(&params);
@@ -4136,6 +4185,187 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
     harness.render_check("amp_drawer_second");
 }
 
+/// Whether the window has `text` painted on it
+#[cfg(target_os = "linux")]
+fn paints(harness: &Harness, text: &str) -> bool {
+    use nih_plug_egui::egui::Shape;
+    harness.output().shapes.iter().any(|shape| match &shape.shape {
+        Shape::Text(painted) => painted.galley.text() == text,
+        _ => false,
+    })
+}
+
+// The panel reads about the card under the pointer, and about the one playing when the pointer is
+// on none; pointing sets nothing
+#[test]
+#[cfg(target_os = "linux")]
+fn test_pointing_at_a_card_changes_the_panel_and_not_the_sound() {
+    let params = GuitarAmpParams::default();
+    let host = RecordHost::default();
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = bank_harness(&params, &setter);
+    view.borrow_mut().drawer = Some(drawer::Drawer::risen(0, drawer::What::Amp));
+    harness.run_ok();
+    let playing = crate::guide::amp(params.amp.value()).sentence;
+    assert!(paints(&harness, playing));
+    for amp in Amp::ALL {
+        hover(&mut harness, drawer::amp_card_rect(amp_sheet(), amp).center());
+        assert!(paints(&harness, crate::guide::amp(amp).sentence), "{amp:?}");
+        assert!(host.sets.lock().unwrap().is_empty(), "{amp:?}");
+    }
+    hover(&mut harness, Pos2::new(300.0, 100.0));
+    assert!(paints(&harness, playing));
+
+    open_cabinet_drawer(&view, &mut harness, 0);
+    let choices = drawer::cab_choices("", &[], false);
+    for (index, choice) in choices.iter().enumerate() {
+        let drawer::CabChoice::Speaker(speaker) = choice else {
+            continue;
+        };
+        hover(&mut harness, card_of(&choices, index, 0));
+        let id = crate::amp::model::SPEAKERS[*speaker].id;
+        assert!(paints(&harness, crate::guide::cab(id).unwrap().sentence), "{id}");
+        assert_eq!(*params.cabinet.lock().unwrap(), "");
+        assert_eq!(params.cabinet_second.get(), None);
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_click_on_a_cabinet_to_try_plays_it_on_that_lane_alone() {
+    for lane in 0..2 {
+        let params = GuitarAmpParams::default();
+        let host = RecordHost::default();
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = bank_harness(&params, &setter);
+        view.borrow_mut().drawer = Some(drawer::Drawer::risen(lane, drawer::What::Amp));
+        harness.run_ok();
+        let amp = if lane == 0 { params.amp.value() } else { params.amp2.value() };
+        let panel = drawer::panel_rect(amp_sheet(), drawer::What::Amp);
+        for (index, id) in crate::guide::amp(amp).also_try.into_iter().enumerate() {
+            click(&mut harness, drawer::also_try_rect(panel, index).center());
+            let speaker = crate::amp::model::speaker_index(id).unwrap();
+            let first = params.cabinet.lock().unwrap().clone();
+            if lane == 0 {
+                assert_eq!(first, crate::user_cab::speaker_choice(speaker));
+                assert_eq!(params.cabinet_second.get(), None);
+            } else {
+                assert_eq!(params.cabinet_second.get(), Some(speaker));
+                assert_eq!(first, "");
+            }
+        }
+        assert!(host.sets.lock().unwrap().is_empty(), "the amp stays");
+        assert_eq!(drawer_lane(&view), Some(lane));
+    }
+}
+
+// With a file playing, or reading about the cabinet that plays, there is no grey curve and the
+// heading does not speak of one
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_tone_heading_names_the_grey_curve_only_when_there_is_one() {
+    with_cabinet_files("drawer_grey", &["alpha.wav"], || {
+        let params = GuitarAmpParams::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = bank_harness(&params, &setter);
+        let choices = drawer::cab_choices("", &["alpha.wav".to_owned()], false);
+        let grey = "TONE, AGAINST YOUR CABINET NOW (GREY)";
+        // The amp's own is card 0, the first built-in cabinet card 1
+        let first = crate::user_cab::speaker_choice(0);
+        for (chosen, card, heading) in [
+            ("", 1, grey),
+            ("", 0, "TONE"),
+            (first.as_str(), 1, "TONE"),
+            (first.as_str(), 0, grey),
+            ("alpha.wav", 1, "TONE"),
+        ] {
+            *params.cabinet.lock().unwrap() = chosen.to_owned();
+            open_cabinet_drawer(&view, &mut harness, 0);
+            hover(&mut harness, card_of(&choices, card, 0));
+            assert!(paints(&harness, heading), "{chosen:?}, card {card}");
+        }
+    });
+}
+
+// A chosen file that is not there lights its own card while the amp's own cabinet plays: that
+// card and the amp's own are both the cabinet that plays, with nothing in grey behind them
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_missing_file_has_the_own_cabinet_read_as_the_one_playing() {
+    with_cabinet_files("drawer_missing", &[], || {
+        let params = GuitarAmpParams::default();
+        *params.cabinet.lock().unwrap() = "gone.wav".to_owned();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let loader = CabLoader::new(Arc::new(crate::cab_stage::CabStage::new()), 48_000.0);
+        let dir = drawer::TEST_FOLDER.with(|folder| folder.borrow().clone()).unwrap();
+        loader.load_from(&params.cabinet, Some(&dir));
+        assert_eq!(loader.status(), CabStatus::Missing);
+        let lamps = LampReading::new();
+        let view = Rc::new(RefCell::new(fresh_view(&params, &lamps)));
+        let mut harness = harness_at_size(
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
+            &params,
+            &setter,
+            TunerReading::new(),
+            lamps,
+            loader,
+            None,
+            view.clone(),
+        );
+        open_cabinet_drawer(&view, &mut harness, 0);
+        let choices = drawer::cab_choices("gone.wav", &[], false);
+        let own = choices.iter().position(|each| *each == drawer::CabChoice::Own).unwrap();
+        hover(&mut harness, card_of(&choices, own, 0));
+        assert!(paints(&harness, "TONE"));
+        // A built-in cabinet still has the one that plays behind it
+        hover(&mut harness, card_of(&choices, own + 1, 0));
+        assert!(paints(&harness, "TONE, AGAINST YOUR CABINET NOW (GREY)"));
+    });
+}
+
+// A tone curve's line, its width included, stays in its box, for every cabinet
+#[test]
+fn test_every_tone_curve_stays_in_its_box() {
+    let area = Rect::from_min_size(Pos2::new(10.0, 20.0), vec2(428.0, 108.0));
+    let speakers = crate::amp::model::SPEAKERS.iter().map(|speaker| &speaker.cab);
+    for model in Amp::ALL.into_iter().map(|amp| &amp.model().cab).chain(speakers) {
+        for at in drawer::curve(model, area) {
+            assert!(area.shrink(2.0).contains(at), "{at:?}");
+        }
+    }
+}
+
+// A miniature of a pictured head has a knob at each place its picture has one for
+#[test]
+fn test_a_miniature_of_a_pictured_head_has_its_knobs() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        let Some(layout) = drawer::amp_face(index).baked_layout else {
+            continue;
+        };
+        let face = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let drawn = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| drawer::paint_amp(ui, index, face));
+        });
+        for x in layout.knob_x {
+            let scale = vec2(LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+            let at = face.min + vec2(x, layout.knob_y) * scale;
+            let room = Rect::from_center_size(at, Vec2::splat(6.0 * layout.knob_radius * scale.x));
+            let knob = drawn.shapes.iter().any(|shape| {
+                let rect = shape.shape.visual_bounding_rect();
+                room.contains_rect(rect) && rect.contains(at)
+            });
+            assert!(knob, "{amp:?} has no knob at {at:?}");
+        }
+    }
+}
+
 // The head says how to open the drawer when the pointer rests on it
 #[test]
 #[cfg(target_os = "linux")]
@@ -4175,7 +4405,13 @@ fn wheel_over_sheet(harness: &mut Harness, delta: f32) {
 
 #[cfg(target_os = "linux")]
 fn cab_sheet() -> Rect {
-    drawer::CABS.risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+    drawer::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+}
+
+/// The middle of card `index` of `choices` with the files moved `row` rows
+#[cfg(target_os = "linux")]
+fn card_of(choices: &[drawer::CabChoice], index: usize, row: usize) -> Pos2 {
+    drawer::cab_card_rect(cab_sheet(), choices, index, row).expect("the card is in view").center()
 }
 
 /// The cabinets' drawer open for `lane`, risen, with `files` in the folder it reads
@@ -4294,24 +4530,24 @@ fn test_a_click_on_a_cabinet_card_sets_the_choice_as_the_stepper_did() {
         let host = NoHost;
         let setter = ParamSetter::new(&host);
         let (mut harness, view) = bank_harness(&params, &setter);
-        let sheet = cab_sheet();
-        let at = |index: usize| drawer::CABS.card_rect(sheet, index).center();
+        let files = ["alpha.wav".to_owned(), "beta.wav".to_owned()];
+        let first = drawer::cab_choices("", &files, false);
         let speakers = crate::amp::model::SPEAKERS.len();
+        let at = |index: usize| card_of(&first, index, 0);
         open_cabinet_drawer(&view, &mut harness, 0);
         // The first built-in cabinet, then a file, then the amp's own again
         click(&mut harness, at(1));
         assert_eq!(*params.cabinet.lock().unwrap(), crate::user_cab::speaker_choice(0));
-        wheel_over_sheet(&mut harness, -1.0);
-        click(&mut harness, at(1 + speakers + 1 - drawer::CABS.columns));
+        click(&mut harness, at(1 + speakers + 1));
         assert_eq!(*params.cabinet.lock().unwrap(), "beta.wav");
-        wheel_over_sheet(&mut harness, 1.0);
         click(&mut harness, at(0));
         assert_eq!(*params.cabinet.lock().unwrap(), "");
         // The drawer stayed open for the next
         assert_eq!(drawer_lane(&view), Some(0));
         // The second lane: a built-in cabinet, and the first lane's choice does not move
         open_cabinet_drawer(&view, &mut harness, 1);
-        click(&mut harness, at(3));
+        let second = drawer::cab_choices("", &[], true);
+        click(&mut harness, card_of(&second, 3, 0));
         assert_eq!(params.cabinet_second.get(), Some(2));
         assert_eq!(*params.cabinet.lock().unwrap(), "");
         click(&mut harness, at(0));
@@ -4326,18 +4562,20 @@ fn test_the_cabinet_card_marks_follow_the_lanes_and_outline_the_one_that_plays()
     let files = ["alpha.wav".to_owned()];
     let playing = [crate::user_cab::speaker_choice(1), String::new()];
     let choices = drawer::cab_choices(&playing[0], &files, false);
-    let cards = drawer::cab_cards(&choices, &playing, 0, &loader);
+    let cards = drawer::cab_cards(&choices, &playing, 0, Amp::Roar, &loader);
     let card = |choice: drawer::CabChoice| {
         &cards[choices.iter().position(|each| *each == choice).unwrap()]
     };
     assert!(card(drawer::CabChoice::Speaker(1)).lit);
     assert_eq!(card(drawer::CabChoice::Speaker(1)).marks, ["On Amp 1"]);
     assert!(!card(drawer::CabChoice::Own).lit);
-    assert_eq!(card(drawer::CabChoice::Own).marks, ["On Amp 2"]);
+    // The second amp plays its own, which is not the one this lane's card pictures
+    assert!(card(drawer::CabChoice::Own).marks.is_empty());
     assert!(card(drawer::CabChoice::Folder).marks.is_empty());
     assert!(!card(drawer::CabChoice::Folder).lit);
     // The second lane outlines its own
-    let second = drawer::cab_cards(&drawer::cab_choices("", &[], true), &playing, 1, &loader);
+    let second =
+        drawer::cab_cards(&drawer::cab_choices("", &[], true), &playing, 1, Amp::Clear, &loader);
     assert!(second[0].lit);
     assert_eq!(second.iter().filter(|card| card.lit).count(), 1);
 }
@@ -4363,14 +4601,12 @@ fn test_open_folder_is_the_only_thing_that_opens_the_folder() {
         click(&mut harness, plate + vec2(ui::nameplate_opener_reach(CAB_PLATE_WIDTH), 0.0));
         assert_eq!(opened(), before);
         // A click on a cabinet card picks it and does not either
-        click(&mut harness, drawer::CABS.card_rect(cab_sheet(), 0).center());
+        click(&mut harness, card_of(&drawer::cab_choices("", &[], false), 0, 0));
         assert_eq!(opened(), before);
         // The folder's own card does, once, and the choice stays
         let speakers = crate::amp::model::SPEAKERS.len();
-        // (with the built-in ones the folder's card is on the second row of cards)
-        wheel_over_sheet(&mut harness, -1.0);
-        let folder = drawer::CABS.card_rect(cab_sheet(), 1 + speakers - drawer::CABS.columns);
-        click(&mut harness, folder.center());
+        let choices = drawer::cab_choices("", &[], false);
+        click(&mut harness, card_of(&choices, 1 + speakers, 0));
         assert_eq!(opened(), before + 1);
         assert_eq!(*params.cabinet.lock().unwrap(), "");
     });
@@ -4389,7 +4625,7 @@ fn test_a_choice_that_is_not_there_is_a_first_card_that_picking_does_not_change(
         let loader = CabLoader::new(Arc::new(crate::cab_stage::CabStage::new()), 48_000.0);
         let choices = drawer::cab_choices("gone.wav", &["alpha.wav".to_owned()], false);
         let playing = ["gone.wav".to_owned(), String::new()];
-        let cards = drawer::cab_cards(&choices, &playing, 0, &loader);
+        let cards = drawer::cab_cards(&choices, &playing, 0, Amp::Roar, &loader);
         assert!(cards[0].name.starts_with('?'), "{}", cards[0].name);
         assert!(cards[0].lit);
         // It looks as the amp's own
@@ -4398,7 +4634,7 @@ fn test_a_choice_that_is_not_there_is_a_first_card_that_picking_does_not_change(
             drawer::cab_face(&choices[0], amp, CabStatus::Fine),
             looks::cab_look(amp, "", CabStatus::Fine)
         ));
-        click(&mut harness, drawer::CABS.card_rect(cab_sheet(), 0).center());
+        click(&mut harness, card_of(&choices, 0, 0));
         assert_eq!(*params.cabinet.lock().unwrap(), "gone.wav");
         harness.render_check("cabinet_drawer_lost");
     });
@@ -4406,7 +4642,7 @@ fn test_a_choice_that_is_not_there_is_a_first_card_that_picking_does_not_change(
 
 #[test]
 #[cfg(target_os = "linux")]
-fn test_a_cabinet_drawer_with_more_than_two_rows_scrolls_with_the_wheel() {
+fn test_more_cabinet_files_than_show_scroll_with_the_wheel() {
     let names: Vec<String> = (1..=20).map(|n| format!("take {n:02}.wav")).collect();
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     with_cabinet_files("drawer_scroll", &refs, || {
@@ -4415,56 +4651,56 @@ fn test_a_cabinet_drawer_with_more_than_two_rows_scrolls_with_the_wheel() {
         let setter = ParamSetter::new(&host);
         let (mut harness, view) = bank_harness(&params, &setter);
         open_cabinet_drawer(&view, &mut harness, 0);
-        let spec = &drawer::CABS;
-        let count = 1 + crate::amp::model::SPEAKERS.len() + names.len() + 1;
-        assert!(spec.last_row(count) >= 1);
+        let choices = drawer::cab_choices("", &names, false);
+        let last = drawer::last_file_row(&choices);
+        assert_eq!(last, names.len() - drawer::FILE_ROWS);
         let row = |view: &Rc<RefCell<View>>| view.borrow().drawer.unwrap().row;
         assert_eq!(row(&view), 0);
         wheel_over_sheet(&mut harness, -1.0);
         assert_eq!(row(&view), 1);
         harness.render_check("cabinet_drawer_scrolled");
-        // The first card on view now is the one a row on
-        let card = spec.card_rect(cab_sheet(), 0).center();
-        click(&mut harness, card);
-        // Card 8 is the speaker after the seven before it (card 0 is the amp's own)
-        let stored = crate::user_cab::speaker_choice(spec.columns - 1);
-        assert_eq!(*params.cabinet.lock().unwrap(), stored);
+        // The first file on view now is the second one
+        let first_file = choices
+            .iter()
+            .position(|each| *each == drawer::CabChoice::File("take 02.wav".to_owned()));
+        click(&mut harness, card_of(&choices, first_file.unwrap(), 1));
+        assert_eq!(*params.cabinet.lock().unwrap(), "take 02.wav");
         // Never past the last row, and back up again
-        for _ in 0..10 {
+        for _ in 0..30 {
             wheel_over_sheet(&mut harness, -1.0);
         }
-        assert_eq!(row(&view), spec.last_row(count));
-        for _ in 0..10 {
+        assert_eq!(row(&view), last);
+        for _ in 0..30 {
             wheel_over_sheet(&mut harness, 1.0);
         }
         assert_eq!(row(&view), 0);
     });
 }
 
-// Every cabinet card lies on the sheet, apart from the next and clear of Close, and the
-// miniature is on its card; the sheet leaves the first lane's cabinet in view above it
+// Every cabinet card and the panel lie on the sheet, apart from each other and clear of Close,
+// for each lane, with files and a choice that is not there, wherever the files are scrolled to;
+// the sheet leaves the first lane's cabinet in view above it
 #[test]
-fn test_every_cabinet_card_lies_on_the_sheet_apart_and_clear_of_close() {
-    let spec = &drawer::CABS;
-    for width in [2600.0, WINDOW_WIDTH as f32] {
-        let sheet = spec.risen_rect(width, WINDOW_HEIGHT as f32);
-        let close = crate::bank::close_rect(sheet);
-        let shown = spec.columns * spec.rows;
-        let cards: Vec<Rect> = (0..shown).map(|i| spec.card_rect(sheet, i)).collect();
-        for (index, card) in cards.iter().enumerate() {
-            assert!(sheet.contains_rect(*card), "{index}");
-            assert!(!card.intersects(close), "{index}");
-            assert!(card.contains_rect(spec.face_rect(*card)), "{index}");
-            for other in &cards[index + 1..] {
-                assert!(!card.intersects(*other));
+fn test_every_cabinet_card_and_the_panel_lie_on_the_sheet_apart_and_clear_of_close() {
+    let files: Vec<String> = (1..=7).map(|n| format!("take {n}.wav")).collect();
+    for (chosen, second) in [("", false), ("gone.wav", false), ("", true)] {
+        let choices = drawer::cab_choices(chosen, &files, second);
+        for width in [STRIP_MIN_WIDTH, WINDOW_WIDTH as f32, 3600.0] {
+            let sheet = drawer::risen_rect(width, WINDOW_HEIGHT as f32);
+            for row in 0..=drawer::last_file_row(&choices) {
+                let mut rects: Vec<Rect> = (0..choices.len())
+                    .filter_map(|index| drawer::cab_card_rect(sheet, &choices, index, row))
+                    .collect();
+                // Only files can be out of view
+                let files_shown = if second { 0 } else { drawer::FILE_ROWS };
+                let pictured = 1 + crate::amp::model::SPEAKERS.len();
+                let folder = usize::from(!second);
+                assert_eq!(rects.len(), pictured + folder + files_shown);
+                rects.push(drawer::panel_rect(sheet, drawer::What::Cabinet));
+                assert_drawer_layout(sheet, &rects);
             }
         }
     }
-    let top = WINDOW_HEIGHT as f32 - spec.height();
-    assert!(top > STACK_TOP + 20.0, "{top}");
-    // The seventeen built-in cards and the amp's own fill more than the two rows: the wheel
-    // brings the rest (and the files) up, a row at a time
-    assert!(spec.last_row(1 + crate::amp::model::SPEAKERS.len()) >= 1);
 }
 
 #[test]
