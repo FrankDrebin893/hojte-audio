@@ -55,9 +55,12 @@ class Print:
 
     FINE = 4
 
-    def __init__(s):
+    def __init__(s, words_y):
         k = s.FINE
         s.y, s.x = np.mgrid[0 : H * k, 0 : W * k].astype(np.float32) / k + 0.5 / k
+        # The words under the two upper knobs, whose middle is `words_y` down: no line runs behind them
+        dx, dy = np.abs(np.abs(s.x - W / 2) - 90) - 32, np.abs(s.y - words_y) - 13
+        s.words = np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) - 6
         s.ink = {"light": np.zeros_like(s.x), "dark": np.zeros_like(s.x)}
 
     def around(s, outline):
@@ -83,79 +86,79 @@ class Print:
 
     def line(s, away, ink, width, within=None):
         """A line where `away`, a distance in pixels, is 0, in the places where `within` is under 0"""
-        a = np.clip((width / 2 - np.abs(away)) * 1.6 + 0.5, 0, 1)
+        a = np.clip((width / 2 - np.abs(away)) * 1.6 + 0.5, 0, 1) * np.clip(0.5 + s.words * 1.6, 0, 1)
         if within is not None:
             a *= np.clip(0.5 - within * 1.6, 0, 1)
         s.ink[ink] = np.maximum(s.ink[ink], a)
 
 
+# The light ink stands in the clear paint between the controls alone, the dark one may run under them but not behind a
+# word (`notes/look.md`, "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle
+# of 55 pixels about here
 LIGHT, DARK = ("light", 3.4), ("dark", 3.0)
-# The middle of a round print. One of up to 100 pixels' radius about it stays clear of the words under the knobs
-MIDDLE = (W / 2, 308)
+MIDDLE = (W / 2, 228)
 
 
 def lightning():
-    """A bolt and the air round it, line after line in a round field"""
-    p, (cx, cy) = Print(), MIDDLE
-    bolt = [(24, -108), (-44, 12), (-9, 12), (-32, 94), (41, -19), (6, -19), (48, -108)]
+    """A bolt, and the air that shakes round it, line after line in a round field"""
+    p, (cx, cy) = Print(228), MIDDLE
+    bolt = [(13, -54), (-25, 7), (-5, 7), (-18, 52), (24, -9), (4, -9), (27, -54)]
     away = p.around([(cx + x, cy + y) for x, y in bolt])
-    field = np.hypot(p.x - cx, p.y - cy) - 98
+    field = np.hypot(p.x - cx, p.y - cy - 40) - 128
     p.line(away, *LIGHT)
-    # The light ones stop under the right knob's value: what would show over it is a speck beside the word
-    under = np.maximum(field, np.where(p.x > cx + 50, 285 - p.y, -99))
-    for i in range(1, 12):
-        p.line(away - 11 * i, *(LIGHT if i % 4 == 0 else DARK), within=under if i % 4 == 0 else field)
+    for i in range(1, 15):
+        p.line(away - 11 * i, *DARK, within=field)
     return p
 
 
 def sawblade():
-    """The rings of a felled spruce inside the raked teeth of the blade that took it"""
-    p, (cx, cy), teeth = Print(), MIDDLE, 16
+    """A saw blade with raked teeth, in the rings of the spruce it is felling"""
+    p, (cx, cy), teeth = Print(218), MIDDLE, 14
     outline = []
     for i in range(teeth):
-        for turn, r in ((0.0, 67), (0.10, 84), (0.62, 70)):
+        for turn, r in ((0.0, 39), (0.10, 52), (0.62, 42)):
             a = 2 * math.pi * (i + turn) / teeth
             outline.append((cx + r * math.sin(a), cy - r * math.cos(a)))
     away = p.around(outline)
     p.line(away, *LIGHT)
-    p.line(away + 8, *DARK)
-    # The wood grew thicker on one side, so its heart is off the middle and the rings lean away from it
+    p.line(np.hypot(p.x - cx, p.y - cy) - 10, *LIGHT)
+    # The wood grew thicker on one side, so the rings lean away from the blade the further out they are
     x, y = p.x - cx, p.y - cy
-    for at, ink in ((51, DARK), (42, LIGHT), (33, DARK), (25, DARK), (18, DARK), (10, LIGHT)):
-        lean = 1 - at / 60
-        u, v = x + 9 * lean, y - 7 * lean
+    for at in (64, 75, 86, 98, 109, 121, 133):
+        lean = (at - 52) / 80
+        u, v = x + 5 * lean, y - 30 * lean
         a = np.arctan2(v, u)
         wave = 0.030 * np.sin(2 * a + 0.6) + 0.022 * np.sin(3 * a + 0.03 * at) + 0.012 * np.sin(7 * a + 0.1 * at)
-        p.line(np.hypot(u, v) - at * (1 + wave), *ink)
+        p.line(np.hypot(u, v) - at * (1 + wave), *DARK)
     return p
 
 
 def fiddlehead():
     """A young fern on its way out of its coil, as the head of a violin is cut: the outline of the stem, which thins
     towards the heart of the coil, and the small curled leaves on its back"""
-    p, (cx, cy) = Print(), MIDDLE
-    # From the heart outwards: 2.3 turns, then the stem from the left side of the coil, leaning right at its foot
+    p, (cx, cy) = Print(228), MIDDLE
+    # From the heart outwards: two turns, then the stem from the left side of the coil, leaning right at its foot
     t = np.linspace(0, 1, 800)
-    turn, r = math.pi + 2 * math.pi * 2.3 * (1 - t), 5 + 49 * t**1.15
-    coil = np.stack([cx + 10 + r * np.cos(turn), cy - 33 + r * np.sin(turn)], axis=1)
+    turn, r = math.pi + 2 * math.pi * 1.75 * (1 - t), 4 + 32 * t**1.1
+    coil = np.stack([cx + 6 + r * np.cos(turn), cy - 15 + r * np.sin(turn)], axis=1)
     f = np.linspace(0, 1, 300)[1:]
-    stem = coil[-1] + np.stack([39 * f**2.2 - 3 * np.sin(math.pi * f), 115 * f], axis=1)
+    stem = coil[-1] + np.stack([26 * f**2.2 - 2 * np.sin(math.pi * f), 60 * f], axis=1)
     line = np.concatenate([coil, stem])
-    half = np.concatenate([1.5 + 4.5 * t**1.2, np.linspace(6, 8.5, len(stem))])
+    half = np.concatenate([1.2 + 3.8 * t**1.2, np.linspace(5, 6.5, len(stem))])
     p.line(p.along(line, half), *LIGHT)
-    # The leaves: hooks that open away from the heart, smaller the nearer to it
+    # The leaves: hooks that open away from the heart, longer the further from it
     gone = np.cumsum(np.hypot(*np.diff(line, axis=0, prepend=line[:1]).T))
-    at = gone[-1] * 0.34
-    while at < gone[-1] - 14:
+    at = gone[-1] * 0.36
+    while at < gone[-1] - 4:
         i = int(np.searchsorted(gone, at))
         ahead = line[min(i + 6, len(line) - 1)] - line[i - 6]
         ahead /= np.hypot(*ahead)
         out = np.array([-ahead[1], ahead[0]])
-        size = 4 + 12 * max(0, (at / gone[-1] - 0.3) / 0.7) ** 0.8
-        k = np.linspace(0, 2.5, 120)[:, None]
-        hook = line[i] + out * (half[i] + 4 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
+        size = 4 + 14 * max(0, (at / gone[-1] - 0.34) / 0.66) ** 1.1
+        k = np.linspace(0, 2.5, 160)[:, None]
+        hook = line[i] + out * (half[i] + 5 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
         p.line(p.along(hook, np.zeros(len(hook))), *DARK)
-        at += 0.72 * size + 2.5
+        at += 0.4 * size + 4
     return p
 
 

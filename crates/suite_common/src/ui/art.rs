@@ -58,7 +58,7 @@ pub enum Motif {
     Foss,
     /// A bolt of lightning in a round field (wide, three knobs)
     Lightning,
-    /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
+    /// A saw blade in the rings of the spruce it is felling (wide, four knobs)
     Sawblade,
     /// A young fern uncoiling, like the head of a violin (wide, three knobs)
     Fiddlehead,
@@ -505,20 +505,20 @@ fn foss(print: &Print) {
 }
 
 /// Where the round motifs of `scripts/pedal-art.py` have their middle
-const ROUND_CENTER: (f32, f32) = (90.0, 154.0);
+const ROUND_CENTER: (f32, f32) = (90.0, 114.0);
 
 fn lightning(print: &Print) {
     let (x, y) = ROUND_CENTER;
-    print.disc(ROUND_CENTER, 49.0, print.coat());
+    print.disc((x, y + 20.0), 64.0, print.coat());
     let bolt = [
-        (12.0, -54.0),
-        (-22.0, 6.0),
-        (-4.5, 6.0),
-        (-16.0, 47.0),
-        (20.5, -9.5),
-        (3.0, -9.5),
-        (24.0, -54.0),
-        (12.0, -54.0),
+        (6.5, -27.0),
+        (-12.5, 3.5),
+        (-2.5, 3.5),
+        (-9.0, 26.0),
+        (12.0, -4.5),
+        (2.0, -4.5),
+        (13.5, -27.0),
+        (6.5, -27.0),
     ];
     print.path(&bolt.map(|(dx, dy)| (x + dx, y + dy)), LINE, SILK);
 }
@@ -543,36 +543,34 @@ fn snowflake(print: &Print) {
 }
 
 fn sawblade(print: &Print) {
-    const TEETH: usize = 16;
+    const TEETH: usize = 14;
     let (x, y) = ROUND_CENTER;
-    print.disc(ROUND_CENTER, 41.0, print.coat());
+    print.disc((x, y + 15.0), 66.0, print.coat());
     let mut teeth = Vec::with_capacity(3 * TEETH + 1);
     for tooth in 0..TEETH {
-        for (turn, radius) in [(0.0, 40.5), (0.1, 50.5), (0.62, 42.5)] {
+        for (turn, radius) in [(0.0, 19.5), (0.1, 26.0), (0.62, 21.0)] {
             let angle = (tooth as f32 + turn) / TEETH as f32 * std::f32::consts::TAU;
             teeth.push((x + radius * angle.sin(), y - radius * angle.cos()));
         }
     }
     teeth.push(teeth[0]);
     print.path(&teeth, LINE, SILK);
-    for radius in [22.5, 9.0] {
-        print.ring(ROUND_CENTER, radius, LINE, SILK);
-    }
+    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
 }
 
 fn fiddlehead(print: &Print) {
-    const TURNS: f32 = 2.2;
+    const TURNS: f32 = 1.75;
     let (x, y) = ROUND_CENTER;
-    print.disc(ROUND_CENTER, 49.0, print.coat());
+    print.disc((x, y + 15.0), 66.0, print.coat());
     // From the heart of the coil outwards, to where it runs out into the stem on the left
     let mut line: Vec<_> = (0..=72)
         .map(|step| {
             let out = step as f32 / 72.0;
             let angle = std::f32::consts::PI + (1.0 - out) * TURNS * std::f32::consts::TAU;
-            let radius = 2.0 + 27.0 * out;
-            (x + 3.0 + radius * angle.cos(), y - 12.0 + radius * angle.sin())
+            let radius = 2.0 + 16.0 * out;
+            (x + 3.0 + radius * angle.cos(), y - 7.5 + radius * angle.sin())
         })
         .collect();
-    line.extend([(x - 25.5, y + 6.0), (x - 22.0, y + 22.0), (x - 14.0, y + 42.0)]);
+    line.extend([(x - 14.0, y + 4.0), (x - 10.5, y + 13.0), (x - 2.0, y + 23.0)]);
     print.path(&line, LINE, SILK);
 }
