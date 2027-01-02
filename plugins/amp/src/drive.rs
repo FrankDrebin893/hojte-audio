@@ -850,6 +850,10 @@ impl EffectSettings for DriveSettings {
     fn is_on(&self) -> bool {
         self.on
     }
+
+    fn pushes_the_amp(&self) -> bool {
+        self.on
+    }
 }
 
 /// The drive as the chain plays it: one instance for each side, the one behind the cabinet

@@ -585,13 +585,16 @@ fn test_the_chain_model_allocates_nothing() {
 
 /// What a block of `kind` is told at dial position `dial` (0.0 to 1.0), switched on or off
 fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extras::BlockSettings {
+    use crate::buzzsaw::BuzzsawSettings;
     use crate::comp::CompSettings;
     use crate::delay::DelaySettings;
+    use crate::distortion::DistortionSettings;
     use crate::drive::{DriveSettings, DriveVoicing};
     use crate::eq::EqSettings;
     use crate::extras::BlockSettings;
     use crate::fuzz::{FuzzSettings, FuzzVoicing};
     use crate::gate::GateSettings;
+    use crate::harmony::{self, HarmonySettings};
     use crate::mods::chorus::ChorusSettings;
     use crate::mods::flanger::FlangerSettings;
     use crate::mods::phaser::PhaserSettings;
@@ -680,6 +683,30 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             tail_low_cut: 1.0 - dial,
             tail_high_cut: dial,
             voicing: ReverbVoicing::ALL[(dial * 7.0) as usize % 3],
+        }),
+        EffectKind::Distortion => BlockSettings::Distortion(DistortionSettings {
+            on,
+            dist: dial,
+            tone: 1.0 - dial,
+            level: dial,
+            tight: dial,
+        }),
+        EffectKind::Buzzsaw => BlockSettings::Buzzsaw(BuzzsawSettings {
+            on,
+            dist: dial,
+            low: 1.0 - dial,
+            high: dial,
+            level: 1.0 - dial,
+            tight: dial,
+        }),
+        EffectKind::Harmony => BlockSettings::Harmony(HarmonySettings {
+            on,
+            key: harmony::at(dial),
+            scale: harmony::at(1.0 - dial),
+            interval: harmony::at(dial),
+            level: dial,
+            spread: dial,
+            loose: 1.0 - dial,
         }),
     }
 }

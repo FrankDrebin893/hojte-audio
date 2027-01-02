@@ -1,12 +1,12 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
-  rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
-  the oversampler's fraction of a millisecond while it is on
+  Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
+  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
@@ -199,6 +199,48 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
+  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+  blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
+  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
+    top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
+  - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    side at 960 and 1300 Hz (-4 to 9 dB each)
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+    rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
+    what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
+    of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Harmony (#819, `harmony.rs`) adds a second guitar that plays yours a third (or another interval) away in the key. It is not
+  the pitch pedal's engine: that one takes chords and is up to 43 ms late for it, and a harmony has to know the note anyway
+  - `listen.rs` answers every 2 ms with the period of the note, or that there is none. It looks at the signal low-passed at 1100 Hz and
+    thinned out to about 12 kHz, for the shortest lag at which the last stretch is the one before it again. Two periods are
+    enough, so a low note is known later than a high one. An octave is the most it is wrong by, which is the same note to a scale. What
+    fits at the lag of a note far under the strings that sound is no note: the first three overtones of it hold less than a quarter
+    of the energy (`ITS_OWN`)
+  - `scale.rs` has the harmony of all twelve notes ready. A note outside the scale takes the harmony of the one under or over it,
+    whichever is nearer to the usual size of the interval and not a tritone. `Follower` takes the harmony along through a bend, from one
+    note of the scale to the next, and does not stop between them unless the bend stays there for 70 ms
+  - `voice.rs` reads the guitar back faster or slower and jumps whole periods when it gets too far off. It only reads what was heard to
+    be a note: when the note ends it goes round in its last period for at most 40 ms until the next one is known, then plays that one from its pick.
+    After a chord it takes 16 answers that agree, or a new pick, before it plays again (`SURE`, `PICKED`)
+  - A note moved by reading it faster takes the pickup's and the cabinet's tone along, so two shelves take that back, and its loudness is trimmed, both
+    by semitone (`BEFORE_THE_AMP`, `AFTER_THE_CABINET`). Fitted to recorded notes of an electric guitar, each beside the real note it is moved to. Level 5
+    against the guitar, over a lead line of recorded notes: a third within 1 LU, the others within 4 (the octave up is the worst); over the test's
+    made-up string behind the cabinet -2.2 (octave down) to +4.4 LU (octave up)
+  - The guitar itself is never touched: with the pedal off, or while the harmony rests, what comes out is what came in, to the bit.
+    Only behind the cabinet and with Spread up it moves, and only while a harmony sounds. Spread stops at 12 dB because a mono track only takes
+    the left channel. The pedal therefore says nothing of a lag (`front_lag` is 0)
+  - The harmony starts after the guitar by 29 ms at E2, 18 at D3, 11 at E4 and 8 from E5 up (`harmony_report`)
+  - Cost: 1.9 % of a core in front of the amp at a 48 kHz host, 3.0 % at 192 kHz, 1.0 % behind the cabinet at 48 kHz
+  - Best behind the cabinet, in front of the delay and the reverb: there it is two guitars with an amp each. In front of an amp that
+    distorts, the two notes distort together
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

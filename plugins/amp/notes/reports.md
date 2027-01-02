@@ -94,6 +94,17 @@ cargo test -p amp --release drive_report -- --ignored --nocapture
 # crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
 cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 
+# The Distortion and the Buzzsaw (#803) at the ends of their dials beside the Drive and the Fuzz, in front of three
+# amps and behind a cabinet: loudness, crest, distortion, octave bands, and how far each is from the Drive and the
+# Fuzz. render_distortions writes them as WAV files in target/renders (amp_dist_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_distortions -- --ignored
+
+# The Harmony (#819): how long after the guitar it starts for notes from E2 up, how loud each interval is against the
+# guitar at Level 5, and its cost in front of the amp and behind the cabinet
+cargo test -p amp --profile optimised harmony_report -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

@@ -355,6 +355,15 @@ fn look_shots() {
     use EffectKind::*;
     params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
     save_look("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    // The two that play from a slot only, beside the other ones that distort
+    params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
+    save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // Steps with names on its dials, and where it is best: behind the cabinet
+    params.chain.put(chain_of(&[Drive], &[Harmony, Delay, Reverb]));
+    save_look("harmony", harness_of(&params, &setter, None, |_| {}));
+    let harmony = params.chain.get().back()[0].slot;
+    let turned = more::Views::default().turned(harmony);
+    save_look("harmony-more", harness_of(&params, &setter, None, |view| view.views = turned));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
@@ -3065,8 +3074,8 @@ fn risen(view: &Rc<RefCell<View>>, from: (crate::order::Zone, usize)) {
     view.borrow_mut().effects = Some(sheet);
 }
 
-/// The effects most of the bank's frames are made with: seven of the twelve, the rest not in
-/// the chain
+/// The effects most of the bank's frames are made with: seven of them, the rest not in the
+/// chain
 fn half_chain() -> Chain {
     use EffectKind::*;
     chain_of(&[Fuzz, Comp, Drive, Phaser], &[Chorus, Delay, Reverb])
@@ -3285,8 +3294,8 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    // The flanger: the ninth card
-    let flanger = crate::bank::card_rect(sheet, 8).center();
+    let card = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Flanger).unwrap();
+    let flanger = crate::bank::card_rect(sheet, card).center();
     let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
     carry(&mut harness, flanger, target);
     harness.render_check("bank_dragging");
@@ -3470,9 +3479,9 @@ fn test_an_empty_chain_invites_the_first_effect() {
     // A card clicked lands in front of the amps
     view.borrow_mut().effects.as_mut().unwrap().since = -10.0;
     harness.run_ok();
-    // The fuzz, fourth card
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    click(&mut harness, crate::bank::card_rect(sheet, 3).center());
+    let fuzz = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Fuzz).unwrap();
+    click(&mut harness, crate::bank::card_rect(sheet, fuzz).center());
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 1);
     assert_eq!(chain.front().len(), 1);
@@ -4245,11 +4254,15 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
 /// Whether the window has `text` painted on it
 #[cfg(target_os = "linux")]
 fn paints(harness: &Harness, text: &str) -> bool {
+    painted(harness, text) > 0
+}
+
+/// How many times the window has `text` painted on it
+#[cfg(target_os = "linux")]
+fn painted(harness: &Harness, text: &str) -> usize {
     use nih_plug_egui::egui::Shape;
-    harness.output().shapes.iter().any(|shape| match &shape.shape {
-        Shape::Text(painted) => painted.galley.text() == text,
-        _ => false,
-    })
+    let is_text = |shape: &Shape| matches!(shape, Shape::Text(it) if it.galley.text() == text);
+    harness.output().shapes.iter().filter(|clipped| is_text(&clipped.shape)).count()
 }
 
 // The panel reads about the card under the pointer, and about the one playing when the pointer is
@@ -5978,6 +5991,34 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.render_check("more_comp_off");
+}
+
+// The More dials of the pedals that have no slot of their own: Off all the way down as the Comp's
+// Blend is, and a dial over it
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_more_dials_of_a_pedal_without_a_slot_of_its_own_are_told_as_off() {
+    for (kind, dials) in [
+        (EffectKind::Distortion, &["TIGHT"][..]),
+        (EffectKind::Buzzsaw, &["TIGHT"]),
+        (EffectKind::Harmony, &["SPREAD", "LOOSE"]),
+    ] {
+        let params = GuitarAmpParams::default();
+        let chain = chain_of(&[kind], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        for dial in dials {
+            assert!(paints(&harness, dial), "{kind:?}: no {dial}");
+        }
+        assert_eq!(painted(&harness, "OFF"), off + dials.len(), "{kind:?}");
+        assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
+    }
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,

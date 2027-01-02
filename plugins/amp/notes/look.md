@@ -14,7 +14,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   of the console, in one row under the amps. Each mini pedal has a paint of its own. On mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
   on dark paint), above the switch. A mini pedal holds two knobs of radius 24 side by
-  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
+  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ, the Buzzsaw and the Harmony) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
 - **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
   input meter, Input), then what is picked (the preset display, which is the tuner's display while
   tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes
@@ -142,7 +142,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   value holds a width, so a project from before opens as that line) and is never stretched. A block draws from its own parameters where it
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
-  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the EQ's four, the
+  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the four of the EQ, the Buzzsaw and the Harmony, the
   wah's rocker, the delay's Sync); a duplicate looks as the original. A pedal with two knobs is
   either a pair side by side (radius 24) or on a diagonal (`SLIM_LED`, `SLIM_KNOBS`,
   `SLIM_SWITCH`): the LED where a trio's upper left knob is, the two radius-17 knobs upper right
@@ -276,7 +276,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   the standalone program the machine's audio with Apply, MIDI learn and Cancel, three chrome buttons 110 points apart: the audio's choice opens with
   the plate and is let go when it closes; MIDI learn closes it and rings the knob that waits for a controller, #479). Icons are `ui::icon_switch`: a drawing, and where the
   thing can be on or off a lamp and a chrome switch; the tuner's is its switch
-- **The effects bank's cards are miniature pedals** (#445): one row of twelve, each card a plate
+- **The effects bank's cards are miniature pedals** (#445): one row, each card a plate
   round the real pedal at half size (`editor::paint_miniature` in `ui::miniature`: paint, art, title,
   LED, knobs at mid travel and footswitch; no captions or value tapes, no Sync, no Auto, the Wah's
   rocker a bare slot) with the count under it; a pedal not in the chain is dimmed. `SHEET_HEIGHT` is

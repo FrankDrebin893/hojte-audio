@@ -56,6 +56,12 @@ pub enum Motif {
     Columns,
     /// A waterfall falling in tiers over a ledge, with spray (wide, a rocker and two knobs)
     Foss,
+    /// A bolt of lightning in a round field (wide, three knobs)
+    Lightning,
+    /// A saw blade in the rings of the spruce it is felling (wide, four knobs)
+    Sawblade,
+    /// Two terns side by side over the wind (wide, four knobs)
+    Terns,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -83,6 +89,9 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Horizon => horizon(&print),
         Motif::Columns => columns(&print),
         Motif::Foss => foss(&print),
+        Motif::Lightning => lightning(&print),
+        Motif::Sawblade => sawblade(&print),
+        Motif::Terns => terns(&print),
     }
 }
 
@@ -489,5 +498,68 @@ fn foss(print: &Print) {
     print.line((28.0, 292.0), (44.0, 292.0));
     for (x, y) in [(18.0, 277.0), (44.0, 276.0)] {
         print.disc((x, y), 1.8, SILK);
+    }
+}
+
+/// Where the round motifs of `scripts/pedal-art.py` have their middle
+const ROUND_CENTER: (f32, f32) = (90.0, 114.0);
+
+fn lightning(print: &Print) {
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 20.0), 64.0, print.coat());
+    let bolt = [
+        (6.5, -27.0),
+        (-12.5, 3.5),
+        (-2.5, 3.5),
+        (-9.0, 26.0),
+        (12.0, -4.5),
+        (2.0, -4.5),
+        (13.5, -27.0),
+        (6.5, -27.0),
+    ];
+    print.path(&bolt.map(|(dx, dy)| (x + dx, y + dy)), LINE, SILK);
+}
+
+fn sawblade(print: &Print) {
+    const TEETH: usize = 14;
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 15.0), 66.0, print.coat());
+    let mut teeth = Vec::with_capacity(3 * TEETH + 1);
+    for tooth in 0..TEETH {
+        for (turn, radius) in [(0.0, 19.5), (0.1, 26.0), (0.62, 21.0)] {
+            let angle = (tooth as f32 + turn) / TEETH as f32 * std::f32::consts::TAU;
+            teeth.push((x + radius * angle.sin(), y - radius * angle.cos()));
+        }
+    }
+    teeth.push(teeth[0]);
+    print.path(&teeth, LINE, SILK);
+    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
+}
+
+fn terns(print: &Print) {
+    // One side of a tern from below, flying along x: beak, wrist, tip of the wing, forked tail
+    const TERN: [(f32, f32); 12] = [
+        (12.0, 0.0),
+        (7.2, 1.6),
+        (5.6, 4.0),
+        (5.6, 9.6),
+        (1.6, 16.0),
+        (-8.0, 23.2),
+        (-2.4, 14.4),
+        (-1.6, 6.4),
+        (-4.0, 1.6),
+        (-10.4, 2.0),
+        (-17.2, 4.0),
+        (-11.2, 0.0),
+    ];
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 26.0), 60.0, print.coat());
+    let (sin, cos) = 50.0_f32.to_radians().sin_cos();
+    for (right, down) in [(1.0, 54.5), (-2.5, -2.0)] {
+        let sides = TERN.into_iter().chain(TERN.into_iter().rev().map(|(dx, dy)| (dx, -dy)));
+        let outline: Vec<(f32, f32)> = sides
+            .map(|(dx, dy)| (x + right + cos * dx - sin * dy, y + down - sin * dx - cos * dy))
+            .collect();
+        print.path(&outline, LINE, SILK);
     }
 }
