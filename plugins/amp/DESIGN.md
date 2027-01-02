@@ -28,8 +28,9 @@ The reasons behind choices that the code alone does not explain. What it does is
 - Clippers are antialiased (first-order antiderivative, f64) on top of oversampling; plain 4x
   measured about -40 dB aliasing at full gain, this gives -87 dB or better. Second order only
   where it pays (Thunder's second and third stages, the drive); everywhere cost twice as much
-  for the same figures. With the drive on, a stage that would be hit by square waves clips at
-  twice the rate instead (`finer_when_driven`)
+  for the same figures. With a pedal that pushes the amp on
+  (the Drive, a distortion), a stage that would be hit by square waves clips at twice the rate
+  instead (`finer_when_driven`)
 - Oversampling is minimum-phase IIR half-bands: 4x at 44.1 and 48 kHz, 2x from 88.2 kHz
 - Biquads are f64: at 4 x 192 kHz a 100 Hz filter sits too close to the unit circle for f32
 - A 1e-20 constant in every feedback path keeps denormals away (tests run without
@@ -72,9 +73,25 @@ The reasons behind choices that the code alone does not explain. What it does is
   response is normalised to 0 dB average power from 100 Hz to 4 kHz
 - The speaker resonance is a biquad behind a short IR (5 to 10 ms), fitted to the old 20 ms
   response within 0.4 dB from 60 Hz to 8 kHz. It is not applied to the player's own cabinets
+- Folk's cabinet is the body of a small steel-string guitar, and what makes that one is that it
+  rings. Measured between the strings and a microphone in front of one (GuitarSet, CC BY 4.0: 40
+  recordings by two players, a hexaphonic pickup and a microphone at once), the air in the body
+  lifts about 105 Hz and the top about 195 Hz, each by some 17 dB over 700 to 1400 Hz with a Q of 11
+  to 13, the wood under 1 kHz takes up to 9 dB out round 630 Hz, and there is a smaller peak
+  round 1.1 kHz. Such a note rings for 100 ms and more, which no 10 ms response holds, so a cabinet
+  can have up to three (`CabModel.modes`), each a biquad behind the IR as the speaker's resonance
+  is. A cabinet without them skips them and is the same to the bit. Folk has them 5.5 and 9 dB high,
+  not 17: an electric guitar already has far more of its level down there, and at full height two
+  notes of the neck drown the rest. At that height and their
+  Q no note of the neck is 3 dB over the next. They were moved to 101 and 190.5 Hz, between two
+  semitones each, as a maker tunes a body, which takes up to 0.5 dB more off the loudest note. The result, on eight
+  six-second pieces of the same recordings with the pickup's top taken down to an electric
+  guitar's: 7.2 to 9.5 dB from the microphone dry, 5.8 to 7.5 through Wood, 4.0 to 5.9 through
+  Folk (third octaves, 100 Hz to 8 kHz, each piece's level fitted). Clear, bright and scooped, is
+  as near by this count (4.1 to 6.1); what it does not do is ring
 - Mic is a shelf pair and Resonance a bell after the IR, skipped at 5.0 so the default is
   bit-identical
-- More cabinets than amps: seventeen built in (`SPEAKERS`), picked
+- Seventeen cabinets besides the amps' own are built in (`SPEAKERS`), picked
   in the same drawer as files (each lane's, since #177; a drawer of miniature cabinets since #448, opened by a double-click on the cabinet or the button on its nameplate, before that a stepper), between `OWN` and the files.
   Not a parameter, like the file: one stored choice. Each is a `CabModel` like the amps' own, so it
   is designed, levelled and resampled alike and the dials work on its own frequencies.
@@ -352,7 +369,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   pilot lamp beside them, so the dials went to radius 18 then (15 today on a head drawn by
   code, the picture's own on the others), and a scale is measured by where its
   ticks end, not by a circle round it (#99)
-- Looks alone did not say which to pick (#778), so the drawers group the amps by how each is described and played (Clean,
+- Looks alone did not say which to pick (#778), so the drawers group the amps by how each is described and played (Acoustic since #802, Clean,
   Crunch, High gain) and the cabinets by size, and a panel reads about the one under the pointer. The words are a table
   beside the looks (`guide.rs`), the tone curves come from the cabinet as designed and Low end and Bright are measured, so
   neither drifts from the sound. Dirt is set by hand in a band for each group: measured distortion at Gain 5 read Roar (a

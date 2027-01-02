@@ -83,7 +83,7 @@ class Print:
 
 # The light ink stands in the clear paint between the controls alone, the dark one may run under them but not behind a
 # word (`notes/look.md`, "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle
-# of 55 pixels about here
+# of 60 pixels about here
 LIGHT, DARK = ("light", 3.4), ("dark", 3.0)
 MIDDLE = (W / 2, 228)
 
@@ -123,10 +123,11 @@ def sawblade():
 
 
 def cairn():
-    """Three stones on each other, each nearly twice the one on top of it, with the layers they are made of"""
-    p, (cx, cy) = Print(), MIDDLE
+    """Three stones on each other, each nearly twice the one on top of it, in still water: the rings go out from them"""
+    p, (cx, cy) = Print(218), MIDDLE
     # The middle of each, half its width and height, and how it leans
-    stones = [((-2, 53), (92, 37), 0.02), ((7, -14), (56, 27), -0.05), ((-3, -65), (32, 21), 0.09)]
+    stones = [((-1, 30), (48, 20), 0.02), ((4, -6), (29, 14.5), -0.05), ((-2, -34), (17, 12), 0.09)]
+    dry = np.full_like(p.x, 1e9)
     for n, ((x, y), (half, tall), lean) in enumerate(stones):
         outline = []
         for i in range(72):
@@ -138,14 +139,19 @@ def cairn():
             u, w = half * r * c, tall * r * v
             outline.append((cx + x + u - lean * w, cy + y + w + lean * u))
         away = p.around(outline)
+        dry = np.minimum(dry, away)
         p.line(away, *LIGHT)
-        # The layers run along the stone, bent a little as it was pressed
+        # One layer runs along each stone, bent a little as it was pressed
         along, across = p.x - cx - x, p.y - cy - y - lean * (p.x - cx - x)
-        bend = across + 0.10 * tall * np.cos(along / half * 2.4 + n) + 0.04 * tall * np.cos(along / half * 5.2)
-        count = (3, 2, 1)[n]
-        for k in range(-count, count + 1):
-            ink = LIGHT if k == (-1, 1, 0)[n] else DARK
-            p.line(bend - 0.72 * tall * k / (count + 0.35), *ink, within=away + 8)
+        bend = across + 0.14 * tall * np.cos(along / half * 2.4 + n)
+        p.line(bend + (0.28, -0.22, 0.2)[n] * tall, *LIGHT, within=away + 7)
+    # The rings are seen from a low shore, so they are flat, and nearer to it they are further apart
+    x, y = p.x - cx, p.y - cy - 42
+    a = np.arctan2(y * 2.2, x)
+    for k in range(6):
+        at = 62 + 14 * k
+        wave = 0.014 * np.sin(3 * a + 0.9 * k) + 0.008 * np.sin(5 * a - 0.7 * k)
+        p.line((np.hypot(x, (y - 4.5 * k) * 2.6) - at * (1 + wave)) * 0.55, *DARK, within=8 - dry)
     return p
 
 

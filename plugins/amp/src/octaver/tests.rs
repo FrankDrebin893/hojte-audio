@@ -11,7 +11,7 @@ const HOST_RATE: f32 = 48_000.0;
 /// What the amp makes of it, which the pedal in front of it is called at
 const FRONT_RATE: f32 = 192_000.0;
 
-/// Nothing is heard of this (-240 dBFS), and all that keeps the filters out of denormals is under it
+/// Nothing is heard of this (-240 dBFS). What keeps the filters out of denormals is under it
 const SILENCE: f32 = 1.0e-12;
 
 /// The pedal as it comes, every dial at 5
@@ -45,9 +45,9 @@ fn held(notes: &[f32], rate: f32, seconds: f32) -> Vec<f32> {
     strummed(notes, rate, seconds, 0)
 }
 
-/// Strings held for `seconds`, each picked `way` ms or a little more after the one below it. Another
-/// way is another chord to the octaver: how the strings stand in their waves to each other decides
-/// what two that are close together do to one another
+/// Strings held for `seconds`, each picked `way` ms or a little more after the one below it.
+/// Another way is another chord to the octaver: how the strings stand in their waves to each other
+/// decides what two that are close together do to one another
 fn strummed(notes: &[f32], rate: f32, seconds: f32, way: usize) -> Vec<f32> {
     let mut chord = vec![0.0; (seconds * rate) as usize];
     for (number, &note) in notes.iter().enumerate() {
@@ -131,7 +131,7 @@ const CHORDS: [(&str, &[f32], f32, f32); 12] = [
     ("minor third", &[GS3, B3], -13.0, -10.0),
     ("E major", &[E2, B2, E3, GS3, B3, E4], -8.0, -7.0),
     ("E major, high", &[E3, GS3, B3, E4], -9.0, -7.0),
-    ("G major", &[G2, B2, D3, G3, B3, G4], -9.0, -7.0),
+    ("G major", &[G2, B2, D3, G3, B3, G4], -7.5, -7.0),
 ];
 
 /// How long after the string itself an octave is at half its level, and how long after the string
