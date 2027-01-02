@@ -298,6 +298,7 @@ What every sub-session is asked to do, for issue `<n>`:
   CI's `Test` is the only proof, and post a "Progress" comment (step 7) with "Next: full gate owed, CI is
   the proof"; the orchestrator's review reads that line
 - Before the first full gate run `scripts/check.sh scope`: for a change of only skill text and xtask tests it must say `skills`; when it says `full`, something else is in the diff, and the gate's first line (`== Scope: full because <file>`) names it
+- A new test in `xtask/tests/automation.rs` goes in its name's place, not at the end of the file
 - Run `scripts/check.sh quick` after every edit batch and before any `cargo test` that takes minutes: a clippy error
   found after a 300 s test run costs the run
 - A change that alters text or shapes an editor draws (a name, a label, a plate) fails that editor's snapshot tests in
