@@ -33,10 +33,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 | Pitch Tracking (`pitch_latency`) | 2-50 ms | 15 ms | The most the shifted guitar may lag behind the input. The lag is fixed, whatever the note: the largest of 5.3, 10.7, 21 and 43 ms that fits (5.3 ms under that). Longer is cleaner |
 | Fuzz Voicing (`fuzz_voicing`) | Smooth, Gated, Wide open | Smooth | How the fuzz sounds (#483): Smooth is the pedal as it was; Gated cuts a dying note off and spits; Wide open an octave-like top and a looser low end. Level-matched to Smooth within 0.3 LU. Variant ids `smooth`, `gated`, `wide_open`; a new one goes at the end. In presets (a preset without it plays Smooth). Not on the face: the Fuzz's More side, and on a slot `slot<n>_m1` |
 | Fuzz Tone (`fuzz_tone`) | 0.0-10.0 | 5.0 | Dark (a low-pass at 650 Hz) to bright (a high-pass at 1.1 kHz), the mids scooped in between |
-| Amp (`amp`) | Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap | Roar | Amp and its cabinet. Variant ids (frozen, the old Danish names) `klar`, `brol`, `torden`, `glod`, `sang`, `dron`, `knald`, `gnist`, `skarp`, `hvas`, `trae`, `smaeld`. New amps go at the end: a project remembers its amp by its number |
+| Amp (`amp`) | Clear / Roar / Thunder / Glow / Song / Rumble / Crack / Spark / Sharp / Edge / Wood / Snap / Flat / Velvet / Pocket / Solid / Bloom / Folk | Roar | Amp and its cabinet. Variant ids (frozen, the old Danish names) `klar`, `brol`, `torden`, `glod`, `sang`, `dron`, `knald`, `gnist`, `skarp`, `hvas`, `trae`, `smaeld`, `flad`, `floejl`, `lomme`, `massiv`, `blomst`, `folk`. New amps go at the end: a project remembers its amp by its number |
 | Gain, Bass, Mid, Treble, Presence, Master (`gain`, `bass`, `mid`, `treble`, `presence`, `master`) | 0.0-10.0 | 5.0 | The amp's dials |
 | Amp 2 (`amp2_on`) | on / off | off | The second amp, beside the first behind the same front pedals. Off, it is not run at all |
-| Amp 2 Model (`amp2`) | the same twelve, same variant ids as `amp` | Clear | The second amp's own choice |
+| Amp 2 Model (`amp2`) | the same eighteen, same variant ids as `amp` | Clear | The second amp's own choice |
 | Amp 2 Gain, Bass, Mid, Treble, Presence, Master (`amp2_gain`, `amp2_bass`, `amp2_mid`, `amp2_treble`, `amp2_presence`, `amp2_master`) | 0.0-10.0 | 5.0 | The second amp's dials |
 | Amp Blend (`amp_blend`) | 0.0-10.0 | 5.0 | 0 is the first amp alone, 10 the second alone. Not heard while Amp 2 is off |
 | EQ (`eq_on`) | on / off | off | EQ pedal, either side of the amp |

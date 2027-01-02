@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 51] = [
+pub static PRESETS: [Preset; 53] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -957,6 +957,40 @@ pub static PRESETS: [Preset; 51] = [
         delay: (ON, 320.0, 22.0, 14.0),
         reverb: (ON, 1.5, 11.0),
         comp: (ON, [3.0, 4.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Folk. Played with the fingers: the body as it is, the compressor holding the notes level
+    // with each other, a small room
+    Preset {
+        name: "Vise",
+        amp: Amp::Folk,
+        second: NO_SECOND,
+        dials: [5.0, 5.0, 5.0, 5.0, 5.0, 5.8],
+        gate: (ON, -68.0, 300.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 5.0]),
+        delay: (OFF, 350.0, 30.0, 20.0),
+        reverb: (ON, 1.2, 12.0),
+        comp: (ON, [4.0, 4.5]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Folk. Slow single notes in a big room: the body's ring up, the top a little back, a long
+    // hall and a soft echo behind it
+    Preset {
+        name: "Skov",
+        amp: Amp::Folk,
+        second: NO_SECOND,
+        dials: [5.0, 4.5, 5.5, 4.5, 4.5, 6.0],
+        gate: (ON, -68.0, 300.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [4.5, 6.0]),
+        delay: (ON, 460.0, 24.0, 12.0),
+        reverb: (ON, 3.0, 26.0),
+        comp: (ON, [4.0, 4.0]),
         fuzz: FUZZ_OFF,
         mods: MODS_OFF,
         order: USUAL_ORDER,

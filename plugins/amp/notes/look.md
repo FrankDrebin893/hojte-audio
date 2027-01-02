@@ -50,6 +50,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Pocket (#564) | sage green, ivory corners | oatmeal cloth, ivory nameplate | cream lacquer, dark | gold top | none |
   | Solid (#564) | graphite hammertone | black perforated metal, steel nameplate | black, orange | black fluted | none |
   | Bloom | deep purple levant, rose gold corners | purple cloth with a rose gold thread | brushed rose gold, dark plum | machined dark | rose gold |
+  | Folk (#802) | a spruce guitar top in rosewood sides, ivory binding | an oval sound hole in a ring of inlaid flowers, the name on the maker's label inside it | a rosewood bridge, cream | cream chicken-head | none |
 
   (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering, cloth and panel colours in `looks.rs` (burgundy, warm red, slate and the rest) are not what the pictures show: they are the values the code-drawn fallback and the tests that keep looks apart use, and the table rows above say what the pictures show.)
 
@@ -65,6 +66,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (No amp is drawn by code today. A head without a picture still can be: it has the pictures' proportions, `GRILLE_HEIGHT`
   of it grille and the rest panel, its dials in an even row from the jack to the lamp (`editor::lane_dials`), and the
   drawer's miniature gets its knobs and nameplate from `drawer::paint_amp`.)
+
+  (Folk's head and cabinet are rendered in 3D by `scripts/folk-art.py`, as the top of an acoustic guitar: no cloth, no speaker and no metal plate. The
+  studio, the materials and the parts every amp has are in `scripts/amp_art.py`, for the next one. Its caps stand where a guitar's bridge pins do.
+  The cabinet has no cloth, so nothing in it moves with the sound: `CabStyle::still`.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -94,6 +99,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Pocket | sage green, ivory corners | oatmeal cloth | one 8", set high (the picture shows one large speaker, centred) | none |
   | `OWN`, Solid | graphite hammertone | black perforated metal | two 10" (`Speakers::Two10`, #564; the picture shows no speaker shapes) | none |
   | `OWN`, Bloom | deep purple levant | purple cloth with a rose gold thread | two 12" | rose gold piping and corners |
+  | `OWN`, Folk | a spruce guitar top in rosewood sides | none: a round sound hole, the end of the neck, six strings and the bridge | none (`Speakers::One8` is the fallback's) | ivory binding |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |
@@ -291,9 +297,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (`contents_rect`). A pictured head gets its knobs
   (`drawer::paint_amp`). The panel has the picture in a niche, the group, a lamp when it plays, the name and a sentence, and
   under them one glass (`drawer/tone.rs`) whose meters and curve go to the next card's in 0.16 s
-- **Amps**: columns `Clean`, `Crunch` (four down, then beside) and `High gain`, in the order of `guide::AMPS`
-  (`amp_card_rect`); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
-  and two or three words. A column holds six: a seventh wraps beside it and the layout test says when that runs into the next.
+- **Amps**: columns `Acoustic`, `Clean`, `Crunch` and `High gain` (two cards wide, three down and then beside), in the order of `guide::AMPS`
+  (`amp_card_rect`; how wide each column is: `AMP_COLUMN_CARDS`; it is as deep as its amps need); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
+  and two or three words. Six cards fit under each other (High gain, two wide, has room for twelve): the layout test says when a column grows past that, and it then needs a card more in `AMP_COLUMN_CARDS`. An amp's words
+  have to fit beside the lamp of the card that plays, about 125 points, or they are printed smaller than the others' (a test measures them).
   The panel: three cabinets under `Cabinets to try`, each a card that plays it on the drawer's lane (the one playing is
   lit), and on the glass three meters (`Dirt`, `Low end`, `Bright`, ten segments and the number; Dirt set by hand in
   its group's band, the other two measured, all held by `chain/tests/guide_meters.rs`) and the tone curve of the amp's own cabinet. Opened by a double-click on a head (a hit area

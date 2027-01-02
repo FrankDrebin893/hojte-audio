@@ -41,6 +41,7 @@ pub const HEAD_VELVET: &[u8] = include_bytes!("../../assets/art/amps/head_velvet
 pub const HEAD_POCKET: &[u8] = include_bytes!("../../assets/art/amps/head_pocket.png");
 pub const HEAD_SOLID: &[u8] = include_bytes!("../../assets/art/amps/head_solid.png");
 pub const HEAD_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/head_bloom.png");
+pub const HEAD_FOLK: &[u8] = include_bytes!("../../assets/art/amps/head_folk.png");
 
 pub const CAB_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/cab_clear.png");
 pub const CAB_ROAR: &[u8] = include_bytes!("../../assets/art/amps/cab_roar.png");
@@ -59,6 +60,7 @@ pub const CAB_VELVET: &[u8] = include_bytes!("../../assets/art/amps/cab_velvet.p
 pub const CAB_POCKET: &[u8] = include_bytes!("../../assets/art/amps/cab_pocket.png");
 pub const CAB_SOLID: &[u8] = include_bytes!("../../assets/art/amps/cab_solid.png");
 pub const CAB_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom.png");
+pub const CAB_FOLK: &[u8] = include_bytes!("../../assets/art/amps/cab_folk.png");
 
 /// Photorealistic blank stompbox enclosure sprites for the guitar pedals, one each. The
 /// Distortion's, the Buzzsaw's and the Rotary's are rendered in 3D by `scripts/pedal-art.py`

@@ -139,6 +139,9 @@ pub fn dump_model(model: &AmpModel) -> String {
     let _ = writeln!(out, "cab.rolloff_hz = {}", c.rolloff_hz);
     let _ = writeln!(out, "cab.air_ratio = {}", c.air_ratio);
     let _ = writeln!(out, "cab.breakup_db = {}", c.breakup_db);
+    for (idx, mode) in c.modes.iter().enumerate() {
+        let _ = writeln!(out, "cab.mode{idx} = {}", fmt_slice(mode));
+    }
     out
 }
 
@@ -234,6 +237,9 @@ pub fn apply_overrides(model: &mut AmpModel, text: &str) -> Result<(), String> {
             "cab.rolloff_hz" => model.cab.rolloff_hz = parse_f32(val, key)?,
             "cab.air_ratio" => model.cab.air_ratio = parse_f32(val, key)?,
             "cab.breakup_db" => model.cab.breakup_db = parse_f32(val, key)?,
+            "cab.mode0" => model.cab.modes[0] = parse_array(val, key)?,
+            "cab.mode1" => model.cab.modes[1] = parse_array(val, key)?,
+            "cab.mode2" => model.cab.modes[2] = parse_array(val, key)?,
 
             _ if key.starts_with("stage") => {
                 let Some((prefix, field)) = key.split_once('.') else {
