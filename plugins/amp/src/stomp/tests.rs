@@ -138,8 +138,7 @@ fn test_they_do_not_alias_behind_the_cabinet() {
 }
 
 /// At Level 5 each is as loud as switched off within 1 LU, wherever its other dials stand, for
-/// a guitar at the level it was matched at (1.5 with the Buzzsaw's Low and High both at 10, whose
-/// trims are each their own). With Tight at 10 it is no more than 3 LU quieter: with
+/// a guitar at the level it was matched at. With Tight at 10 it is no more than 3 LU quieter: with
 /// little Dist, what Tight takes out of the low end is not clipped up again
 #[test]
 fn test_they_are_about_as_loud_as_switched_off() {
@@ -154,9 +153,8 @@ fn test_they_are_about_as_loud_as_switched_off() {
                 settings.push((Some(played), None));
             }
         }
-        for (low, high) in [(0.5, 0.5), (0.0, 0.5), (1.0, 0.5), (0.5, 0.0), (0.5, 1.0), (1.0, 1.0)]
-        {
-            for tight in [0.0, 1.0] {
+        for low in ends {
+            for (high, tight) in ends.map(|high| [(high, 0.0), (high, 1.0)]).concat() {
                 let played = BuzzsawSettings { tight, ..buzzsaw(dist, low, high, 0.5) };
                 settings.push((None, Some(played)));
             }
@@ -170,16 +168,15 @@ fn test_they_are_about_as_loud_as_switched_off() {
         };
         (played, loudness_lufs(&[&output], HOST_RATE) - off)
     });
-    for (played, apart) in heard {
-        let tight = played.0.map_or_else(|| played.1.unwrap().tight, |played| played.tight);
-        let both_up = played.1.is_some_and(|played| played.low == 1.0 && played.high == 1.0);
-        let quietest = match (tight > 0.0, both_up) {
-            (true, _) => -3.0,
-            (false, true) => -1.5,
-            (false, false) => -1.0,
-        };
-        assert!((quietest..1.0).contains(&apart), "{played:?}: {apart:+.1} LU");
+    for (played, apart) in &heard {
+        println!("{played:?}: {apart:+.2} LU");
     }
+    let off_by_more = heard.iter().filter(|(played, apart)| {
+        let tight = played.0.map_or_else(|| played.1.unwrap().tight, |played| played.tight);
+        let quietest = if tight > 0.0 { -3.0 } else { -1.0 };
+        !(quietest..1.0).contains(apart)
+    });
+    assert_eq!(off_by_more.count(), 0, "the settings above");
 }
 
 /// Level turns the whole pedal up and down by forty decibels, and nothing else
@@ -524,13 +521,25 @@ fn test_low_and_high_push_the_growl_and_the_bite_a_long_way() {
     assert!(bite(1.0) > bite(0.0) + 10.0, "High: {:.1} to {:.1} dB", bite(0.0), bite(1.0));
 }
 
-/// The notch of silence round zero (`CORE` in `buzzsaw.rs`): hum 80 dB under full scale is not
-/// heard at Dist 5, where the Distortion at the same Dist makes it louder
+/// The notch of silence round zero (`CORE` in `buzzsaw.rs`): with Dist up to 5, hum that peaks at
+/// -80 dBFS is not heard at all (900 Hz, the middle of the push, is the hardest), nor 150 Hz at
+/// -70 dBFS, which the Distortion makes louder. Further up, the gain lifts hum over the notch: at
+/// Dist 10 the Buzzsaw holds on to it as well
 #[test]
-fn test_the_buzzsaw_is_quiet_between_the_notes() {
-    let hum = sine(150.0, 1e-4, FRONT_RATE, 57_600);
-    let heard = rms(&front::<BuzzsawVoice>(BUZZSAW, &hum)[19_200..]);
-    assert!(heard < 0.1 * rms(&hum), "Buzzsaw: {:.1} dB", to_db(heard / rms(&hum)));
-    let heard = rms(&front::<DistortionVoice>(DISTORTION, &hum)[19_200..]);
-    assert!(heard > 2.0 * rms(&hum), "Distortion: {:.1} dB", to_db(heard / rms(&hum)));
+fn test_the_buzzsaw_is_quiet_between_the_notes_with_dist_up_to_the_middle() {
+    let hum = |hz, peak_db| sine(hz, db_to_gain(peak_db), FRONT_RATE, 57_600);
+    let gain_db = |output: &[f32], hum: &[f32]| to_db(rms(&output[19_200..]) / rms(hum));
+    let buzz =
+        |dist, hum: &[f32]| gain_db(&front::<BuzzsawVoice>(buzzsaw(dist, 0.5, 0.5, 0.5), hum), hum);
+    for (hz, peak_db) in [(50.0, -80.0), (150.0, -80.0), (900.0, -80.0), (150.0, -70.0)] {
+        let hum = hum(hz, peak_db);
+        for dist in [0.0, 0.25, 0.5] {
+            let heard = buzz(dist, &hum);
+            assert!(heard < -30.0, "Dist {dist}, {hz} Hz at {peak_db}: {heard:.1} dB");
+        }
+    }
+    let hum = hum(150.0, -80.0);
+    assert!(buzz(1.0, &hum) > 20.0, "Dist 1: {:.1} dB", buzz(1.0, &hum));
+    let heard = gain_db(&front::<DistortionVoice>(DISTORTION, &hum), &hum);
+    assert!(heard > 6.0, "Distortion: {heard:.1} dB");
 }

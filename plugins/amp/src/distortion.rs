@@ -10,27 +10,30 @@ use crate::dsp::{curve, db_to_gain, lerp, Ramp};
 use crate::effect::EffectSettings;
 use crate::stomp::{pole, sweep, Dials, Stomp, Voice};
 
-/// Gain into the clipper in dB with Dist at 0 and at 10, for the low end and for what is over
-/// `EDGE_HZ`
+/// Gain into the clipper in dB with Dist at 0 and at 10, for the low end
 const LOW_DB: [f32; 2] = [16.0, 50.0];
+/// The same for what is over `EDGE_HZ`
 const EDGE_DB: [f32; 2] = [26.0, 62.0];
+/// Where the gain goes over from the one to the other
 const EDGE_HZ: f32 = 1500.0;
 
 /// The gain times the bandwidth it is had at, in Hz: where the gain falls off again is this over
 /// the gain at the top, within `BAND_HZ`
 const GAIN_BANDWIDTH_HZ: f32 = 0.6e6;
+/// The lowest and the highest place the gain may fall off at
 const BAND_HZ: [f32; 2] = [900.0, 12_000.0];
 
-/// The clipper: straight to the knee, then a short bend to the ceiling
+/// The clipper is straight up to here
 const KNEE: f32 = 0.30;
+/// And gives out no more than this, a short bend over the knee
 const CEILING: f32 = 0.42;
 
 /// Corner of the low cut in front of the clipping (two poles) with Tight at Off and at 10
 const TIGHT_HZ: [f32; 2] = [30.0, 320.0];
 
-/// Corner of the low-pass behind the clipping with Tone at 0 and at 10, and of the one that is
-/// always there, which takes the fizz
+/// Corner of the low-pass behind the clipping with Tone at 0 and at 10
 const TONE_HZ: [f32; 2] = [500.0, 8000.0];
+/// Corner of the low-pass behind it that is always there, which takes the fizz
 const FIZZ_HZ: f32 = 7500.0;
 
 /// What is under this is no sound of a guitar, and behind the clipping it is taken out
@@ -39,9 +42,10 @@ const RUMBLE_HZ: f32 = 30.0;
 /// Output gain in dB with Level at 0 and at 10
 const LEVEL_DB: [f32; 2] = [-20.0, 20.0];
 
-/// Added across Dist and across Tone (evenly spaced points), so that the pedal is about as loud as
-/// switched off at Level 5 wherever they stand, for a guitar at `PEDAL_DI_DB`. Tight needs none
+/// Added across Dist (evenly spaced points), so that the pedal is about as loud as switched off at
+/// Level 5 wherever it stands, for a guitar at `PEDAL_DI_DB`. Tight needs none
 const DIST_TRIM_DB: &[f32] = &[-11.1, -12.5, -13.1, -13.4, -13.7];
+/// The same across Tone
 const TONE_TRIM_DB: &[f32] = &[4.5, 1.9, 0.0, -1.2, -1.8];
 
 /// What the pedal is told: its switch and its dials, 0.0 to 1.0

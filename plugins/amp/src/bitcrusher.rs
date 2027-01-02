@@ -16,9 +16,9 @@ use crate::dsp::{curve, db_to_gain, lerp, Ramp};
 use crate::effect::EffectSettings;
 use crate::stomp::{pole, sweep, Dials, Stomp, Voice};
 
-/// Bits with the dial at 0 and at 10, and how the dial bends on the way: most of what is heard
-/// happens at the few bits
+/// Bits with the dial at 0 and at 10
 const BITS: [f32; 2] = [1.0, 12.0];
+/// How the dial bends on the way: most of what is heard happens at the few bits
 const BITS_BEND: f32 = 1.5;
 
 /// Looks a second with Rate at 0 and at 10
@@ -28,8 +28,9 @@ const RATE_HZ: [f32; 2] = [500.0, 32_000.0];
 /// recorded with room to spare
 const FIXED_REACH: f32 = 0.25;
 
-/// How fast the steps come down after a loud note, and no further than this
+/// How fast the steps come down after a loud note
 const REACH_FALL_MS: f32 = 200.0;
+/// How far they reach at the least
 const REACH_FLOOR: f32 = 1e-5;
 
 /// Corner of the low-pass (two poles) on the crushed signal with Hi cut just over Off and at 10
@@ -42,9 +43,10 @@ const RUMBLE_HZ: f32 = 30.0;
 /// Output gain in dB with Level at 0 and at 10
 const LEVEL_DB: [f32; 2] = [-12.0, 12.0];
 
-/// Added to the crushed signal across Bits and across Rate (evenly spaced points), so that with
-/// Level at 5 it is about as loud as the guitar
+/// Added to the crushed signal across Bits (evenly spaced points), so that with Level at 5 it is
+/// about as loud as the guitar
 const BITS_TRIM_DB: &[f32] = &[-1.5, -0.3, 0.0, 0.0, 0.0];
+/// The same across Rate
 const RATE_TRIM_DB: &[f32] = &[1.9, 1.1, 0.5, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 /// Added to both with Mix in the middle, across Rate, and less the nearer it is to either end: the
@@ -91,9 +93,10 @@ impl EffectSettings for BitcrusherSettings {
 /// The pedal as the chain plays it
 pub type Bitcrusher = Stomp<BitcrusherVoice>;
 
-/// Samples the staircase is late, and samples the crushed signal is late: to see what lies between
-/// two samples it takes the one after them too
+/// Samples the staircase is late
 const STEPS_LATE: usize = 2;
+/// Samples the crushed signal is late: to see what lies between two samples it takes the one after
+/// them too
 const LATE: usize = STEPS_LATE + 1;
 
 /// A staircase without the folding a plain one has: a step falls between two samples, and the two

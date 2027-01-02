@@ -13,9 +13,9 @@ use std::f32::consts::{FRAC_PI_2, SQRT_2};
 /// The tone with Freq at 0 and at 10
 const FREQ_HZ: [f32; 2] = [20.0, 4000.0];
 
-/// How far the tone wanders to either side of Freq with Sweep at 10, in octaves, and how many
-/// times a second it goes there and back with Speed at 0 and at 10
+/// How far the tone wanders to either side of Freq with Sweep at 10, in octaves
 const SWEEP_OCTAVES: f32 = 1.0;
+/// How many times a second it goes there and back with Speed at 0 and at 10
 const SPEED_HZ: [f32; 2] = [0.2, 10.0];
 
 /// A note near the tone comes out as one near 0 Hz. What is under this is no sound of a guitar,
