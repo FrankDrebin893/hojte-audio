@@ -4,9 +4,10 @@
 //! A line gives the pedal's `EffectKind` (the variant of the same name), what a saved project
 //! calls it (`id`, frozen), how many of a slot's knobs it uses (`knobs`) and how a slot's
 //! switch and knobs make its settings (`slot`), the `Pedal` that has parameters of its own for
-//! it (`None` for the gate, which is no pedal of the order), its `Effect` type, that type's
-//! settings and how they are read from `AmpSettings` and the dials the chain is at (`home`).
-//! The lines stand in the order of the effects bank's cards. The macro makes from it:
+//! it (`None` for the gate, which is no pedal of the order, and for a pedal that came after the
+//! twelve and only ever plays from a slot), its `Effect` type, that type's settings and how they
+//! are read from `AmpSettings` and the dials the chain is at (`home`). The lines stand in the
+//! order of the effects bank's cards. The macro makes from it:
 //!
 //! - `BlockSettings`: what a block of the chain is told, one variant a kind
 //! - `Body`: the effect itself, one variant a kind
@@ -18,12 +19,15 @@
 //! - `id_of`, `knobs_of` and `slot_settings`, read by `slots.rs` (and `order.rs`: a pedal's id
 //!   is its kind's), and `CARDS`, the effects bank's cards
 //!
-//! A new pedal is its module with its `Effect` impl and one line here (and its parameters in
-//! `lib.rs`, its paint in the editor).
+//! A new pedal is its module with its `Effect` impl and one line here with `pedal: None`, its
+//! variant at the end of `EffectKind` and its paint in the editor: it plays from a slot, whose
+//! parameters there are already.
 
+use crate::buzzsaw::{Buzzsaw, BuzzsawSettings};
 use crate::chain::{AmpSettings, Dials};
 use crate::comp::{Comp, CompSettings};
 use crate::delay::{DelayEffect, DelaySettings};
+use crate::distortion::{Distortion, DistortionSettings};
 use crate::drive::{DriveEffect, DriveSettings};
 use crate::effect::{Effect, EffectSettings, Rates};
 use crate::eq::{Eq, EqSettings};
@@ -67,6 +71,14 @@ macro_rules! effects {
                 match self {
                     BlockSettings::None => false,
                     $(BlockSettings::$kind(settings) => EffectSettings::is_on(settings),)*
+                }
+            }
+
+            /// Whether the block pushes an amp behind it harder than it ever is without
+            pub fn pushes_the_amp(&self) -> bool {
+                match self {
+                    BlockSettings::None => false,
+                    $(BlockSettings::$kind(settings) => EffectSettings::pushes_the_amp(settings),)*
                 }
             }
         }
@@ -287,13 +299,13 @@ macro_rules! effects {
         }
 
         /// The cards of the effects bank, in the order the table lists the kinds: every kind
-        /// that is a pedal, the gate (the line's own first piece) having none
-        pub const CARDS: [EffectKind; Pedal::ALL.len()] = {
+        /// but the gate (the line's own first piece), which has none
+        pub const CARDS: [EffectKind; EffectKind::ALL.len() - 1] = {
             let kinds = [$(EffectKind::$kind,)*];
-            let mut cards = [EffectKind::Gate; Pedal::ALL.len()];
+            let mut cards = [EffectKind::Gate; EffectKind::ALL.len() - 1];
             let (mut at, mut next) = (0, 0);
             while at < kinds.len() {
-                if pedal_of(kinds[at]).is_some() {
+                if !matches!(kinds[at], EffectKind::Gate) {
                     cards[next] = kinds[at];
                     next += 1;
                 }
@@ -419,6 +431,24 @@ effects! {
             level: d.drive_level,
             voicing: s.drive_voicing,
         }
+    },
+    // The two distortions came after the twelve: they have no parameters of their own and only
+    // play from a slot, whose values are the dials' positions
+    Distortion {
+        id: "distortion", knobs: 3, more: 1,
+        slot: |_, on, [dist, tone, level, ..], [tight, ..], _| DistortionSettings {
+            on, dist, tone, level, tight,
+        },
+        pedal: None, effect: Distortion, settings: DistortionSettings,
+        home: |_, _| DistortionSettings::default()
+    },
+    Buzzsaw {
+        id: "buzzsaw", knobs: 4, more: 1,
+        slot: |_, on, [dist, low, high, level, _], [tight, ..], _| BuzzsawSettings {
+            on, dist, low, high, level, tight,
+        },
+        pedal: None, effect: Buzzsaw, settings: BuzzsawSettings,
+        home: |_, _| BuzzsawSettings::default()
     },
     Eq {
         id: "eq", knobs: 4, more: 2,
@@ -548,6 +578,8 @@ mod tests {
                 (Body::Tremolo(_), BlockSettings::Tremolo(_)) => EffectKind::Tremolo,
                 (Body::Delay(_), BlockSettings::Delay(_)) => EffectKind::Delay,
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
+                (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
+                (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -582,6 +614,8 @@ mod tests {
             (Tremolo, "tremolo", 4),
             (Delay, "delay", 5),
             (Reverb, "reverb", 2),
+            (Distortion, "distortion", 3),
+            (Buzzsaw, "buzzsaw", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -590,6 +624,8 @@ mod tests {
             // The kinds with a More side, and how many dials it has (the match below is the table)
             let more = match kind {
                 EffectKind::Drive | EffectKind::Fuzz | EffectKind::Comp => 1,
+                // Tight
+                EffectKind::Distortion | EffectKind::Buzzsaw => 1,
                 EffectKind::Eq => 2,
                 // Three dials each: the Gate's and the Delay's (#602)
                 EffectKind::Gate | EffectKind::Delay => 3,
@@ -603,10 +639,13 @@ mod tests {
         for pedal in Pedal::ALL {
             assert_eq!(pedal.id(), id_of(kind_of(pedal)));
         }
-        // The bank's cards: two rows of six, as drawn since the bank was made
+        // The bank's cards, in the order they have had since the bank was made
         assert_eq!(
             CARDS,
-            [Pitch, Wah, Comp, Fuzz, Drive, Eq, Phaser, Chorus, Flanger, Tremolo, Delay, Reverb]
+            [
+                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
+                Tremolo, Delay, Reverb
+            ]
         );
     }
 

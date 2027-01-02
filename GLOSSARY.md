@@ -41,7 +41,7 @@ The path the sound takes through the rig, in the **chain order**, which the play
 The order of the pedals and the stack in the signal chain, as the player arranged them.
 
 **Pedal**:
-A stompbox effect the player can add to the signal chain, with its own switch and knobs: gate, pitch shifter, compressor, overdrive, fuzz, modulation, EQ, wah, delay, reverb. Shown as a small enclosure with its own paint. Pedals sit in front of the stack or behind its cabinets.
+A stompbox effect the player can add to the signal chain, with its own switch and knobs: gate, pitch shifter, compressor, overdrive, distortion, fuzz, modulation, EQ, wah, delay, reverb. Shown as a small enclosure with its own paint. Pedals sit in front of the stack or behind its cabinets.
 _Avoid_: effect (as a noun for the thing the player adds), mini pedal, block
 
 **Stack**:

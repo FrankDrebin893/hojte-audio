@@ -19,7 +19,7 @@ use crate::order::{Pedal, Zone};
 use crate::second::BLEND_LAW;
 use crate::second::{Second, Timing};
 pub use crate::settings::AmpSettings;
-use crate::slots::{EffectKind, MAX_SLOTS};
+use crate::slots::MAX_SLOTS;
 use crate::tuner::{Tuner, TunerReading};
 use crate::width::Widener;
 use std::sync::Arc;
@@ -394,21 +394,20 @@ impl AmpChain {
         self.homes[pedal.index()].put_away();
     }
 
-    /// Whether a drive that plays from a slot is switched on in front of the amp
-    fn slot_drive_in_front(&self) -> bool {
+    /// Whether a pedal that plays from a slot pushes the amp: one that does (`pushes_the_amp`)
+    /// and is switched on in front of it
+    fn pushed_from_a_slot(&self) -> bool {
         self.layout.front().iter().any(|voice| match *voice {
-            Voice::Slot { kind: EffectKind::Drive, slot, .. } => {
-                self.slot_settings[slot as usize].is_on()
-            }
+            Voice::Slot { slot, .. } => self.slot_settings[slot as usize].pushes_the_amp(),
             _ => false,
         })
     }
 
-    /// Whether the amp is pushed by a drive pedal: one that is on in front of it
+    /// Whether the amp is pushed by a pedal (the drive, a distortion): one that is on in front
     fn driven(&self) -> bool {
         (self.home_settings[Pedal::Drive.index()].is_on()
             && self.layout.home_zone(Pedal::Drive) == Some(Zone::Front))
-            || self.slot_drive_in_front()
+            || self.pushed_from_a_slot()
     }
 
     /// Moves the effects of the pool to where the layout puts them. Does not allocate

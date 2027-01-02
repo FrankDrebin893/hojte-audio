@@ -7,6 +7,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/gate.rs`, `src/drive.rs` - Noise gate; overdrive pedal
 - `src/fuzz.rs` - Fuzz pedal: clipper with a bias that moves with the playing, Tone, its level
   matched inside, three voicings (`fuzz/tests.rs` holds its tests)
+- `src/stomp.rs`, `src/distortion.rs`, `src/buzzsaw.rs` - The Distortion and the Buzzsaw (#803): `Stomp`, all of a distortion
+  pedal but its sound, and the two sounds (`Voice`); the tests of both are in `src/stomp/tests.rs` and `chain/tests/distortions.rs`
 - `src/amp/` - `model.rs` (`Amp` and one `AmpModel` of constants per amp; `SPEAKERS`, the
   built-in cabinets), `preamp.rs`,
   `tonestack.rs`, `poweramp.rs`
@@ -40,7 +42,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   a block on the slot of its own pedal (`Chain::is_home`: slot n of `Pedal::ALL`) keeps its values
   in that pedal's parameters, which hosts and old projects know, so automation of them keeps
   working; any other block (a duplicate, anything on slots 13 to 16) keeps them in its slot's
-  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
+  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). A kind made since the twelve (#803: the Distortion, the
+  Buzzsaw) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
   state with no `chain` (every project and preset from before) opens as the twelve pedals in the
   order of its `chain-order`; with both, `chain` wins (keys are read in alphabetical order, so
   `LegacyOrder` skips the `chain-order` that follows a `chain`). Slot ids are frozen
@@ -63,6 +66,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   and its picture); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
   kind need one arm each (by design: exhaustive matches, a forgotten pedal fails to compile). `chain.rs`,
   `extras.rs`, `layout.rs` and `bank.rs` stay untouched.
+  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion and the Buzzsaw are): no
+  `Pedal`, no parameters in `lib.rs`, no field in `settings.rs` and nothing in `order.rs`. It is its module with its `Effect`
+  impl (for one that distorts a `Voice` in `stomp.rs` is enough), its line in the table with `pedal: None`, its `EffectKind`
+  at the end of `ALL` in `slots.rs`, its look in `editor.rs` (`kind_look`, the miniature's knobs, its captions; `more.rs` for a
+  More side), its paint in `theme.rs`, its motif in `art.rs` and its picture (`artwork.rs`; `scripts/pedal-art.py` renders one),
+  its name in `PEDAL_TYPES` of `tests/rules.rs`, and the same arms in the test helpers. Its card in the bank comes by itself, a slot
+  that never held one starts with every knob in the middle, and old projects cannot hold it, so they do not change.
   The table also gives `slots.rs` an effect kind's id, knob count, pedal and settings from a slot
   (`effects::id_of`, `knobs_of`, `pedal_of`, `slot_settings`), `order.rs` a pedal's id and `bank.rs` its
   `CARDS`. From milestone 2 `AmpChain`
@@ -117,7 +127,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      fails until the images are regenerated (step 4), and that is not a guard. The full `scripts/check.sh` still runs once at the end
 - `src/settings.rs` - `AmpSettings`, what the plugin tells the chain once per block (it was in `chain.rs`)
 - `src/extras.rs` - The effects that play from a slot's parameters (#268): `Unit` (one effect of the table,
-  made for either side as the pedals are, with where it stands) and `Pool` (`MAX_PER_KIND` units of each of the 13 kinds, made with the chain by
+  made for either side as the pedals are, with where it stands) and `Pool` (`MAX_PER_KIND` units of each kind, made with the chain by
   `AmpChain::set_sample_rate`, so putting a block in the chain allocates nothing). Units are
   assigned by the layout (`Pool::follow`): one that is put in or moves to the other side starts
   from rest

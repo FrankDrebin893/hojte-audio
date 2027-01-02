@@ -260,7 +260,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   the standalone program the machine's audio with Apply, MIDI learn and Cancel, three chrome buttons 110 points apart: the audio's choice opens with
   the plate and is let go when it closes; MIDI learn closes it and rings the knob that waits for a controller, #479). Icons are `ui::icon_switch`: a drawing, and where the
   thing can be on or off a lamp and a chrome switch; the tuner's is its switch
-- **The effects bank's cards are miniature pedals** (#445): one row of twelve, each card a plate
+- **The effects bank's cards are miniature pedals** (#445): one row, each card a plate
   round the real pedal at half size (`editor::paint_miniature` in `ui::miniature`: paint, art, title,
   LED, knobs at mid travel and footswitch; no captions or value tapes, no Sync, no Auto, the Wah's
   rocker a bare slot) with the count under it; a pedal not in the chain is dimmed. `SHEET_HEIGHT` is

@@ -353,6 +353,9 @@ fn look_shots() {
     use EffectKind::*;
     params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
     save_look("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    // The two that play from a slot only, beside the other ones that distort
+    params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
+    save_look("distortions", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }

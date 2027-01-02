@@ -82,6 +82,7 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Reverb, 0) => "Pre-dly",
         (EffectKind::Reverb, 1) => "Lo cut",
         (EffectKind::Reverb, 2) => "Hi cut",
+        (EffectKind::Distortion | EffectKind::Buzzsaw, _) => "Tight",
         _ => "More",
     }
 }
