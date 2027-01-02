@@ -1114,9 +1114,9 @@ static CLEAR: AmpModel = AmpModel {
 /// Crunch: a mid-forward stack. Little low end goes into the clipping, so chords stay
 /// defined; the first stage has headroom to spare, so picking softly cleans it up. At the
 /// bottom of the Gain dial every stage is turned down and the level is made up after the
-/// power stage, so that hard pick attacks stay clean there. With the Level
-/// or Drive (Dist) of a pedal that pushes the amp up, the first stage hands the second one
-/// square waves, as in Thunder: that one then clips at twice the rate
+/// power stage, so that hard pick attacks stay clean there. With the Level or Drive
+/// (Dist) of a pedal that pushes the amp up, the first stage hands the second one square waves,
+/// as in Thunder: that one then clips at twice the rate
 static ROAR: AmpModel = AmpModel {
     name: "Roar",
     model_number: "BR-50",
