@@ -10,6 +10,8 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
   written at its top (needs fontTools); `make-icon.py` takes its geometry
 - `amp-room.py` - Renders the room the Guitar Amp stands in and the plate of its strip in 3D, with Blender's Cycles from
   PyPI (`bpy`); how to install it, and the places it shares with the editor, are written at its top
+- `bloom-art.py` - Renders the head and the cabinet of the amp Bloom in 3D with the same Blender, `head_bloom.png` and
+  `cab_bloom.png` of `crates/suite_common/assets/art/amps/`. The other amps' pictures were made elsewhere
 - `make-icon.py` - Makes the standalone amp's icon, `plugins/amp/assets/amp.ico`, from the badge's geometry, one
   drawing per size (16 to 256); `make-icon.py <out.ico>` also writes a PNG per size beside it, for looking
 - `screenshots.ps1` - Takes the page's screenshots (`site/img/`) of the standalone windows, on Windows
