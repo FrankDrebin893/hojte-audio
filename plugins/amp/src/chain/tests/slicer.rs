@@ -100,6 +100,30 @@ fn test_the_chopped_amp_sounds_the_same_at_every_block_size() {
     }
 }
 
+/// Sides sends every other note to the right, so where there is no right, in a mono layout, it
+/// does nothing: every note is heard
+#[test]
+fn test_sides_loses_no_note_in_mono() {
+    let input = sine(440.0, 0.05, SAMPLE_RATE, 16 * STEP);
+    let song = Song { bpm: BPM, place: Some(Place { into_bar: 0.0, bar: 4.0, number: 0 }) };
+    let wide = settings(Amp::Clear, Zone::Back, SlicerSettings { sides: 1.0, depth: 1.0, ..on() });
+    let plain = settings(Amp::Clear, Zone::Back, SlicerSettings { depth: 1.0, ..on() });
+    let mono = |settings: &AmpSettings| {
+        let (mut chain, mut heard) = (new_chain(SAMPLE_RATE), input.clone());
+        for (nth, block) in heard.chunks_mut(BLOCK).enumerate() {
+            let song = song.after(nth * BLOCK, SAMPLE_RATE);
+            chain.process(&AmpSettings { song, ..*settings }, block, None);
+        }
+        heard
+    };
+    assert!(mono(&wide) == mono(&plain));
+    // In stereo the left channel has the first note of every two, and not the second
+    let (left, _) = in_song(&mut new_chain(SAMPLE_RATE), &wide, song, &input, BLOCK);
+    for (step, heard) in quarters_db(&left).iter().enumerate().skip(2) {
+        assert_eq!(heard[1] > -60.0, step % 2 == 0, "step {step}: {heard:?}");
+    }
+}
+
 /// The editor is told the step that plays on the slot it plays on, and none while the amp is
 /// bypassed
 #[test]

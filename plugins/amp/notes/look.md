@@ -14,7 +14,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   of the console, in one row under the amps. Each mini pedal has a paint of its own. On mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
   on dark paint), above the switch. A mini pedal holds two knobs of radius 24 side by
-  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ and the Buzzsaw) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
+  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ and the Buzzsaw) four of radius 15 in two rows, (the Slicer) four of radius 13 in two rows with its glass between them (`editor/slices.rs`: the rhythm, drawn last, over an open More plate too), or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
 - **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
   input meter, Input), then what is picked (the preset display, which is the tuner's display while
   tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes

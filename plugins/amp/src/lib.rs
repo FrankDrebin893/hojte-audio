@@ -1521,8 +1521,6 @@ impl Plugin for GuitarAmpPlugin {
             _ => {}
         }
 
-        // The click goes on top of the finished sound: the amp never distorts it, and
-        // neither the Output knob nor Bypass changes it. The tuner hushes it, the clock running on
         // The loop records the finished sound and plays on top of it, before the click, which
         // is therefore never in it. A whole bar is the metronome's, where it is on; a set number
         // of bars is that many of them (with the click off the bar is none, so it is Free)
@@ -1579,6 +1577,8 @@ impl Plugin for GuitarAmpPlugin {
             if control.extra_recording() { looper::State::Recording } else { control.state() };
         metronome.hushed =
             self.params.looper_click.value().hushes(heard_as) || self.params.tuner_on.value();
+        // The click goes on top of the finished sound: the amp never distorts it, and
+        // neither the Output knob nor Bypass changes it. The tuner hushes it, the clock running on
         // Mixed: on top of the amp. Separate: alone on the "Metronome" output, and the main
         // output is the amp alone. Where the host gives no such output (the standalone
         // program, or a host that left it off) the click is mixed in, so it is never lost

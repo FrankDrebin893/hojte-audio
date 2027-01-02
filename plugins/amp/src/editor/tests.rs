@@ -6088,6 +6088,54 @@ fn test_the_slicers_dials_are_told_by_name() {
     }
 }
 
+// The Slicer's glass is drawn on its pedal, over an open More side too, and the note that plays is
+// lit in it: of the sixteen notes of Even one, of Halves the one that is held for half the round
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_slicers_glass_lights_the_note_that_plays() {
+    use nih_plug_egui::egui::Shape;
+    // How much of the rhythm is drawn in a colour, in columns of the glass
+    let drawn = |harness: &Harness, color| {
+        let of = |shape: &Shape| match shape {
+            Shape::Mesh(mesh) => mesh.vertices.iter().filter(|it| it.color == color).count() / 4,
+            _ => 0,
+        };
+        harness.output().shapes.iter().map(|clipped| of(&clipped.shape)).sum::<usize>()
+    };
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    for (pattern, share) in [(0.5, 16), (0.0, 2)] {
+        let mut params = GuitarAmpParams::default();
+        let chain = chain_of(&[EffectKind::Slicer], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        params.slot1.k1 = crate::dial_param("pattern", pattern);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let all = drawn(&harness, slices::DARK);
+        assert!(all > 0 && drawn(&harness, slices::LIT) == 0, "{all} columns");
+
+        let reading = LampReading::new();
+        let mut lit = [None; crate::slots::MAX_SLOTS];
+        lit[slot as usize] = Some(0);
+        reading.set_steps(&lit);
+        // Long from now, so the window's own look does not put it out again
+        view.borrow_mut().lamps.look(&reading, false, 1e9);
+        for more in [false, true] {
+            if more {
+                view.borrow_mut().views = more::Views::default().turned(slot);
+            }
+            harness.run_ok();
+            let (dark, lit) = (drawn(&harness, slices::DARK), drawn(&harness, slices::LIT));
+            assert_eq!((dark + lit, lit), (all, all / share), "{pattern}, More open: {more}");
+        }
+    }
+    // No other pedal has one
+    let params = GuitarAmpParams::default();
+    params.chain.put(chain_of(&[EffectKind::Tremolo], &[]));
+    let (harness, _) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert_eq!(drawn(&harness, slices::DARK), 0);
+}
+
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,
 // Listen, Floor) that turn the gate's own parameters, and the plate comes down again with the icon.
 // The window opens on the face, and a gate on a slot of its own keeps its own view

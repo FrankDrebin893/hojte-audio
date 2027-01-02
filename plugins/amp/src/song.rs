@@ -62,9 +62,24 @@ impl Place {
 
     /// Where a host's song is, if it plays and says so
     pub fn of_host(transport: &Transport) -> Option<Self> {
-        let position = transport.pos_beats().filter(|position| position.is_finite())?;
-        let time = transport.time_sig_numerator.zip(transport.time_sig_denominator);
-        transport.playing.then(|| Self::in_song(position, transport.bar_start_pos_beats(), time))
+        Self::while_playing(
+            transport.playing,
+            transport.pos_beats(),
+            transport.bar_start_pos_beats(),
+            transport.time_sig_numerator.zip(transport.time_sig_denominator),
+        )
+    }
+
+    /// The same from what the host says, which a test cannot put in a `Transport`: a song that is
+    /// stopped has no place, though most hosts go on saying where the cursor is
+    fn while_playing(
+        playing: bool,
+        position: Option<f64>,
+        bar_start: Option<f64>,
+        time: Option<(i32, i32)>,
+    ) -> Option<Self> {
+        let position = position.filter(|position| playing && position.is_finite())?;
+        Some(Self::in_song(position, bar_start, time))
     }
 }
 
@@ -195,10 +210,15 @@ mod tests {
 
     #[test]
     fn test_a_host_that_is_stopped_or_says_no_place_has_none() {
-        let mut transport = playing(120.0);
+        let said =
+            |playing, position| Place::while_playing(playing, position, Some(8.0), Some((4, 4)));
+        let here = Place { into_bar: 1.5, bar: 4.0, number: 2 };
+        assert_eq!(said(true, Some(9.5)), Some(here));
+        // The cursor of a stopped song is somewhere too, and nothing moves there
+        assert_eq!(said(false, Some(9.5)), None);
+        assert_eq!(said(true, None), None);
+        assert_eq!(said(true, Some(f64::NAN)), None);
         // A `Transport` made here has no position: only a host's wrapper can give it one
-        assert_eq!(Place::of_host(&transport), None);
-        transport.playing = false;
-        assert_eq!(Place::of_host(&transport), None);
+        assert_eq!(Place::of_host(&playing(120.0)), None);
     }
 }

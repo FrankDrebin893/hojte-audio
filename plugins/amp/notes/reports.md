@@ -97,7 +97,7 @@ cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocaptur
 cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
 cargo test -p amp --profile optimised render_distortions -- --ignored
 
-# The Slicer (#808) in front of three amps and behind their cabinets: how deep its gaps are at each Depth, how much quieter a
+# The Slicer (#808) in front of four amps and behind their cabinets: how deep its gaps are at each Depth, how much quieter a
 # held chord gets, and what it costs. render_slicer writes held chords through it as WAV files in target/renders
 # (amp_slicer_*.wav), in a song at 100 bpm; with AMP_INPUT_WAV=<recording> that, with no song to follow
 cargo test -p amp --profile optimised slicer_report -- --ignored --nocapture

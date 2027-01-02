@@ -21,8 +21,8 @@ pub(super) const KNOB_RADIUS: f32 = 13.0;
 const PAD: Vec2 = vec2(6.0, 2.5);
 
 /// A note, and the one that plays
-const DARK: Color32 = Color32::from_rgb(150, 92, 84);
-const LIT: Color32 = Color32::from_rgb(255, 205, 150);
+pub(super) const DARK: Color32 = Color32::from_rgb(150, 92, 84);
+pub(super) const LIT: Color32 = Color32::from_rgb(255, 205, 150);
 
 /// The tempo the curve is drawn for. Only the hard edges depend on it, and not to be seen
 const DRAWN_AT_BPM: f64 = 120.0;

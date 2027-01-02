@@ -382,6 +382,30 @@ mod tests {
     }
 
     #[test]
+    fn test_window_repaints_when_another_note_of_a_pattern_is_lit() {
+        let reading = LampReading::new();
+        let mut view = LampView::new(&reading);
+        assert!(!view.look(&reading, true, 0.0));
+        let mut lit = [None; MAX_SLOTS];
+        for (at, step) in [(1.0, Some(0)), (2.0, Some(3)), (3.0, None)] {
+            lit[12] = step;
+            reading.set_steps(&lit);
+            assert!(view.look(&reading, true, at), "{step:?}");
+            assert_eq!(view.steps(), &lit);
+            assert!(!view.look(&reading, true, at + 0.5), "{step:?}: nothing new");
+        }
+        // Steps that go by faster than the window is painted are caught up with
+        lit[12] = Some(1);
+        reading.set_steps(&lit);
+        assert!(view.look(&reading, true, 4.0));
+        lit[12] = Some(2);
+        reading.set_steps(&lit);
+        assert!(!view.look(&reading, true, 4.0 + 0.5 * METER_REPAINT_S));
+        assert!(view.look(&reading, true, 4.0 + 1.5 * METER_REPAINT_S));
+        assert_eq!(view.steps(), &lit);
+    }
+
+    #[test]
     fn test_window_opened_after_clipping_starts_dark() {
         let reading = LampReading::new();
         reading.count_clip();
