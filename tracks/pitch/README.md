@@ -1,7 +1,7 @@
 # Track: pitch
 
 Make the pitch shifter (the Pitch Shifter plugin and the Guitar Amp's Pitch pedal: one engine, `crates/suite_common/src/dsp/pitch.rs`,
-`pitch/spectral.rs`, `pitch/tone.rs` and `pitch/pick.rs`) sound like a detuned guitar, also through a drive and an amp. Track issue: #619 (the old track, #358, is closed). The
+`pitch/spectral.rs`, `pitch/tone.rs`, `pitch/age.rs` and `pitch/pick.rs`) sound like a detuned guitar, also through a drive and an amp. Track issue: #619 (the old track, #358, is closed). The
 loop is `.claude/skills/track/SKILL.md`; how a scorecard is read is `scripts/README.md`, "Tracks".
 
 ## Goal
@@ -78,8 +78,7 @@ From the work on the same note at another fret (2027-01-01), measured on real no
 - **The tilt over 800 Hz, or on what is not a partial**: under 0.1 dB nearer to real notes, and a note's start is sharper than the amp's switching
   test allows.
 - **A tilt that is flat under 200 Hz, or that grows over 250 or 500 ms while a partial rings**: no nearer in the first half second, and sines and an octave down
-  are less clean. The late part (after 0.5 s) does come 0.5 dB nearer with the one that grows, so there is something in it: what is left is the bass
-  that builds up as a shifted note rings (next section).
+  are less clean. The late part (after 0.5 s) does come 0.5 dB nearer with the one that grows. What was in it is in "The age of a note" now.
 
 Ideas left open (not tried): Signalsmith Stretch (MIT) read for ideas, and the clock per pluck for chords only with splicing for single
 notes at note starts. Room is the lever that works for the old engine (rig tone 9.8 to 10.6 at Tracking 25, 10 to 10.9 at 50), so
@@ -182,3 +181,62 @@ Tried on the way:
   check that what has risen peaks at the partial itself, and is not the slope of a note beside it: ringing strings as before the change (1 %, 0 %), repeated notes too.
   At 15 ms there are 7 ms of the new note to tell by, in which 82 and 196 Hz are one peak. Strings that ring and notes that repeat pull opposite ways here.
 - **Holding the output to what was played before the pick until the pick comes** (a second guard): nothing to take away once the rotations are right.
+
+### The age of a note
+
+**By ear, again.** 16 clean pairs at 25 ms (2027-01-02), 12 with the engine with the sharp pick, 4 with the one before it: 9 of 12 and 4 of 4 found, and "the tone" was the reason
+given nearly every time. Down it was 9 of 9, up 0 of 3. Of the two phrases, the one picked had 2.5 dB less at 250 to 350 Hz and 2 dB more at 700 to 1000 Hz and over 4 kHz.
+
+The balance after 30 ms, which the table above is made of, hides it: the tone is off one way at the start of a note and the other way while it rings. Mean over all notes and
+chords of five pickup settings, at -4: the first 60 ms 1.5 to 3.5 dB too bright at 0.8 to 3 kHz, and after 0.4 s 2 to 4 dB too dark over 400 Hz with too much under 250 Hz. At +4 the
+reverse. It grows with the shift, and fitted on two of the pickups and on the other three it is nearly the same curve. A shorter string starts brighter and loses its overtones
+sooner.
+
+`age.rs` scales for it. How far the mean over the notes is off (rms over half octaves from 100 Hz to 4.5 kHz, both ends counting less; single notes, power and barre
+chords; three pickup settings), before and now, dB:
+
+| Shift, latency | 0 to 30 ms | 30 to 80 ms | 80 to 200 ms | 200 to 450 ms | 0.45 to 0.8 s | 0.8 to 1.3 s |
+|----------------|------------|-------------|--------------|---------------|---------------|--------------|
+| -4, 6 ms | 1.18, 0.73 | 1.09, 0.68 | 0.79, 0.65 | 0.94, 0.93 | 1.74, 1.27 | 1.71, 1.14 |
+| -4, 15 ms | 1.21, 0.67 | 1.07, 0.68 | 0.77, 0.62 | 0.94, 0.97 | 1.70, 1.23 | 1.70, 1.25 |
+| -4, 50 ms | 1.22, 0.63 | 1.09, 0.70 | 0.73, 0.57 | 0.99, 1.06 | 1.57, 1.17 | 1.64, 1.33 |
+| -2, 6 ms | 0.46, 0.54 | 0.52, 0.41 | 0.46, 0.41 | 0.64, 0.59 | 1.25, 0.98 | 1.34, 0.92 |
+| -2, 15 ms | 0.52, 0.40 | 0.50, 0.40 | 0.43, 0.40 | 0.59, 0.56 | 1.18, 0.95 | 1.25, 0.93 |
+| -2, 50 ms | 0.47, 0.33 | 0.55, 0.44 | 0.41, 0.39 | 0.58, 0.57 | 1.10, 0.95 | 1.19, 0.91 |
+| +2, 6 ms | 0.58, 0.51 | 0.67, 0.61 | 0.51, 0.49 | 0.66, 0.65 | 1.26, 1.12 | 1.29, 1.14 |
+| +2, 15 ms | 0.46, 0.42 | 0.65, 0.59 | 0.51, 0.50 | 0.65, 0.63 | 1.27, 1.02 | 1.31, 1.11 |
+| +2, 50 ms | 0.56, 0.43 | 0.64, 0.58 | 0.48, 0.47 | 0.63, 0.62 | 1.22, 1.02 | 1.30, 1.05 |
+| +4, 6 ms | 0.82, 0.79 | 0.85, 0.77 | 0.93, 0.86 | 1.26, 0.95 | 2.45, 1.82 | 2.52, 1.50 |
+| +4, 15 ms | 0.66, 0.57 | 0.82, 0.74 | 0.93, 0.87 | 1.34, 0.97 | 2.67, 1.83 | 2.53, 1.53 |
+| +4, 50 ms | 0.81, 0.54 | 0.79, 0.71 | 0.86, 0.80 | 1.25, 0.94 | 2.62, 1.80 | 2.52, 1.53 |
+
+It is no better from 200 to 450 ms going down (0.07 dB worse at -4 and 50 ms), and the first 30 ms at -2 and 6 ms are 0.08 dB worse.
+
+Bands more than 42 dB under the note are left out of this. What is quieter still gets too dark going up: at +4 and 15 ms the bands from 1.6 to 3.2 kHz were 2.6 to 2.9 dB too dark after
+0.8 s and are 4 to 5, and with everything down to 60 dB under the note the last column reads 1.92, 2.23 at +4 and 1.84, 1.57 at -4.
+
+- What was picked out by ear, as a pattern over the bands: of 64 clean phrases shifted down 2 to 5 at 25 ms, 81 in 100 had it and 67 do now, where 50 is none. Melodies still do (94 in 100),
+  chords and fast notes less (69 and 62), barre chords do not.
+- Note by note little changes (-4: 5.47 and 5.39 dB at 15 ms): what one note differs from another by is larger than what they have in common, and the ear follows the latter
+  through a phrase.
+- **Bass** as in the table above, at the pick (30 to 150 ms; single, power, barre): at -4 -1.1, -0.6, 0.2 dB, where it was -1.8, -1.4, -0.7. From 150 ms and after 0.5 s: at -4 0.4, 1.1, 1.3 and 2.7, 2.3, 1.7 dB, at -2 0.5, 0.6, 0.8 and 1.1, 1.4, 0.9, at +4
+  -1.0, 0.3, 0.3 and -0.3, 0.7, 1.8. Barre chords at +4 are worse for it: their bass was right after 0.5 s (0.1 dB) and is now 1.8 dB too much.
+- Bends and vibrato: a recorded note that has rung for a second at +4 keeps its tone within 0.3 dB through a bend of two semitones and vibrato of 30 cents. At -4 its treble dips by up
+  to 0.8 dB: what moves is no steady partial, and has no tilt and a wider tone.
+- Wavering is the same. Processor time is 5 to 12 % more (one channel, 50 and 6 ms). A recorded pair of a strummed G chord, fretted at 3 and at 7 and shifted -4 (a few strums, 1.5 to 3 dB of chance):
+  2.9 dB off at the pick where it was 3.0, 1.7 in the ring where it was 1.6.
+- **What is new and what rings**, on recorded low notes and chords that were picked once: at 15, 25 and 50 ms they never start over (at most 0.04 of it new). At 6 ms they do in part when
+  little is left of their overtones, two seconds and more after the pick: 0.25 to 0.3 of it at the most, and 0.6 for a low E through the middle pickup after three.
+
+Tried on the way:
+
+- **The age from `pick.rs`**: a strum over a ringing chord has no edge of 9 dB. Of three in a real take it found the first, and the other two got the treble of a ring at their start. The
+  same strums miss the sharp pick.
+- **Growth against the frame just before**: right at 25 and 50 ms. At 6 and 15 ms the chunk's window falls off within one wave of a low string, every pulse that comes in is growth, and a
+  held low E stayed new for good. At every latency a bend or vibrato was a pick.
+- **The ring on tracked partials only**: a bent note loses its tracks for a moment, and its treble with them jumped by 4 dB at +4.
+- **The start wearing off in 100 to 150 ms everywhere**: over 1.6 kHz it is the click that is too bright, and 30 ms later the treble is too low by 1 to 3 dB.
+- **The start in proportion to the shift**: 0.1 to 0.15 dB further off in the first 30 ms at -2 and the same at -4, with a little less of the pattern above left (58 in 100).
+- **A stronger ring going up** (a third more): 0.05 dB nearer at +4, 0.04 further at +2, and chords at +4 with 1.6 to 2.7 dB too much bass.
+- **The tone read as a mean in dB, or between that and a mean of power** (`tone.rs`): worse, and no better.
+- **A fall of the tone over the last overtone**: nothing.
