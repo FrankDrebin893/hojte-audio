@@ -669,3 +669,51 @@ fn test_a_removal_takes_its_dead_code_with_it() {
         assert!(flat.contains(phrase), "/next's builder lost \"{phrase}\"");
     }
 }
+
+/// `Part of` is only for a change of the spec still to build, and a review the spec asks for is run
+/// before auto-merge (retro #750: the last milestone said `Part of` with nothing left to build)
+#[test]
+fn test_a_part_of_pull_request_names_what_is_left_to_build() {
+    let text = read(".claude/skills/next/SKILL.md");
+    let orchestrator = text.find("## The orchestrator").expect("no orchestrator section");
+    let builder = text.find("## The builder").expect("no builder section");
+    let reviewer = text.find("## The reviewer").expect("no reviewer section");
+    let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (who, section, phrase) in [
+        (
+            "builder",
+            &text[builder..reviewer],
+            "only for a change of the spec that this pull request leaves to build",
+        ),
+        ("builder", &text[builder..reviewer], "not a reason for `Part of`"),
+        (
+            "orchestrator",
+            &text[orchestrator..builder],
+            "is run before auto-merge, on this pull request",
+        ),
+        (
+            "orchestrator",
+            &text[orchestrator..builder],
+            "never listed as a Departure or left to a later one",
+        ),
+        ("reviewer", &text[reviewer..], "names no change of the spec left to build is a finding"),
+    ] {
+        assert!(flat(section).contains(phrase), "/next's {who} lost \"{phrase}\"");
+    }
+}
+
+/// A timing bound in a spec is one a shared runner can show: two measurements of the same run
+/// (retro #750: a bound in microseconds on the worst block could not be shown)
+#[test]
+fn test_a_timing_criterion_is_one_a_shared_runner_can_show() {
+    let spec = read_flat(".claude/skills/spec/SKILL.md");
+    for phrase in [
+        "compares two measurements of the same run",
+        "never a bound in microseconds and never the worst block",
+        "the median block against the median without the feature",
+        "the block that takes the press, against the median ordinary block",
+        "`test_closed_gate_and_silence_are_not_slower`",
+    ] {
+        assert!(spec.contains(phrase), "/spec **Proof** lost \"{phrase}\"");
+    }
+}

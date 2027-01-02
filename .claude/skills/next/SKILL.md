@@ -38,8 +38,8 @@ goes on to the next issue, with no further prompt, until the list is done. Words
      an approval on record (step 2 reads the parent)
    - **PC work:** before picking an issue whose Done when or Progress comment names the PC, Remote Control or a commercial plugin,
      call `list_devices` once (a tool that is not there counts as not linked). Linked: the PC steps are the issue's own work, as a
-     Remote Control session. Not linked: build the repo side with `Part of`, and in the same run put each PC step as one checkbox
-     line (what to do, what should happen, a link to the issue) on "Checks on a real machine", with no `needs:engineer`; the first
+     Remote Control session. Not linked: build the repo side with `Part of` (`Closes` when only a try is left), and in the
+     same run put each PC step as one checkbox line (what to do, what should happen, a link to the issue) on "Checks on a real machine", with no `needs:engineer`; the first
      Progress comment says so
    - **A Progress comment's "Blocked" line is not a block once what it waits on is closed.** When it
      names a "Check: ..." issue that is now closed, read that issue's last comment: the result is
@@ -167,7 +167,9 @@ goes on to the next issue, with no further prompt, until the list is done. Words
    the pull request says `Closes #<n>` (or `Part of #<n>` for a milestone, see "The builder", 5),
    names no person (its first two lines, the attribution header the project requires, are the one place a name may stand), every line of the spec's Proof and Done when is met in the description or listed under its
    "Departures" (an unmet line with no entry there is a finding), the reviewer's last verdict is `accept`, the retrospective line is there, and
-   the issue is `state:review` (a milestone leaves the state as it is). Put the reviewer's last
+   the issue is `state:review` (a milestone leaves the state as it is). A review the spec's **Done when** asks for and that is
+   still open (the design review of `/design`) is run before auto-merge, on this pull request. It is never listed as a
+   Departure or left to a later one. Put the reviewer's last
    verdict with its four scores, and the retrospective line, in the pull request's description.
    - **Revise**: the findings (the reviewer's, and your own) go to the builder session, which
      fixes them, runs its gates and pushes. Then a **new** reviewer session looks again, fresh
@@ -524,6 +526,9 @@ What every sub-session is asked to do, for issue `<n>`:
    comes from the first `piano.yml` run, which is expected to fail once (`piano/CLAUDE.md`, "Where things go").
 
    **A change left out on purpose.** When the builder leaves a change of the spec out, the pull request says `Part of #<n>`, not `Closes`, and the builder comments on the issue what is left and why, so the issue stays open with its approval. The exception is a change the owner declined in an answer already on the page: nothing is left to build, `Closes` stays, and the description names the answer and the Done-when and Proof lines it voids.
+   `Part of` is only for a change of the spec that this pull request leaves to build (a later milestone, or one left out), and
+   the description names it. With none left it says `Closes`. A listen, a real-machine try or a confirmation of a choice
+   already built is a line in the description (a try also on "Checks on a real machine"), not a reason for `Part of`.
 
    **A milestone is not the whole issue.** When the spec has milestones and the pull request is
    one of them, it says `Part of #<n>`, never `Closes` (that would close the issue, or leave it
@@ -611,6 +616,7 @@ thinks of its work, nor why it did what it did. Its brief:
 >    value (a finding, not a fifth score). A line a sibling issue owns that the builder changed is a finding; a
 >    stale doc is not, if the spec's "Left to others" gives it to a sibling. A constant has one doc comment, and no two doc
 >    comments stack on one item (a finding too)
+>    A `Part of` pull request that names no change of the spec left to build is a finding
 >
 > When the diff holds a new or changed render (`tests/snapshots/*.png`), also open `.claude/skills/design/REVIEW.md` and
 > the surface's source of truth, and list what the renders show against its rule breaks and its Function row as findings
