@@ -1677,7 +1677,7 @@ mod tests {
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
             BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
             BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
-            BlockSettings::Freeze(s) => vec![s.swell, s.tone, s.motion, s.level],
+            BlockSettings::Freeze(s) => vec![s.fade, s.tone, s.motion, s.level],
         }
     }
 

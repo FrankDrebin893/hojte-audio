@@ -12,7 +12,7 @@ const A_MINOR: [f32; 5] = [110.0, 164.81, 220.0, 261.63, 329.63];
 
 /// Dials at which the chord is there at once and stands still
 const PLAIN: FreezeSettings =
-    FreezeSettings { on: true, swell: 0.0, tone: 0.5, motion: 0.0, level: 0.5 };
+    FreezeSettings { on: true, fade: 0.0, tone: 0.5, motion: 0.0, level: 0.5 };
 const OFF: FreezeSettings = FreezeSettings { on: false, ..PLAIN };
 
 /// Stops everything that rings at a time, within 20 ms
@@ -77,6 +77,37 @@ fn piece(signal: &[f32], from_s: f32, to_s: f32) -> &[f32] {
 /// The first moment something was added, in seconds
 fn begins_s(added: &[f32]) -> Option<f32> {
     added.iter().position(|sample| sample.abs() > 1e-4).map(|at| at as f32 / RATE)
+}
+
+#[test]
+fn test_every_chord_struck_over_the_last_one_is_found_at_once() {
+    for sample_rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+        let mut guitar = vec![0.0; (4.0 * sample_rate) as usize];
+        for index in 0..8 {
+            // Each over the ones that still ring
+            let chord = [[82.41, 123.47, 164.81], [98.0, 146.83, 196.0]][index % 2];
+            strum(&mut guitar, sample_rate, 0.5 * index as f32 + 0.1, &chord);
+        }
+        let found = strikes_s(&guitar, sample_rate);
+        assert_eq!(found.len(), 8, "{sample_rate}: {found:?}");
+        for (index, at) in found.iter().enumerate() {
+            let late = at - 0.5 * index as f32 - 0.1;
+            assert!((0.0..0.016).contains(&late), "{sample_rate}, chord {index}: {late} s late");
+        }
+    }
+}
+
+#[test]
+fn test_a_note_that_swells_is_no_strike() {
+    let swell: Vec<f32> = (0..96_000)
+        .map(|index| {
+            let time = index as f32 / RATE;
+            let gain = 0.3 * time.min(1.0).powi(2);
+            let turns = |hz: f32| (std::f32::consts::TAU * hz * time).sin();
+            gain * (turns(220.0) + 0.5 * turns(880.0) + 0.3 * turns(3080.0))
+        })
+        .collect();
+    assert_eq!(strikes_s(&swell, RATE), [] as [f32; 0]);
 }
 
 #[test]
@@ -211,23 +242,23 @@ fn test_what_is_played_over_the_chord_changes_nothing_of_it() {
     }
 }
 
-/// Swell is how long the chord takes to come and to go, and then nothing is left of it
+/// Fade is how long the chord takes to come and to go, and then nothing is left of it
 #[test]
-fn test_switched_off_the_chord_fades_over_swell_and_is_gone() {
-    for (swell, seconds) in [(0.0, 0.02), (0.5, 0.7), (0.75, 2.0)] {
+fn test_switched_off_the_chord_fades_as_slowly_as_it_is_told_and_is_gone() {
+    for (fade, seconds) in [(0.0, 0.02), (0.5, 0.7), (0.75, 2.0)] {
         let guitar = e_chord(6.0, 1.4);
-        let dials = FreezeSettings { swell, ..PLAIN };
+        let dials = FreezeSettings { fade, ..PLAIN };
         let [left, _] = added(&guitar, held(dials, 1.0, 3.5));
         let level = |at: f32| rms(piece(&left, at, at + 0.05));
         let full = level(3.4);
         // Halfway up it is 3 dB under, halfway down 12
-        if swell > 0.0 {
+        if fade > 0.0 {
             let up = to_db(level(1.02 + 0.5 * seconds) / full);
-            assert!((-5.0..-1.0).contains(&up), "{swell}: {up}");
+            assert!((-5.0..-1.0).contains(&up), "{fade}: {up}");
             let down = to_db(level(3.5 + 0.5 * seconds) / full);
-            assert!((-15.0..-9.0).contains(&down), "{swell}: {down}");
+            assert!((-15.0..-9.0).contains(&down), "{fade}: {down}");
         }
-        assert_eq!(peak(piece(&left, 3.52 + seconds, 6.0)), 0.0, "{swell}");
+        assert_eq!(peak(piece(&left, 3.52 + seconds, 6.0)), 0.0, "{fade}");
     }
 }
 
@@ -237,7 +268,7 @@ fn test_switched_off_the_chord_fades_over_swell_and_is_gone() {
 fn test_switched_off_and_on_it_goes_over_to_the_next_chord() {
     let mut guitar = e_chord(7.0, 2.0);
     strum(&mut guitar, RATE, 2.0, &A_MINOR);
-    let dials = FreezeSettings { swell: 0.5, ..PLAIN };
+    let dials = FreezeSettings { fade: 0.5, ..PLAIN };
     let [left, _] =
         added(&guitar, |at| FreezeSettings { on: at >= 1.0 && !(2.9..3.0).contains(&at), ..dials });
     let before = rms(piece(&left, 2.0, 2.9));
@@ -255,15 +286,15 @@ fn test_no_switch_clicks() {
     let guitar = e_chord(4.0, 3.9);
     // The chord is brightest when it is caught first
     let steady = click_db(piece(&added(&guitar, held(PLAIN, 0.6, 99.0))[0], 1.5, 3.0), RATE);
-    for swell in [0.0, 0.25, 0.5] {
-        let dials = FreezeSettings { swell, motion: 0.5, ..PLAIN };
+    for fade in [0.0, 0.25, 0.5] {
+        let dials = FreezeSettings { fade, motion: 0.5, ..PLAIN };
         for every in [0.03, 0.11, 0.37] {
             let [left, _] = added(&guitar, |at| FreezeSettings {
                 on: at > 0.6 && (((at - 0.6) / every) as usize).is_multiple_of(2),
                 ..dials
             });
             let most = click_db(&left, RATE);
-            assert!(most < steady + 3.0, "{swell} {every}: {most} over {steady}");
+            assert!(most < steady + 3.0, "{fade} {every}: {most} over {steady}");
         }
     }
 }
@@ -277,7 +308,7 @@ fn test_no_dial_clicks() {
         let [left, _] = added(&guitar, |at| {
             let high = if at < 2.0 || ((at - 2.0) * 3.0) as usize % 2 == 1 { 0.5 } else { 0.0 };
             let mut dials = FreezeSettings { on: at >= 0.8, motion: 0.5, ..PLAIN };
-            let dial = [&mut dials.swell, &mut dials.tone, &mut dials.motion, &mut dials.level];
+            let dial = [&mut dials.fade, &mut dials.tone, &mut dials.motion, &mut dials.level];
             *dial.into_iter().nth(turned).unwrap() = high;
             dials
         });
@@ -482,7 +513,7 @@ fn freeze_cost_report() {
             strum(&mut guitar, rate, 0.1, &E_CHORD);
             guitar.iter_mut().for_each(|sample| *sample = (20.0 * *sample).tanh() * 0.3);
             let arrives: Vec<f32> = guitar.iter().step_by(factor).copied().collect();
-            // Steady, two at once (Swell at 10 takes six seconds), and the reading between them
+            // Steady, two at once (Fade at 10 takes six seconds), and the reading between them
             let is_on = |at: f32| at > 1.0 && !(2.5..2.6).contains(&at);
             let mut shares = vec![f64::MAX; arrives.len() / LEN];
             for _ in 0..5 {
@@ -493,7 +524,7 @@ fn freeze_cost_report() {
                 for (index, share) in shares.iter_mut().enumerate() {
                     let settings = FreezeSettings {
                         on: is_on((index * LEN) as f32 / host),
-                        swell: 1.0,
+                        fade: 1.0,
                         motion: 0.5,
                         ..PLAIN
                     };

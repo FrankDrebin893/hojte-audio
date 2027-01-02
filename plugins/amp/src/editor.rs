@@ -780,9 +780,8 @@ impl Pedals<'_> {
                 return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
             }
             EffectKind::Freeze => {
-                let [swell, tone, motion, level] = QUAD_KNOBS;
-                let knobs =
-                    [(swell, "Swell"), (tone, "Tone"), (motion, "Motion"), (level, "Level")];
+                let [fade, tone, motion, level] = QUAD_KNOBS;
+                let knobs = [(fade, "Fade"), (tone, "Tone"), (motion, "Motion"), (level, "Level")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
             }
             EffectKind::Buzzsaw => {

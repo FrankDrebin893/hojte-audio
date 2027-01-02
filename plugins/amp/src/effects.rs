@@ -12,7 +12,7 @@
 //! - `BlockSettings`: what a block of the chain is told, one variant a kind
 //! - `Body`: the effect itself, one variant a kind
 //! - the dispatch, `Body::new`, `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`,
-//!   `hear`, `process_front` and `process_back`, and the same for the pedal on its own parameters
+//!   `process_front` and `process_back`, and the same for the pedal on its own parameters
 //!   (`set_up_home`, `put_away`, `rest`, `rest_with_amp`, `tell_home`): a `match` on the enum,
 //!   so it is static (no `dyn`, no heap) and a kind left out of the table does not compile
 //! - `home_settings`, what a pedal on its own parameters is told, `pedal_of` and `kind_of`
@@ -146,13 +146,6 @@ macro_rules! effects {
                 }
             }
 
-            /// The guitar as it arrives, before the piece is processed. Does not allocate
-            pub fn hear(&mut self, guitar: &[f32], lag: usize) {
-                match self {
-                    $(Body::$kind(effect) => Effect::hear(effect, guitar, lag),)*
-                }
-            }
-
             /// `set_up` for a pedal on its own parameters. Does not allocate
             pub fn set_up_home(&mut self, zone: Zone, rates: Rates) {
                 match self {
@@ -217,6 +210,14 @@ macro_rules! effects {
                         }
                         (Body::$kind(effect), _) => Effect::tell(effect, None, zone, steps, snap),
                     )*
+                }
+            }
+
+            /// The guitar as it arrives at the plugin, before the piece of it is played. Does not
+            /// allocate
+            pub fn hear(&mut self, guitar: &[f32], lag: usize) {
+                match self {
+                    $(Body::$kind(effect) => Effect::hear(effect, guitar, lag),)*
                 }
             }
 
@@ -542,8 +543,8 @@ effects! {
     // Came after the twelve, as the distortions
     Freeze {
         id: "freeze", knobs: 4, more: 0,
-        slot: |_, on, [swell, tone, motion, level, _], _, _| FreezeSettings {
-            on, swell, tone, motion, level,
+        slot: |_, on, [fade, tone, motion, level, _], _, _| FreezeSettings {
+            on, fade, tone, motion, level,
         },
         pedal: None, effect: Freeze, settings: FreezeSettings,
         home: |_, _| FreezeSettings::default()

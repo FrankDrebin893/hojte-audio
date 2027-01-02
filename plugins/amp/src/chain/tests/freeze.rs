@@ -2,7 +2,6 @@
 //! that hold it
 
 use super::*;
-use crate::strike::Strikes;
 use crate::test_util::{strum, tight_levels_db};
 use suite_common::measure::click_db;
 
@@ -10,7 +9,7 @@ const A_MINOR: [f32; 5] = [110.0, 164.81, 220.0, 261.63, 329.63];
 
 /// The chord there at once and standing still
 const PLAIN: FreezeSettings =
-    FreezeSettings { on: true, swell: 0.0, tone: 0.5, motion: 0.0, level: 0.5 };
+    FreezeSettings { on: true, fade: 0.0, tone: 0.5, motion: 0.0, level: 0.5 };
 
 /// Plays `input` through an amp with a Freeze on `zone`, which is on while `is_on` says so of the
 /// time in seconds
@@ -177,18 +176,11 @@ fn freeze_report() {
         }
     };
     let rate = sample_rate as f32;
-    let mut strikes = Strikes::new();
-    strikes.reset(rate, 32);
-    let mut struck = Vec::new();
-    for look in guitar.chunks(32) {
-        let before = strikes.last();
-        strikes.hear(look);
-        struck.extend(strikes.last().filter(|_| strikes.last() != before));
-    }
+    let struck = crate::freeze::strikes_s(&guitar, rate);
     // A chord the recording cuts off at either end is none
     let chords: Vec<&[f32]> = struck
         .iter()
-        .map(|&look| look as usize * 32)
+        .map(|&at| (at * rate) as usize)
         .filter(|&at| {
             at > sample_rate as usize / 20 && guitar.len() - at > sample_rate as usize / 2
         })

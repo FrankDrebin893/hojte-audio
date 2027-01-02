@@ -84,13 +84,13 @@ struct Drift {
 
 /// How a chord comes and goes
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Swell {
+enum Fade {
     Silent,
     /// How far it has come, 0.0 to 1.0
     Rising(f32),
     /// The gain it falls from, and how far it has come
     Falling(f32, f32),
-    /// The same, out of the way of another: in `CUT_MS`, whatever Swell says
+    /// The same, out of the way of another: in `CUT_MS`, whatever the dial says
     Cut(f32, f32),
 }
 
@@ -99,7 +99,7 @@ pub struct Pad {
     chord: Chord,
     drifts: [Drift; TONES],
     sines: [Sines; 2],
-    swell: Swell,
+    fade: Fade,
     // Where the sides were at the last `steer`, in radians
     apart: [f32; TONES],
     // What makes the chord as loud as it was asked to be
@@ -113,7 +113,7 @@ impl Pad {
             chord: Chord::new(),
             drifts: [Drift::default(); TONES],
             sines: [Sines::new(), Sines::new()],
-            swell: Swell::Silent,
+            fade: Fade::Silent,
             apart: [0.0; TONES],
             gain: 1.0,
             sample_rate: 48_000.0,
@@ -123,23 +123,23 @@ impl Pad {
     /// Silent, at the rate it is to play at
     pub fn set_sample_rate(&mut self, sample_rate: f32) {
         self.sample_rate = sample_rate;
-        self.swell = Swell::Silent;
+        self.fade = Fade::Silent;
     }
 
     pub fn is_silent(&self) -> bool {
-        self.swell == Swell::Silent
+        self.fade == Fade::Silent
     }
 
     pub fn is_falling(&self) -> bool {
-        matches!(self.swell, Swell::Falling(..) | Swell::Cut(..))
+        matches!(self.fade, Fade::Falling(..) | Fade::Cut(..))
     }
 
     /// How loud it is of what it can be
     pub fn share(&self) -> f32 {
-        match self.swell {
-            Swell::Silent => 0.0,
-            Swell::Rising(at) => rise(at),
-            Swell::Falling(from, at) | Swell::Cut(from, at) => fall(from, at),
+        match self.fade {
+            Fade::Silent => 0.0,
+            Fade::Rising(at) => rise(at),
+            Fade::Falling(from, at) | Fade::Cut(from, at) => fall(from, at),
         }
     }
 
@@ -148,7 +148,7 @@ impl Pad {
     pub fn start(&mut self, chord: &Chord, gain: f32) {
         self.chord.clone_from(chord);
         self.gain = gain;
-        self.swell = Swell::Rising(0.0);
+        self.fade = Fade::Rising(0.0);
         self.apart = [0.0; TONES];
         // The same numbers for every chord: what is played twice sounds the same twice
         let mut seed = 0x02f6_e2b1_u32;
@@ -182,14 +182,14 @@ impl Pad {
     /// Begins to fall from where it is
     pub fn let_go(&mut self) {
         if !self.is_falling() && !self.is_silent() {
-            self.swell = Swell::Falling(self.share(), 0.0);
+            self.fade = Fade::Falling(self.share(), 0.0);
         }
     }
 
     /// Falls out of the way of another chord
     pub fn cut(&mut self) {
-        if !matches!(self.swell, Swell::Silent | Swell::Cut(..)) {
-            self.swell = Swell::Cut(self.share(), 0.0);
+        if !matches!(self.fade, Fade::Silent | Fade::Cut(..)) {
+            self.fade = Fade::Cut(self.share(), 0.0);
         }
     }
 
@@ -254,8 +254,8 @@ impl Pad {
     }
 
     /// Adds the next samples of the chord to `left` and, behind the cabinet, `right`. One that
-    /// rises or falls goes on by `swell_step` a sample
-    pub fn add_to(&mut self, swell_step: f32, left: &mut [f32], right: Option<&mut [f32]>) {
+    /// rises or falls goes on by `fade_step` a sample
+    pub fn add_to(&mut self, fade_step: f32, left: &mut [f32], right: Option<&mut [f32]>) {
         if self.is_silent() {
             return;
         }
@@ -263,13 +263,13 @@ impl Pad {
         let cut_step = 1.0 / (CUT_MS * 0.001 * self.sample_rate);
         let mut shares = [0.0f32; MOST];
         for share in &mut shares[..len] {
-            self.swell = match self.swell {
-                Swell::Rising(at) => Swell::Rising((at + swell_step).min(1.0)),
-                Swell::Falling(from, at) if at + swell_step < 1.0 => {
-                    Swell::Falling(from, at + swell_step)
+            self.fade = match self.fade {
+                Fade::Rising(at) => Fade::Rising((at + fade_step).min(1.0)),
+                Fade::Falling(from, at) if at + fade_step < 1.0 => {
+                    Fade::Falling(from, at + fade_step)
                 }
-                Swell::Cut(from, at) if at + cut_step < 1.0 => Swell::Cut(from, at + cut_step),
-                _ => Swell::Silent,
+                Fade::Cut(from, at) if at + cut_step < 1.0 => Fade::Cut(from, at + cut_step),
+                _ => Fade::Silent,
             };
             *share = self.gain * self.share();
         }
@@ -287,7 +287,7 @@ impl Pad {
 /// The gain of a chord that has come `at` (0.0 to 1.0) of its way up: fast at first
 fn rise(at: f32) -> f32 {
     if at < 1.0 {
-        (0.5 * PI * at).sin()
+        (0.5 * PI * set_off(at)).sin()
     } else {
         1.0
     }
@@ -295,5 +295,11 @@ fn rise(at: f32) -> f32 {
 
 /// And of one that has come `at` of its way down `from` a gain: slow at the end, where it is heard
 fn fall(from: f32, at: f32) -> f32 {
-    from * (1.0 - at) * (1.0 - at)
+    from * (1.0 - set_off(at)).powi(2)
+}
+
+/// `at` from 0.0 to 1.0, but without the corner at the start, which in a fade of 20 ms is a
+/// faint tick
+fn set_off(at: f32) -> f32 {
+    1.1 * at * at / (0.1 + at)
 }

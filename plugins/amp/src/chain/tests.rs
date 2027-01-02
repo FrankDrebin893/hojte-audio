@@ -7217,7 +7217,7 @@ fn block_on(kind: EffectKind) -> BlockSettings {
         }),
         EffectKind::Freeze => BlockSettings::Freeze(FreezeSettings {
             on: true,
-            swell: 0.2,
+            fade: 0.2,
             tone: 0.6,
             motion: 0.7,
             level: 0.6,

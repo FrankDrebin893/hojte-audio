@@ -33,6 +33,11 @@ const HOP: usize = TICK * TICKS;
 /// The looks for strikes in a hop, and their length
 const LOOKS: u64 = 8;
 const LOOK: usize = HOP / LOOKS as usize;
+/// What a look says at least where the strings are struck
+const STRIKE: f32 = 7.0;
+/// After a strike none is looked for in so many looks (60 to 65 ms): the strings of a chord are
+/// struck one after the other, and are one strike
+const STRUM_LOOKS: u64 = 90;
 
 /// What is kept of what was played: the longest piece that is read, and what comes while it is
 const KEPT: usize = FULL + 4096;
@@ -67,9 +72,9 @@ const FORGET_DB_S: f32 = 2.0;
 /// but made louder or quieter than it rang by no more than this
 const GAIN_DB: [f32; 2] = [-3.0, 12.0];
 
-/// Seconds the chord takes to come and to go with Swell at evenly spaced places from 0 to 10, as
+/// Seconds the chord takes to come and to go with Fade at evenly spaced places from 0 to 10, as
 /// the natural logarithm: 0.02, 0.2, 0.7, 2 and 6 s
-const SWELL_LN_S: [f32; 5] = [-3.912, -1.609, -0.357, 0.693, 1.792];
+const FADE_LN_S: [f32; 5] = [-3.912, -1.609, -0.357, 0.693, 1.792];
 
 /// The gain with Level at 10. Level goes by the square, so 5 is a quarter of it: 6 dB under what
 /// was played
@@ -90,7 +95,7 @@ pub struct FreezeSettings {
     /// While on a chord is held, or waited for
     pub on: bool,
     /// How long the chord takes to come and to go
-    pub swell: f32,
+    pub fade: f32,
     /// Dark to bright, as it was caught at 0.5
     pub tone: f32,
     /// How much the held chord moves
@@ -100,7 +105,7 @@ pub struct FreezeSettings {
 
 impl Default for FreezeSettings {
     fn default() -> Self {
-        Self { on: false, swell: 0.5, tone: 0.5, motion: 0.5, level: 0.5 }
+        Self { on: false, fade: 0.5, tone: 0.5, motion: 0.5, level: 0.5 }
     }
 }
 
@@ -121,8 +126,55 @@ enum Wait {
     Chord(u64),
 }
 
-pub struct Freeze {
+/// When the strings were last struck, in looks since it was reset
+struct Struck {
     strikes: Strikes,
+    looks: u64,
+    last: Option<u64>,
+}
+
+impl Struck {
+    fn new() -> Self {
+        Self { strikes: Strikes::new(), looks: 0, last: None }
+    }
+
+    /// For a guitar at `sample_rate` that is looked at every `look_len` samples
+    fn reset(&mut self, sample_rate: f32, look_len: usize) {
+        self.strikes.reset(sample_rate, look_len);
+        self.looks = 0;
+        self.last = None;
+    }
+
+    fn hear(&mut self, guitar: &[f32]) {
+        for &sample in guitar {
+            let Some(strength) = self.strikes.listen(sample) else { continue };
+            self.looks += 1;
+            let strums = self.last.is_some_and(|last| self.looks - last < STRUM_LOOKS);
+            if strength > STRIKE && !strums {
+                self.last = Some(self.looks);
+            }
+        }
+    }
+}
+
+/// Where the strings are struck in a whole recording, in seconds
+#[cfg(test)]
+pub fn strikes_s(guitar: &[f32], sample_rate: f32) -> Vec<f32> {
+    let look_len = LOOK * (sample_rate / 48_000.0).round() as usize;
+    let mut strikes = Struck::new();
+    strikes.reset(sample_rate, look_len);
+    let mut found = Vec::new();
+    for look in guitar.chunks(look_len) {
+        let before = strikes.last;
+        strikes.hear(look);
+        let new = strikes.last.filter(|_| strikes.last != before);
+        found.extend(new.map(|look| (look as usize * look_len) as f32 / sample_rate));
+    }
+    found
+}
+
+pub struct Freeze {
+    strikes: Struck,
     // How much later than the guitar arrives the pedal hears it, and the last strike it has heard,
     // in hops
     lag: u64,
@@ -281,13 +333,13 @@ impl Freeze {
     /// Adds the held chords
     fn play(&mut self, settings: &FreezeSettings, left: &mut [f32], right: Option<&mut [f32]>) {
         let len = left.len();
-        let seconds = curve(&SWELL_LN_S, settings.swell).exp();
-        let swell_step = 1.0 / (seconds * self.sample_rate);
+        let seconds = curve(&FADE_LN_S, settings.fade).exp();
+        let fade_step = 1.0 / (seconds * self.sample_rate);
         let mut held = [[0.0f32; MOST]; 2];
         let [held_left, held_right] = &mut held;
         for pad in &mut self.pads {
             let held_right = (self.channels == 2).then_some(&mut held_right[..len]);
-            pad.add_to(swell_step, &mut held_left[..len], held_right);
+            pad.add_to(fade_step, &mut held_left[..len], held_right);
         }
         let mut levels = [0.0f32; MOST];
         levels[..len].fill_with(|| self.level.next());
@@ -342,7 +394,7 @@ impl Freeze {
     /// Whether there is a chord to be read now, and if so from where to where
     fn decide(&mut self) {
         let now = self.hops;
-        let heard = self.strikes.last().map(|look| look / LOOKS + self.lag);
+        let heard = self.strikes.last.map(|look| look / LOOKS + self.lag);
         self.struck = heard.filter(|&struck| struck <= now).or(self.struck);
         let struck = self.struck;
         if let (Some(pressed), Some(struck)) = (self.pressed, struck) {
@@ -426,7 +478,7 @@ impl Effect for Freeze {
 
     fn new() -> Self {
         let mut pedal = Self {
-            strikes: Strikes::new(),
+            strikes: Struck::new(),
             lag: 0,
             struck: None,
             kept: [vec![0.0; KEPT], vec![0.0; KEPT]],

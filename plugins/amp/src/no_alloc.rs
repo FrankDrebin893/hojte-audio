@@ -693,7 +693,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
         }),
         EffectKind::Freeze => BlockSettings::Freeze(FreezeSettings {
             on,
-            swell: dial,
+            fade: dial,
             tone: 1.0 - dial,
             motion: dial,
             level: dial,
