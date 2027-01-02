@@ -40,6 +40,7 @@ mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
 mod squeal;
+mod sting;
 mod width;
 
 const SAMPLE_RATE: f32 = 48000.0;
@@ -49,7 +50,7 @@ const BLOCK: usize = 64;
 // aliases at the usual sample rates
 const ALIAS_TONES_HZ: [f32; 2] = [1245.0, 4186.0];
 // Per amp, at each of the tones
-const ALIAS_LIMITS_DB: [[f64; 2]; 18] = [
+const ALIAS_LIMITS_DB: [[f64; 2]; 19] = [
     [-90.0, -78.0],
     [-89.0, -78.0],
     [-84.0, -84.0],
@@ -71,6 +72,8 @@ const ALIAS_LIMITS_DB: [[f64; 2]; 18] = [
     [-90.0, -88.0],
     // Folk, which bends from Gain 8 as Wood does
     [-87.0, -70.0],
+    // Sting
+    [-84.0, -78.0],
 ];
 
 fn new_chain(sample_rate: f32) -> AmpChain {

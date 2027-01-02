@@ -335,6 +335,8 @@ fn look_shots() {
         ("two-bloom-song", Amp::Bloom, Some(Amp::Song)),
         ("one-folk", Amp::Folk, None),
         ("two-folk-wood", Amp::Folk, Some(Amp::Wood)),
+        ("one-sting", Amp::Sting, None),
+        ("two-sting-snap", Amp::Sting, Some(Amp::Snap)),
     ] {
         save_look(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
     }

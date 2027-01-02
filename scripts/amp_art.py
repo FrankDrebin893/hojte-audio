@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""What the scripts that render an amp's head and cabinet in 3D share (`folk-art.py`): the studio, the materials, the
-shapes, the parts every amp has (box, handle, jack, lamp, screws) and the render. Blender's Cycles, as a Python module:
+"""What the scripts that render an amp's head and cabinet in 3D share (`folk-art.py` and `sting-art.py`; `bloom-art.py`
+takes its cloth from here): the studio, the materials, the shapes, the woven cloth, the parts every amp has (box, handle, jack, lamp, screws) and the render. Blender's Cycles, as a Python module:
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy     (5.3.1, about 430 MB)
 
@@ -327,11 +327,12 @@ def font(family, weight):
     return bpy.data.fonts.get(os.path.basename(path)) or bpy.data.fonts.load(path)
 
 
-def text(s, cx, cy, height, face, m, y, spacing):
+def text(s, cx, cy, height, face, m, y, spacing, heavier=0.0):
     cu = bpy.data.curves.new("text", "FONT")
     cu.body = s
     cu.font = face
     cu.space_character = spacing
+    cu.offset = heavier
     cu.align_x = "CENTER"
     cu.resolution_u = 6
     o = add("text", cu, m)
@@ -341,6 +342,52 @@ def text(s, cx, cy, height, face, m, y, spacing):
     o.scale = (k, k, 1)
     o.rotation_euler = (math.pi / 2, 0, 0)
     o.location = (X(cx) - (max(xs) + min(xs)) / 2 * k, y, Z(cy) - (max(ys) + min(ys)) / 2 * k)
+
+
+# ---- the cloth -----------------------------------------------------------------------------------------------------
+def blurred(a, sigma):
+    fy, fx = np.fft.fftfreq(a.shape[0])[:, None], np.fft.rfftfreq(a.shape[1])[None]
+    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (math.pi * sigma) ** 2 * (fx**2 + fy**2)), a.shape)
+
+
+def colour(h):
+    return np.array([int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)])
+
+
+def weave(w, h, pitch, warp, weft, fleck, every, seed, cones=(), tint=(1, 1, 1)):
+    """A plain weave of w by h pixels with threads `pitch` apart, every `every`th across of the colour `fleck`, darker
+    where the `cones` (x, y, radius) of the speakers are behind it, by `tint` in red, green and blue: its colours and how
+    high its threads stand"""
+    rng, res = np.random.default_rng(seed), 3
+    y, x = np.mgrid[0 : h * res, 0 : w * res] / res
+    for axis in (x, y):  # no thread is quite straight
+        axis += blurred(rng.standard_normal(x.shape), 30 * res) * 30 * res * 0.35
+    i, j = np.floor(x / pitch).astype(int), np.floor(y / pitch).astype(int)
+    u, v = x / pitch - i - 0.5, y / pitch - j - 0.5
+    up = (i + j) % 2 == 0
+    across, along = np.where(up, u, v), np.where(up, v, u)
+    height = np.sqrt(np.clip(1 - (across * 2.1) ** 2, 0, 1)) * (0.55 + 0.45 * np.cos(along * np.pi))
+    ply = 0.5 + 0.5 * np.sin((across + along * 2.2) * 2 * np.pi * 1.2)
+    tones = rng.uniform(0.82, 1.14, (2, 4000))
+    tone = np.where(up, tones[0][i % 4000], tones[1][j % 4000])
+    col = np.where(up[..., None], colour(warp), colour(weft))
+    col = np.where((~up & (j % every == 0))[..., None], colour(fleck), col)
+    light = tone * (0.42 + 0.58 * height) * (0.88 + 0.12 * ply)
+    shade = seen_through(x, y, cones)[..., None] ** np.array(tint)
+    return np.clip(col * light[..., None] * shade, 0, 1).astype(np.float32), height.astype(np.float32)
+
+
+def seen_through(x, y, cones, depth=0.5):
+    """How light the cloth is over the speakers behind it, lit from the upper left: 1 beside them"""
+    s = np.ones_like(x)
+    for cx, cy, r in cones:
+        d = np.hypot(x - cx, y - cy) / r
+        away = ((x - cx) + (y - cy)) * 0.7 / (r * np.maximum(d, 0.05))  # 1 at the lower right, -1 at the upper left
+        cone = np.where((d > 0.32) & (d < 0.84), 0.11 * away, 0)  # hollow: lit where it turns to the light
+        cap = np.where(d < 0.32, 0.04 - 0.16 * away * d / 0.32, 0)
+        rim = np.where(d > 0.84, 0.16 * np.sin(np.clip((d - 0.84) / 0.16, 0, 1) * 2 * np.pi - 1.6), 0)
+        s *= 1 - np.clip((1 - d) * 14, 0, 1) * depth * (0.42 - cone - cap - rim)
+    return blurred(s, 2)
 
 
 # ---- the parts every amp has -----------------------------------------------------------------------------------------
@@ -453,15 +500,15 @@ def render(out, percent, samples):
         done.save()
 
 
-def main(script, parts, name):
+def main(script, parts, name, lamps=studio):
     """Runs `<script> head|cab [out.png] [percent] [samples]`: `parts` puts the head and the cabinet together, `name` is
-    the amp's in the pictures' file names"""
+    the amp's in the pictures' file names, `lamps` lights it"""
     part = sys.argv[1] if len(sys.argv) > 1 else ""
     if part not in parts:
         sys.exit(script)
     canvas(*SIZES[part])
     reset()
     parts[part]()
-    studio()
+    lamps()
     picture = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ART, f"{part}_{name}.png"))
     render(picture, int(sys.argv[3]) if len(sys.argv) > 3 else 200, int(sys.argv[4]) if len(sys.argv) > 4 else 16)

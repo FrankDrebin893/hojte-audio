@@ -45,6 +45,11 @@ cargo test -p amp --release bloom_report -- --ignored --nocapture
 # response, what is left of a pick 30 to 60 ms after it on every amp, and what two notes at once add between them per Gain and level
 cargo test -p amp --release folk_report -- --ignored --nocapture
 
+# Sting (#820) beside Song, Edge and Bloom: per Gain loudness and peaks, THD of a held note at the reference level and 12 dB under it, how far
+# a ringing note falls; at every semitone from E3 to C6 how far the pick of a note on a bridge pickup stands over it and its share from 4 to
+# 9 kHz, also against Sharp, Thunder and Rumble; the whole amp's response, its distance to every older amp, and its aliasing at Gain 10
+cargo test -p amp --release sting_report -- --ignored --nocapture
+
 # The four amps of #263 against the others: total preamp gain, loudness, octave bands, the bite
 # at 3 to 5 kHz, the fizz above 7 kHz, aliasing, palm mutes. render_voices writes each next to its
 # nearest old amp at Gain 3, 5 and 7 as WAV files in target/renders (voices_*.wav)

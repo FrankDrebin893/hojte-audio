@@ -14,7 +14,7 @@ const LEADS: [Amp; 2] = [Amp::Song, Amp::Edge];
 const NOTES_HZ: [f32; 6] = [110.0, 220.0, 330.0, 440.0, 660.0, 880.0];
 
 /// The pitch of a MIDI note, in Hz
-fn hz(note: i32) -> f32 {
+pub(super) fn hz(note: i32) -> f32 {
     440.0 * 2f32.powf((note - 69) as f32 / 12.0)
 }
 
@@ -45,13 +45,13 @@ fn octave_lead_db(settings: &AmpSettings, note_hz: f32) -> f32 {
 }
 
 /// What a held note of the given peak level has in it that the guitar did not play, after the head
-fn bent_db(amp: Amp, gain: f32, note_hz: f32, peak_level: f32) -> f32 {
+pub(super) fn bent_db(amp: Amp, gain: f32, note_hz: f32, peak_level: f32) -> f32 {
     thd_db(&held(&head(amp, gain), note_hz, peak_level), SAMPLE_RATE, note_hz)
 }
 
 /// A note that is picked and left to ring, falling 8 dB a second as a string on the neck does:
 /// how far it has fallen after `seconds`, in dB, as it is heard through the whole amp
-fn fallen_db(amp: Amp, gain: f32, note_hz: f32, seconds: f32) -> f32 {
+pub(super) fn fallen_db(amp: Amp, gain: f32, note_hz: f32, seconds: f32) -> f32 {
     let length = (SAMPLE_RATE * (seconds + 0.2)) as usize;
     let note: Vec<f32> = sine(note_hz, 0.1, SAMPLE_RATE, length)
         .iter()

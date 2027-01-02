@@ -19,9 +19,9 @@ Free plugins for your DAW, and a piano practice app. All open source, with no si
 
 ## The Højte DSP plugins
 
-**Guitar Amp** (`plugins/amp`). A guitar amp and a pedal board in one plugin. Eighteen amps of our
+**Guitar Amp** (`plugins/amp`). A guitar amp and a pedal board in one plugin. Nineteen amps of our
 own design, each with its own cabinet (Clear is clean, Roar is a crunch, Thunder is high gain, and
-there are fifteen more), and thirteen pedals that can be dragged into another order: gate, wah, fuzz,
+there are sixteen more), and thirteen pedals that can be dragged into another order: gate, wah, fuzz,
 pitch, compressor, overdrive, phaser, chorus, flanger, tremolo, EQ, delay and reverb. Run two amps
 at once if one feels lonely. The cabinet is heard through one of five microphones, or is your own
 impulse response. It has presets, a looper, a tuner, a metronome and level meters, and adds 0.1 to

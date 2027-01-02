@@ -94,7 +94,7 @@ pub(crate) struct CabGuide {
     pub sentence: &'static str,
 }
 
-pub(crate) const AMPS: [AmpGuide; 18] = [
+pub(crate) const AMPS: [AmpGuide; 19] = [
     AmpGuide {
         amp: Amp::Wood,
         group: Group::Acoustic,
@@ -238,6 +238,14 @@ pub(crate) const AMPS: [AmpGuide; 18] = [
         sentence: "A singing lead for one note at a time: long, round and smooth on top.",
         meters: Meters { dirt: 8, low_end: 2, bright: 2 },
         also_try: ["2x12-punch", "1x12-closed", "1x12-hush"],
+    },
+    AmpGuide {
+        amp: Amp::Sting,
+        group: Group::High,
+        words: "stinging lead",
+        sentence: "A lead for a bright bridge pickup: the pick stands in front of a long note.",
+        meters: Meters { dirt: 9, low_end: 2, bright: 3 },
+        also_try: ["1x12-closed", "2x12-punch", "4x12-mid"],
     },
 ];
 

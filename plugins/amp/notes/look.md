@@ -51,6 +51,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | Solid (#564) | graphite hammertone | black perforated metal, steel nameplate | black, orange | black fluted | none |
   | Bloom | deep purple levant, rose gold corners | purple cloth with a rose gold thread | brushed rose gold, dark plum | machined dark | rose gold |
   | Folk (#802) | a spruce guitar top in rosewood sides, ivory binding | an oval sound hole in a ring of inlaid flowers, the name on the maker's label inside it | a rosewood bridge, cream | cream chicken-head | none |
+  | Sting (#820) | pale ash, its grain running across | black cloth in a round-cornered opening | a brushed steel control plate with round ends, ink | chrome skirt | none |
 
   (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering, cloth and panel colours in `looks.rs` (burgundy, warm red, slate and the rest) are not what the pictures show: they are the values the code-drawn fallback and the tests that keep looks apart use, and the table rows above say what the pictures show.)
 
@@ -70,6 +71,11 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (Folk's head and cabinet are rendered in 3D by `scripts/folk-art.py`, as the top of an acoustic guitar: no cloth, no speaker and no metal plate. The
   studio, the materials and the parts every amp has are in `scripts/amp_art.py`, for the next one. Its caps stand where a guitar's bridge pins do.
   The cabinet has no cloth, so nothing in it moves with the sound: `CabStyle::still`.)
+
+  (Sting's are rendered by `scripts/sting-art.py` from the same parts: the front is a board of pale ash, its years and open pores worked out as
+  colours and as depth, with a black cloth let into it and a long steel plate with round ends, the control plate of a plank guitar. A red lamp, and
+  a warm light behind the cloth as it is played. The name is set in Jost. A code-drawn Sting has lacquered tweed, the covering nearest to a grain.
+  Turned down: a front in black and honey stripes, and a lit honeycomb.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -100,6 +106,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Solid | graphite hammertone | black perforated metal | two 10" (`Speakers::Two10`, #564; the picture shows no speaker shapes) | none |
   | `OWN`, Bloom | deep purple levant | purple cloth with a rose gold thread | two 12" | rose gold piping and corners |
   | `OWN`, Folk | a spruce guitar top in rosewood sides | none: a round sound hole, the end of the neck, six strings and the bridge | none (`Speakers::One8` is the fallback's) | ivory binding |
+  | `OWN`, Sting | pale ash | black cloth | one 12" | none |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |

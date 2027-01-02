@@ -11,7 +11,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   off the output is the same to the bit
 - The amps are matched by loudness (BS.1770, `test_util::loudness_lufs`), not RMS, for a guitar
   recorded at -30 dBFS RMS (`REFERENCE_DI_DB`), its peaks around -12 dBFS: every factory
-  preset is heard at -13 LUFS within 2 LU (Kobber -15.4), leads highest, as loud as the drums
+  preset is heard at -13 LUFS within 2 LU (Kobber -15.4), leads highest (but Hveps, whose picks take that room), as loud as the drums
   and the bass (#131). A clean
   amp follows the guitar dB for dB and one that clips hardly does, so they can only meet at
   one level: 6 dB quieter the clean settings are 2 to 4 LU under the others, 6 dB hotter as
