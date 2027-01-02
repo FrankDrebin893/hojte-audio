@@ -328,9 +328,9 @@ fn test_the_harmony_starts_soon_after_the_guitar() {
     }
 }
 
-/// At Level 5 the harmony is about as loud as the guitar: in front of the amp within 2 LU, and behind
-/// the cabinet, where its tone is set for what comes out of one, a third within 1.5 LU and every
-/// other interval within 4.5. At 0 it is gone and at 10 twice as large as at 5
+/// At Level 5 the harmony is about as loud as the guitar: in front of the amp within 2 LU, and
+/// behind the cabinet, where its tone is set for what comes out of one, a third within 1.5 LU and
+/// every other interval within 4.5. At 0 it is gone and at 10 twice as large as at 5
 #[test]
 fn test_level() {
     let places = every::<Interval>().flat_map(|interval| {
