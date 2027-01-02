@@ -230,15 +230,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
     chain (`wants_song`), and the chain moves it along piece by piece (`AmpChain::song`) and hands it to every effect before
     it plays (`Effect::follow_song`; only the Slicer reads it). In order: the host's song while it plays and says where it is, the
     metronome's click while that is on, and else a tempo without a place: the host's, or the metronome's knob. The
-    standalone's transport is never read: it always runs, at 120
-  - **With no place** it runs by itself: it stands on step one, open, while the input is under -54 dBFS for 0.2 s, and the chord that
+    standalone's transport is not read: it always runs, at 120 (only a click with Sync on follows it there, and the pedal the click)
+  - **With no place** it runs by itself: it stands on step one (open, or shut where the pattern begins with a rest), while the input is under -54 dBFS for 0.2 s, and the chord that
     goes over -48 dBFS starts it, its first note open from the strike on. Behind an amp whose hiss is louder than that it just runs on
   - **Clicks:** the fastest edge is 3 ms and eased at both ends, and the gain of each channel is never steeper than the middle of that edge,
     whatever jumps (the song, a pattern, Length): a jump into the middle of a note opens in 2 ms. A note is
     never open for less than two edges, 6 ms, which is over Length's 10 % at 1/32 from 125 bpm up. Depth and Sides glide as the other pedals' dials do
-  - **Depth** is 12 dB a number and silence at 10. Behind the cabinet and in front of a clean amp a gap is that deep; an amp with its
-    Gain up lifts it back up (Depth 5 in front of Roar at Gain 8: 23 dB, Thunder at 5: 31 dB). At 6 dB a number, as it was first, Roar
-    filled the gaps of Depth 5 to within 2 dB
+  - **Depth** is 12 dB a number and silence at 10. Behind the cabinet a gap is that deep, and in front of Clear at Gain 3 down to
+    Depth 5 (60 dB; 84 and 86 dB at 7.5 and 10); an amp with its Gain up lifts it back up (Depth 5 in front of Roar at Gain 8:
+    23 dB, Thunder at 5: 31 dB). At 6 dB a number, as it was first, Roar filled the gaps of Depth 5 to within 2 dB
   - **Sides** counts the notes from the start of the song, those a short bar cuts off left out (`locate`), so they take turns over every
     bar line. It needs the two channels behind the cabinet: in front of the amp and in a mono layout it does nothing
   - Cost at 48 kHz: 0.4 % of a core in front of the amp, 0.2 % behind the cabinet. Even at 1/16, Length 5 and Depth 5 or more is 2.6 to

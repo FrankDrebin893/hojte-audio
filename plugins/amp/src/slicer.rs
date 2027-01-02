@@ -22,8 +22,8 @@ const SOFT_NOTE: f32 = 0.35;
 /// Length: the share of a note that is heard with the dial at 0 and at 10
 const LENGTH: [f32; 2] = [0.1, 0.9];
 
-/// The fastest a note opens and shuts, eased at both ends. Nothing the pedal does is steeper than
-/// the middle of that, whatever jumps: all the way open from shut is then 2 ms, in a straight line
+/// The fastest a note opens and shuts, eased at both ends. No note, jump or dial is steeper than
+/// the middle of that: all the way open from shut is then 2 ms, in a straight line
 const EDGE_S: f32 = 0.003;
 
 /// Depth: how far down a gap goes for the whole dial, in dB. At 10 it is silence. This far because

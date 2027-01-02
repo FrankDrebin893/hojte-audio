@@ -45,3 +45,6 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   (`suite_common::host` now hands a plugin the aux outputs its layout names). The parameter went
   in at the end, as every new id does, so every parameter before it keeps its place in a host's list
   (the order test in `lib.rs` holds the order)
+
+- **The click's song (#808):** `Metronome::song` says where the click is in its bar at the next block's first sample and how fast it goes,
+  for a pedal that keeps time with the bar (`notes/pedals.md`, the Slicer). `None` while the click is off, or follows a stopped host

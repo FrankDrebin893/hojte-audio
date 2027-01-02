@@ -291,8 +291,9 @@ fn test_the_size_of_the_pieces_is_not_heard() {
     }
 }
 
-/// Nothing the pedal does is a click: no note, no jump of the song, no dial and no switch moves
-/// the level faster than the hardest edge
+/// Nothing the pedal does is a click: no note, no jump of the song and no dial moves the level
+/// faster than the hardest edge. The switch is a fade of its own over that, 10 ms long
+/// (`test_off_is_the_input_itself`)
 #[test]
 fn test_nothing_moves_faster_than_the_hardest_edge() {
     // The middle of an eased edge is half as steep again as its mean. The rest is rounding
@@ -429,6 +430,21 @@ fn sides_of(left: &[f32], right: &[f32]) -> Vec<bool> {
         open = loud;
     }
     turns
+}
+
+/// Also where it runs by itself, round after round, with an odd number of notes in each
+#[test]
+fn test_sides_goes_on_in_turn_with_no_song() {
+    for (name, notes) in [("Halves", 1), ("Clave", 5)] {
+        let settings = SlicerSettings { pattern: pattern(name), depth: 1.0, sides: 1.0, ..on() };
+        let free = Song { bpm: 240.0, place: None };
+        // Six rounds of a second each
+        let input = vec![1.0; 6 * 48_000];
+        let [left, right] = play(&mut at_rate(RATE), &settings, free, &input, 32, true);
+        let turns = sides_of(&left, &right);
+        assert!(turns.len() >= 6 * notes - 1, "{name}: {} notes", turns.len());
+        assert!(turns.windows(2).all(|pair| pair[0] != pair[1]), "{name}: {turns:?}");
+    }
 }
 
 /// Also over the bar line of a bar that cuts the round short, at every speed: 3/4, 5/4 and 7/8.
