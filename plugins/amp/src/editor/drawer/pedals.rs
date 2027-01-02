@@ -21,20 +21,24 @@ const PEDAL: Vec2 = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
 /// The warm light that falls on the floor round a pedal that plays
 const LIGHT: Color32 = Color32::from_rgb(255, 226, 184);
 
-/// How wide the niche of a card is against its height, and at most on a card narrower than `NARROW`
+/// How wide the niche of a card is against its height
 const NICHE_SHAPE: f32 = 0.83;
+/// Under this width a card has little room beside its niche
 const NARROW: f32 = 250.0;
+/// The widest the niche of such a card is
 const NARROW_NICHE: f32 = 68.0;
 /// The niche of the panel's large pedal, as high as the panel
 const LARGE_WIDTH: f32 = 300.0;
 const TEXT_LEFT: f32 = LARGE_WIDTH + 32.0;
 const NAME_SIZE: f32 = 62.0;
 const SENTENCE_SIZE: f32 = 25.0;
-/// Where the heading over the row of dials stands, its names, what each does, and the glass under
-/// them, from the panel's top
+/// Where the heading over the row of dials stands, from the panel's top as all of these
 const DIALS_HEADING_Y: f32 = 184.0;
+/// Where the dials' names stand
 const DIAL_NAME_Y: f32 = 214.0;
+/// Where what each does stands
 const DIAL_WORDS_Y: f32 = 238.0;
+/// Where the glass begins
 const GLASS_TOP: f32 = 263.0;
 /// The mark before the More side's name
 const DOTS_RADIUS: f32 = 10.0;

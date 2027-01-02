@@ -279,12 +279,15 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   knobs at mid travel and footswitch), the name and two or three words, and a lamp for each one of the kind in the
   chain, lit when it is switched on. The panel has the pedal large with its dials named (`editor::paint_portrait`), how
   it stands in the chain, a sentence, what each dial and the More side does, and on the glass what it does to a sound
-  (`trace.rs`): the three meters and the shape of a held note for a pedal of the Dirt group, for the others the tone,
-  or the level of a note as it rings, each against the sound without the pedal (`guide::Shows`)
+  (`trace.rs`, which picture is the pedal's `guide::Shows`). Against the sound without the pedal: the shape of a held
+  note, with the three meters, for the Dirt group, and without them for the Pitch; the level of a note as it rings for
+  the Comp, the Tremolo, the Delay and the Reverb. Against the pedal itself: the tone at both ends of the dials' travel
+  for the EQ and the Wah, and at two moments for the Phaser, the Chorus and the Flanger
   - Three ways in: the plus in a gap (a click on a card **adds** there), the cross on a pedal (the same, with a note
     and Undo), and the chevron on a pedal's other corner or a double-click on its title (a click on a card **puts that
     pedal in its place**, `StoredChain::swap`, and the next click the next one; the pedal being swapped has the 2 px
-    brass line on the board and on its card). A card can be dragged into any gap either way. What is picked comes in
+    brass line on the board and on its card). A card can be dragged into any gap either way. A press in the first 0.4 s
+    (`bank::SETTLED_S`) does nothing on a card: it is the second half of a double-click on what opened the drawer. What is picked comes in
     switched on, with the settings it had last, or as it comes
   - **The rig slides up** by `bank::lift` while the drawer is open, behind the strip, so the whole of every pedal stands
     over the sheet and can be played with there: a click on the pedals' row is not a click outside. In a window so high

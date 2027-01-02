@@ -177,6 +177,10 @@ impl Views {
         Views(self.0 ^ (1 << slot))
     }
 
+    pub(crate) fn faced(self, slot: u8) -> Views {
+        Views(self.0 & !(1 << slot))
+    }
+
     /// Only the slots in the chain keep a view: a pedal taken out, or another put on its slot,
     /// opens on its face
     pub(crate) fn kept_for(self, chain: &Chain) -> Views {

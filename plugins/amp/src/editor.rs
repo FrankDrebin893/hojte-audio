@@ -755,10 +755,13 @@ impl Pedals<'_> {
     }
 
     /// Puts a block of `kind` in the place of the block on `slot`, whose settings are kept
-    /// (`StoredChain::swap`). None when it cannot be
+    /// (`StoredChain::swap`). It shows its face, also when it stands on the slot of one that was
+    /// turned to its More side. None when it cannot be
     pub(crate) fn swap(&self, slot: u8, kind: EffectKind) -> Option<Block> {
         let live = Live { params: self.params, setter: self.setter };
-        self.params.chain.swap(&live, slot, kind).ok()
+        let block = self.params.chain.swap(&live, slot, kind).ok()?;
+        self.views.set(self.views.get().faced(block.slot));
+        Some(block)
     }
 
     /// The pedals with a pair or a trio of knobs (and the Delay's Sync): the gate, drive,
@@ -2121,8 +2124,6 @@ fn draw(
             now,
         );
         ui.set_clip_rect(clip);
-        // A pedal taken out of the line takes its More view with it
-        view.views = pedals.views.get().kept_for(&params.chain.get());
         view.delay_taps = pedals.delay_taps.take();
         // Opening the pedals' drawer closes the plate that was open, and the other drawer
         if view.effects.as_ref().is_some_and(|bank| bank.fresh) {
@@ -2160,6 +2161,8 @@ fn draw(
             lifted,
             now,
         );
+        // A pedal taken out of the line, by its cross or for another, takes its More view with it
+        view.views = pedals.views.get().kept_for(&params.chain.get());
         drawer::show_amps(ui, window, fit.visible, &pedals, &mut view.drawer, now);
         drawer::show_cabs(ui, window, fit.visible, &pedals, &mut view.drawer, now);
         presets.plate(ui, origin, view, now);

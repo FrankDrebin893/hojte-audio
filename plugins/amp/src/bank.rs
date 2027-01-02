@@ -31,20 +31,25 @@ use crate::slots::{Block, Chain, EffectKind, MAX_PER_KIND, MAX_SLOTS};
 pub(crate) const SHEET_HEIGHT: f32 = drawer::SHEET_HEIGHT;
 /// How long it takes to rise, in seconds, and the rig to slide up with it
 const RISE_S: f64 = 0.2;
+/// A press this soon after it began to rise, in seconds, is the second half of a double-click on
+/// what opened it: the card that has risen under the pointer by then was not aimed at
+const SETTLED_S: f64 = 0.4;
 /// The space between the sheet's edge and the window's
 const INSET: f32 = 20.0;
 const PAD: f32 = 24.0;
 /// How many cards there can be in a column: as few as leave every card `CARD_LEAST` wide
 const ROWS: std::ops::RangeInclusive<usize> = 4..=7;
-/// The widest a card gets and the narrowest its words have room on
+/// The widest a card gets
 const CARD_WIDTH: f32 = 312.0;
+/// The narrowest card that its words have room on
 const CARD_LEAST: f32 = 230.0;
 const CARDS_TOP: f32 = 92.0;
 /// The height the rows share, each with `ROW_GAP` under it
 const ROWS_HEIGHT: f32 = 482.0;
 const ROW_GAP: f32 = 12.0;
-/// The space between two columns of a group, and between two groups
+/// The space between two columns of a group
 const COLUMN_GAP: f32 = 12.0;
+/// The space between two groups
 const GROUP_GAP: f32 = 28.0;
 const HEADING_Y: f32 = 73.0;
 /// The widest the columns get together: with more of them the cards are narrower
@@ -241,11 +246,22 @@ pub(crate) struct Sheet {
     /// The block that was taken out to open it, if one was
     pub kept: Option<Kept>,
     pub drag: Option<Drag>,
+    /// The last press came within `SETTLED_S`, so nothing on a card comes of it
+    pub too_soon: bool,
 }
 
 impl Sheet {
     pub(crate) fn opened(from: (Zone, usize), now: f64, kept: Option<Kept>) -> Sheet {
-        Sheet { from, swap: None, about: None, since: now, fresh: true, kept, drag: None }
+        Sheet {
+            from,
+            swap: None,
+            about: None,
+            since: now,
+            fresh: true,
+            kept,
+            drag: None,
+            too_soon: false,
+        }
     }
 
     /// Where the sheet's top edge is, from the window's top, in a window `height` points high,
@@ -355,6 +371,10 @@ pub(crate) fn show(
     sheet.swap = swapped.map(|block| block.slot);
     let full = chain.blocks().len() >= MAX_SLOTS;
     let fresh = std::mem::take(&mut sheet.fresh);
+    if ui.input(|input| input.pointer.any_pressed()) {
+        sheet.too_soon = elapsed < SETTLED_S;
+    }
+    let meant = !sheet.too_soon;
     let kept = sheet.kept;
 
     let mut action = None;
@@ -401,7 +421,7 @@ pub(crate) fn show(
             } else if live && response.hovered() {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             }
-            if let Some(pointer) = response.interact_pointer_pos().filter(|_| addable) {
+            if let Some(pointer) = response.interact_pointer_pos().filter(|_| addable && meant) {
                 if response.drag_started() || response.dragged() {
                     sheet.drag = Some(Drag { kind, pointer });
                 }
@@ -409,7 +429,7 @@ pub(crate) fn show(
                     action = Some(Action::Drop(kind, pointer));
                 }
             }
-            if response.clicked() {
+            if response.clicked() && meant {
                 action = Some(Action::Pick(kind));
             }
             if !live && !full {

@@ -57,6 +57,8 @@ fn test_the_chevron_and_a_double_click_on_the_title_open_the_drawer_for_that_ped
     // The pedals have slid up. Another's chevron takes the drawer to that one, its own closes it
     click(&mut harness, chevron(&chain, EffectKind::Drive) - up);
     assert_eq!(swapping(&view, &chain), Some(EffectKind::Drive));
+    // Not as the second half of a double-click
+    harness.run_steps(30);
     click(&mut harness, chevron(&chain, EffectKind::Drive) - up);
     assert!(view.borrow().effects.is_none());
     rest(&mut harness);
@@ -70,6 +72,79 @@ fn test_the_chevron_and_a_double_click_on_the_title_open_the_drawer_for_that_ped
     double_click(&mut harness, drive.center_top() + vec2(0.0, 28.0) - up);
     assert!(view.borrow().effects.is_none());
     assert_eq!(params.chain.get(), chain, "nothing was moved or taken out");
+}
+
+// The sheet rises over the corners of the pedals, so the second half of a double-click on a
+// chevron, a cross or a plus can land on a card. Nobody aimed at that one: nothing comes of it, and
+// a click a moment later picks as ever
+#[test]
+fn test_a_double_click_on_what_opens_the_drawer_picks_no_card() {
+    use nih_plug_egui::egui::{Event, Modifiers, PointerButton};
+    use EffectKind::*;
+    let half = half_chain();
+    let comp = pedal_rect(&half, Comp);
+    let cross = comp.right_top() + vec2(-crate::board::CROSS_INSET, crate::board::CROSS_INSET);
+    let plus = gap_plus(&half, Zone::Front, 2);
+    let whole = vec![Fuzz, Comp, Drive, Phaser];
+    for (at, left) in [
+        (chevron(&half, Comp), whole.clone()),
+        (cross, vec![Fuzz, Drive, Phaser]),
+        (plus, whole.clone()),
+    ] {
+        // How many frames of a sixtieth the second press is after the first
+        for frames in [3, 6, 9, 12, 16, 20] {
+            let params = GuitarAmpParams::default();
+            params.chain.put(half);
+            let host = NoHost;
+            let setter = ParamSetter::new(&host);
+            let (mut harness, view) = bank_harness(&params, &setter);
+            hover(&mut harness, comp.center() + vec2(0.0, 40.0));
+            hover(&mut harness, at);
+            let press = |harness: &mut Harness| {
+                for pressed in [true, false] {
+                    let (button, modifiers) = (PointerButton::Primary, Modifiers::NONE);
+                    let event = Event::PointerButton { pos: at, button, pressed, modifiers };
+                    harness.input_mut().events.push(event);
+                    harness.step();
+                }
+            };
+            press(&mut harness);
+            harness.run_steps(frames - 2);
+            press(&mut harness);
+            rest(&mut harness);
+            assert_eq!(front(&params), left, "{frames} frames after a click at {at:?}");
+            assert!(view.borrow().effects.is_some(), "{frames} frames after a click at {at:?}");
+            harness.run_steps(30);
+            click(&mut harness, pedal_card(Wah).center());
+            assert!(front(&params).contains(&Wah), "{frames} frames after a click at {at:?}");
+        }
+    }
+}
+
+// The view is the slot's: the pedal that is swapped in, on the slot the old one left, shows its
+// face though the old one was turned to its More side
+#[test]
+fn test_a_pedal_that_is_swapped_in_shows_its_face() {
+    use EffectKind::*;
+    let params = GuitarAmpParams::default();
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    let (mut harness, view) = bank_harness(&params, &setter);
+    let on = |kind| {
+        let chain = params.chain.get();
+        let block = chain.blocks().iter().find(|block| block.kind == kind).copied().unwrap();
+        (block.slot, view.borrow().views.of(block.slot))
+    };
+    let (slot, _) = on(Drive);
+    view.borrow_mut().views = more::Views::default().turned(slot);
+    risen(&view, (Zone::Front, 0));
+    view.borrow_mut().effects.as_mut().unwrap().swap = Some(slot);
+    rest(&mut harness);
+    assert_eq!(on(Drive), (slot, more::PedalView::More));
+    // The default chain has every other kind already, and a second of one takes the free slot
+    click(&mut harness, pedal_card(Reverb).center());
+    assert!(!front(&params).contains(&Drive));
+    assert_eq!(view.borrow().views, more::Views::default());
 }
 
 // Opened from a pedal, a click on a card puts that card's pedal in its place and the drawer stays
@@ -199,9 +274,9 @@ fn test_the_drawer_for_a_swap_at_rest_asks_for_no_repaint() {
     assert!(delays.iter().all(|delay| *delay == std::time::Duration::MAX), "{delays:?}");
 }
 
-// What the drawer prints can be read: no word is cut off, none is faint, and nothing that takes a
-// click lies over another, in the window as it is and at its smallest. The pedals' own print in
-// the pictures is as it is on the pedals, and is left out
+// What the drawer prints can be read: no word is cut off, under something or over another, none is
+// faint, and nothing that takes a click lies over another, in the window as it is and at its
+// smallest. The pedals' own print in the pictures is as it is on the pedals, and is left out
 #[test]
 fn test_the_drawers_print_is_whole_and_readable() {
     let params = GuitarAmpParams::default();
@@ -213,6 +288,9 @@ fn test_the_drawers_print_is_whole_and_readable() {
         let sheet = bank::risen_rect(width as f32 / zoom, height as f32 / zoom);
         let on = bank::contents_rect(sheet);
         let large = bank::panel_rect(on);
+        // The pull on the sheet's edge is lower than what else is clicked: Close and Escape do the
+        // same. It is the one thing that may be small
+        let pull = Rect::from_center_size(sheet.center_top() + vec2(0.0, 11.0), vec2(152.0, 22.0));
         let pictures: Vec<Rect> = (0..bank::CARDS.len())
             .map(|index| bank::card_rect(on, index))
             .map(|card| card.with_max_x(card.left() + 88.0))
@@ -228,10 +306,12 @@ fn test_the_drawers_print_is_whole_and_readable() {
             let print: Vec<_> = drawn
                 .texts
                 .iter()
-                .filter(|run| !run.covered && !run.text.is_empty())
-                .map(|run| (run.rect / zoom, &run.text))
-                .filter(|(at, _)| sheet.contains(at.center()))
-                .filter(|(at, _)| !pictures.iter().any(|picture| picture.contains(at.center())))
+                .filter(|run| !run.text.is_empty())
+                .map(|run| (run.rect / zoom, &run.text, run.covered))
+                .filter(|(at, ..)| sheet.contains(at.center()))
+                .filter(|(at, ..)| !pictures.iter().any(|picture| picture.contains(at.center())))
+                .inspect(|(_, text, covered)| assert!(!covered, "{kind:?}: {text:?} is covered"))
+                .map(|(at, text, _)| (at, text))
                 .collect();
             assert!(print.iter().any(|(_, text)| *text == "ITS CONTROLS"), "{print:?}");
             for (index, (at, text)) in print.iter().enumerate() {
@@ -244,7 +324,8 @@ fn test_the_drawers_print_is_whole_and_readable() {
                 .faults()
                 .into_iter()
                 .map(|fault| (fault.rect / zoom, fault))
-                .filter(|(at, fault)| sheet.contains(at.center()) && fault.kind != "small")
+                .filter(|(at, _)| sheet.contains(at.center()))
+                .filter(|(at, fault)| fault.kind != "small" || !pull.contains_rect(*at))
                 .filter(|(at, _)| !pictures.iter().any(|picture| picture.contains(at.center())))
                 .collect();
             assert!(faults.is_empty(), "{kind:?} at {width} wide: {faults:#?}");

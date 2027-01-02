@@ -53,7 +53,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `Settings`), implemented next to each pedal's own code (a pedal with an instance a side keeps both inside
   its `Effect` type: `DriveEffect`, `PitchEffect`, `WahEffect`, `DelayEffect`, `ReverbEffect`), and the
   `effects!` table of `effects.rs`, one line a pedal, from which `BlockSettings`, `Body` and the dispatch
-  (a `match`: no `dyn`, no heap) are made. **To add a pedal** (seven production files, one new; a scratch pedal showed it): its own module with its
+  (a `match`: no `dyn`, no heap) are made. **To add a pedal** (eight production files, one new; a scratch pedal showed it): its own module with its
   `Effect` impl; one line in the table (its `id`, knob count, how a slot's knobs make its settings, how its own
   parameters do, its `Pedal` and `EffectKind`); its entry in `guide::PEDALS` (the column of its card, its words, its
   dials, and which picture shows what it does; the picture is measured, `trace.rs`); its
@@ -167,7 +167,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/guide.rs` - What the drawers say about each amp, built-in cabinet and pedal: group, words, sentence, meters, cabinets to
   try, dials. Words only, no sound; read `notes/look.md` before editing it
 - `src/trace.rs` - What a pedal does to a sound, for the panel of the pedals' drawer: plays notes through the pedal's `Body`
-  as it comes and keeps the lines and meters for the session (`of`; 15 to 100 ms a pedal the first time it is pointed at). For the editor only
+  as it comes and keeps the lines and meters for the session (`of`; 9 to 75 ms a pedal the first time it is pointed at). For the editor only
 - `src/bank.rs` - The pedals' drawer, the effects bank of #272: the sheet that rises from the bottom of the window over the
   line (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
   a plate and the other drawer and the other way round): where things stand, what a click or a drag does, how far the

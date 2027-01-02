@@ -27,9 +27,10 @@ const STRUMMED_DB: f32 = -24.0;
 const PICKED: f32 = 0.25;
 /// The held note. Its period is a whole number of samples
 const HELD_HZ: f32 = 200.0;
-/// How many periods of the held note a picture shows: few enough to see what becomes of the shape
-/// of one, and for a pedal that makes them longer enough to count them
+/// How many periods of the held note show what a pedal that distorts does: few enough to see what
+/// becomes of the shape of one
 const DIRT_PERIODS: usize = 2;
+/// The same for a pedal that makes them longer or shorter: enough to count them
 const HELD_PERIODS: usize = 4;
 /// The string that is plucked for the pictures of a level
 const STRING_HZ: f32 = 110.0;

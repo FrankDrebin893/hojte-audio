@@ -453,7 +453,8 @@ pub fn board(
             let id = format!("block-{}", block.slot);
             let corner = rect.left_top() + vec2(CROSS_INSET, CROSS_INSET);
             let opener = ui::swap_button(ui, corner, CROSS_RADIUS, &id);
-            let asked = opener.clicked() || grip.double_clicked();
+            // The second half of a double-click on it does not undo the first
+            let asked = (opener.clicked() && !opener.double_clicked()) || grip.double_clicked();
             opener.on_hover_text("Swap it for another pedal");
             if asked {
                 if let Some(from) = line.zone_and_place(piece) {
