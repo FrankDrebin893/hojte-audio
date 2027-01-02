@@ -135,29 +135,29 @@ def sawblade():
 def fiddlehead():
     """A young fern on its way out of its coil, as the head of a violin is cut: the outline of the stem, which thins
     towards the heart of the coil, and the small curled leaves on its back"""
-    p, (cx, cy) = Print(), MIDDLE
-    # From the heart outwards: 2.3 turns, then the stem from the left side of the coil, leaning right at its foot
+    p, (cx, cy) = Print(228), MIDDLE
+    # From the heart outwards: two turns, then the stem from the left side of the coil, leaning right at its foot
     t = np.linspace(0, 1, 800)
-    turn, r = math.pi + 2 * math.pi * 2.3 * (1 - t), 5 + 49 * t**1.15
-    coil = np.stack([cx + 10 + r * np.cos(turn), cy - 33 + r * np.sin(turn)], axis=1)
+    turn, r = math.pi + 2 * math.pi * 1.75 * (1 - t), 4 + 32 * t**1.1
+    coil = np.stack([cx + 6 + r * np.cos(turn), cy - 15 + r * np.sin(turn)], axis=1)
     f = np.linspace(0, 1, 300)[1:]
-    stem = coil[-1] + np.stack([39 * f**2.2 - 3 * np.sin(math.pi * f), 115 * f], axis=1)
+    stem = coil[-1] + np.stack([26 * f**2.2 - 2 * np.sin(math.pi * f), 60 * f], axis=1)
     line = np.concatenate([coil, stem])
-    half = np.concatenate([1.5 + 4.5 * t**1.2, np.linspace(6, 8.5, len(stem))])
+    half = np.concatenate([1.2 + 3.8 * t**1.2, np.linspace(5, 6.5, len(stem))])
     p.line(p.along(line, half), *LIGHT)
-    # The leaves: hooks that open away from the heart, smaller the nearer to it
+    # The leaves: hooks that open away from the heart, longer the further from it
     gone = np.cumsum(np.hypot(*np.diff(line, axis=0, prepend=line[:1]).T))
-    at = gone[-1] * 0.34
-    while at < gone[-1] - 14:
+    at = gone[-1] * 0.36
+    while at < gone[-1] - 4:
         i = int(np.searchsorted(gone, at))
         ahead = line[min(i + 6, len(line) - 1)] - line[i - 6]
         ahead /= np.hypot(*ahead)
         out = np.array([-ahead[1], ahead[0]])
-        size = 4 + 12 * max(0, (at / gone[-1] - 0.3) / 0.7) ** 0.8
-        k = np.linspace(0, 2.5, 120)[:, None]
-        hook = line[i] + out * (half[i] + 4 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
+        size = 4 + 14 * max(0, (at / gone[-1] - 0.34) / 0.66) ** 1.1
+        k = np.linspace(0, 2.5, 160)[:, None]
+        hook = line[i] + out * (half[i] + 5 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
         p.line(p.along(hook, np.zeros(len(hook))), *DARK)
-        at += 0.72 * size + 2.5
+        at += 0.4 * size + 4
     return p
 
 

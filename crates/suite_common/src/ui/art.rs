@@ -537,18 +537,18 @@ fn sawblade(print: &Print) {
 }
 
 fn fiddlehead(print: &Print) {
-    const TURNS: f32 = 2.2;
+    const TURNS: f32 = 1.75;
     let (x, y) = ROUND_CENTER;
-    print.disc(ROUND_CENTER, 49.0, print.coat());
+    print.disc((x, y + 15.0), 66.0, print.coat());
     // From the heart of the coil outwards, to where it runs out into the stem on the left
     let mut line: Vec<_> = (0..=72)
         .map(|step| {
             let out = step as f32 / 72.0;
             let angle = std::f32::consts::PI + (1.0 - out) * TURNS * std::f32::consts::TAU;
-            let radius = 2.0 + 27.0 * out;
-            (x + 3.0 + radius * angle.cos(), y - 12.0 + radius * angle.sin())
+            let radius = 2.0 + 16.0 * out;
+            (x + 3.0 + radius * angle.cos(), y - 7.5 + radius * angle.sin())
         })
         .collect();
-    line.extend([(x - 25.5, y + 6.0), (x - 22.0, y + 22.0), (x - 14.0, y + 42.0)]);
+    line.extend([(x - 14.0, y + 4.0), (x - 10.5, y + 13.0), (x - 2.0, y + 23.0)]);
     print.path(&line, LINE, SILK);
 }
