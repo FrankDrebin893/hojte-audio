@@ -671,7 +671,9 @@ fn cab_panel(
     let Some(model) = sentence.and(cab_model(choice, amp)) else {
         return;
     };
-    // No grey curve of a file that plays, nor of the card's own cabinet while that is what plays
+    // No grey curve of a file that plays, nor behind the card of the cabinet that plays itself
+    // (which the lit card is not, when the chosen file is not there and the amp's own plays)
+    let playing = playing.filter(|playing| *playing != model);
     let heading = if playing.is_some() { "Tone, against your cabinet now (grey)" } else { "Tone" };
     print_heading(ui, Pos2::new(panel.left() + 244.0, panel.top() + 220.0), heading);
     let area = Rect::from_min_max(
@@ -1049,7 +1051,7 @@ pub(super) fn show_cabs(
                 amp,
                 open.lane,
                 status,
-                now_playing.filter(|_| !cards[index].lit),
+                now_playing,
             );
             None
         },

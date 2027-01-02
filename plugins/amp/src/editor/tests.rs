@@ -4288,6 +4288,44 @@ fn test_the_tone_heading_names_the_grey_curve_only_when_there_is_one() {
     });
 }
 
+// A chosen file that is not there lights its own card while the amp's own cabinet plays: that
+// card and the amp's own are both the cabinet that plays, with nothing in grey behind them
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_missing_file_has_the_own_cabinet_read_as_the_one_playing() {
+    with_cabinet_files("drawer_missing", &[], || {
+        let params = GuitarAmpParams::default();
+        *params.cabinet.lock().unwrap() = "gone.wav".to_owned();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let loader = CabLoader::new(Arc::new(crate::cab_stage::CabStage::new()), 48_000.0);
+        let dir = drawer::TEST_FOLDER.with(|folder| folder.borrow().clone()).unwrap();
+        loader.load_from(&params.cabinet, Some(&dir));
+        assert_eq!(loader.status(), CabStatus::Missing);
+        let lamps = LampReading::new();
+        let view = Rc::new(RefCell::new(fresh_view(&params, &lamps)));
+        let mut harness = harness_at_size(
+            WINDOW_WIDTH,
+            WINDOW_HEIGHT,
+            &params,
+            &setter,
+            TunerReading::new(),
+            lamps,
+            loader,
+            None,
+            view.clone(),
+        );
+        open_cabinet_drawer(&view, &mut harness, 0);
+        let choices = drawer::cab_choices("gone.wav", &[], false);
+        let own = choices.iter().position(|each| *each == drawer::CabChoice::Own).unwrap();
+        hover(&mut harness, card_of(&choices, own, 0));
+        assert!(paints(&harness, "TONE"));
+        // A built-in cabinet still has the one that plays behind it
+        hover(&mut harness, card_of(&choices, own + 1, 0));
+        assert!(paints(&harness, "TONE, AGAINST YOUR CABINET NOW (GREY)"));
+    });
+}
+
 // A tone curve's line, its width included, stays in its box, for every cabinet
 #[test]
 fn test_every_tone_curve_stays_in_its_box() {
