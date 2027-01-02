@@ -3104,8 +3104,8 @@ fn full_chain_of_sixteen() -> Chain {
     sixteen_blocks()
 }
 
-// The pedals' drawer, the effects bank of #272: the plus in a gap, the sheet that rises, the card dragged into a
-// gap, the cross on a block, the empty chain and the full one
+// The pedals' drawer, the effects bank of #272: the plus in a gap, the sheet that rises, the card
+// dragged into a gap, the cross on a block, the empty chain and the full one
 
 /// The pointer moved to `at` (window points at full size), and a frame drawn
 #[cfg(target_os = "linux")]
@@ -5717,7 +5717,8 @@ fn test_the_line_at_minimum_zoom_looks_as_it_did_with_a_more_view_open() {
     harness.render_check("more_view_min_zoom");
 }
 
-// A miniature, as on a card of the drawer, shows the face, with the icon where the kind has a list, unlit
+// A miniature, as on a card of the drawer, shows the face, with the icon where the kind has a
+// list, unlit
 #[test]
 #[cfg(target_os = "linux")]
 fn test_a_miniature_with_a_more_list_looks_as_it_did() {

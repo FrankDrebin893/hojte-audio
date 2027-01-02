@@ -1215,8 +1215,8 @@ impl StoredChain {
 
     /// Put a block of `kind` where the block on `slot` stands, which is taken out as `take_out`
     /// does, its values kept by kind, and the new one comes in as `pick` has it. The chain changes
-    /// once, and the host gets one edit. A kind that is there already, or that the chain has as many of as it may, changes
-    /// nothing
+    /// once, and the host gets one edit. A kind that is there already, or that the chain has as
+    /// many of as it may, changes nothing
     pub fn swap(
         &self,
         values: &impl Values,
