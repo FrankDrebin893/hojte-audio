@@ -1626,6 +1626,7 @@ mod tests {
                 print: SILK,
                 artwork: None,
                 baked_own: false,
+                still: false,
             },
             KnobCap::ChickenHead,
         );
@@ -1661,6 +1662,7 @@ mod tests {
                 print: SILK,
                 artwork: None,
                 baked_own: false,
+                still: false,
             },
             KnobCap::GoldTop,
         );

@@ -11,7 +11,11 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 - `amp-room.py` - Renders the room the Guitar Amp stands in and the plate of its strip in 3D, with Blender's Cycles from
   PyPI (`bpy`); how to install it, and the places it shares with the editor, are written at its top
 - `bloom-art.py` - Renders the head and the cabinet of the amp Bloom in 3D with the same Blender, `head_bloom.png` and
-  `cab_bloom.png` of `crates/suite_common/assets/art/amps/`. The other amps' pictures were made elsewhere
+  `cab_bloom.png` of `crates/suite_common/assets/art/amps/`. The pictures of every amp but Bloom and Folk were made elsewhere
+- `folk-art.py` - Renders the head and the cabinet of the Guitar Amp's Folk in 3D, the same way:
+  `folk-art.py head` and `folk-art.py cab` write the two pictures in `crates/suite_common/assets/art/amps/`
+  (about 15 seconds each). `amp_art.py` is what such a script shares with the next amp's: the studio, the materials, the
+  parts every amp has and the render
 - `make-icon.py` - Makes the standalone amp's icon, `plugins/amp/assets/amp.ico`, from the badge's geometry, one
   drawing per size (16 to 256); `make-icon.py <out.ico>` also writes a PNG per size beside it, for looking
 - `screenshots.ps1` - Takes the page's screenshots (`site/img/`) of the standalone windows, on Windows

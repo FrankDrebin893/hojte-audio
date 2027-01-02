@@ -1,4 +1,4 @@
-use crate::amp::model::CabModel;
+use crate::amp::model::{CabModel, CAB_MODES};
 use crate::dsp::db_to_gain;
 use crate::dsp::filters::{Biquad, BiquadCoeffs, GlidingBiquad};
 use crate::dsp::partitioned::{self, Tail};
@@ -190,30 +190,40 @@ fn gain_to_db(gain: f32) -> f32 {
     20.0 * gain.max(1e-9).log10()
 }
 
-/// A cabinet as it is run: a short impulse response, and the speaker's resonance as a
-/// filter behind it
+/// A cabinet as it is run: a short impulse response, and the speaker's resonance and the
+/// body's as filters behind it
 #[derive(Clone, Debug, PartialEq)]
 pub struct CabIr {
-    /// Everything but the resonance, first sample first
+    /// Everything but the resonance and the body's own notes, first sample first
     pub taps: Vec<f32>,
     /// The resonance: a high-pass with a bump at its corner. `BiquadCoeffs::IDENTITY`
     /// leaves the impulse response by itself
     pub lows: BiquadCoeffs,
+    /// The body's own notes (`CabModel.modes`), which ring too long for the impulse response
+    pub modes: [BiquadCoeffs; CAB_MODES],
 }
 
 impl CabIr {
     /// An impulse response by itself
     #[cfg(test)]
     pub fn plain(taps: &[f32]) -> Self {
-        Self { taps: taps.to_vec(), lows: BiquadCoeffs::IDENTITY }
+        Self { taps: taps.to_vec(), lows: BiquadCoeffs::IDENTITY, modes: STILL }
     }
 
     /// Gain of the cabinet at one frequency
     pub fn magnitude(&self, freq_hz: f32, sample_rate: f32) -> f32 {
         ir_magnitude(&self.taps, freq_hz, sample_rate)
             * db_to_gain(self.lows.magnitude_db(freq_hz, sample_rate))
+            * self
+                .modes
+                .iter()
+                .map(|mode| db_to_gain(mode.magnitude_db(freq_hz, sample_rate)))
+                .product::<f32>()
     }
 }
+
+// The modes of a cabinet that has none
+const STILL: [BiquadCoeffs; CAB_MODES] = [BiquadCoeffs::IDENTITY; CAB_MODES];
 
 // Every cabinet designed so far, with its model and sample rate: a design is the same
 // every time, and a host may set the sample rate often
@@ -250,7 +260,8 @@ fn design_reference(model: &CabModel) -> (CabIr, [f32; 2]) {
     let len = ((model.ir_ms * 0.001 * sample_rate).round() as usize).clamp(16, ir_len(sample_rate));
     let taps = faded_response(&rest, len, FADE_SHARE);
     let moved = fit_lows(model, &long_response(model, sample_rate), &taps, sample_rate);
-    let mut ir = CabIr { taps, lows: lows_filter(model, moved, sample_rate) };
+    let lows = lows_filter(model, moved, sample_rate);
+    let mut ir = CabIr { taps, lows, modes: mode_filters(model, sample_rate) };
 
     let gain = level_gain(|freq_hz| ir.magnitude(freq_hz, sample_rate));
     for tap in &mut ir.taps {
@@ -277,15 +288,27 @@ fn design_at(model: &CabModel, sample_rate: f32) -> CabIr {
     if let Some(last) = taps.last_mut() {
         *last = 0.0;
     }
-    CabIr { taps, lows: lows_filter(model, moved, sample_rate) }
+    let lows = lows_filter(model, moved, sample_rate);
+    CabIr { taps, lows, modes: mode_filters(model, sample_rate) }
+}
+
+/// The body's own notes. One of 0 dB is left out to the bit
+fn mode_filters(model: &CabModel, sample_rate: f32) -> [BiquadCoeffs; CAB_MODES] {
+    model.modes.map(|[freq_hz, q, gain_db]| {
+        if gain_db == 0.0 {
+            BiquadCoeffs::IDENTITY
+        } else {
+            BiquadCoeffs::peak(freq_hz, q, gain_db, sample_rate)
+        }
+    })
 }
 
 fn resonance_filter(model: &CabModel, sample_rate: f32) -> BiquadCoeffs {
     BiquadCoeffs::highpass(model.resonance_hz, model.resonance_q, sample_rate)
 }
 
-/// The whole cabinet as one impulse response of `IR_MS`, not levelled: what the cabinet
-/// was tuned as, and what the short one with its filter is held against
+/// The whole cabinet but its modes as one impulse response of `IR_MS`, not levelled: what the
+/// cabinet was tuned as, and what the short one with its filter is held against
 fn long_response(model: &CabModel, sample_rate: f32) -> Vec<f32> {
     let mut filters = vec![resonance_filter(model, sample_rate)];
     filters.extend(rest_filters(model, sample_rate));
@@ -458,19 +481,36 @@ struct Slot {
     lows: Biquad,
     // False leaves the filter out: the impulse response by itself, to the bit
     filtered: bool,
+    // The body's own notes, and whether the cabinet has any
+    modes: [Biquad; CAB_MODES],
+    ringing: bool,
 }
 
 impl Slot {
     fn new() -> Self {
         let mut taps = vec![0.0; MAX_USER_IR_LEN];
         taps[0] = 1.0;
-        Self { taps, len: 1, tailed: false, lows: Biquad::new(), filtered: false }
+        Self {
+            taps,
+            len: 1,
+            tailed: false,
+            lows: Biquad::new(),
+            filtered: false,
+            modes: [Biquad::new(); CAB_MODES],
+            ringing: false,
+        }
+    }
+
+    /// The filters behind the convolution start from rest
+    fn rest(&mut self) {
+        self.lows.reset();
+        self.modes.iter_mut().for_each(Biquad::reset);
     }
 }
 
 /// The cabinet: convolution with an impulse response, computed directly so it adds no
-/// latency, and the speaker's resonance as a filter behind it. Holds two cabinets so one
-/// can be swapped for another without a click.
+/// latency, and the speaker's resonance and a body's own notes as filters behind it. Holds
+/// two cabinets so one can be swapped for another without a click.
 ///
 /// A long response of the player's own is computed directly only for its first samples.
 /// The rest goes through the `Tail`, which is given its part of the response already
@@ -538,7 +578,7 @@ impl Cabinet {
         self.fade = 1.0;
         self.warming = false;
         for slot in &mut self.slots {
-            slot.lows.reset();
+            slot.rest();
         }
         // A crossfade that was on its way is over
         self.unload_tail(1 - self.active);
@@ -553,7 +593,7 @@ impl Cabinet {
     /// Loads a cabinet and uses it at once. A longer impulse response is cut to the most
     /// the cabinet holds at this sample rate. Does not allocate
     pub fn set_ir(&mut self, ir: &CabIr) {
-        self.load(self.active, &ir.taps, ir.lows, &[]);
+        self.load(self.active, &ir.taps, ir.lows, ir.modes, &[]);
         self.stop_swap();
     }
 
@@ -561,7 +601,7 @@ impl Cabinet {
     /// `spectra` is what `tail_spectra` made of it: with any, the cabinet starts from
     /// silence
     pub fn set_taps(&mut self, taps: &[f32], spectra: &[f32]) {
-        self.load(self.active, taps, BiquadCoeffs::IDENTITY, spectra);
+        self.load(self.active, taps, BiquadCoeffs::IDENTITY, STILL, spectra);
         self.stop_swap();
         if self.slots[self.active].tailed {
             self.reset();
@@ -579,7 +619,7 @@ impl Cabinet {
     /// two slots, and during a crossfade both are heard
     pub fn swap_ir(&mut self, ir: &CabIr) {
         self.active = 1 - self.active;
-        self.load(self.active, &ir.taps, ir.lows, &[]);
+        self.load(self.active, &ir.taps, ir.lows, ir.modes, &[]);
         self.fade = 0.0;
         self.warming = false;
         self.swap_len = self.fade_len();
@@ -591,7 +631,7 @@ impl Cabinet {
     /// else after about as long as the response is. The cabinet before plays meanwhile
     pub fn swap_taps(&mut self, taps: &[f32], spectra: &[f32]) {
         self.active = 1 - self.active;
-        self.load(self.active, taps, BiquadCoeffs::IDENTITY, spectra);
+        self.load(self.active, taps, BiquadCoeffs::IDENTITY, STILL, spectra);
         self.fade = 0.0;
         self.warming = self.slots[self.active].tailed;
         self.swap_len = self.fade_len() + self.tail.wait_len(self.active);
@@ -620,9 +660,16 @@ impl Cabinet {
         buffers
     }
 
-    /// The filter starts from rest: it is another one than the slot held before. With
+    /// The filters start from rest: they are others than the slot held before. With
     /// `spectra` only the head of the response is kept here, and the tail takes the rest
-    fn load(&mut self, slot: usize, taps: &[f32], lows: BiquadCoeffs, spectra: &[f32]) {
+    fn load(
+        &mut self,
+        slot: usize,
+        taps: &[f32],
+        lows: BiquadCoeffs,
+        modes: [BiquadCoeffs; CAB_MODES],
+        spectra: &[f32],
+    ) {
         if !spectra.is_empty() || self.slots[slot].tailed {
             self.tail.load(slot, spectra);
         }
@@ -640,8 +687,12 @@ impl Cabinet {
             *tap = sample;
         }
         slot.lows.set(lows);
-        slot.lows.reset();
         slot.filtered = lows != BiquadCoeffs::IDENTITY;
+        for (filter, mode) in slot.modes.iter_mut().zip(modes) {
+            filter.set(mode);
+        }
+        slot.ringing = modes != STILL;
+        slot.rest();
         self.tailed = self.slots[0].tailed || self.slots[1].tailed;
     }
 
@@ -664,10 +715,13 @@ impl Cabinet {
             output += self.tail.output(index);
         }
         if slot.filtered {
-            slot.lows.process(output as f64) as f32
-        } else {
-            output
+            output = slot.lows.process(output as f64) as f32;
         }
+        if slot.ringing {
+            output =
+                slot.modes.iter_mut().fold(output as f64, |sum, mode| mode.process(sum)) as f32;
+        }
+        output
     }
 
     pub fn process(&mut self, block: &mut [f32]) {
@@ -894,6 +948,11 @@ pub mod tests {
             .chain(SPEAKERS.iter().map(|speaker| (speaker.id, &speaker.cab)))
     }
 
+    /// A cabinet with its modes silenced
+    fn still(cab: &CabModel) -> CabModel {
+        CabModel { modes: cab.modes.map(|[freq_hz, q, _]| [freq_hz, q, 0.0]), ..*cab }
+    }
+
     fn design(cab: &CabModel, sample_rate: f32) -> CabIr {
         design_ir(cab, sample_rate)
     }
@@ -911,8 +970,10 @@ pub mod tests {
 
     /// Largest difference in dB, from 60 Hz to 8 kHz, between a cabinet at a sample rate
     /// and the one long impulse response it was tuned as, which is at `DESIGN_RATE`, both
-    /// levelled alike. And the frequency it is at
+    /// levelled alike. And the frequency it is at. Without the cabinet's modes, which no
+    /// response of that length holds
     fn off_the_long_response(cab: &CabModel, sample_rate: f32, probes: usize) -> (f32, f32) {
+        let cab = &still(cab);
         let ir = design(cab, sample_rate);
         let long = long_response(cab, DESIGN_RATE);
         let ratio = (LEVEL_BAND_HZ[1] / LEVEL_BAND_HZ[0]).powf(1.0 / (LEVEL_PROBES - 1) as f32);
@@ -1446,8 +1507,8 @@ pub mod tests {
     /// full-range one is no guitar speaker and keeps it all
     fn top_cut_db(name: &str) -> Option<f32> {
         match name {
-            // Wood's own is the body of an acoustic guitar: held to its own shape instead
-            FULL_RANGE_ID | "Wood" | "Clear" => None,
+            // Wood's and Folk's own are the body of an acoustic guitar: held to its shape instead
+            FULL_RANGE_ID | "Wood" | "Folk" | "Clear" => None,
             _ => Some(20.0),
         }
     }
@@ -1505,13 +1566,62 @@ pub mod tests {
             assert!(level(30.0) < mids - lows_cut, "{} keeps sub bass", name);
             if let Some(least) = top_cut_db(name) {
                 assert!(level(10000.0) < mids - least, "{} keeps fizz", name);
-            } else if name == "Wood" {
+            } else if name == "Wood" || name == "Folk" {
                 // Not a speaker but the body of an acoustic guitar: the strings' own top is
                 // what makes it one, so it is open up to 7 kHz, and only the hiss is gone
                 assert!(level(7000.0) > mids - 3.0, "{} loses its top", name);
                 assert!(level(16000.0) < mids - 20.0, "{} keeps hiss", name);
             }
             assert!(level(cab.resonance_hz) > mids - 8.0, "{} has no low end", name);
+        }
+    }
+
+    #[test]
+    fn test_a_body_rings_at_its_own_notes_long_after_the_impulse_response() {
+        let body = &Amp::Folk.model().cab;
+        for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
+            let (ringing, still_ir) =
+                (design(body, sample_rate), design(&still(body), sample_rate));
+            assert_eq!(still_ir.modes, STILL);
+            // At its own note each lifts the same box without them by what the model says, and the
+            // foot of the one next to it a little more. At 6 kHz they do nothing
+            let lift = |freq_hz: f32| {
+                to_db(ringing.magnitude(freq_hz, sample_rate))
+                    - to_db(still_ir.magnitude(freq_hz, sample_rate))
+            };
+            for [freq_hz, _, gain_db] in &body.modes {
+                let more = lift(*freq_hz) - lift(6000.0) - gain_db;
+                assert!((0.0..1.0).contains(&more), "{freq_hz} Hz at {sample_rate}: {more:.2}");
+            }
+            // Each by itself is as narrow as the model says, half as high at the edges that its Q
+            // gives: how narrow a note is and how long it rings are the same thing
+            for (at, [freq_hz, q, gain_db]) in body.modes.iter().enumerate() {
+                let mut alone = still(body);
+                alone.modes[at][2] = *gain_db;
+                let alone = design(&alone, sample_rate);
+                let lift = |freq_hz: f32| {
+                    to_db(alone.magnitude(freq_hz, sample_rate))
+                        - to_db(still_ir.magnitude(freq_hz, sample_rate))
+                };
+                let (middle, half) = ((1.0 + 0.25 / (q * q)).sqrt(), 0.5 / q);
+                for edge_hz in [freq_hz * (middle - half), freq_hz * (middle + half)] {
+                    let off = lift(edge_hz) - lift(20.0) - 0.5 * gain_db;
+                    assert!(off.abs() < 0.1, "{edge_hz:.0} Hz at {sample_rate}: {off:.2} dB off");
+                }
+            }
+            // What is left of a knock on it 30 to 60 ms later, when every other cabinet is done
+            let (from, to) = ((0.03 * sample_rate) as usize, (0.06 * sample_rate) as usize);
+            let left = |ir: &CabIr| {
+                let knock = impulse_response(ir, sample_rate, to);
+                to_db(rms(&knock[from..]) / rms(&knock[..from]))
+            };
+            let (rings, stops) = (left(&ringing), left(&still_ir));
+            assert!((rings + 39.7).abs() < 1.0, "{sample_rate}: {rings:.1} dB left");
+            assert!(stops < -100.0, "{sample_rate}: without its notes {stops:.1} dB left");
+        }
+        // No cabinet but a guitar's body has any
+        for (name, cab) in every_cab().filter(|(name, _)| *name != "Folk") {
+            assert_eq!(design(cab, 48000.0).modes, STILL, "{name}");
         }
     }
 
@@ -1560,7 +1670,7 @@ pub mod tests {
     fn test_swap_crossfades_without_a_click() {
         let sample_rate = 48000.0;
         let ir = design(&SPEAKERS[0].cab, sample_rate);
-        let quieter = CabIr { taps: ir.taps.iter().map(|s| s * 0.25).collect(), lows: ir.lows };
+        let quieter = CabIr { taps: ir.taps.iter().map(|s| s * 0.25).collect(), ..ir.clone() };
         let mut cabinet = Cabinet::new();
         cabinet.set_sample_rate(sample_rate);
         cabinet.set_ir(&ir);

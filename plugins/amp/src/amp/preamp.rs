@@ -399,8 +399,8 @@ mod tests {
             let (low, centre, full) =
                 (distortion(amp, 0.0), distortion(amp, 0.5), distortion(amp, 1.0));
             // The clean topology's stages hardly bend at any Gain, even for this tone, which
-            // is hotter than the reference level, but for Flat, Velvet and Wood, whose Gain
-            // lift (#613) bends them at the top of the dial, and only there
+            // is hotter than the reference level, but for Flat, Velvet, Wood and Folk, whose
+            // Gain lift (#613) bends them at the top of the dial, and only there
             if amp.model().topology == AmpTopology::CleanAcoustic {
                 for (dial, held) in [(0, low), (5, centre), (10, full)] {
                     let lifted = dial == 10 && amp.model().gain_lift_db > 0.0;

@@ -16,6 +16,7 @@
   "cpu_crack_pct_lower": 1.8,
   "cpu_edge_pct_lower": 2.2333333333333334,
   "cpu_flat_pct_lower": 1.2,
+  "cpu_folk_pct_lower": 1.3,
   "cpu_glow_pct_lower": 1.3999999999999997,
   "cpu_pocket_pct_lower": 1.3999999999999997,
   "cpu_roar_pct_lower": 1.8999999999999997,
