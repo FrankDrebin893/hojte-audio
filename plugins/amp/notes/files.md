@@ -160,7 +160,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers between them, the cables that go under the console, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the bank, the dashed place a dragged card opens, the cross on a block's corner that takes it out, and the two dashed sides of an empty chain (#272)
 - `src/editor/drawer.rs` - The picker drawer (#447, #778): the bank's kind of sheet with compact cards in columns and a panel
   that reads about one; the amps' (`show_amps`), the cabinets' (`show_cabs`: the player's files, a `?` card, an `Open folder`
-  card). `View.drawer` holds the open one
+  card): where things stand, what a click does, what a card says. `View.drawer` holds the open one. How it is drawn is in
+  `src/editor/drawer/`: `card.rs` (the cards, the niches, headings and lamps), `panel.rs` (the panel) and `tone.rs` (the
+  glass with the meters and the tone curve)
 - `src/guide.rs` - What the drawers say about each amp and built-in cabinet: group, words, sentence, meters, cabinets to
   try. Words only, no sound; read `notes/look.md` before editing it
 - `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line

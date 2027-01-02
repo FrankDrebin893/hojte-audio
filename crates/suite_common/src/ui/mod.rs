@@ -14,6 +14,7 @@
 //!   joined by `coupler`s and `patch_cable`s
 //! - `plate`: the hardware plate that opens from an icon or a display, and `icons`: the icon with
 //!   a lamp and a switch that opens one
+//! - `key`: a satin key with print on it, for an action on a sheet (`key_button`)
 //! - `ring`: a ring of lamps round a control, for a loop (`lamp_ring`)
 //! - `sheet`: the sheet that rises from below, with the plus, the cross and the dashed place of a
 //!   rig's chain
@@ -35,6 +36,7 @@ pub mod frame;
 pub mod hardware;
 pub mod host_keys;
 pub mod icons;
+pub mod key;
 pub mod learn;
 pub mod led;
 pub mod native_edit;
@@ -69,13 +71,15 @@ pub use icons::{
     amps_glyphs, amps_icon, icon_switch, Icon, IconSwitch, AMPS_GLYPH_GAP, AMPS_GLYPH_SIZE,
     AMPS_TALL,
 };
+pub use key::{key_button, paint_key, KeyState, Mark};
 pub use led::{led_display, led_edit, led_place_at, led_width, tuner_display, LED_HEIGHT};
 pub use plate::{plate, Close};
 pub use raster::{Grille, KnobCap, Plate, Tolex};
 pub use ring::{lamp_ring, Ring, RING_AMBER, RING_GREEN, RING_LAMPS, RING_RED};
 pub use sheet::{
     aside, center_label, cross_button, dashed_frame, dashed_rule, floating, left_label, miniature,
-    plus_button, pointer_over, sheet, BRASS, PLUS_RADIUS,
+    plus_button, pointer_over, quiet_print, sheet, sheet_title, BRASS, BRASS_DARK, PLUS_RADIUS,
+    SHEET,
 };
 pub use support::{support, support_rect};
 pub use theme::install;

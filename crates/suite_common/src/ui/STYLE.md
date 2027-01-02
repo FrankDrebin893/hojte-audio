@@ -4,7 +4,7 @@ Every plugin is drawn as a painted stompbox. Shapes, print and art are vector, d
 `crates/suite_common/src/ui/`. Lit surfaces (enclosure, knobs, screws) are rendered per pixel by a small
 software renderer, `raster.rs`, and cached as textures; there are no image files.
 
-- `theme.rs` - Colours, the three embedded fonts (`install`), text helpers. One paint colour per plugin,
+- `theme.rs` - Colours, the four embedded fonts (`install`), text helpers. One paint colour per plugin,
   one per mini pedal of a rig (`PEDAL_PAINTS`), and `shade` for darker tones of a paint
 - `widgets.rs` - `param_knob` (fluted knob, name, value on label tape; `param_knob_as` for a knob whose value is told in the terms of another parameter, `scroll_bar` for a line wider than the window; `param_knob_with` for another
   `KnobCap` and print colour), `panel_knob` (a knob on an amp head's panel: name above, value tape under,
@@ -36,7 +36,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   and no name band), `slim_strip` (the amp's rack plate, a picture, `SLIM_STRIP_HEIGHT` high, for a rig whose controls are few:
   the logo with ♥ SUPPORT under it, no jacks and no model number) and `mini_pedal` (small enclosure with only a title), each
   mini pedal described by a `MiniStyle`; `coupler` and `patch_cable` carry the signal between them
-- `sheet.rs` - the sheet that rises from below and the plus, the cross and the dashed place of a rig's chain
+- `sheet.rs` - the sheet that rises from below (`sheet`, its title and note `sheet_title`, its quiet print `quiet_print`) and the plus, the cross and the dashed place of a rig's chain
+- `key.rs` - `key_button`, the button of a sheet: a satin key with a small mark (`Mark`) and its label printed on it, for an action, never a setting. `paint_key` draws one for a caller with a click of its own
 - `ring.rs` - `lamp_ring`: 32 lamps on a circle round a control, from the top clockwise, for a loop. A `Ring` says what burns: nothing, the first part filled (red while a loop is recorded) or a head with one dimmer lamp behind it (green playing, amber overdubbing). It is a display, never a control; the amp's looper stands its footswitch in it. The looper's three tracks are three round tabs (a lamp in the state's colour with the track's number, a brass ring on the selected one) on the plate's title line; the ring shows the selected track
 - `learn.rs` - MIDI learn's hook on the controls (#479): the editor tells the knobs and `param_switch`es once a frame (`begin`) whether learn is on, which control waits for a controller and which have one, every one of them reports a click (learn on) or a right-click (bound) on itself and draws its ring (bright amber, 3 pt, 4 pt outside the cap, for the one that waits; a dim 1.5 pt one for a bound one while learn is on), and the editor reads what was asked with `finish`. A window that never calls `begin` is drawn and answers as before
 - `plate.rs`, `icons.rs` - `plate` (a hardware plate in a layer above the window, closing on a click outside it or escape; the caller owns which is open) `icon_switch` (a drawing that opens a plate, with a lamp and a chrome switch where the thing can be on or off), and `amps_icon` (the mode icon of a rig that holds one amp or two: a silk frame titled Amps with two small amp-head drawings, the second lit with two amps, one click flipping the mode; a tall frame stacks the drawings and says "Add Amp 2"; `amps_glyphs` gives where the drawings stand)
@@ -62,7 +63,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
 - `raster.rs` - Per-pixel lit surfaces (signed distance field + one fixed light): `box_image`, `knob_image`
   (a `KnobCap`: `Fluted`, the pedals' knob, `ChickenHead`, `CreamChickenHead`, `GoldTop`, `ChromeSkirt`), `screw_image`, and for the
   half stack `tolex_image` (`Tolex`), `grille_image` (`Grille`, cloth or mesh with the speakers behind it) and
-  `plate_image` (`Plate`); `paint_*` cache them as textures. To look at them without a window:
+  `plate_image` (`Plate`); `paint_*` cache them as textures. `paint_satin` is a surface that goes from one tone at its
+  top to another at its foot without bands, `paint_shade` the shadow in the top of a recess. To look at them without a window:
   `RASTER_PREVIEW=out.raw cargo test -p suite_common --release preview -- --ignored`
 - `artwork.rs` - Loads the PNGs of `assets/art/`, covers the top face with one, cuts it to the corners.
   Keep the middle of each picture clear for the controls, and keep it out from under every label
@@ -70,7 +72,9 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   `cargo xtask check-art` fails a bundle that does not carry its pictures: a plugin without its art was
   built from other sources than this checkout's. Made by `scripts/make-art.py`, a two-ink screen print
   (halftone, misregistration, paper dropout), or replaced by a painted or generated PNG at the same path.
-  `paint_room` puts a picture of a room behind a rig `paint_contact_shadow` the shadow under a thing and `paint_reflection` a sprite's reflection (the amp's; `plugins/amp/notes/look.md`, The room)
+  A sprite shown at a third of its size or less is drawn from a halved copy (`paint_sprite` does it by itself), so a
+  miniature's grille has no stripes. `paint_part` lays a piece of a picture on a rounded rectangle.
+  `paint_room` puts a picture of a room behind a rig, `paint_contact_shadow` the shadow under a thing and `paint_reflection` a sprite's reflection (the amp's; `plugins/amp/notes/look.md`, The room)
 - `hardware.rs` - Lit footswitch, indicator light, label tape, the paper of the name band
 - `led.rs` - The built-in display: flat near-black glass with a hairline border and a faint lit top
   edge, and a readout in Plex Mono in cool white, capitals from the left, no dot grid and no glow
@@ -108,17 +112,28 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   `ui::plus_button` in a gap of the line that opens it, `ui::cross_button` on a block that takes it out
   and `ui::dashed_frame` for the place a dragged card will land in; the amp's `bank.rs`; its cards
   are miniatures of the real pedals, painted at full size into `ui::miniature`'s scaled layer, which
-  answers no clicks, with their captions and value tapes left off; the amp's picker drawer, `editor/drawer.rs`, is the same sheet read
-  first (#778): compact cards in headed columns, outlined in brass for what plays, and a large panel at the right that reads
-  about the card under the pointer, else the one playing. A card is a name and two or three words, with a miniature on a
-  light backing for an amp or a built-in guitar cabinet; the amp's own cabinet, full range and the player's files have none,
-  and `Open folder` is drawn as a button. With two amps a brass disc with `1` or `2` marks what each plays (the amp's own
-  cabinet marks the drawer's lane alone). The sheet stays open after a click, and only the player's files scroll, by the
-  wheel, a row at a time. Its words, sentences, note and axis labels are `mono` (IBM Plex Mono) on the dark metal, its
-  names and headings the display face). No other pop-ups, no menus or dropdowns, no widgets of egui's own. A
+  answers no clicks, with their captions and value tapes left off; the amp's picker drawer, `editor/drawer.rs`, is the same
+  sheet read first, see "A sheet, in detail" under this list). No other pop-ups, no menus or dropdowns, no widgets of egui's own. A
   plate keeps the amp's plate look: a dark plate with a chrome edge, label-tape rows, steppers
   and lit lamps. One is open at a time; it closes on a click outside it, on escape, or on its
   icon
+- **A sheet, in detail:** it is a drawer of the rig's console, so it is the console's
+  panel: satin espresso (`SHEET`), a thin brass line round it, a brass pull as its handle. This, the title and note
+  and the keys hold for the effects bank too; its cards are not the ones below but the pedals themselves, each on a plate
+  in its own paint (#445)
+  - **Colour says one thing.** Brass and the amber lamp are only for what plays and for what is known about the sound (the
+    meters and the curve). Headings, notes and the words under a name are `quiet_print`, names and sentences `SILK`
+  - **Print:** the title and names in `display`; a heading in tracked capitals with a hairline to the end of its column;
+    words, notes and sentences in `body`, in sentence case; only numbers and frequencies in `mono`
+  - **A card** is a tint on the metal, never a thick outline: at rest a hairline, lighter under the pointer, and what plays is
+    tinted and lined in brass (2 px) with an amber jewel. With two amps a brass disc with `1` or `2` stands for the jewel; the
+    other lane's is a ring and its card has a thinner line. What is chosen and not there has a dashed line, an empty niche and no brass
+  - **A picture stands in the rig's room**, never on a flat backing: a niche cut from the same wall and walnut
+    (`drawer/card.rs`, `paint_niche`) with the shadows of the rig, dim at rest and lit for what plays. Every card has one
+  - **Measured things are on glass** (`led::paint_window`), one glass per panel: ladders of ten lit segments with the number,
+    and a tone curve, smooth, lit under its line, with the zones and frequencies under it. Another curve behind it is thin and
+    dashed, and a legend says which is which
+  - **A button is a key** (`key_button`). Motion is short (up to 0.2 s), follows the pointer and then stops
 - **Paint:** each plugin has its own saturated paint colour, a `PAINT_*` constant in `theme.rs`.
   Taken: orange (Pitch Shifter), teal (Drum Synth), oxblood red (Guitar Amp), cobalt (Bass Synth),
   plum (Shimmer Pad), pine green (Glass Bells). A new one must be clearly different from those
@@ -146,7 +161,9 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   stands over the badge (`SupportAt::UnderLogo`, the Drums' Choke); `slim_strip` prints it centred under its
   logo, the pair centred on the strip's line. Each editor's `test_support_stands_clear_of_everything_else` holds it apart from the rest of the window
 - **Fonts, by role:** `display` (Bebas Neue) for every caption, in capitals; `model` (Bowlby One SC)
-  only for the name on the band; `mono` (IBM Plex Mono) only for values on label tape (and for the small print and sentences of the amp's picker drawer)
+  only for the name on the band; `mono` (IBM Plex Mono) only for facts, a value on label tape, a number or a frequency;
+  `body` (Source Sans 3, the page's own body face) for what is read as a sentence or a few plain words on a sheet, in
+  sentence case. Never a sentence in `mono`
 - **Top to bottom:** jack captions, knobs, name band, footswitches. Model number bottom left and
   the logo badge bottom right come from `ui::pedal` and stay there
 - **Knobs:** every continuous parameter is a `param_knob`. Radius about 48 for the one main control,
