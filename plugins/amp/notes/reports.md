@@ -41,6 +41,10 @@ cargo test -p amp --release pocket_and_solid_report -- --ignored --nocapture
 # it is from every other amp, and its aliasing at Gain 10
 cargo test -p amp --release bloom_report -- --ignored --nocapture
 
+# Folk (#802) against Wood: the level of every note of the neck, E2 to E5, over the valley between its body's two notes, the whole amp's
+# response, what is left of a pick 30 to 60 ms after it on every amp, and what two notes at once add between them per Gain and level
+cargo test -p amp --release folk_report -- --ignored --nocapture
+
 # The four amps of #263 against the others: total preamp gain, loudness, octave bands, the bite
 # at 3 to 5 kHz, the fizz above 7 kHz, aliasing, palm mutes. render_voices writes each next to its
 # nearest old amp at Gain 3, 5 and 7 as WAV files in target/renders (voices_*.wav)

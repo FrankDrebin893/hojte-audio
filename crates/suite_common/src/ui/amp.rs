@@ -232,6 +232,9 @@ pub struct CabStyle {
     pub artwork: Option<&'static [u8]>,
     /// True when `artwork` carries its own baked `OWN` badge
     pub baked_own: bool,
+    /// True when `artwork` shows no cloth, so nothing in it moves with the sound: strings and wood
+    /// grain would be seen to break where the moving part ends
+    pub still: bool,
 }
 
 /// Where a cabinet's controls go: on its plate. The grille is where the speakers are
@@ -759,7 +762,7 @@ pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity
     let faces = cab_faces(rect, style);
     if let Some(art) = style.artwork {
         paint_sprite(painter, rect, art);
-        if activity.level > 0.005 || activity.punch > 0.005 {
+        if !style.still && (activity.level > 0.005 || activity.punch > 0.005) {
             let amp = ((activity.level * 0.6 + activity.punch * 0.8) * 0.9).min(1.2);
             let offset =
                 vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
@@ -1221,6 +1224,7 @@ mod tests {
             print: SILK,
             artwork: None,
             baked_own: false,
+            still: false,
         }
     }
 
@@ -1275,6 +1279,33 @@ mod tests {
         let cloth = Rect::from_min_max(pos2(26.0, 72.0) * 0.7, pos2(394.0, 376.0) * 0.7);
         assert!(cloth.contains_rect(moves), "{moves:?} is not inside the piping, {cloth:?}");
         assert!(moves.area() > 0.75 * cloth.area(), "only {moves:?} of the cloth moves");
+    }
+
+    // A cabinet without cloth, as Folk's guitar top, is the same picture however loud it is played
+    #[test]
+    fn test_nothing_moves_in_the_picture_of_a_cabinet_that_stands_still() {
+        let shapes = |still: bool, activity: AmpActivity| {
+            let style = CabStyle {
+                artwork: Some(crate::ui::artwork::CAB_FOLK),
+                still,
+                ..cab_style(Speakers::One8, 40.0)
+            };
+            let ctx = nih_plug_egui::egui::Context::default();
+            let output = ctx.run(Default::default(), |ctx| {
+                nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| {
+                    cabinet_live(
+                        ui,
+                        Rect::from_min_size(pos2(10.0, 10.0), Vec2::splat(294.0)),
+                        &style,
+                        activity,
+                    );
+                });
+            });
+            output.shapes.len()
+        };
+        let loud = AmpActivity { level: 1.0, punch: 1.0, thermal: 1.0, phase: 1.0 };
+        assert_eq!(shapes(true, loud), shapes(true, AmpActivity::IDLE));
+        assert!(shapes(false, loud) > shapes(false, AmpActivity::IDLE));
     }
 
     #[test]
