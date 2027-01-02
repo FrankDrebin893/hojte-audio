@@ -1,4 +1,4 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, distortions, swell, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, swell, freeze, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
@@ -238,6 +238,28 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   low string are no picks. Against 180 picks marked by hand in four dry recordings (single notes over ringing ones, bends, chords) the
   Swell misses 25 and finds 2 too many at Sens 0, 4 and 8 at Sens 5, 2 and 23 at Sens 10; 20 dB quieter 14 and 5 at Sens 5, 1 and 9 at
   Sens 10. Soft notes on a low string while three others ring loud are the hard ones
+- The Freeze (#816, `freeze.rs`) holds what rings when it is switched on, or in silence the next chord that is struck. It listens at
+  44.1 to 48 kHz whatever it is called at, keeps the last 0.4 s, and decides once a `HOP` (5.3 to 5.8 ms)
+  - Which chord: a strike (`Strikes`, in the guitar as it arrived, later by the lag ahead) begins one, and the first `SKIP` hops after it
+    are left out for the noise of the pick. A whole piece is `FULL` samples (0.34 to 0.37 s); the next strike or stopped strings end it
+    sooner (`SHORT`, `SHORTEST`). A strike within `EARLY` (80 ms) after the switch means that chord and not the one that still rang: what
+    had begun is cut. After that nothing that is played changes what is held, until the pedal is switched off and on
+  - Why not every new chord by itself: on real takes a strummed chord and a single note over it could not be told apart, in the guitar or
+    behind the amp, often enough. A wrong guess puts the solo in the place of the chord
+  - Reading it (`freeze/chord.rs`): one transform of the piece in `PARTS` parts and a few more steps, one a tick of 64 samples, so no
+    block does it all. Each peak that is not a side of the window about a louder one is a tone, with its level on each side and its
+    phase. At most `TONES` are taken, the loudest of each third of an octave first, and a third is lifted to the level all of it had by
+    6 dB at most: a distorted chord is thousands of tones and lost its top without that. Hiss has no tones and is not held (`LEAST_TONAL`)
+  - Playing it (`freeze/pad.rs`): a sine for each tone from the phase the string is at, so nothing repeats. Motion moves each in level,
+    pitch and, behind the cabinet, between the sides, over 3 to 14 s. Tone is a cut from either end, with the loss of level made up for
+  - It is as loud as the chord was lately (`lately`, which forgets 2 dB a second) and not as it is when it is caught, by 12 dB at most.
+    Level at 5 is 6 dB under that
+  - Measured (`freeze_report`) on 24 strummed chords of two dry takes, each caught 0.27 s after its strike: the thirds of an octave of what
+    is held are a median 1.2 to 2.1 dB (RMS) from what rang behind Clear, Bloom, Roar and Thunder, 7.0 at the worst, and 0.9 to 2.5 in
+    front of them, 7.6 at the worst. Its level stays within 0.4 dB over four seconds behind the cabinet and 2 dB in front of the amp
+  - In front of a high gain amp the chord and the solo distort together, so behind the cabinet is the place for it
+  - Cost (`freeze_cost_report`) at 44.1 and 48 kHz: 0.3 % of a core off or less, 0.3 to 0.9 % holding a chord; up to 2.2 % at 192 kHz with two
+    chords at once. The longest block of 64 samples, while a chord is read, is 5 % of its time at 48 kHz and 20 % at 192 kHz
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

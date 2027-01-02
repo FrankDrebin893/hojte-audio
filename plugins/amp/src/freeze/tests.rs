@@ -195,11 +195,11 @@ fn test_switched_on_in_silence_it_waits_for_the_next_chord() {
 /// struck, before a whole piece has rung
 #[test]
 fn test_a_short_chord_is_caught_too() {
-    for next in [None, Some(0.3)] {
+    for next in [None, Some(0.28)] {
         let mut guitar = seconds(3.0);
         strum(&mut guitar, RATE, 0.5, &A_MINOR);
         match next {
-            None => stop(&mut guitar, RATE, 0.75),
+            None => stop(&mut guitar, RATE, 0.68),
             Some(after) => {
                 stop(&mut guitar, RATE, 0.5 + after - 0.02);
                 strum(&mut guitar, RATE, 0.5 + after, &[185.0, 277.18, 369.99]);

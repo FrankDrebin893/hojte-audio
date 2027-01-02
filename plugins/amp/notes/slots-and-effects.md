@@ -38,7 +38,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `AmpChain` and read their own parameters: their sound did not change (`fingerprint_report`
   before and after, identical). The others are `extras::Pool`: `MAX_PER_KIND` (2) units of each
   kind, each with an instance for either side where the sides need one (as the pedals do; about
-  11 to 12 MB in all, mostly the delays and reverbs: `pool_memory`), made in `set_sample_rate`. A unit is
+  6 to 15 MB in all, mostly the delays and reverbs: `pool_memory`), made in `set_sample_rate`. A unit is
   assigned to a block by kind and `rank` (the block's place among the blocks of its kind that
   are on slots of their own, by slot number), moves when the layout changes (the output fades
   as for any change of order, `follow_order`) and starts from rest on the side it comes in

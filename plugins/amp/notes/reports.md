@@ -103,6 +103,13 @@ cargo test -p amp --profile optimised render_distortions -- --ignored
 AMP_INPUT_WAV=<a.wav:b.wav> cargo test -p amp --profile optimised swell_picks_report -- --ignored --nocapture
 AMP_INPUT_WAV=<a.wav> cargo test -p amp --profile optimised render_swell -- --ignored
 
+# The Freeze (#816): how well it holds each strummed chord of a recording (made-up ones without AMP_INPUT_WAV) through
+# four amps, on either side of them: colour, steadiness, level and the largest step as it comes. Then its cost. render_freeze
+# writes it in front of and behind three amps (amp_freeze_*.wav), stepped on at the seconds in AMP_STEPS
+AMP_INPUT_WAV=<a.wav> cargo test -p amp --profile optimised freeze_report -- --ignored --nocapture
+cargo test -p amp --profile optimised freeze_cost_report -- --ignored --nocapture
+AMP_INPUT_WAV=<a.wav> AMP_STEPS=1,9 cargo test -p amp --profile optimised render_freeze -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

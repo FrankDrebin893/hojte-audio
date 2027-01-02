@@ -210,3 +210,39 @@ fn freeze_report() {
         }
     }
 }
+
+/// Writes the Freeze in front of a clean, a singing and a high gain amp and behind them, with all
+/// dials in the middle, as WAV files in `target/renders` (`amp_freeze_*.wav`). `AMP_INPUT_WAV=<recording>` plays a recording through them, and
+/// `AMP_STEPS=<seconds,seconds>` is when the pedal is stepped on, a second in if left out
+///   cargo test -p amp --profile optimised render_freeze -- --ignored
+#[test]
+#[ignore]
+fn render_freeze() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/renders");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, sample_rate) = match std::env::var("AMP_INPUT_WAV") {
+        Ok(path) => read_wav_mono(&path),
+        Err(_) => {
+            let mut guitar = vec![0.0; 8 * 48_000];
+            strum(&mut guitar[..2 * 48_000], SAMPLE_RATE, 0.1, &A_MINOR);
+            (guitar, 48_000)
+        }
+    };
+    let steps = std::env::var("AMP_STEPS").unwrap_or("1".into());
+    let steps: Vec<f32> = steps.split(',').map(|step| step.parse().unwrap()).collect();
+    let is_on = |now: f32| steps.iter().filter(|step| now >= **step).count() % 2 == 1;
+    let mut jobs = Vec::new();
+    for zone in [Zone::Front, Zone::Back] {
+        for amp in [(Amp::Clear, 0.3), (Amp::Bloom, 0.5), (Amp::Thunder, 0.7)] {
+            jobs.push((zone, amp));
+        }
+    }
+    let rate = sample_rate as f32;
+    let played = on_all_cores(jobs.clone(), |(zone, amp)| {
+        play(amp, zone, FreezeSettings::default(), &input, rate, is_on)
+    });
+    for ((zone, (amp, _)), (left, right)) in jobs.into_iter().zip(played) {
+        let name = format!("amp_freeze_{amp:?}_{zone:?}.wav").to_lowercase();
+        write_wav(&dir.join(name), &[&left, &right], sample_rate);
+    }
+}
