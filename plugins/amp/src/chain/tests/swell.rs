@@ -1,6 +1,7 @@
 //! The Swell in the chain: in front of an amp and behind it, where it goes by the guitar itself
 
 use super::*;
+use crate::pitch::Pitch;
 
 const SWELL: SwellSettings = SwellSettings { on: true, rise: 0.5, sens: 0.5, level: 0.5 };
 const OFF: SwellSettings = SwellSettings { on: false, ..SWELL };
@@ -59,33 +60,63 @@ fn test_it_fades_notes_in_behind_a_high_gain_amp() {
         assert!(low_gain > 30.0, "{at} s, in front of Clear: {low_gain} dB");
         assert!(too_soon < 12.0, "{at} s, in front of Thunder: {too_soon} dB");
         // Up at last, and as loud as without the pedal
-        let up = held_down(behind, thunder, at, [400.0, 550.0]);
-        assert!(up.abs() < 0.5, "{at} s: {up} dB");
+        for (with, without) in [(behind, thunder), (clean, clear)] {
+            let up = held_down(with, without, at, [400.0, 550.0]);
+            assert!(up.abs() < 0.2, "{at} s: {up} dB");
+        }
     }
 }
 
-/// Behind the pitch pedal, which answers late, the pick is gone too: the gain waits
-/// for the signal
+/// Behind a pitch pedal, which answers late, the gain waits for the signal: on either side of the
+/// amp, with the pitch pedal on the other side, and behind two of them at their latest
 #[test]
-fn test_it_waits_for_the_pitch_pedal() {
+fn test_it_waits_for_the_pitch_pedals() {
     let (times, guitar) = lead(SAMPLE_RATE);
-    let played = on_all_cores(vec![OFF, SwellSettings { rise: 0.0, ..SWELL }], |block| {
-        let [pitch, swell] = [EffectKind::Pitch.home().unwrap() as u8, SPARE_SLOT].map(|at| at + 1);
-        let ids =
-            ["amps=1".into(), format!("pitch@{pitch}"), format!("swell@{swell}"), "amp".into()];
-        let settings = AmpSettings {
-            layout: Layout::of(&Chain::from_ids(ids.iter().map(String::as_str))),
-            pitch: PitchSettings { on: true, semitones: -5, ..Default::default() },
-            ..swelling(block, Zone::Front, Amp::Clear, 0.2)
-        };
-        run(&settings, &guitar, SAMPLE_RATE)
-    });
-    for at in times {
-        // The pick is out of the pitch pedal by now. A gain that did not wait would have come up
-        // for these 20 ms, half of Rise at 0
-        let down = held_down(&played[1], &played[0], at, [20.0, 25.0]);
-        assert!(down > 27.0, "{at} s: {down} dB");
+    let home = EffectKind::Pitch.home().unwrap() as u8 + 1;
+    let (second, swell) = (SPARE_SLOT + 2, SPARE_SLOT + 1);
+    let (pitch, pitch_2) = (format!("pitch@{home}"), format!("pitch@{second}"));
+    let swell = format!("swell@{swell}");
+    let (pitch, pitch_2, swell) = (pitch.as_str(), pitch_2.as_str(), swell.as_str());
+    let lines: [(&[&str], usize); 5] = [
+        (&["amps=1", pitch, swell, "amp"], 1),
+        (&["amps=1", "amp", pitch, swell], 1),
+        (&["amps=1", pitch, "amp", swell], 1),
+        (&["amps=1", pitch, pitch_2, swell, "amp"], 2),
+        (&["amps=1", pitch, "amp", pitch_2, swell], 2),
+    ];
+    for latency_ms in [15.0, 50.0] {
+        for (ids, pitches) in lines {
+            let settings =
+                PitchSettings { on: true, semitones: -5, latency_ms, ..Default::default() };
+            let late = pitches as f32 * 1000.0 * lag_of(&settings) as f32 / SAMPLE_RATE;
+            let played = on_all_cores(vec![OFF, SwellSettings { rise: 0.0, ..SWELL }], |block| {
+                let mut settings = AmpSettings {
+                    layout: Layout::of(&Chain::from_ids(ids.iter().copied())),
+                    pitch: settings,
+                    ..swelling(block, Zone::Front, Amp::Clear, 0.2)
+                };
+                settings.slots[second as usize - 1] = BlockSettings::Pitch(settings.pitch);
+                run(&settings, &guitar, SAMPLE_RATE)
+            });
+            for at in times {
+                // The pick comes out of the last pitch pedal now. Rise at 0 is over in 40 ms, so
+                // a gain that did not wait would be up before it
+                let down = [[0.0, 5.0], [5.0, 10.0], [10.0, 20.0]].map(|[from, to]| {
+                    held_down(&played[1], &played[0], at, [late + from, late + to])
+                });
+                let well_down = down[0] > 7.0 && down[1] > 25.0 && down[2] > 20.0;
+                assert!(well_down, "{ids:?}, {latency_ms} ms, {at} s: {down:?} dB");
+            }
+        }
     }
+}
+
+/// How many samples later than its input the pitch pedal plays
+fn lag_of(settings: &PitchSettings) -> usize {
+    let mut pitch = Pitch::new();
+    pitch.set_sample_rate(SAMPLE_RATE);
+    pitch.process_mono(settings, &mut [0.0; 64]);
+    pitch.lag(settings)
 }
 
 /// Writes the Swell in front of a clean, a singing and a high gain amp and behind them, beside

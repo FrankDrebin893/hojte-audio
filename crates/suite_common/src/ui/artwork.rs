@@ -61,7 +61,7 @@ pub const CAB_SOLID: &[u8] = include_bytes!("../../assets/art/amps/cab_solid.png
 pub const CAB_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom.png");
 
 /// Photorealistic blank stompbox enclosure sprites for the guitar pedals, one each. The
-/// Distortion's and the Buzzsaw's are rendered in 3D by `scripts/pedal-art.py`
+/// Distortion's, the Buzzsaw's and the Swell's are rendered in 3D by `scripts/pedal-art.py`
 pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
 pub const PEDAL_DRIVE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_drive.png");
 pub const PEDAL_DELAY: &[u8] = include_bytes!("../../assets/art/pedals/pedal_delay.png");

@@ -196,6 +196,10 @@ impl Effect for PitchEffect {
         self.front.lag(settings)
     }
 
+    fn back_lag(&self, settings: &PitchSettings) -> usize {
+        self.back[0].lag(settings)
+    }
+
     fn process_front(&mut self, settings: &PitchSettings, block: &mut [f32]) {
         self.front.process_mono(settings, block);
     }

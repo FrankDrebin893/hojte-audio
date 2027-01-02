@@ -1171,6 +1171,7 @@ impl AmpChain {
             );
             effect.hear(&heard[..len], behind);
             effect.process_back(settings, wide_left, wide_right);
+            behind += effect.back_lag(settings);
         }
         // Width spreads what the pedals made, in front of the Output level and the safety clip.
         // A mono layout has nothing to spread it into, and is left as it is. While tuning, once

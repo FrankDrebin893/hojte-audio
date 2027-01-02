@@ -146,6 +146,18 @@ macro_rules! effects {
                 }
             }
 
+            /// How far it lags behind the cabinet
+            pub fn back_lag(&self, settings: &BlockSettings) -> usize {
+                match (self, settings) {
+                    $(
+                        (Body::$kind(effect), BlockSettings::$kind(settings)) => {
+                            Effect::back_lag(effect, settings)
+                        }
+                        (Body::$kind(_), _) => 0,
+                    )*
+                }
+            }
+
             /// `set_up` for a pedal on its own parameters. Does not allocate
             pub fn set_up_home(&mut self, zone: Zone, rates: Rates) {
                 match self {

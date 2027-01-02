@@ -14,6 +14,8 @@ use crate::dsp::filters::OnePoleHp;
 use crate::dsp::{db_to_gain, lerp, smoothing_coeff};
 use crate::effect::{Effect, EffectSettings, Rates, CHUNK};
 use crate::order::Zone;
+use crate::pitch::LATENCY_MS;
+use crate::slots::MAX_PER_KIND;
 use crate::strike::Strikes;
 
 /// How long a note takes to come up with Rise at 0 and at 10, in ms
@@ -45,8 +47,9 @@ const HOLD_BACK_MS: f32 = 3.0;
 /// The guitar is looked at this often, in ms
 const LOOK_MS: f32 = 0.5;
 
-/// The longest the pedal's input may come after the guitar (a pitch pedal in front of it), in ms
-const MOST_LAG_MS: f32 = 60.0;
+/// The longest the pedal's input may come after the guitar, in ms: as many pitch pedals in front
+/// of it as the chain can hold, each as late as its Tracking goes
+const MOST_LAG_MS: f32 = MAX_PER_KIND as f32 * (LATENCY_MS[1] + 5.0);
 
 /// The Level dial turns the output down and up by this much around its middle, in dB
 pub const LEVEL_DB: f32 = 12.0;

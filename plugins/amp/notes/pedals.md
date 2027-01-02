@@ -224,7 +224,12 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - The signal is held back `HOLD_BACK_MS` = 3 ms while the pedal is on, since a pick is over before it can be known. On four
     dry recordings the pick (over 900 Hz) is a median 7 dB softer without that and 19 dB with 2 to 3 ms; more adds little. Like the
     pitch pedal's lag it is not reported to the host. When the pedal wakes up, the fade to it waits until the lines are full
-  - Behind a pitch pedal the gains wait for the signal: `hear` gets the sum of the `front_lag`s ahead as `lag`
+  - Over a note that rings the pedal has to hear the pick first: with synthetic strings at Sens 5 it is shut 3 ms after the pick for
+    nine in ten, 5 ms after it for all it hears, and it misses at most one in sixty
+  - Behind a pitch pedal the gains wait for the signal: `hear` gets the sum of the lags ahead (`front_lag`, `back_lag`) as `lag`. A new
+    pedal that answers late has to give both
+  - Plucked strings that beat 1 to 8 times a second do not start it up to Sens 9. Two made-up tones whose harmonics are all as loud and in
+    step do, already at Sens 5: then every band falls silent between the beats
   - In front of a high gain amp the fade is lost: on one of those recordings a note 100 ms after its pick at Rise 5 is 26 dB under itself behind Thunder at Gain 7
     and 2 dB in front of it (Bloom at Gain 5: 26 and 17 dB; Clear the same on both sides)
   - Cost at 44.1 kHz: about 0.9 % of a core in front of the amp, 0.6 % behind the cabinet

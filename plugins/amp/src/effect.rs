@@ -139,6 +139,11 @@ pub trait Effect {
         0
     }
 
+    /// The same behind the cabinet, in samples of the host's rate
+    fn back_lag(&self, _settings: &Self::Settings) -> usize {
+        0
+    }
+
     /// Passes on what is not read at every call (the drive's dials and switch over the next
     /// `steps` samples of the oversampled rate, the gate's), `None` where the block is not
     /// there: everything off. `snap` where nothing is heard of the pedal yet
@@ -148,7 +153,7 @@ pub trait Effect {
     /// rate: for a pedal that follows the playing (the swell), wherever it stands and whatever
     /// stands in front of it. Called with each piece before `process_front` or `process_back`
     /// plays it. `lag` is how many samples of the host's rate later the piece reaches the pedal,
-    /// which a pitch pedal in front of the amp holds back. Does not allocate
+    /// which the pitch pedals in front of it hold back. Does not allocate
     fn hear(&mut self, _guitar: &[f32], _lag: usize) {}
 
     /// In front of the amp: one channel, at the oversampled rate. Does not allocate
