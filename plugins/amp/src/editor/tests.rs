@@ -394,6 +394,8 @@ fn look_drawers() {
     view.borrow_mut().drawer = amps;
     first.run_ok();
     save_look("drawer-amps-default", first);
+    let folk = rig(Amp::Folk, None);
+    save_look("drawer-amps-folk", harness_of(&folk, &setter, None, |view| view.drawer = amps));
     let pair = rig(Amp::Roar, Some(Amp::Glow));
     save_look("drawer-amps-two", harness_of(&pair, &setter, None, |view| view.drawer = amps));
     // The cabinets' drawer: on the amp's own, pointed at another, with the player's files, with

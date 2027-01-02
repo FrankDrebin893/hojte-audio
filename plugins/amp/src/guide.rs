@@ -106,7 +106,7 @@ pub(crate) const AMPS: [AmpGuide; 18] = [
     AmpGuide {
         amp: Amp::Folk,
         group: Group::Acoustic,
-        words: "woody, ringing",
+        words: "woody ring",
         sentence: "A small acoustic guitar whose body rings. For fingerpicking.",
         meters: Meters { dirt: 1, low_end: 9, bright: 8 },
         also_try: ["full-range", "1x12-clear", "1x10-small"],
@@ -234,7 +234,7 @@ pub(crate) const AMPS: [AmpGuide; 18] = [
     AmpGuide {
         amp: Amp::Bloom,
         group: Group::High,
-        words: "long, round lead",
+        words: "long, round",
         sentence: "A singing lead for one note at a time: long, round and smooth on top.",
         meters: Meters { dirt: 8, low_end: 2, bright: 2 },
         also_try: ["2x12-punch", "1x12-closed", "1x12-hush"],

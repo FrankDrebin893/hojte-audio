@@ -148,11 +148,26 @@ class Folk(Parts):
         s.chrome = Material("nickel", "#e9dcc2", 0.14, 1.0)
         s.steel = Material("steel", "#f4ead8", 0.18, 1.0)
 
-    def rosewood(s, seed, light, dark, coat, upright=False):
-        """A board as large as the picture"""
+    def rosewood(s, seed, light, dark, coat, upright=False, hole=None):
+        """A board as large as the picture, or in the shade behind `hole` (x, y, and how wide and high from there)"""
         w, h = SIZES["head" if art.W > 420 else "cab"]
         im = rosewood(h * K, w * K, seed, light, dark).transpose(1, 0, 2) if upright else rosewood(w * K, h * K, seed, light, dark)
-        return wood("rosewood", np.ascontiguousarray(im), (0, 0, w, h), 0.4, coat)
+        im = np.ascontiguousarray(im)
+        if hole:  # the light comes from the upper left, so the rim's shadow lies there
+            cx, cy, rx, ry = hole
+            yy, xx = np.mgrid[0 : h * K, 0 : w * K].astype(np.float32) / K
+            deep = np.hypot((xx - cx - 0.16 * rx) / rx, (yy - cy - 0.26 * ry) / ry)
+            lit = np.clip((1.12 - deep) / 0.75, 0, 1)
+            im *= (0.22 + 0.78 * lit * lit * (3 - 2 * lit))[..., None]
+        return wood("rosewood", im, (0, 0, w, h), 0.4, coat)
+
+    def label(s, word, cx, cy, half, high, size, y, rule):
+        """The maker's paper label with its double ruled edge"""
+        edge = (cx - half, cy - high, cx + half, cy + high)
+        sheet([rounded(*edge, 2)], y + 0.01, 0.02, 0.002, Material("paper", "#f4e6c6", 0.8))
+        for q in (rule, rule * 1.7):
+            cord(rounded(edge[0] + q, edge[1] + q, edge[2] - q, edge[3] - q, 2), y - 0.002, 0.0011 * rule, s.ink)
+        text(word, cx, cy, size, font("IM Fell English SC", 400), s.ink, y - 0.005, 1.15)
 
     def body(s, x0, y0, x1, y1, side, r, feet, foot, wide):
         """Rosewood sides, an ivory binding and the top's rect inside it"""
@@ -172,7 +187,7 @@ class Folk(Parts):
             cord(units([(x, y0), (x, y1)]), y, (thick + (thin - thick) * i / (len(xs) - 1)) / S, s.steel, False)
 
 
-def glow(x, z, size, power, col="#ffb066"):
+def glow(x, z, size, power, col="#ffdcae"):
     light((X(x), 0.3, Z(z)), (X(x), 1.2, Z(z)), size, size * 0.5, power, col)
 
 
@@ -182,31 +197,26 @@ def head():
     rect, r = p.body(6, 46, 834, 440, 11, 34, (96, 744), 464, 54)
     x0, y0, x1, y1 = rect
     w, h = (x1 - x0) * K, (y1 - y0) * K
-    cx, cy = 420, 183
+    cx, cy = 420, 187
     im = spruce(w, h, (cy - y0) * K)
     edge_lines(im, rect, r, LINES)
-    rx, ry = 176, 84
-    rosette(im, rect, cx, cy, rx, ry, RINGS, 36)
+    rx, ry = 178, 76
+    rosette(im, rect, cx, cy, rx, ry, [(a * 0.9, b * 0.9, c) for a, b, c in RINGS], 39)
     p.top(rect, r, im, [oval(cx, cy, rx, ry)])
     # The back of the body, seen through the hole
-    back = p.rosewood(11, "#7b4428", "#2b120a", 0.2)
+    back = p.rosewood(11, "#5a2f1b", "#200d07", 0.1, hole=(cx, cy, rx, ry))
     sheet([rounded(30, 70, 810, 300, 5)], 1.25, 0.02, 0, back)
     # The bridge
     strip = p.rosewood(3, "#6d3a22", "#1d0b07", 0.45)
-    sheet([bridge(58, 782, 310, 411, 10, 20)], -0.055, 0.1, 0.03, strip, 5)
-    sheet([rounded(176, 316.5, 669, 320.5, 2)], -0.075, 0.04, 0.008, p.ivory)
+    sheet([bridge(58, 782, 307, 411, 10, 20)], -0.055, 0.1, 0.03, strip, 5)
+    sheet([rounded(176, 312.5, 669, 315.5, 1.5)], -0.075, 0.04, 0.008, p.ivory)
     captions = bpy.data.fonts.load(CAPTION_FACE)
     cream = Material("captions", "#fff0d2", 0.6)
     for word, x in {"IN": JACK, **KNOBS}.items():
         text(word, x, CAPTIONS, 13.0, captions, cream, -0.058, 1.1)
     p.jack(JACK, ROW - 4, -0.05)
-    p.lamp(LAMP, ROW - 4, -0.05, "#ffb43c")
-    # The maker's label, on the back of the body
-    sheet([rounded(cx - 112, cy - 46, cx + 112, cy + 46, 2)], 1.2, 0.02, 0.002, Material("paper", "#f6e7c4", 0.8))
-    for q in (5, 8):
-        a = rounded(cx - 112 + q, cy - 46 + q, cx + 112 - q, cy + 46 - q, 2)
-        cord(a, 1.198, 0.006, p.ink)
-    text("FOLK", cx, cy, 42, font("IM Fell English SC", 400), p.ink, 1.195, 1.15)
+    p.lamp(LAMP, ROW - 4, -0.05, "#f5951f")
+    p.label("FOLK", cx, cy, 108, 43, 41, 1.19, 5)  # on the back of the body
     glow(cx, cy - 40, 2.4, 9)
 
 
@@ -228,30 +238,29 @@ def bridge(x0, x1, y0, y1, belly, r):
 
 def cab():
     p = Folk()
-    rect, r = p.body(28, 30, 392, 398, 8, 26, (74, 346), 416, 30)
+    rect, r = p.body(6, 40, 414, 398, 8, 26, (66, 354), 416, 34)
     x0, y0, x1, y1 = rect
     w, h = (x1 - x0) * K, (y1 - y0) * K
-    cx, cy, rr = 210, 168, 76
+    cx, cy, rr = 210, 174, 76
     im = np.ascontiguousarray(spruce(h, w, w / 2).transpose(1, 0, 2))
     edge_lines(im, rect, r, [(a * 0.8, b * 0.8, c) for a, b, c in LINES])
     rosette(im, rect, cx, cy, rr, rr, [(a * 0.72, b * 0.72, c) for a, b, c in RINGS], 32)
     p.top(rect, r, im, [oval(cx, cy, rr, rr)])
-    back = p.rosewood(11, "#7b4428", "#2b120a", 0.2)
-    sheet([rounded(50, 50, 370, 380, 5)], 1.15, 0.02, 0, back)
+    back = p.rosewood(11, "#5a2f1b", "#200d07", 0.1, hole=(cx, cy, rr, rr))
+    sheet([rounded(50, 60, 370, 380, 5)], 1.15, 0.02, 0, back)
     strip = p.rosewood(3, "#6d3a22", "#1d0b07", 0.45)
-    sheet([bridge(108, 312, 298, 336, 12, 9)], -0.04, 0.08, 0.025, strip, 5)
-    sheet([rounded(140, 304, 280, 308, 1.8)], -0.07, 0.05, 0.01, p.ivory)
+    sheet([bridge(100, 320, 302, 339, 12, 9)], -0.04, 0.08, 0.025, strip, 5)
+    sheet([rounded(138, 308, 282, 311.5, 1.6)], -0.07, 0.05, 0.01, p.ivory)
     xs = [cx + (i - 2.5) * 21 for i in range(6)]
     # The end of the neck, from under the head to the hole
     neck = p.rosewood(21, "#4a271a", "#140806", 0.15, True)
-    sheet([rounded(cx - 64, 29, cx + 64, cy - rr + 3, 3)], -0.05, 0.1, 0.012, neck)
-    for y in (43, 60, 79):
+    sheet([rounded(cx - 64, 40.5, cx + 64, cy - rr + 3, 2)], -0.05, 0.1, 0.012, neck)
+    for y in (51, 69, 86):  # closer and closer, as frets are
         cord(units([(cx - 63, y), (cx + 63, y)]), -0.05, 0.016, p.steel, False)
-    p.strings(xs, 29.5, 318, -0.085, 0.8, 1.7)
+    p.strings(xs, 41, 322, -0.085, 0.8, 1.7)
     for x in xs:
-        turned(x, 319, -0.05, [(0, -5), (2.6, -4.4), (4, -2.6), (4.2, 0)], p.ivory, 24)
-    sheet([rounded(168, 348, 252, 375, 3)], -0.01, 0.06, 0.012, p.ivory)
-    text("OWN", 210, 361.5, 15, font("IM Fell English SC", 400), p.ink, -0.013, 1.15)
+        turned(x, 323, -0.05, [(0, -5), (2.6, -4.4), (4, -2.6), (4.2, 0)], p.ivory, 24)
+    p.label("OWN", cx, 362, 46, 15.5, 14.5, -0.022, 3)
     glow(cx, cy, 1.4, 4)
 
 

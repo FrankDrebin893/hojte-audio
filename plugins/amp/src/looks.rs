@@ -647,7 +647,7 @@ const LOOKS: [Look; 18] = [
                 knob_radius: 11.5,
                 jack: [61.0, 173.5],
                 jewel: [362.0, 173.5],
-                plaque_center: [210.0, 91.5],
+                plaque_center: [210.0, 93.5],
             }),
         },
         knobs: KnobCap::CreamChickenHead,

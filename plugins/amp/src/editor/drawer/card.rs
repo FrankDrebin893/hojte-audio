@@ -21,6 +21,10 @@ const WORDS_SIZE: f32 = 20.0;
 const RADIUS: f32 = 8.0;
 /// How long a card takes to light up under the pointer, in seconds
 const LIGHT_S: f32 = 0.1;
+/// From the niche to the print beside it, from the print to the card's edge, and what a lamp takes of it
+const BESIDE_NICHE: f32 = 13.0;
+const RIGHT_EDGE: f32 = 12.0;
+const LAMP_ROOM: f32 = 20.0;
 /// The amber of a lamp that is lit: the jewel of what plays
 const LAMP: Color32 = Color32::from_rgb(255, 190, 84);
 /// The middle of the picture of the room, and how far along it a card's piece may be cut from,
@@ -145,7 +149,7 @@ pub(super) fn paint_card(
     }
 
     // What says that it plays, at the right end
-    let mut right = rect.right() - 12.0;
+    let mut right = rect.right() - RIGHT_EDGE;
     if let Some(lane) = lane {
         for mark in card.marks.iter().rev() {
             let at = Pos2::new(right - 11.0, rect.center().y);
@@ -163,10 +167,10 @@ pub(super) fn paint_card(
         right -= if card.marks.is_empty() { 0.0 } else { 4.0 };
     } else if card.lit {
         paint_lamp(painter, Pos2::new(right - 6.0, rect.center().y));
-        right -= 20.0;
+        right -= LAMP_ROOM;
     }
 
-    let left = niche.right() + 13.0;
+    let left = niche.right() + BESIDE_NICHE;
     let room = right - left;
     let plays = card.lit || other;
     let words = theme::blend(quiet(), theme::SILK, if plays { 0.7 } else { 0.5 * pointed });
@@ -264,4 +268,34 @@ fn paint_shadows(painter: &Painter, vis: Rect, floor: f32, scale: f32) {
         110,
     );
     artwork::paint_contact_shadow(&board, foot, 7.0 * scale, 150);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::AMP_CARD;
+    use super::*;
+    use crate::guide;
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+
+    // Words too long for the card are printed smaller, which is seen beside the other cards: an
+    // amp's have room at their own size also while it plays and the card has its lamp
+    #[test]
+    fn test_the_words_on_an_amps_card_fit_beside_its_lamp() {
+        let card = Rect::from_min_size(Pos2::ZERO, AMP_CARD);
+        let print = BESIDE_NICHE + RIGHT_EDGE + LAMP_ROOM;
+        let room = card.width() - niche_width(What::Amp, card) - print;
+        let ctx = Context::default();
+        ui::install(&ctx);
+        // The fonts take effect from the next frame on
+        let _ = ctx.run(RawInput::default(), |_| {});
+        let _ = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| {
+                for about in &guide::AMPS {
+                    let (font, words) = (theme::body(WORDS_SIZE), about.words.to_owned());
+                    let wide = ui.painter().layout_no_wrap(words, font, theme::SILK).size().x;
+                    assert!(wide <= room, "{}: {wide:.0} of {room:.0}", about.words);
+                }
+            });
+        });
+    }
 }

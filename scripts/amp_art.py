@@ -406,7 +406,7 @@ class Parts:
         s.ink = Material("ink", "#1b0c26", 0.6)
         s.print = Material("print", "#fff0d2", 0.6)
         s.dark = Material("dark", "#050307", 0.8)
-        s.rubber = Material("rubber", "#121013", 0.55)
+        s.rubber = Material("rubber", "#070608", 0.7)
 
     def box(s, x0, y0, x1, y1, border, r, feet, foot, wide, inside=7):
         """`border` wide, its corners `r` round without and `inside` round within, on feet down to `foot`"""
@@ -449,13 +449,19 @@ class Parts:
     def lamp(s, cx, cy, y, col, r=14):
         turned(cx, cy, y, [(r - 0.5, -3), (r + 1, -5), (r + 3.5, -5), (r + 5.5, -3), (r + 6, 1)], s.chrome)
         m = Material("lamp", col, 0.06)
-        # Lit from inside, each facet by the way it turns: the ones to the upper left are the brightest
-        g, dot = m.n("ShaderNodeNewGeometry"), m.n("ShaderNodeVectorMath", operation="DOT_PRODUCT")
-        m.l(g.outputs["Normal"], dot.inputs[0])
-        dot.inputs[1].default_value = Vector((-0.5, -0.65, 0.57)).normalized()
-        bright = m.math("POWER", m.math("MAXIMUM", dot.outputs["Value"], 0.0), 2.5)
+        # Lit from inside, hot in the middle, and each facet by the way it turns: to the upper left the brightest
+        g = m.n("ShaderNodeNewGeometry")
+
+        def towards(way, power):
+            dot = m.n("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+            m.l(g.outputs["Normal"], dot.inputs[0])
+            dot.inputs[1].default_value = Vector(way).normalized()
+            return m.math("POWER", m.math("MAXIMUM", dot.outputs["Value"], 0.0), power)
+
+        lit = m.math("ADD", m.math("MULTIPLY", towards((-0.5, -0.65, 0.57), 2.5), 0.7),
+                     m.math("MULTIPLY", towards((-0.12, -1, 0.12), 9), 2.6))
         m.set("Emission Color", (*srgb(col), 1))
-        m.l(m.math("ADD", m.math("MULTIPLY", bright, 1.3), 0.12), m.b.inputs["Emission Strength"])
+        m.l(m.math("ADD", lit, 0.08), m.b.inputs["Emission Strength"])
         v, f, k, n = [], [], 10, 3
         for i in range(k):
             for j in range(n + 1):

@@ -68,7 +68,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   drawer's miniature gets its knobs and nameplate from `drawer::paint_amp`.)
 
   (Folk's head and cabinet are rendered in 3D by `scripts/folk-art.py`, as the top of an acoustic guitar: no cloth, no speaker and no metal plate. The
-  studio, the materials and the parts every amp has are in `scripts/amp_art.py`, for the next one. Its caps stand where a guitar's bridge pins do.)
+  studio, the materials and the parts every amp has are in `scripts/amp_art.py`, for the next one. Its caps stand where a guitar's bridge pins do.
+  The cabinet has no cloth, so nothing in it moves with the sound: `CabStyle::still`.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -296,7 +297,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   under them one glass (`drawer/tone.rs`) whose meters and curve go to the next card's in 0.16 s
 - **Amps**: columns `Acoustic`, `Clean`, `Crunch` and `High gain` (two cards wide, three down and then beside), in the order of `guide::AMPS`
   (`amp_card_rect`; how wide and deep each column is: `AMP_COLUMN_CARDS`, `AMP_COLUMN_ROWS`); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
-  and two or three words. Six cards fit under each other: a column with more wraps beside itself and the layout test says when that runs into the next.
+  and two or three words. Six cards fit under each other: a column with more wraps beside itself and the layout test says when that runs into the next. An amp's words
+  have to fit beside the lamp of the card that plays, about 125 points, or they are printed smaller than the others' (a test measures them).
   The panel: three cabinets under `Cabinets to try`, each a card that plays it on the drawer's lane (the one playing is
   lit), and on the glass three meters (`Dirt`, `Low end`, `Bright`, ten segments and the number; Dirt set by hand in
   its group's band, the other two measured, all held by `chain/tests/guide_meters.rs`) and the tone curve of the amp's own cabinet. Opened by a double-click on a head (a hit area
