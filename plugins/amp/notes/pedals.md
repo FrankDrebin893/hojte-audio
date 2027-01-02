@@ -222,10 +222,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
     top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
   - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
-    limit, so what is small is taken out altogether. That notch is the buzz on a note and the silence between them, and Dist
-    decides how soon a dying note falls into it. Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
     side at 960 and 1300 Hz (-4 to 9 dB each)
-  - Their trims (`DIST_TRIM_DB` and the others) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
     rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
     what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
   - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
