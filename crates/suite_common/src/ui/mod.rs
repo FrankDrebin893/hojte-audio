@@ -78,8 +78,8 @@ pub use raster::{Grille, KnobCap, Plate, Tolex};
 pub use ring::{lamp_ring, Ring, RING_AMBER, RING_GREEN, RING_LAMPS, RING_RED};
 pub use sheet::{
     aside, center_label, cross_button, dashed_frame, dashed_rule, floating, left_label, miniature,
-    plus_button, pointer_over, quiet_print, sheet, sheet_title, BRASS, BRASS_DARK, PLUS_RADIUS,
-    SHEET,
+    plus_button, pointer_over, quiet_print, sheet, sheet_title, swap_button, BRASS, BRASS_DARK,
+    PLUS_RADIUS, SHEET,
 };
 pub use support::{support, support_rect};
 pub use theme::install;

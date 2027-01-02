@@ -45,6 +45,7 @@ mod slots;
 pub mod standalone;
 #[cfg(test)]
 mod test_util;
+mod trace;
 mod tuner;
 mod user_cab;
 mod user_presets;

@@ -1,5 +1,5 @@
 //! The picker drawer (#447, read first since #778): the sheet that rises from the bottom of the
-//! window, as the effects bank does, with a compact card for each thing that can be picked for a
+//! window, as the pedals' drawer does, with a compact card for each thing that can be picked for a
 //! lane, in columns, and a large panel beside them. The panel reads about the card under the
 //! pointer, and about the one playing when the pointer is on none: pointing changes the panel
 //! and never the sound. A click on a card picks it. The amps' drawer groups its cards by how
@@ -7,8 +7,9 @@
 //! a last column that the wheel moves a row at a time. What is said about each is in `guide.rs`.
 //!
 //! What the drawer keeps from frame to frame is a `Drawer`, held by the editor's `View`: `None`
-//! is closed. It is one more surface beside a plate and the bank, so one is open at a time (the
-//! editor closes the others when one opens). The surface itself is `suite_common::ui::sheet`.
+//! is closed. It is one more surface beside a plate and the pedals' drawer, so one is open at a
+//! time (the editor closes the others when one opens). The surface itself is
+//! `suite_common::ui::sheet`.
 //!
 //! The drawer stays open after a click, so one can be tried after another. It closes on its Close
 //! button, on Escape, on a click outside it, or when the double-click that opens it is made again
@@ -16,7 +17,8 @@
 //!
 //! This file is where things stand, what a click does and what each card says. `drawer/card.rs`
 //! draws the cards and the niches their pictures stand in, `drawer/panel.rs` the panel, and
-//! `drawer/tone.rs` the meters and the tone curve on it.
+//! `drawer/tone.rs` the meters and the tone curve on it. The pedals' drawer is laid out as these
+//! are and is its own (`bank.rs`, drawn by `drawer/pedals.rs`).
 
 use nih_plug_egui::egui::{vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui, Vec2};
 use suite_common::ui;
@@ -31,8 +33,10 @@ use crate::Amp;
 
 mod card;
 mod panel;
+pub(crate) mod pedals;
 mod tone;
 
+pub(crate) use card::{pointed, print_column_heading, Standing};
 #[cfg(test)]
 pub(crate) use tone::curve;
 

@@ -160,21 +160,39 @@ pub fn plus_button(ui: &Ui, center: Pos2, radius: f32, id_source: &str, enabled:
 
 /// A small chrome disc with a cross on a block's corner: takes the block out of the chain
 pub fn cross_button(ui: &Ui, center: Pos2, radius: f32, id_source: &str) -> Response {
-    let rect = Rect::from_center_size(center, vec2(radius * 2.0 + 6.0, radius * 2.0 + 6.0));
-    // It stands on the title that a block is dragged by, so it takes the drag as well
-    let response = ui.interact(rect, Id::new(("cross", id_source)), Sense::click_and_drag());
-    let painter = ui.painter();
-    painter.circle_filled(center + vec2(0.0, 2.0), radius + 0.5, SHADOW);
-    painter.circle_filled(
-        center,
-        radius,
-        if response.hovered() { CHROME_SHINE } else { CHROME_LIGHT },
-    );
-    painter.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::from_black_alpha(110)));
+    let response = corner_disc(ui, center, radius, Id::new(("cross", id_source)));
     let arm = radius * 0.38;
     let stroke = Stroke::new(2.0_f32, INK);
+    let painter = ui.painter();
     painter.line_segment([center + vec2(-arm, -arm), center + vec2(arm, arm)], stroke);
     painter.line_segment([center + vec2(-arm, arm), center + vec2(arm, -arm)], stroke);
+    response
+}
+
+/// The same disc with a chevron, as on a `nameplate_opener`, on a block's other corner: opens the
+/// drawer that another is picked from to stand in its place
+pub fn swap_button(ui: &Ui, center: Pos2, radius: f32, id_source: &str) -> Response {
+    let response = corner_disc(ui, center, radius, Id::new(("swap", id_source)));
+    let (wide, high) = (radius * 0.42, radius * 0.26);
+    let stroke = Stroke::new(2.0_f32, INK);
+    let painter = ui.painter();
+    let tip = center - vec2(0.0, high);
+    for side in [-1.0, 1.0] {
+        painter.line_segment([tip, center + vec2(side * wide, high)], stroke);
+    }
+    response
+}
+
+/// A chrome disc on the corner of a block, lit under the pointer
+fn corner_disc(ui: &Ui, center: Pos2, radius: f32, id: Id) -> Response {
+    let rect = Rect::from_center_size(center, vec2(radius * 2.0 + 6.0, radius * 2.0 + 6.0));
+    // It stands on the title that a block is dragged by, so it takes the drag as well
+    let response = ui.interact(rect, id, Sense::click_and_drag());
+    let painter = ui.painter();
+    painter.circle_filled(center + vec2(0.0, 2.0), radius + 0.5, SHADOW);
+    let face = if response.hovered() { CHROME_SHINE } else { CHROME_LIGHT };
+    painter.circle_filled(center, radius, face);
+    painter.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::from_black_alpha(110)));
     response
 }
 

@@ -6,9 +6,10 @@
 //! have.
 //!
 //! The chain is built on the line (#272): a plus appears in the gap the pointer is over and opens
-//! the effects bank (`bank.rs`); a card dragged out of the bank opens a place in the nearest gap
-//! and lands there when it is let go; the cross on a block's corner takes it out, its settings
-//! kept. A chain with no blocks is two dashed places that say so, one on each side of the amps.
+//! the pedals' drawer (`bank.rs`); a card dragged out of it opens a place in the nearest gap
+//! and lands there when it is let go; the chevron on a block's corner opens the drawer to swap it
+//! for another, and the cross on the other corner takes it out, its settings kept. A chain with no
+//! blocks is two dashed places that say so, one on each side of the amps.
 //!
 //! The line is the chain model's (`slots::Chain`, kept with the parameters and saved with the
 //! project) and its width follows it: a block keeps its size and the gap between two blocks is
@@ -39,13 +40,13 @@ const GLIDE_PER_SECOND: f32 = 18.0;
 
 /// The cross on a block's corner: its radius and how far in from the corner it stands
 const CROSS_RADIUS: f32 = 13.0;
-const CROSS_INSET: f32 = 24.0;
+pub(crate) const CROSS_INSET: f32 = 24.0;
 /// The plus of an empty side of the line
 const SLOT_PLUS_RADIUS: f32 = 18.0;
 
 /// One piece of the line: the gate that is always first, a block of the chain, the stack of
 /// amp lanes that the blocks in front of the amps lead into, or a dashed place with no block in
-/// it: the side of an empty chain, or where a block that is dragged in from the bank will stand
+/// it: the side of an empty chain, or where a card that is dragged out of the drawer will land
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Piece {
     Gate,
@@ -306,7 +307,7 @@ struct Board {
 
 /// The whole line under the strip, in the order `chain` holds, which a block that is dragged and
 /// let go changes. `window` is the layer's top left corner (the line's own, scrolled by
-/// `scroll`); `pedals` draws each piece. `sheet` is the effects bank if it is open: the line
+/// `scroll`); `pedals` draws each piece. `sheet` is the pedals' drawer if it is open: the line
 /// opens it from a plus or a cross, and shows the place a card that is dragged out of it will
 /// land in
 #[allow(clippy::too_many_arguments)]
@@ -341,13 +342,13 @@ pub fn board(
     }
     let held = board.held.map(|held| held.piece);
 
-    // A card from the bank is being dragged: the gap it would land in, if it is over the line
+    // A card from the drawer is being dragged: the gap it would land in, if it is over the line
     // and not over the sheet it came from
     let card = sheet.as_ref().and_then(|sheet| sheet.drag);
-    let sheet_top = ui.max_rect().bottom() - bank::SHEET_HEIGHT - board_window.y;
+    let sheet_top = ui.max_rect().bottom() - bank::SHEET_HEIGHT;
     let target = card
         .filter(|card| card.pointer.y < sheet_top)
-        .and_then(|card| line.drop_target(card.kind, card.pointer.x - board_x_offset + scroll));
+        .and_then(|card| line.drop_target(card.kind, card.pointer.x - board_window.x));
 
     // The others stand where they would if the held piece were let go now, or where they make
     // room for the card
@@ -411,7 +412,7 @@ pub fn board(
             rect = ui::lifted(ui.painter(), rect);
         }
         if !matches!(piece, Piece::Slot { .. } | Piece::Stack) {
-            stands_on_the_floor(ui.painter(), rect);
+            stands_on_the_floor(ui.painter(), rect, 1.0);
         }
         let (face, grip_id) = match piece {
             Piece::Gate => (pedals.gate(ui, rect), None),
@@ -420,7 +421,7 @@ pub fn board(
             }
             Piece::Slot { zone, empty } => {
                 if slot(ui, rect, zone, empty, full) {
-                    open(sheet, (zone, 0), now, None);
+                    open(sheet, (zone, 0), now, None, None);
                     changed = true;
                 }
                 continue;
@@ -433,26 +434,48 @@ pub fn board(
 
         let grip = ui::title_grip(ui, face, &grip_id);
 
-        // The cross on the corner of the block the pointer is over takes it out, its values
-        // kept in the bank
-        if let (Piece::Block(block), true) = (piece, browsing && ui::pointer_over(ui, rect)) {
+        let over = browsing && ui::pointer_over(ui, rect);
+        let swapped = sheet.as_ref().is_some_and(
+            |sheet| matches!(piece, Piece::Block(block) if sheet.swap == Some(block.slot)),
+        );
+        if over || swapped {
             ui.painter().rect_stroke(
                 rect.expand(4.0),
                 8.0,
                 Stroke::new(2.5_f32, ui::BRASS),
                 StrokeKind::Outside,
             );
+        }
+        // The chevron on the corner of the block the pointer is over, or a double-click on its
+        // title, opens the drawer another is picked from to stand in its place, or closes it if it
+        // is open for this one. The cross on the other corner takes the block out, its values kept
+        if let (Piece::Block(block), true) = (piece, over) {
+            let id = format!("block-{}", block.slot);
+            let corner = rect.left_top() + vec2(CROSS_INSET, CROSS_INSET);
+            let opener = ui::swap_button(ui, corner, CROSS_RADIUS, &id);
+            let asked = opener.clicked() || grip.double_clicked();
+            opener.on_hover_text("Swap it for another pedal");
+            if asked {
+                if let Some(from) = line.zone_and_place(piece) {
+                    if swapped {
+                        *sheet = None;
+                    } else {
+                        open(sheet, from, now, None, Some(block.slot));
+                    }
+                    changed = true;
+                }
+            }
             let cross = ui::cross_button(
                 ui,
                 rect.right_top() + vec2(-CROSS_INSET, CROSS_INSET),
                 CROSS_RADIUS,
-                &format!("block-{}", block.slot),
+                &id,
             );
             if cross.clicked() {
                 if let Some((zone, place)) = line.zone_and_place(piece) {
                     if pedals.take_out(block.slot).is_some() {
                         let kept = Kept { kind: block.kind, zone, place };
-                        open(sheet, (zone, place), now, Some(kept));
+                        open(sheet, (zone, place), now, Some(kept), None);
                         changed = true;
                     }
                 }
@@ -493,9 +516,10 @@ pub fn board(
     }
 
     // The pluses, over the couplers: the one in the gap the pointer is over, and the one in the
-    // gap the open bank adds to
+    // gap the open drawer adds to
     if !changed {
-        let origin = sheet.as_ref().map(|sheet| sheet.from);
+        let adding = sheet.as_ref().filter(|sheet| sheet.swap.is_none());
+        let origin = adding.map(|sheet| sheet.from);
         let pointer_over = |gap: &Gap| {
             let zone = Rect::from_min_max(
                 board_window + vec2(gap.left, PEDAL_TOP - 8.0),
@@ -510,7 +534,8 @@ pub fn board(
                 continue;
             }
             let here = (gap.zone, gap.place);
-            let opened_here = origin == Some(here);
+            // A card on its way into the line has its own place, and says where it lands itself
+            let opened_here = origin == Some(here) && card.is_none();
             // The plus is wider than the gap: the pointer on the plus itself keeps it, but only
             // there, or it would hold itself up for ever
             let reaching = board.plus == Some(here)
@@ -526,10 +551,7 @@ pub fn board(
                 continue;
             }
             plus = Some(here);
-            // At the plug's height, or, while the bank stands over it, above the bank
-            let plug = PEDAL_TOP + PLUG_Y;
-            let lowest = if opened_here { sheet_top - 26.0 } else { plug };
-            let center = board_window + vec2(gap.x, plug.min(lowest));
+            let center = board_window + vec2(gap.x, PEDAL_TOP + PLUG_Y);
             if !full {
                 let top = board_window.y + PEDAL_TOP - 4.0;
                 ui::dashed_rule(
@@ -556,7 +578,7 @@ pub fn board(
                 !full,
             );
             if button.clicked() {
-                open(sheet, here, now, None);
+                open(sheet, here, now, None, None);
                 changed = true;
             }
         }
@@ -569,7 +591,8 @@ pub fn board(
             Pos2::new(center_x - pair_w / 2.0, window.y + STACK_TOP),
             vec2(pair_w, STACK_HEIGHT),
         );
-        if ui::pointer_over(ui, stack) {
+        // Not where the open drawer has slid it up behind the strip
+        if ui::pointer_over(ui, stack.intersect(ui.clip_rect())) {
             let center = Pos2::new(stack.center().x - 80.0, stack.bottom() - 18.0);
             ui::center_label(
                 ui.painter(),
@@ -593,23 +616,22 @@ pub fn board(
     ui.data_mut(|data| data.insert_temp(id, board));
 }
 
-/// The bank is opened for `from`, or, if it is open, brought to that gap; `kept` is the block
-/// that was just taken out
-fn open(sheet: &mut Option<Sheet>, from: (Zone, usize), now: f64, kept: Option<Kept>) {
-    *sheet = Some(match sheet.take() {
-        Some(mut open) => {
-            open.from = from;
-            open.fresh = true;
-            open.kept = kept;
-            open
-        }
-        None => Sheet::opened(from, now, kept),
-    });
+/// The drawer is opened for `from`, or, if it is open, brought there. `kept` is the block that was
+/// just taken out, `swap` the slot of the one whose place is to go to another
+fn open(
+    sheet: &mut Option<Sheet>,
+    from: (Zone, usize),
+    now: f64,
+    kept: Option<Kept>,
+    swap: Option<u8>,
+) {
+    let open = sheet.take().unwrap_or_else(|| Sheet::opened(from, now, None));
+    *sheet = Some(Sheet { from, swap, fresh: true, kept, ..open });
 }
 
 /// A dashed place with no block in it, in `rect`. With `empty` it is a side of an empty chain and
 /// invites a block, with a plus (`full` says why there is none); otherwise it is where a card from
-/// the bank would land. True when the plus is clicked
+/// the drawer would land. True when the plus is clicked
 fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     let painter = ui.painter();
     let ink = theme::SILK.gamma_multiply(0.45);
@@ -640,13 +662,20 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
 }
 
 /// The shadows a pedal throws on the floor: a wide one falling right as the room's light does, and
-/// a tight one
-fn stands_on_the_floor(painter: &Painter, rect: Rect) {
-    for (inset, radius, offset, blur, alpha) in
-        [(4.0, 20.0, [22, 14], 36, 150), (3.0, 19.0, [7, 6], 12, 180), (2.0, 18.0, [3, 4], 4, 200)]
-    {
-        let shadow = Shadow { offset, blur, spread: 0, color: Color32::from_black_alpha(alpha) };
-        painter.add(shadow.as_shape(rect.shrink(inset), radius));
+/// a tight one. `scale` is the pedal's, 1 on the line
+pub(crate) fn stands_on_the_floor(painter: &Painter, rect: Rect, scale: f32) {
+    for (inset, radius, offset, blur, alpha) in [
+        (4.0, 20.0, [22.0, 14.0], 36.0, 150),
+        (3.0, 19.0, [7.0, 6.0], 12.0, 180),
+        (2.0, 18.0, [3.0, 4.0], 4.0, 200),
+    ] {
+        let shadow = Shadow {
+            offset: offset.map(|at: f32| (at * scale).round() as i8),
+            blur: (blur * scale).round() as u8,
+            spread: 0,
+            color: Color32::from_black_alpha(alpha),
+        };
+        painter.add(shadow.as_shape(rect.shrink(inset * scale), radius * scale));
     }
 }
 

@@ -55,12 +55,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `effects!` table of `effects.rs`, one line a pedal, from which `BlockSettings`, `Body` and the dispatch
   (a `match`: no `dyn`, no heap) are made. **To add a pedal** (seven production files, one new; a scratch pedal showed it): its own module with its
   `Effect` impl; one line in the table (its `id`, knob count, how a slot's knobs make its settings, how its own
-  parameters do, its `Pedal` and `EffectKind`; the line's position sets its bank card's position); its
+  parameters do, its `Pedal` and `EffectKind`); its entry in `guide::PEDALS` (the column of its card, its words, its
+  dials, and which picture shows what it does; the picture is measured, `trace.rs`); its
   parameters in `lib.rs` (the nih-plug derive needs the fields) and its field in `settings.rs`'s `AmpSettings`;
   in `slots.rs` its `EffectKind` variant, its place in `ALL` and its row in `pedal_params`; in `order.rs` its
   `Pedal` variant, its place in `ALL` and in the default order (these lists are frozen ids and orders, each
   held by its `ids` test, so they stay outside the table); its look in `editor.rs` (two `match`es on the kind,
-  and its picture); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
+  its picture, and its small buttons in `paint_portrait` if it has any); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
   kind need one arm each (by design: exhaustive matches, a forgotten pedal fails to compile). `chain.rs`,
   `extras.rs`, `layout.rs` and `bank.rs` stay untouched.
   The table also gives `slots.rs` an effect kind's id, knob count, pedal and settings from a slot
@@ -157,23 +158,25 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/looks.rs` - What each amp's head looks like: a `Look` (its `HeadStyle` and knob cap) per
   amp, in the order of `Amp::ALL`. The sound stays in `amp/model.rs`
 - `src/board.rs` - The signal line under the strip, from the chain model (`Line`): the gate, the
-  blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers between them, the cables that go under the console, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the bank, the dashed place a dragged card opens, the cross on a block's corner that takes it out, and the two dashed sides of an empty chain (#272)
-- `src/editor/drawer.rs` - The picker drawer (#447, #778): the bank's kind of sheet with compact cards in columns and a panel
+  blocks in front of the amps, the stack, the blocks behind, each a `Piece`, the couplers between them, the cables that go under the console, and dragging a block by its title to another place (`Chain::move_block`), the plus in each gap (hover) that opens the pedals' drawer, the dashed place a dragged card opens, the cross on a block's corner that takes it out, the chevron on its other corner that swaps it, and the two dashed sides of an empty chain (#272)
+- `src/editor/drawer.rs` - The picker drawer (#447, #778): a sheet with compact cards in columns and a panel
   that reads about one; the amps' (`show_amps`), the cabinets' (`show_cabs`: the player's files, a `?` card, an `Open folder`
   card): where things stand, what a click does, what a card says. `View.drawer` holds the open one. How it is drawn is in
-  `src/editor/drawer/`: `card.rs` (the cards, the niches, headings and lamps), `panel.rs` (the panel) and `tone.rs` (the
-  glass with the meters and the tone curve)
-- `src/guide.rs` - What the drawers say about each amp and built-in cabinet: group, words, sentence, meters, cabinets to
-  try. Words only, no sound; read `notes/look.md` before editing it
-- `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line
-  (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
-  a plate and the other way round). A card for each of twelve effects (the Gate is the line's first piece and
-  has none), one row, each a miniature pedal at half size (`editor::paint_miniature` drawn through
-  `ui::miniature`, a scaled layer that takes no clicks; captions, value tapes, Sync and the Wah's
-  Auto button are left off it) with how many of it are in the chain under it, any number of times. A click on a card adds it in the gap the
-  bank was opened from (and moves that gap on, so the next card follows it); a card dragged out opens a place in
+  `src/editor/drawer/`: `card.rs` (the cards, the niches, headings and lamps), `panel.rs` (the panel), `tone.rs` (the
+  glass with the meters and the curves) and `pedals.rs` (the cards and the panel of the pedals' drawer, `bank.rs`)
+- `src/guide.rs` - What the drawers say about each amp, built-in cabinet and pedal: group, words, sentence, meters, cabinets to
+  try, dials. Words only, no sound; read `notes/look.md` before editing it
+- `src/trace.rs` - What a pedal does to a sound, for the panel of the pedals' drawer: plays notes through the pedal's `Body`
+  as it comes and keeps the lines and meters for the session (`of`; 15 to 100 ms a pedal the first time it is pointed at). For the editor only
+- `src/bank.rs` - The pedals' drawer, the effects bank of #272: the sheet that rises from the bottom of the window over the
+  line (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
+  a plate and the other drawer and the other way round): where things stand, what a click or a drag does, how far the
+  rig slides up (`lift`). A card for each effect of `CARDS` (the Gate is the line's first piece and has none), in the
+  columns of `guide::PEDALS`; drawn by `editor/drawer/pedals.rs`. Opened from a gap, a click on a card adds it there
+  (`Pedals::pick`, `StoredChain::pick`; the gap moves on, so the next card follows it); opened from a pedal, it takes
+  that one's place (`Pedals::swap`, `StoredChain::swap`). A card dragged out opens a place in
   the nearest gap of the line (`Line::drop_target`) and lands there when it is let go over the line, over the
-  sheet it goes back; the cross on a block (`Pedals::take_out`, `StoredChain::take_out`) opens the bank with a
+  sheet it goes back; the cross on a block (`Pedals::take_out`, `StoredChain::take_out`) opens the drawer with a
   note that its settings are kept and an Undo. What plays: the audio plays the pedal on its own slot, so a
   second block of a kind, or one off its pedal's slot, is drawn, kept and saved but silent until #268's last
   piece; taking out a pedal on its own slot switches its parameter off (`Chain::order` puts the pedal back, so

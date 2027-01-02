@@ -174,6 +174,8 @@ pub enum AddError {
     WrongZone,
     /// The chain already has `MAX_PER_KIND` of that kind
     TooMany,
+    /// No block stands where the new one was to take its place
+    NotThere,
 }
 
 /// The line: the blocks before the amps and after the cabinets, in order, and how many amp
@@ -1058,6 +1060,8 @@ pub trait Values {
     fn read(&self, block: Block) -> SlotValues;
     /// A kind's unused knobs are left alone
     fn write(&self, block: Block, values: SlotValues);
+    /// A pedal of `kind` that nobody has turned yet, switched on
+    fn as_it_comes(&self, kind: EffectKind) -> SlotValues;
 }
 
 /// The parameters of a plugin, set through the host's setter as one edit
@@ -1084,6 +1088,21 @@ impl GuitarAmpParams {
         values
     }
 
+    /// A pedal of `kind` as it comes: switched on, its dials where its own pedal's stand in a new
+    /// project (in the middle for a kind that lives on a slot's parameters alone) and nothing on
+    /// its More side
+    pub(crate) fn as_it_comes(&self, kind: EffectKind) -> SlotValues {
+        let mut values = SlotValues { on: true, ..SlotValues::DEFAULT };
+        if kind.home().is_some() {
+            let (_, knobs) = pedal_params(self, kind);
+            for (value, knob) in values.knobs.iter_mut().zip(knobs) {
+                // SAFETY: the pointers are of parameters of `self`
+                *value = unsafe { knob.default_normalized_value() };
+            }
+        }
+        values
+    }
+
     /// The edits that give the block `values`: its switch and the knobs its kind uses
     pub(crate) fn edits_of(&self, block: Block, values: SlotValues) -> Vec<Edit> {
         let (on, knobs, more) = self.params_of(block);
@@ -1103,6 +1122,10 @@ impl Values for Live<'_> {
 
     fn write(&self, block: Block, values: SlotValues) {
         set_together(self.setter, &self.params.edits_of(block, values));
+    }
+
+    fn as_it_comes(&self, kind: EffectKind) -> SlotValues {
+        self.params.as_it_comes(kind)
     }
 }
 
@@ -1165,6 +1188,71 @@ impl StoredChain {
         }
         self.put(chain);
         Ok(block)
+    }
+
+    /// Put a block of `kind` into the chain because it was picked from the pedals' drawer: like
+    /// `put_in`, but switched on, since it was picked to be heard, and with none remembered as the
+    /// pedal comes: what another kind's knobs left on the slot is nothing to begin from
+    pub fn pick(
+        &self,
+        values: &impl Values,
+        kind: EffectKind,
+        zone: Zone,
+        place: usize,
+    ) -> Result<Block, AddError> {
+        let mut chain = self.get();
+        let slot = chain.add(kind, zone, place)?;
+        let block = Block { slot, kind };
+        values.write(block, self.picked(values, block));
+        self.put(chain);
+        Ok(block)
+    }
+
+    /// Put a block of `kind` where the block on `slot` stands, which is taken out as `take_out`
+    /// does, its values kept by kind, and the new one comes in as `pick` has it. The chain changes
+    /// once. A kind that is there already, or that the chain has as many of as it may, changes
+    /// nothing
+    pub fn swap(
+        &self,
+        values: &impl Values,
+        slot: u8,
+        kind: EffectKind,
+    ) -> Result<Block, AddError> {
+        let mut chain = self.get();
+        let Some(at) = chain.blocks().iter().position(|block| block.slot == slot) else {
+            return Err(AddError::NotThere);
+        };
+        let (zone, place) = match at.checked_sub(chain.front().len()) {
+            None => (Zone::Front, at),
+            Some(behind) => (Zone::Back, behind),
+        };
+        let old = chain.blocks()[at];
+        if old.kind == kind {
+            return Ok(old);
+        }
+        chain.remove(slot);
+        let block = Block { slot: chain.add(kind, zone, place)?, kind };
+        // Read before anything is written: the new one may stand on the slot of the old
+        let kept = values.read(old);
+        self.memory().remember(old.kind, kept);
+        values.write(block, self.picked(values, block));
+        self.put(chain);
+        if Chain::is_home(old) && kept.on {
+            values.write(old, SlotValues { on: false, ..kept });
+        }
+        Ok(block)
+    }
+
+    /// What a block that was picked begins with
+    fn picked(&self, values: &impl Values, block: Block) -> SlotValues {
+        let begins = self.memory().recall(block.kind).unwrap_or_else(|| {
+            if Chain::is_home(block) {
+                values.read(block)
+            } else {
+                values.as_it_comes(block.kind)
+            }
+        });
+        SlotValues { on: true, ..begins }
     }
 }
 
@@ -1442,6 +1530,9 @@ mod tests {
         fn write(&self, block: Block, values: SlotValues) {
             self.0.borrow_mut().insert((Chain::is_home(block), block.slot), values);
         }
+        fn as_it_comes(&self, _kind: EffectKind) -> SlotValues {
+            SlotValues { on: true, knobs: [0.4; KNOBS], ..SlotValues::DEFAULT }
+        }
     }
 
     fn block(kind: EffectKind, slot: u8) -> Block {
@@ -1561,6 +1652,84 @@ mod tests {
         let comp = chain.put_in(&store, EffectKind::Comp, Zone::Front, 0).unwrap();
         assert_eq!(comp.slot, drive.slot);
         assert_eq!(store.read(comp), SlotValues { more: [0.0; MORE_KNOBS], ..left });
+    }
+
+    #[test]
+    fn test_a_picked_pedal_comes_in_switched_on_with_its_own_settings() {
+        let (chain, store) = (StoredChain::new(), Store::default());
+        // A second chorus lands on a slot where another kind left its knobs, and begins as it comes
+        let slot = block(EffectKind::Chorus, Pedal::ALL.len() as u8);
+        store.write(slot, SlotValues { knobs: [0.9; KNOBS], ..SlotValues::DEFAULT });
+        let second = chain.pick(&store, EffectKind::Chorus, Zone::Back, 1).unwrap();
+        assert_eq!(second, slot);
+        assert_eq!(chain.get().back()[1], second);
+        assert_eq!(store.read(second), store.as_it_comes(EffectKind::Chorus));
+        // One that was taken out switched off comes in as it was left, switched on
+        let left = SlotValues { on: false, knobs: [0.2; KNOBS], ..SlotValues::DEFAULT };
+        store.write(second, left);
+        chain.take_out(&store, second.slot).unwrap();
+        let again = chain.pick(&store, EffectKind::Chorus, Zone::Front, 0).unwrap();
+        assert_eq!(store.read(again), SlotValues { on: true, ..left });
+        assert_eq!(chain.pick(&store, EffectKind::Chorus, Zone::Front, 0), Err(AddError::TooMany));
+    }
+
+    #[test]
+    fn test_a_pedal_swapped_for_another_stands_in_its_place_and_keeps_its_settings() {
+        let (chain, store) = (StoredChain::new(), Store::default());
+        let drive = block(EffectKind::Drive, Pedal::Drive.index() as u8);
+        let turned =
+            SlotValues { on: true, knobs: [0.3, 0.6, 0.2, 0.0, 0.0], ..SlotValues::DEFAULT };
+        store.write(drive, turned);
+        let before = chain.get();
+        let place = before.front().iter().position(|each| *each == drive).unwrap();
+
+        let fuzz = chain.swap(&store, drive.slot, EffectKind::Fuzz).unwrap();
+        let mut expected = kinds(before.blocks());
+        expected[place] = EffectKind::Fuzz;
+        assert_eq!(kinds(chain.get().blocks()), expected);
+        assert_eq!(chain.get().front()[place], fuzz);
+        assert!(store.read(fuzz).on);
+        // The drive's own switch is off, since a pedal the chain lacks must be silent
+        assert!(!store.read(drive).on);
+        assert_eq!(chain.memory().recall(EffectKind::Drive), Some(turned));
+
+        // And back: everything is as it was
+        assert_eq!(chain.swap(&store, fuzz.slot, EffectKind::Drive), Ok(drive));
+        assert_eq!(chain.get(), before);
+        assert_eq!(store.read(drive), turned);
+    }
+
+    #[test]
+    fn test_a_swap_that_cannot_be_changes_nothing() {
+        let (chain, store) = (StoredChain::new(), Store::default());
+        chain.pick(&store, EffectKind::Delay, Zone::Back, 0).unwrap();
+        let before = chain.get();
+        let drive = Pedal::Drive.index() as u8;
+        store
+            .write(block(EffectKind::Drive, drive), SlotValues { on: true, ..SlotValues::DEFAULT });
+        let held = store.read(block(EffectKind::Drive, drive));
+        // There are two delays already
+        assert_eq!(chain.swap(&store, drive, EffectKind::Delay), Err(AddError::TooMany));
+        // Nothing stands there
+        assert_eq!(chain.swap(&store, 15, EffectKind::Comp), Err(AddError::NotThere));
+        // It is that already
+        assert!(chain.swap(&store, drive, EffectKind::Drive).is_ok());
+        assert_eq!(chain.get(), before);
+        assert_eq!(store.read(block(EffectKind::Drive, drive)), held);
+        assert_eq!(chain.memory().recall(EffectKind::Drive), None);
+        // A delay may take the other delay's place: there are still two
+        let delay = before.back()[0];
+        assert_eq!(chain.swap(&store, delay.slot, EffectKind::Delay), Ok(delay));
+        // Every slot can be in use: a swap needs no free one
+        let full: Vec<Block> = {
+            for kind in [EffectKind::Drive, EffectKind::Comp, EffectKind::Eq] {
+                chain.pick(&store, kind, Zone::Back, 0).unwrap();
+            }
+            chain.get().blocks().to_vec()
+        };
+        assert_eq!(full.len(), MAX_SLOTS);
+        assert!(chain.swap(&store, full[0].slot, EffectKind::Tremolo).is_ok());
+        assert_eq!(chain.get().blocks().len(), MAX_SLOTS);
     }
 
     #[test]

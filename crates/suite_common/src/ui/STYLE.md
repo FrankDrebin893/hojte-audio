@@ -36,7 +36,7 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   and no name band), `slim_strip` (the amp's rack plate, a picture, `SLIM_STRIP_HEIGHT` high, for a rig whose controls are few:
   the logo with ♥ SUPPORT under it, no jacks and no model number) and `mini_pedal` (small enclosure with only a title), each
   mini pedal described by a `MiniStyle`; `coupler` and `patch_cable` carry the signal between them
-- `sheet.rs` - the sheet that rises from below (`sheet`, its title and note `sheet_title`, its quiet print `quiet_print`) and the plus, the cross and the dashed place of a rig's chain
+- `sheet.rs` - the sheet that rises from below (`sheet`, its title and note `sheet_title`, its quiet print `quiet_print`) and the plus, the cross, the chevron (`swap_button`) and the dashed place of a rig's chain
 - `key.rs` - `key_button`, the button of a sheet: a satin key with a small mark (`Mark`) and its label printed on it, for an action, never a setting. `paint_key` draws one for a caller with a click of its own
 - `ring.rs` - `lamp_ring`: 32 lamps on a circle round a control, from the top clockwise, for a loop. A `Ring` says what burns: nothing, the first part filled (red while a loop is recorded) or a head with one dimmer lamp behind it (green playing, amber overdubbing). It is a display, never a control; the amp's looper stands its footswitch in it. The looper's three tracks are three round tabs (a lamp in the state's colour with the track's number, a brass ring on the selected one) on the plate's title line; the ring shows the selected track
 - `learn.rs` - MIDI learn's hook on the controls (#479): the editor tells the knobs and `param_switch`es once a frame (`begin`) whether learn is on, which control waits for a controller and which have one, every one of them reports a click (learn on) or a right-click (bound) on itself and draws its ring (bright amber, 3 pt, 4 pt outside the cap, for the one that waits; a dim 1.5 pt one for a bound one while learn is on), and the editor reads what was asked with `finish`. A window that never calls `begin` is drawn and answers as before
@@ -107,32 +107,38 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   menus or default egui widgets on top of it
 - **Plates and sheets** (the rule of the Guitar Amp's rig, #259, for any rig): configuration that
   is not on show at all times is a hardware plate that opens from an icon or a display and drops
-  under it (`ui::plate`, `ui::icon_switch`), or a sheet that rises from below (the amp's effects
-  bank, `ui::sheet`: a handle on its top edge, closing on a click outside, escape or its handle, with
-  `ui::plus_button` in a gap of the line that opens it, `ui::cross_button` on a block that takes it out
-  and `ui::dashed_frame` for the place a dragged card will land in; the amp's `bank.rs`; its cards
-  are miniatures of the real pedals, painted at full size into `ui::miniature`'s scaled layer, which
-  answers no clicks, with their captions and value tapes left off; the amp's picker drawer, `editor/drawer.rs`, is the same
-  sheet read first, see "A sheet, in detail" under this list). No other pop-ups, no menus or dropdowns, no widgets of egui's own. A
+  under it (`ui::plate`, `ui::icon_switch`), or a sheet that rises from below (`ui::sheet`: a handle on its top
+  edge, closing on a click outside, escape or its handle): the amp's drawers of amps, cabinets (`editor/drawer.rs`) and
+  pedals (`bank.rs`), all laid out as "A sheet, in detail" under this list says. The pedals' is opened with
+  `ui::plus_button` in a gap of the line, `ui::cross_button` on a block, which takes it out, or `ui::swap_button` on its
+  other corner, which puts another in its place, and `ui::dashed_frame` is the place a dragged card will land in. No
+  other pop-ups, no menus or dropdowns, no widgets of egui's own. A
   plate keeps the amp's plate look: a dark plate with a chrome edge, label-tape rows, steppers
   and lit lamps. One is open at a time; it closes on a click outside it, on escape, or on its
   icon
 - **A sheet, in detail:** it is a drawer of the rig's console, so it is the console's
-  panel: satin espresso (`SHEET`), a thin brass line round it, a brass pull as its handle. This, the title and note
-  and the keys hold for the effects bank too; its cards are not the ones below but the pedals themselves, each on a plate
-  in its own paint (#445)
+  panel: satin espresso (`SHEET`), a thin brass line round it, a brass pull as its handle. Cards in columns by what they
+  are for at the left, and beside them a large panel that reads about the one under the pointer: pointing never changes
+  the sound, a click picks and the sheet stays open for the next try. What is picked for stays in view over it: where
+  the sheet would cover it, the rig slides up behind the strip (the pedals, `bank::lift`)
   - **Colour says one thing.** Brass and the amber lamp are only for what plays and for what is known about the sound (the
     meters and the curve). Headings, notes and the words under a name are `quiet_print`, names and sentences `SILK`
   - **Print:** the title and names in `display`; a heading in tracked capitals with a hairline to the end of its column;
     words, notes and sentences in `body`, in sentence case; only numbers and frequencies in `mono`
   - **A card** is a tint on the metal, never a thick outline: at rest a hairline, lighter under the pointer, and what plays is
-    tinted and lined in brass (2 px) with an amber jewel. With two amps a brass disc with `1` or `2` stands for the jewel; the
+    tinted and lined in brass (2 px) with an amber jewel. Where several can play at once, as pedals do, each that plays has
+    the thin brass line and its jewel, one that is there and switched off a dark jewel, and the 2 px line is for the one
+    that is being swapped. With two amps a brass disc with `1` or `2` stands for the jewel; the
     other lane's is a ring and its card has a thinner line. What is chosen and not there has a dashed line, an empty niche and no brass
   - **A picture stands in the rig's room**, never on a flat backing: a niche cut from the same wall and walnut
-    (`drawer/card.rs`, `paint_niche`) with the shadows of the rig, dim at rest and lit for what plays. Every card has one
+    (`drawer/card.rs`, `paint_niche`) with the shadows of the rig, dim at rest and lit for what plays. Every card has one.
+    A pedal stands on the floor in front of them (`drawer/pedals.rs`). The picture is the thing itself, painted at full
+    size into `ui::miniature`'s scaled layer, which answers no clicks: small without the print that would not read, large
+    with it
   - **Measured things are on glass** (`led::paint_window`), one glass per panel: ladders of ten lit segments with the number,
     and a tone curve, smooth, lit under its line, with the zones and frequencies under it. Another curve behind it is thin and
-    dashed, and a legend says which is which
+    dashed, and a legend says which is which. What a pedal does is a curve too: a tone, the level of a note as it
+    rings or the shape of one, whichever shows it best, always against the sound without it
   - **A button is a key** (`key_button`). Motion is short (up to 0.2 s), follows the pointer and then stops
 - **Paint:** each plugin has its own saturated paint colour, a `PAINT_*` constant in `theme.rs`.
   Taken: orange (Pitch Shifter), teal (Drum Synth), oxblood red (Guitar Amp), cobalt (Bass Synth),

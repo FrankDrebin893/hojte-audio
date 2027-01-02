@@ -330,13 +330,14 @@ fn titled_box(painter: &Painter, rect: Rect, style: &MiniStyle) -> Rect {
 
 /// The title of a mini pedal as the handle it is moved by. `top` is the pedal's top face.
 /// The pointer is an open hand over it and a closed one while it is held. Returns the
-/// drag response: the caller moves the pedal.
+/// response: the caller moves the pedal when it is dragged, and may have an answer to a
+/// double-click.
 pub fn title_grip(ui: &mut Ui, top: Rect, id_source: &str) -> Response {
     let grip = Rect::from_min_max(
         Pos2::new(top.left() + GRIP_INSET, top.top() + GRIP_TOP),
         Pos2::new(top.right() - GRIP_INSET, top.top() + GRIP_BOTTOM),
     );
-    let response = ui.interact(grip, Id::new(("title_grip", id_source)), Sense::drag());
+    let response = ui.interact(grip, Id::new(("title_grip", id_source)), Sense::click_and_drag());
     if response.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     } else if response.hovered() {

@@ -832,22 +832,29 @@ fn knob_caption(
     value: &str,
     print: Color32,
 ) {
-    let (label_size, value_size) = caption_sizes(radius);
-    let label_rect = spaced_text(
+    let name = knob_name(painter, center, radius, label, print);
+    let at = Pos2::new(center.x, caption_tape_top(name.bottom()));
+    label_tape(painter, at, value, caption_sizes(radius).1);
+}
+
+/// A knob's name alone, where `param_knob` prints it, for a picture of a pedal. Returns what it
+/// covers
+pub fn knob_name(
+    painter: &Painter,
+    center: Pos2,
+    radius: f32,
+    label: &str,
+    print: Color32,
+) -> Rect {
+    spaced_text(
         painter,
         Pos2::new(center.x, center.y + caption_name_top(radius)),
         Align2::CENTER_TOP,
         &label.to_uppercase(),
-        display(label_size),
+        display(caption_sizes(radius).0),
         print,
         LABEL_SPACING,
-    );
-    label_tape(
-        painter,
-        Pos2::new(center.x, caption_tape_top(label_rect.bottom())),
-        value,
-        value_size,
-    );
+    )
 }
 
 /// How far under a knob's middle the top of its name stands, for a knob of `radius`
@@ -1806,6 +1813,11 @@ pub fn chrome_button(ui: &mut Ui, center: Pos2, id_source: &str) -> Response {
     let response = ui.interact(rect, Id::new(("push-button", id_source)), Sense::click());
     push_button(ui.painter(), center, Engraving::Dot, response.is_pointer_button_down_on());
     response
+}
+
+/// A `chrome_button` as a picture: it answers nothing
+pub fn paint_chrome_button(painter: &Painter, center: Pos2) {
+    push_button(painter, center, Engraving::Dot, false);
 }
 
 fn push_button(painter: &Painter, center: Pos2, engraving: Engraving, pressed: bool) {

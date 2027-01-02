@@ -1,5 +1,5 @@
-//! What a drawer's sheet is fitted and printed with: its cards, the niche a card or the panel has
-//! its picture standing in, its headings and its lamps. Only the drawing: where things stand and
+//! What a drawer's sheet is fitted and printed with: its cards (those of the pedals are put together
+//! in `pedals.rs`), the niche a card or the panel has its picture standing in, its headings and its lamps. Only the drawing: where things stand and
 //! what a click does is `drawer.rs`.
 
 use nih_plug_egui::egui::{
@@ -25,8 +25,8 @@ const LIGHT_S: f32 = 0.1;
 const LAMP: Color32 = Color32::from_rgb(255, 190, 84);
 /// The middle of the picture of the room, and how far along it a card's piece may be cut from,
 /// so that no two cards have the same stain on the wall behind them
-const ROOM_MIDDLE: f32 = 1800.0;
-const ROOM_SPREAD: f32 = 420.0;
+pub(super) const ROOM_MIDDLE: f32 = 1800.0;
+pub(super) const ROOM_SPREAD: f32 = 420.0;
 
 /// Print a line with its middle left at `at`, smaller where it would be wider than `room`
 pub(super) fn print_within(
@@ -52,15 +52,22 @@ fn fitted(painter: &Painter, text: &str, font: FontId, color: Color32, room: f32
     painter.layout_no_wrap(text.to_owned(), FontId::new(size, font.family), color)
 }
 
-/// A heading: tracked capitals in quiet silk. Returns what it covers
+/// A heading, laid out: tracked capitals in quiet silk
+pub(super) fn heading(painter: &Painter, text: &str) -> Arc<Galley> {
+    let font = theme::display(HEADING_SIZE);
+    theme::layout(painter, &text.to_uppercase(), font, quiet(), HEADING_TRACKING)
+}
+
+/// Print a heading with its middle left at `left_center`. Returns what it covers
 pub(super) fn print_heading(painter: &Painter, left_center: Pos2, text: &str) -> Rect {
-    let (font, text) = (theme::display(HEADING_SIZE), text.to_uppercase());
-    let anchor = Align2::LEFT_CENTER;
-    theme::spaced_text(painter, left_center, anchor, &text, font, quiet(), HEADING_TRACKING)
+    let galley = heading(painter, text);
+    let rect = Align2::LEFT_CENTER.anchor_size(left_center, galley.size());
+    painter.galley(rect.min, galley, quiet());
+    rect
 }
 
 /// A heading with a hairline from its end to `right`: a column's
-pub(super) fn print_column_heading(painter: &Painter, left_center: Pos2, text: &str, right: f32) {
+pub(crate) fn print_column_heading(painter: &Painter, left_center: Pos2, text: &str, right: f32) {
     let printed = print_heading(painter, left_center, text);
     let y = left_center.y - 1.0;
     painter.hline(printed.right() + 10.0..=right, y, Stroke::new(1.0_f32, hairline()));
@@ -71,9 +78,17 @@ pub(super) fn hairline() -> Color32 {
     theme::SILK.gamma_multiply(0.16)
 }
 
+const LAMP_RADIUS: f32 = 5.0;
+
+/// The jewel of a lamp that is not lit: it is there, and does not play
+pub(super) fn paint_dark_lamp(painter: &Painter, center: Pos2) {
+    painter.circle_filled(center, LAMP_RADIUS + 1.5, Color32::from_black_alpha(150));
+    painter.circle_filled(center, LAMP_RADIUS, theme::blend(theme::PANEL, LAMP, 0.28));
+    painter.circle_filled(center - vec2(1.4, 1.6), 1.4, theme::SILK.gamma_multiply(0.35));
+}
+
 /// A small amber jewel, lit: this is the one that plays
 pub(super) fn paint_lamp(painter: &Painter, center: Pos2) {
-    const LAMP_RADIUS: f32 = 5.0;
     let bulb = Rect::from_center_size(center, Vec2::splat(LAMP_RADIUS * 2.0));
     let glow = Shadow { offset: [0, 0], blur: 14, spread: 3, color: LAMP.gamma_multiply(0.55) };
     painter.add(glow.as_shape(bulb, LAMP_RADIUS));
@@ -83,7 +98,7 @@ pub(super) fn paint_lamp(painter: &Painter, center: Pos2) {
 }
 
 /// How much the pointer is on a card: 0 to 1, on its way from one to the other
-pub(super) fn pointed(ui: &Ui, response: &Response) -> f32 {
+pub(crate) fn pointed(ui: &Ui, response: &Response) -> f32 {
     ui.ctx().animate_bool_with_time(response.id.with("lit"), response.hovered(), LIGHT_S)
 }
 
@@ -115,33 +130,23 @@ pub(super) fn paint_card(
 ) -> Rect {
     let painter = ui.painter();
     let other = lane.is_some() && !card.lit && !card.marks.is_empty();
-    let fill = if card.lit {
-        ui::BRASS.gamma_multiply(0.15 + 0.05 * pointed)
+    let stands = if card.lit {
+        Standing::Lit
     } else if other {
-        ui::BRASS.gamma_multiply(0.09 + 0.06 * pointed)
+        Standing::Plays
     } else {
-        theme::SILK.gamma_multiply(0.06 + 0.07 * pointed)
+        Standing::Plain
     };
-    painter.rect_filled(rect, RADIUS, fill);
+    paint_ground(painter, rect, stands, pointed);
     let niche = Rect::from_min_size(rect.min, vec2(niche_width(what, rect), rect.height()));
-    let round = CornerRadius { nw: RADIUS as u8, sw: RADIUS as u8, ne: 0, se: 0 };
-    let light = if card.lit || other { 1.0 } else { 0.66 + 0.22 * pointed };
-    // Its name says which piece of the wall it has
-    let along = card.name.bytes().fold(7_u32, |sum, byte| (sum * 31 + u32::from(byte)) % 101);
     // Nothing stands in the niche of what is not there
-    let stands = Stands { picture, share: 0.82, seen: !card.missing };
-    let face = paint_niche(painter, niche, round, stands, light, along as f32 / 100.0);
+    let in_niche = Stands { picture, share: 0.82, seen: !card.missing };
+    let light = stands.light(pointed);
+    let face = paint_niche(painter, niche, NICHE_ROUND, in_niche, light, along(&card.name));
     if card.missing {
         ui::dashed_frame(painter, rect.shrink(0.5), theme::SILK.gamma_multiply(0.6));
     } else {
-        let (width, line) = if card.lit {
-            (2.0_f32, ui::BRASS)
-        } else if other {
-            (1.0, ui::BRASS.gamma_multiply(0.7))
-        } else {
-            (1.0, theme::SILK.gamma_multiply(0.12 + 0.36 * pointed))
-        };
-        painter.rect_stroke(rect, RADIUS, Stroke::new(width, line), StrokeKind::Inside);
+        paint_edge(painter, rect, stands, pointed);
     }
 
     // What says that it plays, at the right end
@@ -166,16 +171,80 @@ pub(super) fn paint_card(
         right -= 20.0;
     }
 
-    let left = niche.right() + 13.0;
+    let words = [card.name.as_str(), card.words.as_str()];
+    print_words(painter, rect, [niche.right() + 13.0, right], words, stands, pointed);
+    face
+}
+
+/// How a card stands out among the others
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Standing {
+    /// It is what the drawer was opened for, or plays there: lined in full brass
+    Lit,
+    /// It plays elsewhere: a thinner line
+    Plays,
+    Plain,
+}
+
+impl Standing {
+    /// How lit what stands in its niche is, with the pointer `pointed` (0 to 1) on the card
+    pub(super) fn light(self, pointed: f32) -> f32 {
+        if self == Standing::Plain {
+            0.66 + 0.22 * pointed
+        } else {
+            1.0
+        }
+    }
+}
+
+/// The corners of a niche at the left end of a card
+pub(super) const NICHE_ROUND: CornerRadius =
+    CornerRadius { nw: RADIUS as u8, sw: RADIUS as u8, ne: 0, se: 0 };
+
+/// Which piece of the room the niche of what is called `name` is cut from, 0 to 1, so that no two
+/// cards have the same stain on the wall behind them
+pub(super) fn along(name: &str) -> f32 {
+    let sum = name.bytes().fold(7_u32, |sum, byte| (sum * 31 + u32::from(byte)) % 101);
+    sum as f32 / 100.0
+}
+
+/// The ground of a card, `pointed` (0 to 1) brighter under the pointer
+pub(super) fn paint_ground(painter: &Painter, rect: Rect, stands: Standing, pointed: f32) {
+    let fill = match stands {
+        Standing::Lit => ui::BRASS.gamma_multiply(0.15 + 0.05 * pointed),
+        Standing::Plays => ui::BRASS.gamma_multiply(0.09 + 0.06 * pointed),
+        Standing::Plain => theme::SILK.gamma_multiply(0.06 + 0.07 * pointed),
+    };
+    painter.rect_filled(rect, RADIUS, fill);
+}
+
+/// The line round a card, over its ground and its niche
+pub(super) fn paint_edge(painter: &Painter, rect: Rect, stands: Standing, pointed: f32) {
+    let (width, line) = match stands {
+        Standing::Lit => (2.0_f32, ui::BRASS),
+        Standing::Plays => (1.0, ui::BRASS.gamma_multiply(0.7)),
+        Standing::Plain => (1.0, theme::SILK.gamma_multiply(0.12 + 0.36 * pointed)),
+    };
+    painter.rect_stroke(rect, RADIUS, Stroke::new(width, line), StrokeKind::Inside);
+}
+
+/// The name of a card and the words under it, between `left` and `right`
+pub(super) fn print_words(
+    painter: &Painter,
+    rect: Rect,
+    [left, right]: [f32; 2],
+    [name, words]: [&str; 2],
+    stands: Standing,
+    pointed: f32,
+) {
     let room = right - left;
-    let plays = card.lit || other;
-    let words = theme::blend(quiet(), theme::SILK, if plays { 0.7 } else { 0.5 * pointed });
-    let name = card.name.to_uppercase();
+    let strength = if stands == Standing::Plain { 0.5 * pointed } else { 0.7 };
+    let ink = theme::blend(quiet(), theme::SILK, strength);
     let (name_at, words_at) = (rect.center().y - 11.0, rect.center().y + 15.0);
     let (name_font, words_font) = (theme::display(NAME_SIZE), theme::body(WORDS_SIZE));
+    let name = name.to_uppercase();
     print_within(painter, Pos2::new(left, name_at), &name, name_font, theme::SILK, room);
-    print_within(painter, Pos2::new(left, words_at), &card.words, words_font, words, room);
-    face
+    print_within(painter, Pos2::new(left, words_at), words, words_font, ink, room);
 }
 
 /// What stands in a niche

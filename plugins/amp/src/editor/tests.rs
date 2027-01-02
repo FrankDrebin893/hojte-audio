@@ -15,6 +15,9 @@ static FOLDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 // The faults of the pictures, counted for the look track (`tests/audit.rs`)
 #[cfg(target_os = "linux")]
 mod audit;
+// The pedals' drawer: what it changes, and how it lies
+#[cfg(target_os = "linux")]
+mod pedals;
 
 // The strip's picture is compiled in and is what the strip is drawn with: a build without it is a
 // build of other sources (`cargo xtask check-art` looks for it in the bundles)
@@ -301,7 +304,10 @@ fn test_the_editor_looks_as_it_did() {
 fn save_look(name: &str, mut harness: Harness) {
     let out = std::path::PathBuf::from(std::env::var("LOOK_OUT").expect("LOOK_OUT names a folder"));
     std::fs::create_dir_all(&out).unwrap();
-    harness.run_ok();
+    // More than one run: the rig slides and the drawers glide longer than the steps of one
+    for _ in 0..6 {
+        harness.run_ok();
+    }
     harness.render().unwrap().save(out.join(format!("{name}.png"))).unwrap();
 }
 
@@ -423,9 +429,95 @@ fn look_drawers() {
         harness.run_ok();
         save_look("drawer-cabs-two-smallest", harness);
     });
-    let (bank, view) = bank_harness(&bloom, &setter);
-    risen(&view, (crate::order::Zone::Front, 1));
-    save_look("bank", bank);
+    look_pedals(&bloom, &setter);
+}
+
+/// The pictures of the pedals' drawer, in a rig with a few pedals switched on
+#[cfg(target_os = "linux")]
+fn look_pedals(params: &GuitarAmpParams, setter: &ParamSetter) {
+    use crate::order::Zone;
+    let on = |param| BoolParam::new(param, true);
+    let params = &GuitarAmpParams {
+        amp: EnumParam::new("Amp", params.amp.value()),
+        drive_on: on("Drive"),
+        comp_on: on("Comp"),
+        delay_on: on("Delay"),
+        ..GuitarAmpParams::default()
+    };
+    let card = |kind: EffectKind| pedal_card(kind).center();
+    let swapping = |kind: EffectKind| {
+        let (harness, view) = bank_harness(params, setter);
+        risen(&view, (Zone::Front, 1));
+        let chain = params.chain.get();
+        let slot = chain.blocks().iter().find(|block| block.kind == kind).unwrap().slot;
+        view.borrow_mut().effects.as_mut().unwrap().swap = Some(slot);
+        (harness, view)
+    };
+    // Opened from a plus, and pointed at a pedal of each kind of picture
+    let (harness, view) = bank_harness(params, setter);
+    risen(&view, (Zone::Front, 1));
+    save_look("pedals-add", harness);
+    use EffectKind::*;
+    for kind in [Fuzz, Comp, Eq, Wah, Pitch, Phaser, Chorus, Flanger, Tremolo, Delay, Reverb] {
+        let (mut harness, _view) = swapping(Drive);
+        harness.run_ok();
+        hover(&mut harness, card(kind));
+        for _ in 0..6 {
+            harness.run_ok();
+        }
+        save_look(&format!("pedals-{}", kind.id()), harness);
+    }
+    // Opened from a pedal, and with a card on its way into the chain
+    save_look("pedals-swap", swapping(Drive).0);
+    let (mut harness, view) = bank_harness(params, setter);
+    risen(&view, (Zone::Front, 3));
+    harness.run_ok();
+    let target = gap_plus(&params.chain.get(), Zone::Front, 3) - vec2(0.0, lift_at_rest());
+    carry(&mut harness, card(Reverb), target);
+    for _ in 0..8 {
+        harness.run_ok();
+    }
+    save_look("pedals-dragged", harness);
+    // In the smallest window, the one a player sees first and a wide one
+    let default_height = (WINDOW_HEIGHT as f32 * DEFAULT_ZOOM).round() as u32;
+    for (name, width, height) in [
+        ("pedals-smallest", MIN_WIDTH, MIN_HEIGHT),
+        ("pedals-default", DEFAULT_WIDTH, default_height),
+        ("pedals-high", DEFAULT_WIDTH, 1300),
+    ] {
+        let (harness, view) = line_harness(width, height, params, setter, 0.0);
+        risen(&view, (Zone::Front, 1));
+        save_look(name, harness);
+    }
+    // All sixteen slots in use, and a block under the pointer with the drawer down
+    params.chain.put(sixteen_blocks());
+    let (harness, view) = line_harness(DEFAULT_WIDTH, default_height, params, setter, 0.0);
+    risen(&view, (Zone::Front, 1));
+    save_look("pedals-full", harness);
+    params.chain.put(half_chain());
+    let (mut harness, _) = bank_harness(params, setter);
+    let at = gap_plus(&params.chain.get(), Zone::Front, 1) + vec2(PEDAL_WIDTH / 2.0, -20.0);
+    hover(&mut harness, at);
+    save_look("pedals-hover", harness);
+}
+
+/// The sheet of the pedals' drawer once it has risen in a window at full size
+#[cfg(target_os = "linux")]
+fn pedal_sheet() -> Rect {
+    crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+}
+
+/// The card of `kind` on it
+#[cfg(target_os = "linux")]
+fn pedal_card(kind: EffectKind) -> Rect {
+    let index = crate::bank::CARDS.iter().position(|each| *each == kind).unwrap();
+    crate::bank::card_rect(pedal_sheet(), index)
+}
+
+/// How far up the rig stands in that window while the drawer is open
+#[cfg(target_os = "linux")]
+fn lift_at_rest() -> f32 {
+    crate::bank::lift(WINDOW_HEIGHT as f32)
 }
 
 // The logo and the ♥ SUPPORT under it are one block, centred on the strip's line like the
@@ -3199,19 +3291,18 @@ fn test_the_sheet_covers_the_line_and_a_click_on_a_card_adds_the_effect() {
     let order_at =
         |harness: &Harness, at: Pos2| harness.ctx.layer_id_at(at).map(|layer| layer.order);
     assert_eq!(order_at(&harness, Pos2::new(400.0, top + 100.0)), Some(Order::Foreground));
-    // The foot switch of a pedal is under the sheet
-    assert_eq!(order_at(&harness, Pos2::new(400.0, PEDAL_TOP + 273.0)), Some(Order::Foreground));
-    assert_ne!(order_at(&harness, Pos2::new(400.0, top - 40.0)), Some(Order::Foreground));
-    // A click on the bare metal between two cards, over a foot switch
-    let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    let between = crate::bank::card_rect(sheet, 3).right() + 3.0;
+    // The foot switches of the pedals, which have slid up with the rig, are over the sheet
+    let switches = Pos2::new(400.0, PEDAL_TOP + 273.0 - lift_at_rest());
+    assert!(switches.y < top, "{switches:?} under {top}");
+    assert_ne!(order_at(&harness, switches), Some(Order::Foreground));
+    // A click on the bare metal between two cards
+    let between = pedal_card(EffectKind::Fuzz).right() + 3.0;
     click(&mut harness, Pos2::new(between, top + 100.0));
     assert!(view.borrow().effects.is_some(), "a click on the sheet leaves it open");
     assert_eq!(params.chain.get().blocks().len(), 7);
 
-    // The first card is the pitch shifter: not in the chain, so it takes the slot of its own
-    let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    click(&mut harness, crate::bank::card_rect(sheet, 0).center());
+    // The pitch shifter is not in the chain, so it takes the slot of its own
+    click(&mut harness, pedal_card(EffectKind::Pitch).center());
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 8);
     assert_eq!(chain.front()[3].kind, EffectKind::Pitch);
@@ -3240,7 +3331,8 @@ fn test_every_card_of_the_bank_draws_its_pedal_in_its_own_paint() {
     // What the miniature on each card holds: how many distinct colours, and the mean of them
     let looks: Vec<(usize, [f32; 3])> = (0..crate::bank::CARDS.len())
         .map(|index| {
-            let mini = crate::bank::mini_rect(crate::bank::card_rect(sheet, index));
+            let card = crate::bank::card_rect(sheet, index);
+            let mini = card.with_max_x(card.left() + 84.0);
             let (mut colours, mut sum, mut n) =
                 (std::collections::HashSet::new(), [0.0_f32; 3], 0.0);
             for y in (mini.top() * ppp) as u32..(mini.bottom() * ppp) as u32 {
@@ -3280,14 +3372,13 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     let (mut harness, view) = bank_harness(&params, &setter);
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
-    let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    // The flanger: the ninth card
-    let flanger = crate::bank::card_rect(sheet, 8).center();
-    let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
+    let flanger = pedal_card(EffectKind::Flanger).center();
+    let row = PEDAL_TOP - lift_at_rest();
+    let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, row + 40.0);
     carry(&mut harness, flanger, target);
     harness.render_check("bank_dragging");
     let dragged = view.borrow().effects.as_ref().and_then(|sheet| sheet.drag);
-    assert!(dragged.is_some_and(|drag| drag.kind != EffectKind::Gate));
+    assert!(dragged.is_some_and(|drag| drag.kind == EffectKind::Flanger));
     release(&mut harness, target);
     for _ in 0..4 {
         harness.run_ok();
@@ -3297,7 +3388,7 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     assert!(view.borrow().effects.as_ref().is_some_and(|sheet| sheet.drag.is_none()));
     let kinds: Vec<_> = chain.front().iter().map(|block| block.kind).collect();
     assert_eq!(kinds.len(), 5);
-    assert_eq!(kinds[2], dragged.unwrap().kind);
+    assert_eq!(kinds[2], EffectKind::Flanger);
 
     // Let go over the sheet: nothing is added
     carry(&mut harness, flanger, flanger + vec2(300.0, 20.0));
@@ -3427,16 +3518,6 @@ fn test_the_line_at_rest_with_the_bank_down_looks_as_it_did() {
     bank_harness(&params, &setter).0.render_check("bank_rest");
 }
 
-// The print on a card reads as well as on the pedal it stands for
-#[test]
-fn test_the_print_on_every_card_reads_as_well_as_on_a_pedal() {
-    for kind in crate::bank::CARDS {
-        let ground = crate::bank::card_ground(kind);
-        let read = theme::contrast(theme::SILK, ground);
-        assert!(read >= theme::least_contrast(), "{kind:?}: {read}");
-    }
-}
-
 // A chain with no blocks is a dashed place on each side of the amps, each with a plus; a
 // card dropped on one lands there
 #[test]
@@ -3466,9 +3547,7 @@ fn test_an_empty_chain_invites_the_first_effect() {
     // A card clicked lands in front of the amps
     view.borrow_mut().effects.as_mut().unwrap().since = -10.0;
     harness.run_ok();
-    // The fuzz, fourth card
-    let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    click(&mut harness, crate::bank::card_rect(sheet, 3).center());
+    click(&mut harness, pedal_card(EffectKind::Fuzz).center());
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 1);
     assert_eq!(chain.front().len(), 1);
