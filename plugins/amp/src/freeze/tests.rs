@@ -218,14 +218,16 @@ fn test_a_short_chord_is_caught_too() {
 /// one that still rings
 #[test]
 fn test_a_foot_that_is_early_gets_the_chord_that_is_struck() {
-    let mut guitar = seconds(4.0);
-    strum(&mut guitar, RATE, 0.1, &A_MINOR);
-    stop(&mut guitar, RATE, 1.04);
-    strum(&mut guitar, RATE, 1.05, &[185.0, 277.18, 369.99]);
-    let [left, _] = added(&guitar, held(PLAIN, 1.0, 99.0));
-    let holds = piece(&left, 2.0, 4.0);
-    let (old, new) = (level_at(holds, RATE, 220.0), level_at(holds, RATE, 277.18));
-    assert!(new > 0.005 && old < 0.03 * new, "{old} {new}");
+    for early in [0.005, 0.02, 0.05, 0.08] {
+        let mut guitar = seconds(3.0);
+        strum(&mut guitar, RATE, 0.1, &A_MINOR);
+        stop(&mut guitar, RATE, 0.99 + early);
+        strum(&mut guitar, RATE, 1.0 + early, &[185.0, 277.18, 369.99]);
+        let [left, _] = added(&guitar, held(PLAIN, 1.0, 99.0));
+        let holds = piece(&left, 2.0, 3.0);
+        let (old, new) = (level_at(holds, RATE, 220.0), level_at(holds, RATE, 277.18));
+        assert!(new > 0.005 && old < 0.03 * new, "{early}: {old} {new}");
+    }
 }
 
 /// What is played over it is not held, however long and loud
@@ -245,20 +247,21 @@ fn test_what_is_played_over_the_chord_changes_nothing_of_it() {
 /// Fade is how long the chord takes to come and to go, and then nothing is left of it
 #[test]
 fn test_switched_off_the_chord_fades_as_slowly_as_it_is_told_and_is_gone() {
-    for (fade, seconds) in [(0.0, 0.02), (0.5, 0.7), (0.75, 2.0)] {
-        let guitar = e_chord(6.0, 1.4);
+    for (fade, seconds) in [(0.0, 0.02), (0.25, 0.2), (0.5, 0.7), (0.75, 2.0), (1.0, 6.0)] {
+        let (let_go, len) = (1.5 + seconds, 2.0 + 2.0 * seconds);
+        let guitar = e_chord(len, 1.4);
         let dials = FreezeSettings { fade, ..PLAIN };
-        let [left, _] = added(&guitar, held(dials, 1.0, 3.5));
+        let [left, _] = added(&guitar, held(dials, 1.0, let_go));
         let level = |at: f32| rms(piece(&left, at, at + 0.05));
-        let full = level(3.4);
+        let full = level(let_go - 0.1);
         // Halfway up it is 3 dB under, halfway down 12
         if fade > 0.0 {
             let up = to_db(level(1.02 + 0.5 * seconds) / full);
             assert!((-5.0..-1.0).contains(&up), "{fade}: {up}");
-            let down = to_db(level(3.5 + 0.5 * seconds) / full);
+            let down = to_db(level(let_go + 0.5 * seconds) / full);
             assert!((-15.0..-9.0).contains(&down), "{fade}: {down}");
         }
-        assert_eq!(peak(piece(&left, 3.52 + seconds, 6.0)), 0.0, "{fade}");
+        assert_eq!(peak(piece(&left, let_go + 0.02 + seconds, len)), 0.0, "{fade}");
     }
 }
 
@@ -330,16 +333,21 @@ fn test_hiss_is_not_held() {
     assert!(begins_s(&left).is_some_and(|begins| begins > 2.2));
 }
 
-/// A chord that is caught when it has nearly rung out is held as loud as one that was caught early
+/// A chord that is caught late has rung down, and is held nearly as loud as one caught early
 #[test]
-fn test_it_holds_a_chord_as_loud_as_it_was_played() {
-    let guitar = e_chord(7.0, 4.5);
-    let early = added(&guitar, held(PLAIN, 0.6, 99.0));
-    let late = added(&guitar, held(PLAIN, 3.0, 99.0));
-    let rang = to_db(rms(piece(&guitar, 2.7, 3.0)) / rms(piece(&guitar, 0.3, 0.6)));
-    let apart = to_db(rms(piece(&late[0], 5.0, 7.0)) / rms(piece(&early[0], 5.0, 7.0)));
-    assert!(rang < -7.0, "{rang}");
-    assert!((-8.0..1.0).contains(&apart), "{apart} where it rang {rang}");
+fn test_it_holds_a_chord_that_is_caught_late_nearly_as_loud() {
+    for chord in [&E_CHORD[..], &A_MINOR[..]] {
+        let mut guitar = seconds(4.0);
+        strum(&mut guitar, RATE, 0.1, chord);
+        stop(&mut guitar, RATE, 2.5);
+        let [early, late] = [0.5, 2.1].map(|at| {
+            let [left, _] = added(&guitar, held(PLAIN, at, 99.0));
+            rms(piece(&left, 3.0, 4.0))
+        });
+        let rang = to_db(rms(piece(&guitar, 1.9, 2.1)) / rms(piece(&guitar, 0.3, 0.5)));
+        let apart = to_db(late / early);
+        assert!(rang < -10.0 && apart > -4.0, "{apart} where it rang {rang}");
+    }
 }
 
 /// Level at 5 is 6 dB under what was played, at 10 as much over, and at 0 silence
