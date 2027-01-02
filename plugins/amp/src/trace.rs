@@ -127,7 +127,7 @@ fn look(kind: EffectKind) -> Trace {
                 for &dial in dials {
                     knobs[dial] = end;
                 }
-                tones(&params, kind, knobs, &[SETTLE_S]).remove(0)
+                tone_of(&clicks(&params, kind, knobs, &[SETTLE_S])[0])
             });
             tone(lines, names)
         }
@@ -346,18 +346,31 @@ fn added(sound: &[f32]) -> f32 {
 
 /// The tone of a pedal that sweeps at the two moments it is the furthest apart at
 fn sweep(params: &GuitarAmpParams, kind: EffectKind, knobs: [f32; KNOBS]) -> Trace {
+    /// How many frequencies the moments are compared at: a whole curve for each takes too long
+    const COMPARED: usize = 48;
     let moments: Vec<f32> = (0..14).map(|moment| 0.3 + 0.25 * moment as f32).collect();
-    let mut tones = tones(params, kind, knobs, &moments);
+    let clicks = clicks(params, kind, knobs, &moments);
+    let rough: Vec<[f32; COMPARED]> = clicks
+        .iter()
+        .map(|click| {
+            std::array::from_fn(|place| {
+                let freq_hz = tone_hz(place as f32 / (COMPARED - 1) as f32);
+                10.0 * power_at(click, freq_hz).max(1e-3).log10()
+            })
+        })
+        .collect();
     let apart = |a: usize, b: usize| -> f32 {
-        tones[a].iter().zip(&tones[b]).map(|(a, b)| (a - b).abs()).sum()
+        rough[a].iter().zip(&rough[b]).map(|(a, b)| (a - b).abs()).sum()
     };
-    let (_, first, second) = (0..tones.len())
+    let (_, first, second) = (0..moments.len())
         .flat_map(|a| (a + 1..moments.len()).map(move |b| (a, b)))
         .map(|(a, b)| (apart(a, b), a, b))
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .unwrap_or((0.0, 0, 0));
-    let lines = [std::mem::take(&mut tones[first]), std::mem::take(&mut tones[second])];
-    let mut trace = tone(lines, ["a moment later", "one moment"]);
+    let mut trace = tone(
+        [first, second].map(|moment| tone_of(&clicks[moment])),
+        ["a moment later", "one moment"],
+    );
     trace.range = [9.0, -21.0];
     trace
 }
@@ -373,10 +386,10 @@ fn tone(lines: [Vec<f32>; 2], names: [&str; 2]) -> Trace {
     }
 }
 
-/// The tone of a pedal at each of `moments`, in seconds after a note began: a click is put in the
-/// note there, and what the pedal makes of the click alone is what the note with it has over the
-/// note without. (A pedal that hears nothing rests, so a click by itself would not tell.)
-fn tones(
+/// What a pedal makes of a click at each of `moments`, in seconds after a note began: the click is
+/// put in the note there, and what the note with it has over the note without is the click's own.
+/// (A pedal that hears nothing rests, so a click by itself would not tell.)
+fn clicks(
     params: &GuitarAmpParams,
     kind: EffectKind,
     knobs: [f32; KNOBS],
@@ -393,8 +406,25 @@ fn tones(
     let click: Vec<f32> = clicked.iter().zip(&plain).map(|(a, b)| (a - b) / CLICK).collect();
     moments
         .iter()
-        .map(|&moment| tone_of(&click[samples(moment)..samples(moment + CLICK_S)]))
+        .map(|&moment| click[samples(moment)..samples(moment + CLICK_S)].to_vec())
         .collect()
+}
+
+/// The frequency that stands `along` a tone curve, 0 to 1 and a little beyond either end
+fn tone_hz(along: f32) -> f32 {
+    TONE_HZ[0] * (TONE_HZ[1] / TONE_HZ[0]).powf(along)
+}
+
+/// How much of `freq_hz` the response `ir` lets through, as a power
+fn power_at(ir: &[f32], freq_hz: f32) -> f32 {
+    let (sin, cos) = (TAU * freq_hz / RATE).sin_cos();
+    let (mut re, mut im, mut turn) = (0.0_f32, 0.0_f32, (1.0_f32, 0.0_f32));
+    for sample in ir {
+        re += sample * turn.0;
+        im += sample * turn.1;
+        turn = (turn.0 * cos - turn.1 * sin, turn.0 * sin + turn.1 * cos);
+    }
+    re * re + im * im
 }
 
 /// The level of the response `ir` at each point of a tone curve in dB, evened out over a sixth of
@@ -404,20 +434,9 @@ fn tone_of(ir: &[f32]) -> Vec<f32> {
     /// either side of one have a say in it
     const FINER: usize = 2;
     const REACH: usize = 17;
-    let octaves = (TONE_HZ[1] / TONE_HZ[0]).log2();
-    let step = octaves / ((POINTS - 1) * FINER) as f32;
+    let last = ((POINTS - 1) * FINER) as f32;
     let power: Vec<f32> = (0..(POINTS - 1) * FINER + 1 + 2 * REACH)
-        .map(|point| {
-            let freq_hz = TONE_HZ[0] * 2f32.powf((point as f32 - REACH as f32) * step);
-            let (sin, cos) = (TAU * freq_hz / RATE).sin_cos();
-            let (mut re, mut im, mut turn) = (0.0_f32, 0.0_f32, (1.0_f32, 0.0_f32));
-            for sample in ir {
-                re += sample * turn.0;
-                im += sample * turn.1;
-                turn = (turn.0 * cos - turn.1 * sin, turn.0 * sin + turn.1 * cos);
-            }
-            re * re + im * im
-        })
+        .map(|point| power_at(ir, tone_hz((point as f32 - REACH as f32) / last)))
         .collect();
     (0..POINTS)
         .map(|point| {

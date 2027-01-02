@@ -16,8 +16,7 @@
 //!   so it is static (no `dyn`, no heap) and a kind left out of the table does not compile
 //! - `home_settings`, what a pedal on its own parameters is told, `pedal_of` and `kind_of`
 //! - `id_of`, `knobs_of` and `slot_settings`, read by `slots.rs` (and `order.rs`: a pedal's id
-//!   is its kind's), and `CARDS`, the kinds that have a
-//!   card in the pedals' drawer
+//!   is its kind's), and `CARDS`, the kinds that have a card in the pedals' drawer
 //!
 //! A new pedal is its module with its `Effect` impl and one line here (and its parameters in
 //! `lib.rs`, its paint in the editor).
