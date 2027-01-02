@@ -1,10 +1,10 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, swell, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
+  Either way without latency (but for the pitch shifter and the swell, below). The pedals that clip are the exception behind the
   cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
   88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
@@ -217,6 +217,22 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
     what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
   - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
     of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Swell (#810, `swell.rs`) is one gain that follows the guitar as it arrives at the plugin (`Effect::hear`), not what reaches the
+  pedal: behind a clipper the level says nothing about a new note. `Follower` makes the gain: a pick shuts it in `SHUT_MS`, it
+  opens over Rise as the share of Rise to the power `RISE_POWER`, and after `QUIET_MS` of a quiet guitar it shuts until something is
+  heard again, pick or not. Held notes stay open
+  - The signal is held back `HOLD_BACK_MS` = 3 ms while the pedal is on, since a pick is over before it can be known. On four
+    dry recordings the pick (over 900 Hz) is a median 7 dB softer without that and 19 dB with 2 to 3 ms; more adds little. Like the
+    pitch pedal's lag it is not reported to the host. When the pedal wakes up, the fade to it waits until the lines are full
+  - Behind a pitch pedal the gains wait for the signal: `hear` gets the sum of the `front_lag`s ahead as `lag`
+  - In front of a high gain amp the fade is lost: on one of those recordings a note 100 ms after its pick at Rise 5 is 26 dB under itself behind Thunder at Gain 7
+    and 2 dB in front of it (Bloom at Gain 5: 26 and 17 dB; Clear the same on both sides)
+  - Cost at 44.1 kHz: about 0.9 % of a core in front of the amp, 0.6 % behind the cabinet
+- `Strikes` (`strike.rs`) hears a pick: three bands from 300 Hz to 7 kHz, and every half millisecond how far the level of each is over
+  the loudest it was from 80 to 5 ms ago, clamped and added up. The loudest and not the mean, so that beats, vibrato and the waves of a
+  low string are no picks. Against 180 picks marked by hand in four dry recordings (single notes over ringing ones, bends, chords) the
+  Swell misses 25 and finds 2 too many at Sens 0, 4 and 8 at Sens 5, 2 and 23 at Sens 10; 20 dB quieter 14 and 5 at Sens 5, 1 and 9 at
+  Sens 10. Soft notes on a low string while three others ring loud are the hard ones
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

@@ -45,6 +45,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   on. Told at the same reads as the dials (`tell_pool`), so a switch falls on the same sample
   whatever the block size. A pedal on a slot that is on in front of the amp and says so (`EffectSettings::pushes_the_amp`: the Drive, the
   Distortion, the Buzzsaw) pushes it as the Drive's own pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
+  Before each piece is played every pedal in the chain is given the guitar as it arrived (`Effect::hear`, #810: before the input gain and the
+  gate, at the host's rate) and how much later the piece reaches it, so a pedal can follow the playing wherever it stands.
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
 - **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (4) More values after its

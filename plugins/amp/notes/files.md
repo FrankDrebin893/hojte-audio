@@ -9,6 +9,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   matched inside, three voicings (`fuzz/tests.rs` holds its tests)
 - `src/stomp.rs`, `src/distortion.rs`, `src/buzzsaw.rs` - The Distortion and the Buzzsaw (#803): `Stomp`, all of a distortion
   pedal but its sound, and the two sounds (`Voice`); the tests of both are in `src/stomp/tests.rs` and `chain/tests/distortions.rs`
+- `src/swell.rs`, `src/strike.rs` - The Swell (#810), which fades notes in, and `Strikes`, which hears in the guitar when a
+  string is struck (for any pedal that has to know). Tests: `src/swell/tests.rs`, `chain/tests/swell.rs`, and in `strike.rs`
 - `src/amp/` - `model.rs` (`Amp` and one `AmpModel` of constants per amp; `SPEAKERS`, the
   built-in cabinets), `preamp.rs`,
   `tonestack.rs`, `poweramp.rs`
@@ -42,8 +44,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   a block on the slot of its own pedal (`Chain::is_home`: slot n of `Pedal::ALL`) keeps its values
   in that pedal's parameters, which hosts and old projects know, so automation of them keeps
   working; any other block (a duplicate, anything on slots 13 to 16) keeps them in its slot's
-  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). A kind made since the twelve (#803: the Distortion, the
-  Buzzsaw) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
+  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). A kind made since the twelve (#803, #810: the Distortion, the
+  Buzzsaw, the Swell) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
   state with no `chain` (every project and preset from before) opens as the twelve pedals in the
   order of its `chain-order`; with both, `chain` wins (keys are read in alphabetical order, so
   `LegacyOrder` skips the `chain-order` that follows a `chain`). Slot ids are frozen
@@ -52,7 +54,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   own parameters, as it always did) and `Voice::Slot { kind, slot, rank }` for any other. A pedal
   the chain does not hold is not in it, so it is not played, whatever its switch says
 - `src/effect.rs`, `src/effects.rs` - One seam for a pedal (#371, milestone 1): `Effect` (the trait: `new`,
-  `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`, `process_front`, `process_back`, and its
+  `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`, `hear`, `process_front`, `process_back`, and its
   `Settings`), implemented next to each pedal's own code (a pedal with an instance a side keeps both inside
   its `Effect` type: `DriveEffect`, `PitchEffect`, `WahEffect`, `DelayEffect`, `ReverbEffect`), and the
   `effects!` table of `effects.rs`, one line a pedal, from which `BlockSettings`, `Body` and the dispatch
@@ -66,7 +68,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   and its picture); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
   kind need one arm each (by design: exhaustive matches, a forgotten pedal fails to compile). `chain.rs`,
   `extras.rs`, `layout.rs` and `bank.rs` stay untouched.
-  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion and the Buzzsaw are): no
+  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion, the Buzzsaw and the Swell are): no
   `Pedal`, no parameters in `lib.rs`, no field in `settings.rs` and nothing in `order.rs`. It is its module with its `Effect`
   impl (for one that distorts a `Voice` in `stomp.rs` is enough), its line in the table with `pedal: None`, its `EffectKind`
   at the end of `ALL` in `slots.rs`, its look in `editor.rs` (`kind_look`, the miniature's knobs, its captions; `more.rs` for a

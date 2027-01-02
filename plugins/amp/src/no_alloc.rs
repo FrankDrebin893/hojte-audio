@@ -601,6 +601,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::pitch::PitchSettings;
     use crate::reverb::{ReverbSettings, ReverbVoicing};
     use crate::slots::EffectKind;
+    use crate::swell::SwellSettings;
     use crate::wah::{WahMode, WahSettings};
     match kind {
         EffectKind::Gate => BlockSettings::Gate(GateSettings {
@@ -698,6 +699,9 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             level: 1.0 - dial,
             tight: dial,
         }),
+        EffectKind::Swell => {
+            BlockSettings::Swell(SwellSettings { on, rise: dial, sens: 1.0 - dial, level: dial })
+        }
     }
 }
 

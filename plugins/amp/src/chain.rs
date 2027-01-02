@@ -1076,6 +1076,8 @@ impl AmpChain {
         self.oversampler.upsample(&signal[..len], high);
         // Repeats and tails ring on after the gate has shut: behind them it is not shut again
         let mut rings_on = false;
+        // How many of the host's samples later than the guitar the signal is by now
+        let mut behind = 0;
         for index in 0..self.layout.front().len() {
             let voice = self.layout.front()[index];
             let (effect, settings) = Self::effect_of(
@@ -1085,9 +1087,11 @@ impl AmpChain {
                 &self.slot_settings,
                 voice,
             );
+            effect.hear(&heard[..len], behind);
             effect.process_front(settings, high);
             rings_on |= effect.has_tail() && (settings.is_on() || !effect.is_idle());
             let lag = effect.front_lag(settings) / self.factor;
+            behind += lag;
             if lag > 0 && !rings_on {
                 self.late_gate.process(lag, self.factor, high);
             }
@@ -1165,6 +1169,7 @@ impl AmpChain {
                 &self.slot_settings,
                 voice,
             );
+            effect.hear(&heard[..len], behind);
             effect.process_back(settings, wide_left, wide_right);
         }
         // Width spreads what the pedals made, in front of the Output level and the safety clip.

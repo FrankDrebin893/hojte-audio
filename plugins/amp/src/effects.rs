@@ -41,6 +41,7 @@ use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
 use crate::slots::{EffectKind, KNOBS, MORE_KNOBS};
+use crate::swell::{Swell, SwellSettings};
 use crate::wah::{WahEffect, WahSettings};
 use crate::GuitarAmpParams;
 use nih_plug::prelude::Param;
@@ -209,6 +210,14 @@ macro_rules! effects {
                         }
                         (Body::$kind(effect), _) => Effect::tell(effect, None, zone, steps, snap),
                     )*
+                }
+            }
+
+            /// The guitar as it arrives at the plugin, before the piece of it is played. Does not
+            /// allocate
+            pub fn hear(&mut self, guitar: &[f32], lag: usize) {
+                match self {
+                    $(Body::$kind(effect) => Effect::hear(effect, guitar, lag),)*
                 }
             }
 
@@ -397,6 +406,11 @@ effects! {
         },
         pedal: Some(Pedal::Comp), effect: Comp, settings: CompSettings, home: |s, _| s.comp
     },
+    Swell {
+        id: "swell", knobs: 3, more: 0,
+        slot: |_, on, [rise, sens, level, ..], _, _| SwellSettings { on, rise, sens, level },
+        pedal: None, effect: Swell, settings: SwellSettings, home: |_, _| SwellSettings::default()
+    },
     Fuzz {
         id: "fuzz", knobs: 2, more: 1,
         slot: |p, on, [k1, k2, ..], [m1, ..], _| FuzzSettings {
@@ -580,6 +594,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Swell(_), BlockSettings::Swell(_)) => EffectKind::Swell,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +631,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Swell, "swell", 3),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -643,8 +659,8 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Pitch, Wah, Comp, Swell, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus,
+                Flanger, Tremolo, Delay, Reverb
             ]
         );
     }

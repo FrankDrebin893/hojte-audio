@@ -356,6 +356,9 @@ fn look_shots() {
     // The two that play from a slot only, beside the other ones that distort
     params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // The Swell on either side of the amps, beside pedals whose paint is near its own
+    params.chain.put(chain_of(&[Comp, Swell, Drive], &[Phaser, Swell, Delay]));
+    save_look("swell", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }

@@ -144,6 +144,13 @@ pub trait Effect {
     /// there: everything off. `snap` where nothing is heard of the pedal yet
     fn tell(&mut self, _settings: Option<&Self::Settings>, _zone: Zone, _steps: u32, _snap: bool) {}
 
+    /// The guitar as it arrives at the plugin, before the input gain and the gate, at the host's
+    /// rate: for a pedal that follows the playing (the swell), wherever it stands and whatever
+    /// stands in front of it. Called with each piece before `process_front` or `process_back`
+    /// plays it. `lag` is how many samples of the host's rate later the piece reaches the pedal,
+    /// which a pitch pedal in front of the amp holds back. Does not allocate
+    fn hear(&mut self, _guitar: &[f32], _lag: usize) {}
+
     /// In front of the amp: one channel, at the oversampled rate. Does not allocate
     fn process_front(&mut self, settings: &Self::Settings, block: &mut [f32]);
 

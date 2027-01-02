@@ -77,6 +77,7 @@ pub const PEDAL_EQ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_eq.png
 pub const PEDAL_WAH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_wah.png");
 pub const PEDAL_DISTORTION: &[u8] = include_bytes!("../../assets/art/pedals/pedal_distortion.png");
 pub const PEDAL_BUZZSAW: &[u8] = include_bytes!("../../assets/art/pedals/pedal_buzzsaw.png");
+pub const PEDAL_SWELL: &[u8] = include_bytes!("../../assets/art/pedals/pedal_swell.png");
 
 /// Photorealistic studio cabinet sprites for the 17 built-in speaker cabs and the file cab
 pub const CAB_1X10_SMALL: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_small.png");
