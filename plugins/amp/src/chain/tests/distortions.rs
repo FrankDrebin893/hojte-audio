@@ -74,7 +74,7 @@ fn apart_db(a: &Heard, b: &Heard) -> f32 {
 
 /// Flat out in front of every amp, at Gain 3 and 10 and at the lowest rate, where it is worst: what
 /// folds back is under -70 dB or no more than what the Drive flat out folds back there, which is
-/// more with Flat, Velvet and Wood at Gain 10 and with Glow and Solid at Gain 3
+/// more with Flat, Velvet, Wood and Folk at Gain 10 and with Glow and Solid at Gain 3
 #[test]
 fn test_aliasing_stays_low_with_them_flat_out_in_front_of_every_amp() {
     let distortion = DistortionSettings { tone: 1.0, level: 1.0, ..distortion(1.0) };
