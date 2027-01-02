@@ -25,6 +25,9 @@ import bpy
 import numpy as np
 from mathutils import Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from amp_art import weave
+
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates/suite_common/assets")
 ART = os.path.join(ASSETS, "art/amps")
 CAPTION_FACE = os.path.join(ASSETS, "fonts/BebasNeue-Regular.ttf")
@@ -364,51 +367,6 @@ def text(s, cx, cy, height, face, m, y, spacing, heavier=0.0):
     o.location = (X(cx) - (max(xs) + min(xs)) / 2 * k, y, Z(cy) - (max(ys) + min(ys)) / 2 * k)
 
 
-# ---- the cloth -----------------------------------------------------------------------------------------------------
-def blurred(a, sigma):
-    fy, fx = np.fft.fftfreq(a.shape[0])[:, None], np.fft.rfftfreq(a.shape[1])[None]
-    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (math.pi * sigma) ** 2 * (fx**2 + fy**2)), a.shape)
-
-
-def colour(h):
-    return np.array([int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)])
-
-
-def weave(w, h, pitch, warp, weft, fleck, every, seed, cones=()):
-    """A plain weave of w by h pixels with threads `pitch` apart, every `every`th across of the colour `fleck`, darker
-    where the `cones` (x, y, radius) of the speakers are behind it: its colours and how high its threads stand"""
-    rng, res = np.random.default_rng(seed), 3
-    y, x = np.mgrid[0 : h * res, 0 : w * res] / res
-    for axis in (x, y):  # no thread is quite straight
-        axis += blurred(rng.standard_normal(x.shape), 30 * res) * 30 * res * 0.35
-    i, j = np.floor(x / pitch).astype(int), np.floor(y / pitch).astype(int)
-    u, v = x / pitch - i - 0.5, y / pitch - j - 0.5
-    up = (i + j) % 2 == 0
-    across, along = np.where(up, u, v), np.where(up, v, u)
-    height = np.sqrt(np.clip(1 - (across * 2.1) ** 2, 0, 1)) * (0.55 + 0.45 * np.cos(along * np.pi))
-    ply = 0.5 + 0.5 * np.sin((across + along * 2.2) * 2 * np.pi * 1.2)
-    tones = rng.uniform(0.82, 1.14, (2, 4000))
-    tone = np.where(up, tones[0][i % 4000], tones[1][j % 4000])
-    col = np.where(up[..., None], colour(warp), colour(weft))
-    col = np.where((~up & (j % every == 0))[..., None], colour(fleck), col)
-    light = tone * (0.42 + 0.58 * height) * (0.88 + 0.12 * ply)
-    shade = seen_through(x, y, cones)[..., None] ** np.array([1.0, 1.5, 0.9])  # plum and not grey
-    return np.clip(col * light[..., None] * shade, 0, 1).astype(np.float32), height.astype(np.float32)
-
-
-def seen_through(x, y, cones, depth=0.5):
-    """How light the cloth is over the speakers behind it, lit from the upper left: 1 beside them"""
-    s = np.ones_like(x)
-    for cx, cy, r in cones:
-        d = np.hypot(x - cx, y - cy) / r
-        away = ((x - cx) + (y - cy)) * 0.7 / (r * np.maximum(d, 0.05))  # 1 at the lower right, -1 at the upper left
-        cone = np.where((d > 0.32) & (d < 0.84), 0.11 * away, 0)  # hollow: lit where it turns to the light
-        cap = np.where(d < 0.32, 0.04 - 0.16 * away * d / 0.32, 0)
-        rim = np.where(d > 0.84, 0.16 * np.sin(np.clip((d - 0.84) / 0.16, 0, 1) * 2 * np.pi - 1.6), 0)
-        s *= 1 - np.clip((1 - d) * 14, 0, 1) * depth * (0.42 - cone - cap - rim)
-    return blurred(s, 2)
-
-
 # ---- the parts of an amp -------------------------------------------------------------------------------------------
 class Parts:
     def __init__(s):
@@ -433,7 +391,7 @@ class Parts:
         """Purple cloth with a rose gold thread in it, and the bead round it"""
         x0, y0, x1, y1 = rect
         inside = [(cx - x0, cy - y0, radius) for cx, cy, radius in cones]
-        col, height = weave(x1 - x0, y1 - y0, 3.3, "#b47ad6", "#8a4bb4", "#dba7a8", 8, seed, inside)
+        col, height = weave(x1 - x0, y1 - y0, 3.3, "#b47ad6", "#8a4bb4", "#dba7a8", 8, seed, inside, (1.0, 1.5, 0.9))
         m = Material("cloth", "#ffffff", 0.75)
         m.l(m.picture(image("threads", col), *rect), m.b.inputs["Base Color"])
         m.bump(m.picture(image("height", height, True), *rect), 0.5, 0.02)

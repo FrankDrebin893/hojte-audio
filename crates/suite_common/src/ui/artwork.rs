@@ -42,6 +42,7 @@ pub const HEAD_POCKET: &[u8] = include_bytes!("../../assets/art/amps/head_pocket
 pub const HEAD_SOLID: &[u8] = include_bytes!("../../assets/art/amps/head_solid.png");
 pub const HEAD_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/head_bloom.png");
 pub const HEAD_FOLK: &[u8] = include_bytes!("../../assets/art/amps/head_folk.png");
+pub const HEAD_STING: &[u8] = include_bytes!("../../assets/art/amps/head_sting.png");
 
 pub const CAB_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/cab_clear.png");
 pub const CAB_ROAR: &[u8] = include_bytes!("../../assets/art/amps/cab_roar.png");
@@ -61,6 +62,7 @@ pub const CAB_POCKET: &[u8] = include_bytes!("../../assets/art/amps/cab_pocket.p
 pub const CAB_SOLID: &[u8] = include_bytes!("../../assets/art/amps/cab_solid.png");
 pub const CAB_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom.png");
 pub const CAB_FOLK: &[u8] = include_bytes!("../../assets/art/amps/cab_folk.png");
+pub const CAB_STING: &[u8] = include_bytes!("../../assets/art/amps/cab_sting.png");
 
 /// Photorealistic blank stompbox enclosure sprites for all 13 guitar pedals
 pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");

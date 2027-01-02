@@ -96,7 +96,7 @@ const USUAL_ORDER: &[&str] = &[
 // the gate starts to close on the tail of every mute. The gate closes 3 dB under its
 // threshold, so that is -60 dB, which was -54 dB with the 6 dB it had before. How fast a
 // gate shuts in a rest is its release, not its threshold: 8 dB of threshold are 9 ms
-pub static PRESETS: [Preset; 53] = [
+pub static PRESETS: [Preset; 55] = [
     Preset {
         name: "Init",
         amp: Amp::Roar,
@@ -995,6 +995,41 @@ pub static PRESETS: [Preset; 53] = [
         mods: MODS_OFF,
         order: USUAL_ORDER,
     },
+    // Sting. The lead on the bridge pickup: the Gain a little over the middle, the mids forward and
+    // the top as it is, the compressor only just holding, a delay that leaves the pick alone and a
+    // bright hall behind it
+    Preset {
+        name: "Hveps",
+        amp: Amp::Sting,
+        second: NO_SECOND,
+        dials: [5.5, 4.5, 6.0, 5.0, 5.0, 4.4],
+        gate: (ON, -60.0, 200.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 4.5]),
+        delay: (ON, 380.0, 24.0, 16.0),
+        reverb: (ON, 1.9, 14.0),
+        comp: (ON, [3.0, 4.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
+    // Sting. Turned down to where the low strings only growl, for licks with the pick and two
+    // fingers: more compressor to even those out, one short slap of echo and a small room
+    Preset {
+        name: "Landevej",
+        amp: Amp::Sting,
+        second: NO_SECOND,
+        dials: [2.6, 4.5, 6.0, 5.5, 5.0, 5.3],
+        gate: (ON, -64.0, 200.0),
+        drive: (OFF, [3.0, 5.0, 5.0]),
+        cab: (ON, [5.0, 4.5]),
+        delay: (ON, 110.0, 8.0, 18.0),
+        reverb: (ON, 1.2, 12.0),
+        comp: (ON, [7.0, 5.0]),
+        fuzz: FUZZ_OFF,
+        mods: MODS_OFF,
+        order: USUAL_ORDER,
+    },
 ];
 
 /// A dial as printed, 0.0 to 10.0, as its parameter stores it
@@ -1646,7 +1681,8 @@ mod tests {
     /// LUFS: as loud as the drums and the bass of the suite (#131)
     const PRESET_LUFS: f32 = -13.0;
 
-    /// The leads, heard over the rest
+    /// The leads, heard over the rest. Hveps is a lead but not one of them: Sting's pick stands in
+    /// front of its note, and takes the room under the safety clip that the others fill with level
     const LEADS: [&str; 8] = ["Flamme", "Lyn", "Sus", "Sværm", "Solo", "Fløjl", "Svæv", "Silke"];
 
     #[test]

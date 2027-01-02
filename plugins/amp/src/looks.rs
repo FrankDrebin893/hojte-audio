@@ -38,9 +38,12 @@ const PILOT_ROSE: Color32 = rgb(232, 92, 150);
 // Bloom's metal and its cloth
 const ROSE_GOLD: Color32 = rgb(222, 160, 134);
 const PURPLE_CLOTH: Color32 = rgb(112, 62, 150);
+// Sting's wood and its cloth
+const PALE_ASH: Color32 = rgb(232, 218, 184);
+const BLACK_CLOTH: Color32 = rgb(52, 46, 41);
 
 /// The looks, in the order of `Amp::ALL`
-const LOOKS: [Look; 18] = [
+const LOOKS: [Look; 19] = [
     // Clear: ivory, a wheat cloth with a fine gold thread, a chrome panel and chrome knobs
     Look {
         head: HeadStyle {
@@ -652,6 +655,41 @@ const LOOKS: [Look; 18] = [
         },
         knobs: KnobCap::CreamChickenHead,
     },
+    // Sting: a front of pale ash with a black cloth in it, a steel control plate with round ends
+    // and dark print, black knobs in chrome skirts and a red lamp (`scripts/sting-art.py`)
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Tweed,
+            covering: PALE_ASH,
+            piping: None,
+            grille: Grille::Felt,
+            cloth: BLACK_CLOTH,
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::BrushedChrome,
+            print: INK,
+            panel_stripe: None,
+            jewel: PILOT_RED,
+            corners: None,
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 128, 72),
+                tubes_x: &[],
+                tube_y: 0.39,
+                intensity: 0.9,
+                plaque_mask: Some([210.0, 92.0, 107.0, 31.0]),
+            }),
+            artwork: Some(artwork::HEAD_STING),
+            baked_layout: Some(BakedLayout {
+                knob_x: [102.5, 146.0, 189.5, 233.0, 276.5, 320.0],
+                knob_y: 175.5,
+                knob_radius: 12.5,
+                jack: [61.0, 175.5],
+                jewel: [362.0, 175.5],
+                plaque_center: [210.0, 92.0],
+            }),
+        },
+        knobs: KnobCap::ChromeSkirt,
+    },
 ];
 
 /// The look of `amp`'s head
@@ -699,7 +737,7 @@ const STEEL_MESH: Color32 = rgb(150, 150, 148);
 const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 
 /// The amps' own cabinets, in the order of `Amp::ALL`
-const OWN_CABS: [CabStyle; 18] = [
+const OWN_CABS: [CabStyle; 19] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
     CabStyle {
         artwork: Some(artwork::CAB_CLEAR),
@@ -860,6 +898,12 @@ const OWN_CABS: [CabStyle; 18] = [
         baked_own: true,
         still: true,
         ..cab(Tolex::Smooth, rgb(226, 182, 116), Grille::Felt, rgb(58, 28, 18), Speakers::One8)
+    },
+    // Sting: one 12" in a closed box of pale ash, with a black cloth like its head's
+    CabStyle {
+        artwork: Some(artwork::CAB_STING),
+        baked_own: true,
+        ..cab(Tolex::Tweed, PALE_ASH, Grille::Felt, BLACK_CLOTH, Speakers::One12)
     },
 ];
 
@@ -1084,6 +1128,7 @@ mod tests {
             (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
             (Amp::Bloom, Tolex::Levant, Plate::BrushedBrass, KnobCap::MachinedDark),
             (Amp::Folk, Tolex::Smooth, Plate::DarkWood, KnobCap::CreamChickenHead),
+            (Amp::Sting, Tolex::Tweed, Plate::BrushedChrome, KnobCap::ChromeSkirt),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -1093,7 +1138,7 @@ mod tests {
 
     // Each head is told from the others at a glance: of its covering, its grille, its panel
     // and its knobs, at least two differ from any other head's (there are only four of
-    // some, so with eighteen amps some are shared), and so does the colour of its covering
+    // some, so with this many amps some are shared), and so does the colour of its covering
     #[test]
     fn test_no_two_heads_are_alike() {
         for (i, a) in LOOKS.iter().enumerate() {
@@ -1197,6 +1242,7 @@ mod tests {
             (Amp::Solid, Tolex::Smooth, Grille::Silver, Speakers::Two10, None),
             (Amp::Bloom, Tolex::Levant, Grille::Silver, Speakers::Two12, Some(Corners::Chrome)),
             (Amp::Folk, Tolex::Smooth, Grille::Felt, Speakers::One8, None),
+            (Amp::Sting, Tolex::Tweed, Grille::Felt, Speakers::One12, None),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);

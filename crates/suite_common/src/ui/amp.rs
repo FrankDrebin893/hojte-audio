@@ -1269,16 +1269,23 @@ mod tests {
         }
     }
 
-    // Under loud sound the cloth in a cabinet's picture moves. Bloom's has bright piping and
-    // corners, which would be seen to jump: where its cloth is, in the picture's 420 by 420 pixels,
-    // is from `scripts/bloom-art.py`, and the amp shows it 294 points wide and high
+    // Under loud sound the cloth in a cabinet's picture moves. What is round it would be seen to
+    // jump: Bloom's bright piping and corners, and Sting's chrome and pale wood. Where the cloth
+    // is, in the picture's 420 by 420 pixels, is from `scripts/bloom-art.py` and
+    // `scripts/sting-art.py`, and the amp shows it 294 points wide and high
     #[test]
     fn test_only_the_cloth_moves_in_the_picture_of_a_cabinet() {
+        use crate::ui::artwork::{CAB_BLOOM, CAB_STING};
         let shown = Rect::from_min_size(Pos2::ZERO, Vec2::splat(294.0));
-        let moves = pictured_grille(shown, crate::ui::artwork::CAB_BLOOM);
-        let cloth = Rect::from_min_max(pos2(26.0, 72.0) * 0.7, pos2(394.0, 376.0) * 0.7);
-        assert!(cloth.contains_rect(moves), "{moves:?} is not inside the piping, {cloth:?}");
-        assert!(moves.area() > 0.75 * cloth.area(), "only {moves:?} of the cloth moves");
+        for (name, art, [left, top, right, bottom]) in [
+            ("Bloom", CAB_BLOOM, [26.0, 72.0, 394.0, 376.0]),
+            ("Sting", CAB_STING, [31.0, 77.0, 389.0, 371.0]),
+        ] {
+            let moves = pictured_grille(shown, art);
+            let cloth = Rect::from_min_max(pos2(left, top) * 0.7, pos2(right, bottom) * 0.7);
+            assert!(cloth.contains_rect(moves), "{name}: {moves:?} is not inside {cloth:?}");
+            assert!(moves.area() > 0.75 * cloth.area(), "{name}: only {moves:?} moves");
+        }
     }
 
     // A cabinet without cloth, as Folk's guitar top, is the same picture however loud it is played

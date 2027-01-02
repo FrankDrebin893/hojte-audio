@@ -1653,6 +1653,7 @@ pub fn create(
                             "solid" => set(setter, &params.amp, crate::Amp::Solid),
                             "bloom" => set(setter, &params.amp, crate::Amp::Bloom),
                             "folk" => set(setter, &params.amp, crate::Amp::Folk),
+                            "sting" => set(setter, &params.amp, crate::Amp::Sting),
                             "dual" => {
                                 set(setter, &params.amp, crate::Amp::Thunder);
                                 set(setter, &params.amp2, crate::Amp::Glow);

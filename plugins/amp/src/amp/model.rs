@@ -60,10 +60,13 @@ pub enum Amp {
     #[id = "folk"]
     #[name = "Folk"]
     Folk,
+    #[id = "stik"]
+    #[name = "Sting"]
+    Sting,
 }
 
 impl Amp {
-    pub const ALL: [Amp; 18] = [
+    pub const ALL: [Amp; 19] = [
         Amp::Clear,
         Amp::Roar,
         Amp::Thunder,
@@ -82,6 +85,7 @@ impl Amp {
         Amp::Solid,
         Amp::Bloom,
         Amp::Folk,
+        Amp::Sting,
     ];
 
     pub fn model(self) -> &'static AmpModel {
@@ -104,6 +108,7 @@ impl Amp {
             Amp::Solid => &SOLID,
             Amp::Bloom => &BLOOM,
             Amp::Folk => &FOLK,
+            Amp::Sting => &STING,
         }
     }
 
@@ -958,6 +963,26 @@ const FOLK_CAB: CabModel = CabModel {
     breakup_seed: 350,
     ir_ms: 10.0,
     modes: [[101.0, 5.0, 5.5], [190.5, 4.0, 9.0], [1080.0, 3.0, 3.5]],
+};
+
+/// Sting's own: one 12" speaker in a closed box, for a bright pickup. The lows are short and firm,
+/// a hollow under 600 Hz takes the wool out, and the voice is a broad lift at 2.2 kHz, where a
+/// string's snap is. Then it stops: the top is as steep as Bloom's and starts lower, so what hurts
+/// from a bright pickup through distortion stays in the box
+const STING_AMP_CAB: CabModel = CabModel {
+    resonance_hz: 125.0,
+    resonance_q: 1.1,
+    body: [240.0, 0.8, 0.5],
+    dip: [580.0, 0.85, -4.0],
+    bite: [2200.0, 1.0, 9.0],
+    rolloff_hz: 4000.0,
+    air_ratio: 1.03,
+    breakup_hz: [1200.0, 5500.0],
+    breakup_count: 20,
+    breakup_db: 1.5,
+    breakup_seed: 350,
+    ir_ms: 7.0,
+    modes: NO_MODES,
 };
 
 /// The circuit archetype an amp runs (`amp/mod.rs` and `preamp.rs` dispatch on this)
@@ -2380,7 +2405,7 @@ static SOLID: AmpModel = AmpModel {
 /// of every stage after the first, and the low mids are put back after the clipping instead
 /// (`mud_cut` is a lift here). A wide bell at 1 kHz pushes the voice of the guitar into the
 /// clipping, and the stages' own low-passes and the fizz filter keep the top smooth. The power
-/// stage gives way more slowly than any other amp's, so the pick gets through and the note settles
+/// stage gives way slowly (only Sting's is slower), so the pick gets through and the note settles
 /// in behind it
 static BLOOM: AmpModel = AmpModel {
     name: "Bloom",
@@ -2548,6 +2573,108 @@ static FOLK: AmpModel = AmpModel {
     cab: FOLK_CAB,
 };
 
+/// High gain lead for a bright bridge pickup: the pick first, then a long note. Four stages flatten
+/// a note so far that little of its pick is left. The power stage brings it back: it is driven into
+/// its knee and gives way by up to half (`sag`) over some 40 ms, so the pick is through before the
+/// note settles. Much slower, and a steady tone at full Gain is still settling after a quarter of a
+/// second, which the aliasing tests hear.
+///
+/// A stage that is driven this hard also flattens what the dials in front of it do. So the lift at
+/// 2 kHz that is the amp's voice is the cabinet's (`bite`), the Bass and Treble shelves reach
+/// far at their ends (`bass_reach`, `treble_reach`), and the top is opened in front of the power
+/// stage (`air_shelf`, `presence_db`) and closed again behind it, by a cabinet that rolls off from
+/// 4 kHz: the pick keeps its edge and a bright pickup's ice is gone. A wide bell at 800 Hz in front
+/// of the first stage gives a thin pickup a body to clip
+static STING: AmpModel = AmpModel {
+    name: "Sting",
+    model_number: "ST-45",
+    topology: AmpTopology::ModernHighGain,
+    tight_hz: 105.0,
+    focus: [800.0, 0.55, 6.5],
+    bright_hz: 2400.0,
+    bright_db: 1.0,
+    stage_count: 4,
+    stages: [
+        StageModel {
+            coupling_hz: 35.0,
+            gain_db: [1.0, 12.0, 20.0],
+            headroom: [2.4, 3.2],
+            bias: 0.08,
+            bias_shift: 0.3,
+            lowpass_hz: 6000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 140.0,
+            gain_db: [-2.0, 10.0, 18.0],
+            headroom: [1.5, 1.1],
+            bias: 0.2,
+            bias_shift: 0.4,
+            lowpass_hz: 7000.0,
+            second_order: true,
+            finer_when_driven: true,
+        },
+        StageModel {
+            coupling_hz: 130.0,
+            gain_db: [-2.0, 7.0, 13.0],
+            headroom: [1.2, 1.7],
+            bias: -0.18,
+            bias_shift: 0.3,
+            lowpass_hz: 7000.0,
+            second_order: true,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 110.0,
+            gain_db: [-3.0, 7.0, 12.0],
+            headroom: [1.6, 1.3],
+            bias: 0.08,
+            bias_shift: 0.2,
+            lowpass_hz: 7000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+    ],
+    fizz_hz: Some(9000.0),
+    lowcut_hz: Some(70.0),
+    mud_cut: [300.0, 0.7, 1.5],
+    air_shelf: [4200.0, 7.0],
+    level_db: [23.0, 11.0, 1.0, -1.5, -2.5],
+    makeup_db: [0.0; 5],
+    gain_lift_db: 0.0,
+    tone: ToneModel {
+        bass_hz: 120.0,
+        bass_db: 10.0,
+        bass_reach: 3.2,
+        mid_hz: 1900.0,
+        mid_q: 0.8,
+        mid_db: 9.0,
+        mid_centre_db: -2.0,
+        scoop_db: 1.5,
+        mid_shift_octaves: 0.3,
+        treble_hz: 3000.0,
+        treble_db: 10.0,
+        treble_reach: 4.0,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-26.0, 0.3, 11.0],
+        volume_db: [-10.0, -9.5, -10.0],
+        clean_to: 0.68,
+        sag: 0.49,
+        sag_attack_ms: 40.0,
+        sag_release_ms: 112.0,
+        driven_sag: 0.0,
+        driven_sag_from: 0.0,
+        resonance_hz: 120.0,
+        resonance_db: 1.0,
+        presence_hz: 3400.0,
+        presence_db: 8.4,
+    },
+    cab: STING_AMP_CAB,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2598,7 +2725,8 @@ mod tests {
             ids,
             [
                 "klar", "brol", "torden", "glod", "sang", "dron", "knald", "gnist", "skarp",
-                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv", "blomst", "folk"
+                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv", "blomst", "folk",
+                "stik"
             ]
         );
         assert_eq!(Amp::ALL.len(), ids.len());
