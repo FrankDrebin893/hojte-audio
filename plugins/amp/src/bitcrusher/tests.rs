@@ -86,8 +86,8 @@ fn test_its_steps_do_not_fold_at_the_hosts_rate() {
     }
 }
 
-/// Held against the guitar, at Level 5, wherever Bits, Rate, Mix and Sputter stand. Hi cut takes what
-/// it takes: up to 5 LU at 10
+/// Held against the guitar, at Level 5, wherever Bits, Rate, Mix and Sputter stand. Hi cut makes
+/// it quieter: up to 5 LU at 10
 #[test]
 fn test_it_is_about_as_loud_as_switched_off() {
     let riff = at_rms_db(&guitar_di(HOST_RATE), PEDAL_DI_DB);
