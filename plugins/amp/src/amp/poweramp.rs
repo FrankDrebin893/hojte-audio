@@ -35,7 +35,7 @@ pub struct PowerAmp {
     volume: Ramp,
     clipper: PowerClipper,
     sag: f32,
-    // How far the stage turns itself down under the drive pedal (see
+    // How far the stage turns itself down under a pedal that pushes the amp (see
     // `PowerModel.driven_sag`), and the share of it that is in force: 1.0 with the pedal
     // on, 0.0 with it off
     driven_sag: f32,
@@ -112,7 +112,7 @@ impl PowerAmp {
         self.presence.set(coeffs, steps);
     }
 
-    /// Tells the stage whether the drive pedal is on in front of the amp. It gets there
+    /// Tells the stage whether a pedal that pushes the amp is on in front of it. It gets there
     /// over `steps` samples, as the pedal fades in, or at once from `snap`
     pub fn set_driven(&mut self, driven: bool, steps: u32) {
         let target = if driven { 1.0 } else { 0.0 };
