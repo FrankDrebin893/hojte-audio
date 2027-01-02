@@ -84,8 +84,9 @@ The reasons behind choices that the code alone does not explain. What it does is
   notes of the neck drown the rest. They were moved to 101 and 190.5 Hz, between two
   semitones each, as a maker tunes a body, so neither howls on a note. The result, on eight
   six-second pieces of the same recordings with the pickup's top taken down to an electric
-  guitar's: 7.2 to 9.5 dB from the microphone dry, 5.8 to 7.5 through Wood, 3.8 to 5.7 through
-  Folk (third octaves, 100 Hz to 8 kHz, each piece's level fitted)
+  guitar's: 7.2 to 9.5 dB from the microphone dry, 5.8 to 7.5 through Wood, 4.0 to 5.9 through
+  Folk (third octaves, 100 Hz to 8 kHz, each piece's level fitted). Clear, bright and scooped, is
+  as near by this count (4.1 to 6.1); what it does not do is ring
 - Mic is a shelf pair and Resonance a bell after the IR, skipped at 5.0 so the default is
   bit-identical
 - More cabinets than amps: seventeen built in (`SPEAKERS`), picked
