@@ -1,5 +1,6 @@
 use super::*;
 use crate::amp::model::speaker_index;
+use crate::bitcrusher::BitcrusherSettings;
 use crate::buzzsaw::BuzzsawSettings;
 use crate::cab::tests::{design_ms, off_the_design_rate};
 use crate::cab::{user_ir_len, MAX_USER_IR_LEN, USER_IR_MS};
@@ -22,6 +23,7 @@ use crate::mods::tremolo::TremoloSettings;
 use crate::order::{ChainOrder, Pedal};
 use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
+use crate::ring_mod::RingModSettings;
 use crate::second::SecondSettings;
 use crate::slots::{Chain, EffectKind};
 use crate::test_util::*;
@@ -40,6 +42,7 @@ mod drive_reach;
 mod flat_and_velvet;
 mod guide_meters;
 mod late_gate;
+mod machines;
 mod pocket_and_solid;
 mod squeal;
 mod width;
@@ -7221,6 +7224,23 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::RingMod => BlockSettings::RingMod(RingModSettings {
+            on: true,
+            freq: 0.6,
+            mix: 0.7,
+            level: 0.6,
+            sweep: 0.3,
+            speed: 0.4,
+        }),
+        EffectKind::Bitcrusher => BlockSettings::Bitcrusher(BitcrusherSettings {
+            on: true,
+            bits: 0.3,
+            rate: 0.4,
+            mix: 0.7,
+            level: 0.6,
+            sputter: 0.3,
+            high_cut: 0.2,
+        }),
     }
 }
 
@@ -7243,6 +7263,10 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::RingMod(s) => BlockSettings::RingMod(RingModSettings { on: false, ..s }),
+        BlockSettings::Bitcrusher(s) => {
+            BlockSettings::Bitcrusher(BitcrusherSettings { on: false, ..s })
+        }
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7271,7 +7295,10 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_)
+        | BlockSettings::Buzzsaw(_)
+        | BlockSettings::RingMod(_)
+        | BlockSettings::Bitcrusher(_) => {}
     }
     settings
 }

@@ -1,4 +1,6 @@
-//! What both distortion pedals hold, and what makes each of them the pedal it is
+//! What both distortion pedals hold, and what makes each of them the pedal it is. The helpers at
+//! the top are for the tests of any pedal made of a `Voice` (`ring_mod/tests.rs`,
+//! `bitcrusher/tests.rs`)
 
 use super::*;
 use crate::buzzsaw::{Buzzsaw, BuzzsawSettings, BuzzsawVoice};
@@ -7,8 +9,8 @@ use crate::dsp::{db_to_gain, lerp};
 use crate::test_util::*;
 
 /// A host's rate, and the rate the amp makes of it, which the pedal in front of it is called at
-const HOST_RATE: f32 = 48_000.0;
-const FRONT_RATE: f32 = 192_000.0;
+pub const HOST_RATE: f32 = 48_000.0;
+pub const FRONT_RATE: f32 = 192_000.0;
 
 fn distortion(dist: f32, tone: f32, level: f32) -> DistortionSettings {
     DistortionSettings { on: true, dist, tone, level, tight: 0.0 }
@@ -25,7 +27,12 @@ const BUZZSAW: BuzzsawSettings =
     BuzzsawSettings { on: true, dist: 0.5, low: 0.5, high: 0.5, level: 0.5, tight: 0.0 };
 
 /// `input` through the pedal in front of the amp, at `rate`, in blocks of `block`
-fn front_in<V: Voice>(settings: V::Settings, input: &[f32], rate: f32, block: usize) -> Vec<f32> {
+pub fn front_in<V: Voice>(
+    settings: V::Settings,
+    input: &[f32],
+    rate: f32,
+    block: usize,
+) -> Vec<f32> {
     let mut pedal = Stomp::<V>::new();
     pedal.set_sample_rate(rate, false);
     let mut output = input.to_vec();
@@ -35,23 +42,37 @@ fn front_in<V: Voice>(settings: V::Settings, input: &[f32], rate: f32, block: us
     output
 }
 
-fn front<V: Voice>(settings: V::Settings, input: &[f32]) -> Vec<f32> {
+pub fn front<V: Voice>(settings: V::Settings, input: &[f32]) -> Vec<f32> {
     front_in::<V>(settings, input, FRONT_RATE, 128)
 }
 
 /// `input` through the pedal behind the cabinet, at the host's `rate`: the left channel
-fn back_in<V: Voice>(settings: V::Settings, input: &[f32], rate: f32, block: usize) -> Vec<f32> {
+pub fn back_in<V: Voice>(
+    settings: V::Settings,
+    input: &[f32],
+    rate: f32,
+    block: usize,
+) -> Vec<f32> {
+    back_both_in::<V>(settings, input, rate, block).0
+}
+
+/// `input` on both channels through the pedal behind the cabinet, at the host's `rate`
+pub fn back_both_in<V: Voice>(
+    settings: V::Settings,
+    input: &[f32],
+    rate: f32,
+    block: usize,
+) -> (Vec<f32>, Vec<f32>) {
     let mut pedal = Stomp::<V>::new();
     pedal.set_sample_rate(rate, true);
     let (mut left, mut right) = (input.to_vec(), input.to_vec());
     for (left, right) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
         pedal.process_stereo(&settings, left, right);
     }
-    assert_eq!(left, right, "the same on both channels came out different");
-    left
+    (left, right)
 }
 
-fn off_leaves_the_signal_alone<V: Voice>(name: &str) {
+pub fn off_leaves_the_signal_alone<V: Voice>(name: &str) {
     let input = sine(220.0, 0.3, HOST_RATE, 4800);
     assert_eq!(front::<V>(V::Settings::default(), &input), input, "{name} in front");
     assert_eq!(back_in::<V>(V::Settings::default(), &input, HOST_RATE, 64), input, "{name} behind");
@@ -176,7 +197,7 @@ fn test_level_spans_forty_decibels() {
     assert!((span - 40.0).abs() < 0.1, "Buzzsaw: {span:.1} dB");
 }
 
-fn switching_does_not_click<V: Voice>(name: &str, on: V::Settings) {
+pub fn switching_does_not_click<V: Voice>(name: &str, on: V::Settings) {
     let input = sine(220.0, 0.3, HOST_RATE, 48_000);
     let mut pedal = Stomp::<V>::new();
     pedal.set_sample_rate(HOST_RATE, true);
@@ -203,7 +224,7 @@ fn test_switching_does_not_click() {
     switching_does_not_click::<BuzzsawVoice>("Buzzsaw", BUZZSAW);
 }
 
-fn dial_jumps_do_not_click<V: Voice>(
+pub fn dial_jumps_do_not_click<V: Voice>(
     name: &str,
     from: V::Settings,
     to: V::Settings,
@@ -258,7 +279,7 @@ fn test_dial_jumps_do_not_click() {
     );
 }
 
-fn does_not_depend_on_the_block_size<V: Voice>(name: &str, settings: V::Settings) {
+pub fn does_not_depend_on_the_block_size<V: Voice>(name: &str, settings: V::Settings) {
     let mut input = power_chords(HOST_RATE, 0.25);
     input.extend([0.0; 4801]);
     let whole = back_in::<V>(settings, &input, HOST_RATE, input.len());
@@ -341,37 +362,42 @@ fn test_silence_stays_silent() {
     }
 }
 
-/// Behind the cabinet and in front of the amp, where the amp has raised the rate already, it is
-/// the same pedal
+/// `power_chords` behind the cabinet and in front of the amp, where the amp has raised the rate
+/// already: the same pedal
+pub fn is_the_same_on_either_side<V: Voice>(name: &str, settings: V::Settings) {
+    let input = power_chords(HOST_RATE, 0.5);
+    let behind = back_in::<V>(settings, &input, HOST_RATE, 64);
+    let factor = factor_for(HOST_RATE);
+    let mut rate = Oversampler::new();
+    rate.set_factor(factor);
+    let mut high = vec![0.0; input.len() * factor];
+    rate.upsample(&input, &mut high);
+    let high = front_in::<V>(settings, &high, HOST_RATE * factor as f32, 128);
+    let mut front = vec![0.0; input.len()];
+    rate.downsample(&high, &mut front);
+    // Once both have faded in: behind the cabinet the rate is raised for the pedal alone
+    let faded = (2.0 * FADE_MS * 0.001 * HOST_RATE) as usize;
+    let apart =
+        front[faded..].iter().zip(&behind[faded..]).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(apart < 1e-3, "{name}: {apart} apart");
+}
+
 #[test]
 fn test_it_is_the_same_pedal_on_either_side() {
-    fn same<V: Voice>(name: &str, settings: V::Settings) {
-        let input = power_chords(HOST_RATE, 0.5);
-        let behind = back_in::<V>(settings, &input, HOST_RATE, 64);
-        let factor = factor_for(HOST_RATE);
-        let mut rate = Oversampler::new();
-        rate.set_factor(factor);
-        let mut high = vec![0.0; input.len() * factor];
-        rate.upsample(&input, &mut high);
-        let high = front_in::<V>(settings, &high, HOST_RATE * factor as f32, 128);
-        let mut front = vec![0.0; input.len()];
-        rate.downsample(&high, &mut front);
-        // Once both have faded in: behind the cabinet the rate is raised for the pedal alone
-        let faded = (2.0 * FADE_MS * 0.001 * HOST_RATE) as usize;
-        let apart = front[faded..]
-            .iter()
-            .zip(&behind[faded..])
-            .map(|(a, b)| (a - b).abs())
-            .fold(0.0, f32::max);
-        assert!(apart < 1e-3, "{name}: {apart} apart");
-    }
-    same::<DistortionVoice>("Distortion", DISTORTION);
-    same::<BuzzsawVoice>("Buzzsaw", BUZZSAW);
+    is_the_same_on_either_side::<DistortionVoice>("Distortion", DISTORTION);
+    is_the_same_on_either_side::<BuzzsawVoice>("Buzzsaw", BUZZSAW);
 }
 
 /// The two channels behind the cabinet are two pedals: what one plays is not heard in the other
 #[test]
 fn test_the_channels_do_not_hear_each_other() {
+    // The same on both comes out the same
+    let (left, right) =
+        back_both_in::<DistortionVoice>(DISTORTION, &power_chords(HOST_RATE, 0.2), HOST_RATE, 64);
+    assert!(left == right);
+    let (left, right) =
+        back_both_in::<BuzzsawVoice>(BUZZSAW, &power_chords(HOST_RATE, 0.2), HOST_RATE, 64);
+    assert!(left == right);
     let note = sine(220.0, 0.2, HOST_RATE, 9600);
     let (mut left, mut right) = (note.clone(), vec![0.0; 9600]);
     let mut pedal = Distortion::new();

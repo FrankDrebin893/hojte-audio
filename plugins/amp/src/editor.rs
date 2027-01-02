@@ -16,6 +16,7 @@ use suite_common::ui::{
     SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED, SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH,
 };
 
+use crate::bitcrusher;
 use crate::board::Line;
 use crate::cab::MicType;
 use crate::cab_stage::{CabLoader, CabStatus, NO_FILES_SHOWN};
@@ -28,6 +29,7 @@ use crate::midi::MidiInbox;
 use crate::midi_map::MidiMap;
 use crate::order::Zone;
 use crate::presets::{self, PRESETS};
+use crate::ring_mod;
 use crate::slots::{Block, Chain, EffectKind, Live, SlotParams};
 #[cfg(all(test, target_os = "linux"))]
 use crate::standalone::Prefs;
@@ -410,6 +412,12 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         EffectKind::Buzzsaw => {
             look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
         }
+        EffectKind::RingMod => {
+            look("Ring Mod", theme::PAINT_TARN, Motif::Ripples, ui::artwork::PEDAL_RINGMOD)
+        }
+        EffectKind::Bitcrusher => {
+            look("Bitcrusher", theme::PAINT_LINGON, Motif::Stitches, ui::artwork::PEDAL_BITCRUSHER)
+        }
     }
 }
 
@@ -449,17 +457,21 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq | EffectKind::Buzzsaw => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Bitcrusher => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
-        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
+        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion | EffectKind::RingMod => {
+            (TRIO_RADIUS, PEDAL_LED)
+        }
         _ => (PAIR_RADIUS, PEDAL_LED),
     };
     let knobs: &[Vec2] = match kind {
-        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
-            &TRIO_KNOBS
-        }
-        EffectKind::Eq | EffectKind::Buzzsaw => &QUAD_KNOBS,
+        EffectKind::Pitch
+        | EffectKind::Drive
+        | EffectKind::Delay
+        | EffectKind::Distortion
+        | EffectKind::RingMod => &TRIO_KNOBS,
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Bitcrusher => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -522,7 +534,42 @@ pub(crate) struct Pedals<'a> {
     plate: std::cell::Cell<Option<Rect>>,
 }
 
+/// What a knob of a pedal that only plays from a slot reads, for one that is a number of
+/// something; `None` for a dial from 0.0 to 10.0
+fn told(kind: EffectKind, index: usize) -> Option<fn(f32) -> String> {
+    match (kind, index) {
+        (EffectKind::RingMod, 0) => Some(|dial| format!("{:.0} Hz", ring_mod::freq_hz(dial))),
+        (EffectKind::Bitcrusher, 0) => Some(|dial| format!("{:.1} bit", bitcrusher::bits(dial))),
+        (EffectKind::Bitcrusher, 1) => {
+            Some(|dial| format!("{:.1} kHz", bitcrusher::rate_hz(dial) / 1000.0))
+        }
+        _ => None,
+    }
+}
+
+/// A knob of a pedal that only plays from a slot, whose value is `told` or the slot's own
+fn slot_knob(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    knob: &FloatParam,
+    told: Option<fn(f32) -> String>,
+    at: Pos2,
+    radius: f32,
+    caption: &str,
+) {
+    match told {
+        Some(told) => ui::param_knob_told(ui, setter, knob, told, at, radius, caption, None),
+        None => param_knob(ui, setter, knob, at, radius, caption, None),
+    };
+}
+
 impl Pedals<'_> {
+    /// Whether the plate of the pedal's More side lies over a knob at `at`
+    fn covered(&self, at: Pos2, radius: f32) -> bool {
+        let touch = Rect::from_center_size(at, Vec2::splat((radius + 6.0) * 2.0));
+        self.plate.get().is_some_and(|plate| plate.contains_rect(touch))
+    }
+
     /// A knob of the block at `src`: its `index`th (counted from 0) knob. `own` is the pedal's
     /// own parameter for it, which a slot's knob is told in the terms of
     #[allow(clippy::too_many_arguments)]
@@ -536,8 +583,7 @@ impl Pedals<'_> {
         radius: f32,
         caption: &str,
     ) {
-        let touch = Rect::from_center_size(at, Vec2::splat((radius + 6.0) * 2.0));
-        if self.plate.get().is_some_and(|plate| plate.contains_rect(touch)) {
+        if self.covered(at, radius) {
             return;
         }
         match src {
@@ -605,8 +651,10 @@ impl Pedals<'_> {
         let top = face.center_top();
         if let Src::Slot(slot, _) = src {
             for (index, &(offset, caption)) in knobs.iter().enumerate() {
-                let own = slot.knobs()[index];
-                self.knob(ui, src, index, own, top + offset, radius, caption);
+                if !self.covered(top + offset, radius) {
+                    let (knob, told) = (slot.knobs()[index], told(kind, index));
+                    slot_knob(ui, self.setter, knob, told, top + offset, radius, caption);
+                }
             }
             self.on_switch(ui, src, &slot.on, top + PEDAL_SWITCH, top + PEDAL_LED);
         }
@@ -779,6 +827,17 @@ impl Pedals<'_> {
             EffectKind::Buzzsaw => {
                 let [dist, low, high, level] = QUAD_KNOBS;
                 let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::RingMod => {
+                let knobs =
+                    [(TRIO_KNOBS[0], "Freq"), (TRIO_KNOBS[1], "Mix"), (TRIO_KNOBS[2], "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
+            }
+            EffectKind::Bitcrusher => {
+                // The two that crush on top, the two every pedal has under them
+                let [bits, rate, level, mix] = QUAD_KNOBS;
+                let knobs = [(bits, "Bits"), (rate, "Rate"), (mix, "Mix"), (level, "Level")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
             }
         };

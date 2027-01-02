@@ -1,11 +1,11 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, ring modulator, bitcrusher, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
   Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
-  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  cabinet: the drive, the fuzz and all that is a `Stomp` (the two distortions, the Ring Mod, the Bitcrusher) raise the rate themselves for it (as the amp does: 4x, 2x from
   88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
@@ -199,10 +199,10 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
-- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
-  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of such a
+  pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
   blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
-  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  sound is a `Voice`, one a channel. A new pedal that keeps no long memory is a new `Voice`
   - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
     top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
   - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
@@ -217,6 +217,21 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
     what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
   - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
     of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Ring Mod and the Bitcrusher (#811, `ring_mod.rs`, `bitcrusher.rs`) are `Voice`s of `stomp.rs` too. Neither pushes the amp.
+  The knobs that read in Hz, kHz and bits are told by `editor::told` and `more::told` from `freq_hz`, `rate_hz`, `bits` and
+  `speed_hz`, since a slot's parameters are plain dials; a host shows those as 0.0 to 10.0
+  - Ring Mod: the guitar times a sine, whose place is counted in f64 so that it stays where Freq says. The right channel hears
+    it a quarter turn ahead (`Voice::take_channel`). Mix is a quarter of a circle, as the two have nothing in common. What lands
+    under 30 Hz is taken out
+  - Bitcrusher: it looks at the guitar at Rate, between the host's samples where it has to (a third-order curve through four of
+    them), rounds what it sees to the nearest of 2^(Bits - 1) steps to either side of zero, and holds it. The steps reach as far
+    as the note is loud and fall with it (200 ms), or with Sputter up towards a fixed reach. Each edge of the staircase is a
+    cubic B-spline over four samples, so it is band-limited, and the dry guitar waits three samples for it. **All that moves
+    the steps moves at a look and never at a sample**: a reach that followed every sample folded at the host's rate at -64 to
+    -72 dB, and one that follows the looks at -83 or less
+  - Their trims are matched as the distortions' are. `bitcrusher/tests.rs` tells the folding that is the pedal's own from the
+    host's with a note that fits a whole number of times into some looks: all that is the pedal's then lies on one lattice
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Ring Mod 0.6 and 1.4 % of a core, Bitcrusher 0.2 and 0.4 %
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

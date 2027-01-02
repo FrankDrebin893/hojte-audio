@@ -356,6 +356,17 @@ fn look_shots() {
     // The two that play from a slot only, beside the other ones that distort
     params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // And the two that make broken machines of a guitar, beside their neighbours in the bank
+    params.chain.put(chain_of(&[Bitcrusher, Tremolo], &[RingMod, Delay]));
+    save_look("machines", harness_of(&params, &setter, None, |_| {}));
+    let more = params
+        .chain
+        .get()
+        .blocks()
+        .iter()
+        .filter(|block| [Bitcrusher, RingMod].contains(&block.kind))
+        .fold(more::Views::default(), |views, block| views.turned(block.slot));
+    save_look("machines-more", harness_of(&params, &setter, None, |view| view.views = more));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
@@ -5995,6 +6006,36 @@ fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
         assert!(paints(&harness, "TIGHT"), "{kind:?}: no Tight");
         assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
         assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
+    }
+}
+
+// The knobs of the Ring Mod and the Bitcrusher that are a number of something read as that, on the
+// face and on the More plate, and the other ones on the plate Off all the way down
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_ring_mod_and_the_bitcrusher_read_what_their_knobs_are() {
+    let ring: [&[&str]; 2] = [&["283 HZ"], &["SWEEP", "SPEED", "0.2 HZ"]];
+    let crusher: [&[&str]; 2] = [&["4.9 BIT", "4.0 KHZ"], &["SPUTTER", "HI CUT"]];
+    for (kind, [face, more], more_off) in
+        [(EffectKind::RingMod, ring, 1), (EffectKind::Bitcrusher, crusher, 2)]
+    {
+        let params = GuitarAmpParams::default();
+        let chain = chain_of(&[kind], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let off = painted(&harness, "OFF");
+        for text in face {
+            assert!(paints(&harness, text), "{kind:?}: no {text}");
+        }
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        for text in more {
+            assert!(paints(&harness, text), "{kind:?}: no {text}");
+        }
+        assert_eq!(painted(&harness, "OFF"), off + more_off, "{kind:?}");
     }
 }
 

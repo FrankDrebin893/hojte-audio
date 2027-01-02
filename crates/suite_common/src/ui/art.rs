@@ -60,6 +60,10 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// The rings of two stones in still water, going through each other (wide, three knobs)
+    Ripples,
+    /// A knitted star with eight petals, a picture of few dots (wide, four knobs)
+    Stitches,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +93,8 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Ripples => ripples(&print),
+        Motif::Stitches => stitches(&print),
     }
 }
 
@@ -532,5 +538,30 @@ fn sawblade(print: &Print) {
     print.path(&teeth, LINE, SILK);
     for radius in [22.5, 9.0] {
         print.ring(ROUND_CENTER, radius, LINE, SILK);
+    }
+}
+
+fn ripples(print: &Print) {
+    let (x, y) = ROUND_CENTER;
+    for (aside, color) in [(23.0, print.coat()), (-23.0, SILK)] {
+        for radius in [6.5, 16.0, 25.5] {
+            print.ring((x + aside, y), radius, LINE, color);
+        }
+    }
+}
+
+fn stitches(print: &Print) {
+    const SIZE: f32 = 5.2;
+    let (x, y) = ROUND_CENTER;
+    for row in -8i32..=8 {
+        for column in -8i32..=8 {
+            // All eight petals are the one between the upright and the diagonal, mirrored
+            let (near, far) =
+                (row.abs().min(column.abs()) as f32, row.abs().max(column.abs()) as f32);
+            if (1.0..=4.0).contains(&near) && near < far && far <= near + 4.0 {
+                let corner = (x + column as f32 * SIZE - 2.1, y + row as f32 * SIZE - 2.1);
+                print.rect(corner, (corner.0 + 4.2, corner.1 + 4.2), SILK);
+            }
+        }
     }
 }

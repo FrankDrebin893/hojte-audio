@@ -159,7 +159,7 @@ impl Voice for BuzzsawVoice {
 
     fn dials(settings: &BuzzsawSettings) -> Dials {
         let &BuzzsawSettings { dist, low, high, level, tight, .. } = settings;
-        [dist, low, high, level, tight]
+        [dist, low, high, level, tight, 0.0]
     }
 
     fn set_sample_rate(&mut self, rate: f32) {
@@ -196,7 +196,7 @@ impl Voice for BuzzsawVoice {
     }
 
     fn set(&mut self, dials: &Dials, steps: u32) {
-        let [dist, low, high, level, tight] = *dials;
+        let [dist, low, high, level, tight, _] = *dials;
         self.gain.set_target(db_to_gain(lerp(DIST_DB[0], DIST_DB[1], dist)), steps);
         self.tight_coeff.set_target(pole(sweep(TIGHT_HZ, tight), self.rate), steps);
         let growl_db = lerp(GROWL_DB[0], GROWL_DB[1], low);

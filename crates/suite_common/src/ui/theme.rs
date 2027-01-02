@@ -44,8 +44,10 @@ pub const PAINT_EMBER: Color32 = Color32::from_rgb(178, 50, 22);
 pub const PAINT_BRASS: Color32 = Color32::from_rgb(148, 126, 58);
 pub const PAINT_TAR: Color32 = Color32::from_rgb(32, 33, 36);
 pub const PAINT_SPRUCE: Color32 = Color32::from_rgb(26, 84, 18);
+pub const PAINT_TARN: Color32 = Color32::from_rgb(30, 62, 128);
+pub const PAINT_LINGON: Color32 = Color32::from_rgb(156, 20, 66);
 /// Every mini pedal paint. A new one must pass the tests below
-pub const PEDAL_PAINTS: [Color32; 15] = [
+pub const PEDAL_PAINTS: [Color32; 17] = [
     PAINT_GRANITE,
     PAINT_MOSS,
     PAINT_OCHRE,
@@ -62,6 +64,8 @@ pub const PEDAL_PAINTS: [Color32; 15] = [
     PAINT_ORANGE,
     PAINT_TAR,
     PAINT_SPRUCE,
+    PAINT_TARN,
+    PAINT_LINGON,
 ];
 
 pub const KNOB_SKIRT: Color32 = Color32::from_rgb(21, 19, 17);
