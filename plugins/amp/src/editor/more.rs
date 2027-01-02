@@ -83,6 +83,10 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Reverb, 1) => "Lo cut",
         (EffectKind::Reverb, 2) => "Hi cut",
         (EffectKind::Distortion | EffectKind::Buzzsaw, _) => "Tight",
+        (EffectKind::RingMod, 0) => "Sweep",
+        (EffectKind::RingMod, 1) => "Speed",
+        (EffectKind::Bitcrusher, 0) => "Sputter",
+        (EffectKind::Bitcrusher, 1) => "Hi cut",
         _ => "More",
     }
 }
@@ -105,6 +109,18 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
         (EffectKind::Reverb, 1) => Some(&params.reverb_low_cut),
         (EffectKind::Reverb, 2) => Some(&params.reverb_high_cut),
         _ => None,
+    }
+}
+
+/// What a More knob of a pedal that only plays from a slot reads: a number of something, or `Off`
+/// and 0.1 to 10.0, as the More knobs of the other pedals do
+fn told(kind: EffectKind, index: usize) -> fn(f32) -> String {
+    match (kind, index) {
+        (EffectKind::RingMod, 1) => |dial| format!("{:.1} Hz", ring_mod::speed_hz(dial)),
+        _ => |dial| match format!("{:.1}", dial * 10.0) {
+            none if none == "0.0" => "Off".to_owned(),
+            tenths => tenths,
+        },
     }
 }
 
@@ -326,14 +342,15 @@ impl Pedals<'_> {
                             );
                         }
                         (Src::Slot(..), None) => {
-                            param_knob(
+                            let knob = knobs[index];
+                            slot_knob(
                                 ui,
                                 self.setter,
-                                knobs[index],
+                                knob,
+                                Some(told(block.kind, index)),
                                 at,
                                 MORE_KNOB_RADIUS,
                                 caption,
-                                None,
                             );
                         }
                         (Src::Own, None) => {}

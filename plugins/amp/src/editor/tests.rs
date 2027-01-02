@@ -356,6 +356,17 @@ fn look_shots() {
     // The two that play from a slot only, beside the other ones that distort
     params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // And the two that make broken machines of a guitar, beside their neighbours in the bank
+    params.chain.put(chain_of(&[Bitcrusher, Tremolo], &[RingMod, Delay]));
+    save_look("machines", harness_of(&params, &setter, None, |_| {}));
+    let more = params
+        .chain
+        .get()
+        .blocks()
+        .iter()
+        .filter(|block| [Bitcrusher, RingMod].contains(&block.kind))
+        .fold(more::Views::default(), |views, block| views.turned(block.slot));
+    save_look("machines-more", harness_of(&params, &setter, None, |view| view.views = more));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }

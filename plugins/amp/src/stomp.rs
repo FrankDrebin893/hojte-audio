@@ -1,5 +1,6 @@
-//! What the distortion pedals (`distortion.rs`, `buzzsaw.rs`) have in common, which is everything
-//! but their sound: the switch and its crossfade, dials that glide, and where the pedal stands.
+//! What the pedals that bend the guitar itself (`distortion.rs`, `buzzsaw.rs`, `ring_mod.rs`,
+//! `bitcrusher.rs`) have in common, which is everything but their sound: the switch and its
+//! crossfade, dials that glide, and where the pedal stands.
 //! In front of the amp it runs on one channel inside the amp's oversampling, behind the cabinet
 //! on two, each with an oversampler of its own. The sound is a `Voice`, one a channel
 
@@ -10,7 +11,7 @@ use crate::effect::{Effect, EffectSettings, Rates};
 use crate::order::Zone;
 
 /// The dials a `Voice` can have
-pub const DIALS: usize = 5;
+pub const DIALS: usize = 6;
 
 /// Where the dials stand, 0.0 to 1.0, in an order of the voice's own
 pub type Dials = [f32; DIALS];
@@ -33,6 +34,10 @@ pub trait Voice {
     type Settings: EffectSettings;
 
     fn new() -> Self;
+
+    /// Told once which channel it plays: 0 for the left one, and the one in front of the amp, or 1.
+    /// For a voice whose two sides differ
+    fn take_channel(&mut self, _channel: usize) {}
 
     /// The dials of `settings`, in the order `set` reads them
     fn dials(settings: &Self::Settings) -> Dials;
@@ -62,7 +67,7 @@ pub fn sweep(range: [f32; 2], position: f32) -> f32 {
     range[0] * (range[1] / range[0]).powf(position)
 }
 
-/// A distortion pedal: a `Voice` a channel and everything around it
+/// A pedal: a `Voice` a channel and everything around it
 pub struct Stomp<V: Voice> {
     voices: [V; 2],
     // Behind the cabinet only: one per channel
@@ -223,6 +228,9 @@ impl<V: Voice> Effect for Stomp<V> {
             fade_step: 1.0,
             idle: true,
         };
+        for (channel, voice) in pedal.voices.iter_mut().enumerate() {
+            voice.take_channel(channel);
+        }
         pedal.set_sample_rate(176_400.0, false);
         pedal
     }
@@ -250,4 +258,4 @@ impl<V: Voice> Effect for Stomp<V> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

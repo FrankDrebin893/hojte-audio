@@ -585,6 +585,7 @@ fn test_the_chain_model_allocates_nothing() {
 
 /// What a block of `kind` is told at dial position `dial` (0.0 to 1.0), switched on or off
 fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extras::BlockSettings {
+    use crate::bitcrusher::BitcrusherSettings;
     use crate::buzzsaw::BuzzsawSettings;
     use crate::comp::CompSettings;
     use crate::delay::DelaySettings;
@@ -600,6 +601,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::mods::tremolo::TremoloSettings;
     use crate::pitch::PitchSettings;
     use crate::reverb::{ReverbSettings, ReverbVoicing};
+    use crate::ring_mod::RingModSettings;
     use crate::slots::EffectKind;
     use crate::wah::{WahMode, WahSettings};
     match kind {
@@ -697,6 +699,23 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high: dial,
             level: 1.0 - dial,
             tight: dial,
+        }),
+        EffectKind::RingMod => BlockSettings::RingMod(RingModSettings {
+            on,
+            freq: dial,
+            mix: 1.0 - dial,
+            level: dial,
+            sweep: dial,
+            speed: 1.0 - dial,
+        }),
+        EffectKind::Bitcrusher => BlockSettings::Bitcrusher(BitcrusherSettings {
+            on,
+            bits: dial,
+            rate: 1.0 - dial,
+            mix: dial,
+            level: 1.0 - dial,
+            sputter: dial,
+            high_cut: 1.0 - dial,
         }),
     }
 }

@@ -23,6 +23,7 @@
 //! variant at the end of `EffectKind` and its paint in the editor: it plays from a slot, whose
 //! parameters there are already.
 
+use crate::bitcrusher::{Bitcrusher, BitcrusherSettings};
 use crate::buzzsaw::{Buzzsaw, BuzzsawSettings};
 use crate::chain::{AmpSettings, Dials};
 use crate::comp::{Comp, CompSettings};
@@ -40,6 +41,7 @@ use crate::mods::tremolo::{Tremolo, TremoloSettings};
 use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
+use crate::ring_mod::{RingMod, RingModSettings};
 use crate::slots::{EffectKind, KNOBS, MORE_KNOBS};
 use crate::wah::{WahEffect, WahSettings};
 use crate::GuitarAmpParams;
@@ -450,6 +452,15 @@ effects! {
         pedal: None, effect: Buzzsaw, settings: BuzzsawSettings,
         home: |_, _| BuzzsawSettings::default()
     },
+    // The Bitcrusher and the Ring Mod (below, with what moves the sound) play from a slot only too
+    Bitcrusher {
+        id: "bitcrusher", knobs: 4, more: 2,
+        slot: |_, on, [bits, rate, mix, level, _], [sputter, high_cut, ..], _| BitcrusherSettings {
+            on, bits, rate, mix, level, sputter, high_cut,
+        },
+        pedal: None, effect: Bitcrusher, settings: BitcrusherSettings,
+        home: |_, _| BitcrusherSettings::default()
+    },
     Eq {
         id: "eq", knobs: 4, more: 2,
         slot: |p, on, [k1, k2, k3, k4, _], [m1, m2, ..], _| EqSettings {
@@ -510,6 +521,14 @@ effects! {
         },
         pedal: Some(Pedal::Tremolo), effect: Tremolo, settings: TremoloSettings,
         home: |s, _| s.tremolo
+    },
+    RingMod {
+        id: "ringmod", knobs: 3, more: 2,
+        slot: |_, on, [freq, mix, level, ..], [sweep, speed, ..], _| RingModSettings {
+            on, freq, mix, level, sweep, speed,
+        },
+        pedal: None, effect: RingMod, settings: RingModSettings,
+        home: |_, _| RingModSettings::default()
     },
     Delay {
         id: "delay", knobs: 5, more: 3,
@@ -580,6 +599,8 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::RingMod(_), BlockSettings::RingMod(_)) => EffectKind::RingMod,
+                (Body::Bitcrusher(_), BlockSettings::Bitcrusher(_)) => EffectKind::Bitcrusher,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +637,8 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (RingMod, "ringmod", 3),
+            (Bitcrusher, "bitcrusher", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -626,6 +649,8 @@ mod tests {
                 EffectKind::Drive | EffectKind::Fuzz | EffectKind::Comp => 1,
                 // Tight
                 EffectKind::Distortion | EffectKind::Buzzsaw => 1,
+                // Sweep and Speed, Sputter and Hi cut
+                EffectKind::RingMod | EffectKind::Bitcrusher => 2,
                 EffectKind::Eq => 2,
                 // Three dials each: the Gate's and the Delay's (#602)
                 EffectKind::Gate | EffectKind::Delay => 3,
@@ -643,8 +668,8 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Bitcrusher, Eq, Phaser, Chorus,
+                Flanger, Tremolo, RingMod, Delay, Reverb
             ]
         );
     }

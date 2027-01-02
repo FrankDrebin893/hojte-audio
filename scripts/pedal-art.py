@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
-without knobs, switch or words, which the editor draws on them.
+"""Renders the blank boxes of the amp's newer pedals (PEDALS) in 3D (Blender's Cycles): paint, print and screws, without
+knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+and so on for `ringmod` and `bitcrusher`. Without `out.png` they write `pedal_<name>.png` of
+`crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -87,7 +88,7 @@ def lightning():
     p, (cx, cy) = Print(), MIDDLE
     bolt = [(24, -108), (-44, 12), (-9, 12), (-32, 94), (41, -19), (6, -19), (48, -108)]
     away = p.around([(cx + x, cy + y) for x, y in bolt])
-    field = np.hypot(p.x - cx, p.y - cy) - 98
+    field = np.hypot(p.x - cx, p.y - cy) - 86
     p.line(away, *LIGHT)
     for i in range(1, 12):
         p.line(away - 11 * i, *(LIGHT if i % 4 == 0 else DARK), within=field)
@@ -116,9 +117,40 @@ def sawblade():
     return p
 
 
+def ripples():
+    """Two stones in still water: the rings of one go through the rings of the other"""
+    p, (cx, cy), apart = Print(), MIDDLE, 46
+    field = np.hypot(p.x - cx, p.y - cy) - 86
+    for side, ink in ((1, DARK), (-1, LIGHT)):
+        away = np.hypot(p.x - cx - side * apart, p.y - cy)
+        for at in range(13, 150, 19):
+            p.line(away - at, *ink, within=field)
+    return p
+
+
+def stitches():
+    """A knitted star with eight petals, which is a picture of few dots"""
+    p, (cx, cy), size = Print(), MIDDLE, 10.4
+    for row in range(-9, 10):
+        for column in range(-9, 10):
+            # All eight petals are the one between the upright and the diagonal, mirrored
+            near, far = sorted((abs(row), abs(column)))
+            if 1 <= near <= 4 and near < far <= near + 4:
+                ink = "light"
+            elif abs(near - 6) + abs(far - 6) <= 1 or near + abs(far - 8) <= 1:
+                ink = "dark"
+            else:
+                continue
+            aside = np.maximum(np.abs(p.x - cx - column * size), np.abs(p.y - cy - row * size))
+            p.ink[ink] = np.maximum(p.ink[ink], np.clip((size / 2 - 1.0 - aside) * 1.6 + 0.5, 0, 1))
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "ringmod": dict(paint="#22336f", dark="#090f28", light=CREAM, grain=0.16, rough=0.34, draw=ripples),
+    "bitcrusher": dict(paint="#7a1746", dark="#2a0516", light=CREAM, grain=0.16, rough=0.38, draw=stitches),
 }
 
 

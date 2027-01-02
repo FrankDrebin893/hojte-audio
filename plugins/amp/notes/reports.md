@@ -97,6 +97,10 @@ cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocaptur
 cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
 cargo test -p amp --profile optimised render_distortions -- --ignored
 
+# The Ring Mod and the Bitcrusher (#811) at ten settings in front of a clean and a crunchy amp and behind a cabinet, as
+# WAV files in target/renders (amp_machine_*.wav), all equally loud; with AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised render_machines -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

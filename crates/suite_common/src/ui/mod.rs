@@ -92,10 +92,10 @@ pub use widgets::{
     level_meter_wide, lit_level_lamps, menu_stepper, nameplate_opener, nameplate_opener_reach,
     nameplate_opener_sized, nameplate_stepper, nameplate_stepper_sized, paint_small_footswitch,
     panel_caption, panel_knob, panel_knob_bare, panel_knob_rect, panel_knob_studio, param_knob,
-    param_knob_as, param_knob_with, param_switch, place_caret_on_led, print_label, rig_led, rocker,
-    scroll_bar, signal_lamp, silk_frame, silk_label, small_footswitch, stepper, type_into,
-    type_on_tape, value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step, Typed,
-    LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
+    param_knob_as, param_knob_told, param_knob_with, param_switch, place_caret_on_led, print_label,
+    rig_led, rocker, scroll_bar, signal_lamp, silk_frame, silk_label, small_footswitch, stepper,
+    type_into, type_on_tape, value_knob, value_switch, Beat, Column, Pick, Picked, Row, Step,
+    Typed, LEVEL_MIN_DB, SCROLL_BAR_THICKNESS,
 };
 
 /// Puts every letter a name can hold into the font's texture, once, in the first frame: call it

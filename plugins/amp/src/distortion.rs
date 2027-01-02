@@ -120,7 +120,7 @@ impl Voice for DistortionVoice {
 
     fn dials(settings: &DistortionSettings) -> Dials {
         let &DistortionSettings { dist, tone, level, tight, .. } = settings;
-        [dist, tone, level, tight, 0.0]
+        [dist, tone, level, tight, 0.0, 0.0]
     }
 
     fn set_sample_rate(&mut self, rate: f32) {
@@ -142,7 +142,7 @@ impl Voice for DistortionVoice {
     }
 
     fn set(&mut self, dials: &Dials, steps: u32) {
-        let [dist, tone, level, tight, _] = *dials;
+        let [dist, tone, level, tight, ..] = *dials;
         let low = db_to_gain(lerp(LOW_DB[0], LOW_DB[1], dist));
         let edge = db_to_gain(lerp(EDGE_DB[0], EDGE_DB[1], dist));
         let band_hz = (GAIN_BANDWIDTH_HZ / edge).clamp(BAND_HZ[0], BAND_HZ[1]);

@@ -238,10 +238,27 @@ pub fn param_knob_as<P: Param, Q: Param>(
     label: &str,
     scale: Option<[&str; 3]>,
 ) -> Response {
+    let told = |position: f32| shown.normalized_value_to_string(position, true);
+    param_knob_told(ui, setter, param, told, center, radius, label, scale)
+}
+
+/// A `param_knob` of `param` whose value is what `told` makes of its position, 0.0 to 1.0. For a
+/// knob that stands in for a dial no parameter describes (a pedal of the Guitar Amp that only
+/// plays from a slot)
+#[allow(clippy::too_many_arguments)]
+pub fn param_knob_told<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    told: impl Fn(f32) -> String,
+    center: Pos2,
+    radius: f32,
+    label: &str,
+    scale: Option<[&str; 3]>,
+) -> Response {
     let (response, normalized) = turn_param(ui, setter, param, center, radius);
     knob_with(ui.painter(), center, radius, normalized, scale, KnobCap::Fluted, SILK);
-    let value = shown.normalized_value_to_string(normalized, true);
-    knob_caption(ui.painter(), center, radius, label, &value, SILK);
+    knob_caption(ui.painter(), center, radius, label, &told(normalized), SILK);
     response
 }
 
