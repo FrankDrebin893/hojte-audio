@@ -65,7 +65,7 @@ fn test_mix_goes_from_the_guitar_alone_to_none_of_it() {
     assert!(none < -80.0, "Mix 10: {none:.1} dB");
 }
 
-/// Held against the guitar, at Level 5, wherever Freq and Mix stand
+/// Held against the guitar, at Level 5, wherever Freq and Mix stand, and with the tone wandering
 #[test]
 fn test_it_is_about_as_loud_as_switched_off() {
     let riff = at_rms_db(&guitar_di(HOST_RATE), PEDAL_DI_DB);
@@ -74,6 +74,9 @@ fn test_it_is_about_as_loud_as_switched_off() {
     for freq in 0..=10 {
         for mix in [0.0, 0.25, 0.5, 0.75, 1.0] {
             settings.push(ring(freq as f32 * 0.1, mix));
+        }
+        for speed in [0.0, 1.0] {
+            settings.push(RingModSettings { sweep: 1.0, speed, ..ring(freq as f32 * 0.1, 1.0) });
         }
     }
     let heard = on_all_cores(settings, |played| {

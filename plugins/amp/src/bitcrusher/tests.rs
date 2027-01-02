@@ -86,7 +86,8 @@ fn test_its_steps_do_not_fold_at_the_hosts_rate() {
     }
 }
 
-/// Held against the guitar, at Level 5, wherever Bits, Rate and Mix stand
+/// Held against the guitar, at Level 5, wherever Bits, Rate, Mix and Sputter stand. Hi cut takes what
+/// it takes: up to 5 LU at 10
 #[test]
 fn test_it_is_about_as_loud_as_switched_off() {
     let riff = at_rms_db(&guitar_di(HOST_RATE), PEDAL_DI_DB);
@@ -99,14 +100,23 @@ fn test_it_is_about_as_loud_as_switched_off() {
             }
         }
     }
+    for bits in [0.0, 0.2, 0.5, 1.0] {
+        for rate in [0.0, 0.2, 0.4, 0.7, 1.0] {
+            for mix in [0.5, 1.0] {
+                for (sputter, high_cut) in [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                    let crushed = crusher(bits, rate, mix);
+                    settings.push(BitcrusherSettings { sputter, high_cut, ..crushed });
+                }
+            }
+        }
+    }
     let heard = on_all_cores(settings, |played| {
         let output = back_in::<BitcrusherVoice>(played, &riff, HOST_RATE, 512);
         (played, loudness_lufs(&[&output], HOST_RATE) - off)
     });
-    let most = heard.iter().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap();
-    println!("{:?}: {:+.2} LU", most.0, most.1);
     for (played, apart) in heard {
-        assert!(apart.abs() < 1.0, "{played:?}: {apart:+.1} LU");
+        let quietest = if played.high_cut > 0.0 { -5.0 } else { -1.0 };
+        assert!((quietest..1.0).contains(&apart), "{played:?}: {apart:+.1} LU");
     }
 }
 
