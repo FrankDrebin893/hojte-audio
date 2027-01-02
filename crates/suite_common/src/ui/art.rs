@@ -540,19 +540,22 @@ fn sawblade(print: &Print) {
 
 fn maelstrom(print: &Print) {
     const ARMS: usize = 5;
-    let (x, y) = ROUND_CENTER;
-    print.disc(ROUND_CENTER, 49.0, print.coat());
+    // As in its picture: between the upper knobs' values and the lower ones' ticks, where the
+    // cream arms have room
+    const EYE: (f32, f32) = (90.0, 145.0);
+    let (x, y) = EYE;
+    print.disc(EYE, 42.0, print.coat());
     for arm in 0..ARMS {
-        // From the rim into the eye, three fifths of a turn on the way
+        // Into the eye, two fifths of a turn on the way
         let points: Vec<(f32, f32)> = (0..=24)
             .map(|step| {
                 let way = step as f32 / 24.0;
-                let radius = 47.0 * (9.0f32 / 47.0).powf(way);
-                let angle = (arm as f32 / ARMS as f32 + 0.6 * way) * std::f32::consts::TAU;
+                let radius = 25.0 * (7.0f32 / 25.0).powf(way);
+                let angle = (arm as f32 / ARMS as f32 + 0.4 * way) * std::f32::consts::TAU;
                 (x + radius * angle.sin(), y - radius * angle.cos())
             })
             .collect();
         print.path(&points, LINE, SILK);
     }
-    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
+    print.ring(EYE, 4.0, LINE, SILK);
 }

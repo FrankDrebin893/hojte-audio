@@ -91,9 +91,14 @@ fn followed(signal: &[f32], freq_hz: f32, rate: f32) -> Vec<(f32, f32)> {
 /// How far the level (in dB) and the pitch (in cents) of a tone move behind the pedal, from the
 /// lowest to the highest, over three turns
 fn movement(settings: &RotarySettings, freq_hz: f32) -> (f32, f32) {
+    movement_at(HOST_RATE, true, settings, freq_hz)
+}
+
+fn movement_at(rate: f32, stereo: bool, settings: &RotarySettings, freq_hz: f32) -> (f32, f32) {
     let seconds = if settings.fast { 1.0 } else { 4.5 };
-    let tone = sine(freq_hz, 0.1, HOST_RATE, (seconds * HOST_RATE) as usize);
-    let heard = followed(&behind(settings, &tone)[0], freq_hz, HOST_RATE);
+    let tone = sine(freq_hz, 0.1, rate, (seconds * rate) as usize);
+    let output = run(&mut at(rate, stereo), settings, &tone, stereo, 64);
+    let heard = followed(&output[0], freq_hz, rate);
     let settled = &heard[75..];
     let span = |of: fn(&(f32, f32)) -> f32| {
         let (low, high) = settled
@@ -276,7 +281,7 @@ fn test_the_drum_turns_against_the_horn() {
 }
 
 /// Wherever one of its dials stands, the others as they come, it is as loud as switched off within
-/// 1 LU at either speed, and within 2 LU with Depth, Horn and Drive at any of their ends at once
+/// 1 LU, and within 2 LU with Depth, Horn and Drive at any of their ends at once, at either speed
 #[test]
 fn test_it_is_about_as_loud_as_switched_off() {
     let recordings = [
@@ -295,9 +300,10 @@ fn test_it_is_about_as_loud_as_switched_off() {
         }
     }
     let mut limits: Vec<_> = played.into_iter().map(|each| (each, 1.0)).collect();
-    for corner in 0..8 {
+    for corner in 0..16 {
         let end = |bit: u32| (corner >> bit & 1) as f32;
-        let settings = RotarySettings { depth: end(0), horn: end(1), drive: end(2), ..FAST };
+        let speed = if end(3) > 0.5 { FAST } else { SLOW };
+        let settings = RotarySettings { depth: end(0), horn: end(1), drive: end(2), ..speed };
         limits.push((("the ends", settings), 2.0));
     }
     on_all_cores(limits, |((dial, settings), limit)| {
@@ -374,14 +380,18 @@ fn test_drive_does_not_alias() {
     });
 }
 
-/// Every 150 ms something on the pedal is switched or jumps from one end to the other, while a low
-/// note goes on
+/// Something on the pedal is switched or jumps from one end to the other again and again while a
+/// low note goes on, at eight places in the note's wave each way: a switch at its zero crossings
+/// only is a switch where nothing jumps
 #[test]
 fn test_nothing_clicks() {
-    let full = RotarySettings { depth: 1.0, drive: 1.0, ..FAST };
-    let changes: [(&str, RotarySettings, RotarySettings); 8] = [
+    let wild = RotarySettings { depth: 1.0, ..FAST };
+    let full = RotarySettings { drive: 1.0, ..wild };
+    let off = |settings: RotarySettings| RotarySettings { on: false, ..settings };
+    let changes: [(&str, RotarySettings, RotarySettings); 9] = [
         ("the switch", FAST, OFF),
-        ("the switch with Drive", full, RotarySettings { on: false, ..full }),
+        ("the switch with Depth at 10", wild, off(wild)),
+        ("the switch with Drive", full, off(full)),
         ("Fast", FAST, SLOW),
         ("Depth", full, RotarySettings { depth: 0.0, ..full }),
         ("Horn", RotarySettings { horn: 0.0, ..FAST }, RotarySettings { horn: 1.0, ..FAST }),
@@ -389,28 +399,32 @@ fn test_nothing_clicks() {
         ("Speed", RotarySettings { speed: 0.0, ..FAST }, RotarySettings { speed: 1.0, ..FAST }),
         ("Ramp", RotarySettings { ramp: 0.0, ..FAST }, RotarySettings { ramp: 1.0, ..SLOW }),
     ];
-    for (rate, stereo) in [(HOST_RATE, true), (FRONT_RATE, false)] {
-        let note = sine(110.0, 0.05, rate, (1.2 * rate) as usize);
-        let piece = (0.15 * rate) as usize;
-        for (name, one, other) in changes {
-            // A low note has next to nothing over 4 kHz, where a click is; the loudest that either
-            // setting makes by itself (`Drive`'s harmonics) is what the change is held against
-            let steady = [one, other].map(|settings| {
-                click_db(&run(&mut at(rate, stereo), &settings, &note, stereo, 64)[0], rate)
-            });
-            let mut pedal = at(rate, stereo);
-            let output: Vec<f32> = note
-                .chunks(piece)
-                .enumerate()
-                .flat_map(|(index, piece)| {
-                    let settings = if index % 2 == 0 { one } else { other };
-                    run(&mut pedal, &settings, piece, stereo, 64).remove(0)
-                })
-                .collect();
-            let (found, limit) = (click_db(&output, rate), steady[0].max(steady[1]).max(-75.0));
-            assert!(found < limit + 3.0, "{name} at {rate} Hz: {found:.1} dB against {limit:.1}");
-        }
-    }
+    let low_e = 82.4;
+    let played = [(HOST_RATE, true), (FRONT_RATE, false)]
+        .into_iter()
+        .flat_map(|place| changes.map(|change| (place, change)));
+    on_all_cores(played, |((rate, stereo), (name, one, other))| {
+        // Ten waves and five sixteenths of one
+        let piece = (10.3125 * rate / low_e) as usize;
+        let note = sine(low_e, 0.178, rate, 17 * piece);
+        // A low note has next to nothing over 4 kHz, where a click is; the loudest that either
+        // setting makes by itself (`Drive`'s harmonics) is what the change is held against
+        let steady = [one, other].map(|settings| {
+            let output = &run(&mut at(rate, stereo), &settings, &note, stereo, 64)[0];
+            click_db(&output[(0.05 * rate) as usize..], rate)
+        });
+        let mut pedal = at(rate, stereo);
+        let output: Vec<f32> = note
+            .chunks(piece)
+            .enumerate()
+            .flat_map(|(index, piece)| {
+                let settings = if index % 2 == 0 { one } else { other };
+                run(&mut pedal, &settings, piece, stereo, 64).remove(0)
+            })
+            .collect();
+        let (found, limit) = (click_db(&output, rate), steady[0].max(steady[1]).max(-75.0));
+        assert!(found < limit + 3.0, "{name} at {rate} Hz: {found:.1} dB against {limit:.1}");
+    });
 }
 
 #[test]
@@ -422,6 +436,27 @@ fn test_output_does_not_depend_on_the_block_size() {
         for block in [1, 7, 32, 64, 480] {
             let blocks = run(&mut at(HOST_RATE, stereo), &settings, &input, stereo, block);
             assert!(blocks == whole, "Blocks of {block}, stereo {stereo}");
+        }
+    }
+}
+
+// The rates it runs at: behind the cabinet the host's, and in front of the amp
+const PLACES: [(f32, bool); 4] =
+    [(44_100.0, true), (96_000.0, true), (192_000.0, true), (FRONT_RATE, false)];
+
+/// The swirl is as deep whatever rate the host runs at, and for the one microphone in front of the
+/// amp as for each of the two behind the cabinet
+#[test]
+fn test_it_moves_as_much_at_every_rate() {
+    for freq_hz in [330.0, 1000.0, 2500.0] {
+        let (level, pitch) = movement(&FAST, freq_hz);
+        for (rate, stereo) in PLACES {
+            let (found_level, found_pitch) = movement_at(rate, stereo, &FAST, freq_hz);
+            assert!(
+                (found_level - level).abs() < 0.5 && (found_pitch / pitch - 1.0).abs() < 0.1,
+                "{freq_hz} Hz at {rate} Hz, stereo {stereo}: {found_level:.1} dB and \
+                 {found_pitch:.1} cents, not {level:.1} and {pitch:.1}"
+            );
         }
     }
 }
@@ -439,9 +474,7 @@ fn test_it_is_the_same_cabinet_at_every_rate() {
     for freq_hz in [82.5, 220.0, 800.0, 1900.0, 4500.0] {
         // The harmonics of the highest two are over what the lowest rates have
         let compared = if freq_hz < 1000.0 { 2 } else { 1 };
-        for (rate, stereo) in
-            [(44_100.0, true), (96_000.0, true), (192_000.0, true), (FRONT_RATE, false)]
-        {
+        for (rate, stereo) in PLACES {
             let expected = tone(HOST_RATE, true, freq_hz);
             let found = tone(rate, stereo, freq_hz);
             for ((within, found), (_, expected)) in found.into_iter().zip(expected).take(compared) {

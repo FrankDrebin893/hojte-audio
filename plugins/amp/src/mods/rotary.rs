@@ -37,6 +37,7 @@ const SPLIT_HZ: f32 = 800.0;
 // The horn comes this much nearer and goes this much further away than its middle with Depth at
 // 10, as a delay: 14 cm
 const HORN_SWING_MS: f32 = 0.4;
+// The same of the drum, which is a wide opening and no point that moves: 4 cm
 const DRUM_SWING_MS: f32 = 0.12;
 
 // How the horn is heard: what comes from it straight, and off the cabinet's two sides and its
@@ -57,9 +58,9 @@ const HORN_RING_HZ: f32 = 1900.0;
 const HORN_RING_DB: f32 = 2.5;
 const HORN_TOP_HZ: f32 = 6500.0;
 
-// Where the microphones stand, in turns from the front: one, or two a fifth of a turn apart
+// Where the microphones stand, in turns from the front: one, or two a quarter of a turn apart
 const ONE_MIC: [f32; 1] = [0.0];
-const TWO_MICS: [f32; 2] = [-0.1, 0.1];
+const TWO_MICS: [f32; 2] = [-0.125, 0.125];
 
 // How far down the horn is with Horn at 0, and the drum with Horn at 10, in dB
 const BALANCE_DB: f32 = 24.0;
@@ -81,6 +82,10 @@ const DEPTH_SMOOTH_MS: f32 = 150.0;
 
 // A delay is read at least this many samples back
 const NEAREST: f64 = 2.0;
+
+// How long the delays and the filters hear what is played before anything of them is heard: the
+// longest way a sound takes through the cabinet is under 3 ms
+const FILL_MS: f32 = 6.0;
 
 /// The pedal works in pieces of at most this many samples
 const PIECE: usize = 32;
@@ -112,6 +117,56 @@ impl Default for RotarySettings {
 /// `1.0` at 0.5, `span` at 1.0 and one over it at 0.0
 fn spread(span: f32, position: f32) -> f32 {
     span.powf(2.0 * position.clamp(0.0, 1.0) - 1.0)
+}
+
+/// A switch whose sound starts from nothing: that hears the input for a moment (`FILL_MS`) before
+/// it is faded in, so that none of it jumps from silence to what is played while it is heard
+struct Entrance {
+    mix: Fade,
+    fill: u32,
+    // Samples to go until it fades in
+    left: u32,
+    running: bool,
+}
+
+impl Entrance {
+    fn new() -> Self {
+        Self { mix: Fade::new(), fill: 0, left: 0, running: false }
+    }
+
+    fn set_sample_rate(&mut self, sample_rate: f32) {
+        self.mix.set_sample_rate(sample_rate);
+        self.fill = (FILL_MS * 0.001 * sample_rate) as u32;
+        self.stop();
+    }
+
+    /// Out at once, for when nothing is heard of it
+    fn stop(&mut self) {
+        self.mix.snap(false);
+        self.running = false;
+    }
+
+    /// Whether it starts now, and what it switches must start from nothing
+    fn starts(&mut self, on: bool) -> bool {
+        let starts = on && !self.running;
+        if starts {
+            self.running = true;
+            self.left = self.fill;
+        }
+        starts
+    }
+
+    /// The share of what it switches in the next sample. It sets out and arrives gently: the drum's
+    /// low notes come later than the input's, and a straight line's corners between the two tick
+    fn next(&mut self, on: bool) -> f32 {
+        if on && self.left > 0 {
+            self.left -= 1;
+            return 0.0;
+        }
+        let mix = self.mix.next(on);
+        self.running = on || !self.mix.is_out();
+        mix * mix * (3.0 - 2.0 * mix)
+    }
 }
 
 /// What turns: the horn or the drum
@@ -225,7 +280,7 @@ struct Growl {
     rumble: OnePoleHp,
     gain: Dial,
     level: Dial,
-    mix: Fade,
+    entrance: Entrance,
 }
 
 impl Growl {
@@ -241,7 +296,7 @@ impl Growl {
             rumble: OnePoleHp::new(),
             gain: Dial::new(),
             level: Dial::new(),
-            mix: Fade::new(),
+            entrance: Entrance::new(),
         }
     }
 
@@ -252,21 +307,20 @@ impl Growl {
         self.rumble.set(RUMBLE_HZ, sample_rate);
         self.gain.set_sample_rate(sample_rate);
         self.level.set_sample_rate(sample_rate);
-        self.mix.set_sample_rate(sample_rate);
-        self.mix.snap(false);
+        self.entrance.set_sample_rate(sample_rate);
     }
 
     /// `block` is at most `PIECE` samples
     fn process(&mut self, drive: f32, block: &mut [f32]) {
         let on = drive > 0.0;
-        if self.mix.is_out() && !on {
+        if !self.entrance.running && !on {
             return;
         }
         // On its way out it stays where it was
         let gain_db = lerp(GROWL_DB[0], GROWL_DB[1], drive);
         let gain = if on { db_to_gain(gain_db) } else { self.gain.value() };
         let level = if on { db_to_gain(curve(DRIVE_TRIM_DB, drive)) } else { self.level.value() };
-        if self.mix.is_out() {
+        if self.entrance.starts(on) {
             self.gain.snap(gain);
             self.level.snap(level);
             self.clipper.reset(0.0);
@@ -293,7 +347,7 @@ impl Growl {
         }
         for (sample, &wet) in block.iter_mut().zip(wet.iter()) {
             let wet = self.level.next(level) * self.rumble.process(wet);
-            *sample += self.mix.next(on) * (wet - *sample);
+            *sample += self.entrance.next(on) * (wet - *sample);
         }
     }
 }
@@ -313,7 +367,7 @@ pub struct Rotary {
     throb: [OnePoleLp; 2],
 
     // Share of the pedal in the output: 1.0 on, 0.0 off, which is the input itself
-    mix: Fade,
+    entrance: Entrance,
     // Where the dials are, on their way to the settings
     depth: Dial,
     horn_gain: Dial,
@@ -338,7 +392,7 @@ impl Rotary {
             drum: Rotor::new(DRUM_HZ, DRUM_RAMP_S),
             beam: [OnePoleLp::new(); 2],
             throb: [OnePoleLp::new(); 2],
-            mix: Fade::new(),
+            entrance: Entrance::new(),
             depth: Dial::new(),
             horn_gain: Dial::new(),
             drum_gain: Dial::new(),
@@ -365,22 +419,21 @@ impl Rotary {
             beam.set(BEAM_HZ, sample_rate);
             throb.set(THROB_HZ, sample_rate);
         }
-        self.mix.set_sample_rate(sample_rate);
+        self.entrance.set_sample_rate(sample_rate);
         self.depth.set_time(DEPTH_SMOOTH_MS, sample_rate);
         self.horn_gain.set_sample_rate(sample_rate);
         self.drum_gain.set_sample_rate(sample_rate);
         self.per_ms = 0.001 * sample_rate as f64;
-        self.reset();
     }
 
     /// As after a long time switched off. Does not allocate
     pub fn reset(&mut self) {
-        self.mix.snap(false);
+        self.entrance.stop();
     }
 
     /// For a pedal that is switched on after nothing was heard of it
     fn start(&mut self, settings: &RotarySettings, [horn_gain, drum_gain]: [f32; 2]) {
-        self.growl.mix.snap(false);
+        self.growl.entrance.stop();
         self.split.reset();
         self.ring.reset();
         self.top.reset();
@@ -448,7 +501,7 @@ impl Rotary {
         mics: [f32; N],
         mut channels: [&mut [f32]; N],
     ) {
-        if self.mix.is_out() && !settings.on {
+        if !self.entrance.running && !settings.on {
             return;
         }
         let (depth, horn) = (settings.depth.clamp(0.0, 1.0), settings.horn.clamp(0.0, 1.0));
@@ -461,10 +514,7 @@ impl Rotary {
         let len = channels[0].len();
         let mut done = 0;
         while done < len {
-            if self.mix.is_out() {
-                if !settings.on {
-                    return;
-                }
+            if self.entrance.starts(settings.on) {
                 self.start(settings, gains);
             }
             let piece = PIECE.min(len - done);
@@ -480,7 +530,7 @@ impl Rotary {
                 let depth = self.depth.next(depth);
                 let horn_gain = self.horn_gain.next(gains[0]);
                 let drum_gain = self.drum_gain.next(gains[1]);
-                let mix = self.mix.next(settings.on);
+                let mix = self.entrance.next(settings.on);
                 for (number, channel) in channels.iter_mut().enumerate() {
                     let (horn, drum) = self.heard(number, mics[number], depth);
                     // The two halves are a half turn apart where they meet (`Split`)
@@ -492,7 +542,7 @@ impl Rotary {
                 self.drum_line.push(low);
                 self.horn.step();
                 self.drum.step();
-                if self.mix.is_out() {
+                if !self.entrance.running {
                     // Faded out: what is left of the block is the input
                     return;
                 }

@@ -121,30 +121,35 @@ def sawblade():
 
 def maelstrom():
     """A maelstrom from above: arms of water that wind into its eye, closer and closer together"""
-    p, (cx, cy), arms, eye, rim = Print(), MIDDLE, 5, 15, 97
+    # Higher than the other prints, where the values over it and the lower knobs' ticks leave the widest gap. The cream
+    # stays in that gap: further out an arm goes on in the dark, which may run under a knob
+    p, (cx, cy), arms, eye, clear, rim = Print(), (W / 2, 290), 5, 12, 50, 84
     x, y = p.x - cx, p.y - cy
     r = np.maximum(np.hypot(x, y), 1e-3)
     # Along an arm the angle goes on by the same much for every doubling of the distance, so they all have the same slant
     slant = 0.62 * 2 * math.pi / math.log(rim / eye)
     turn = np.arctan2(x, -y) + slant * np.log(r / rim)
     turn += 0.05 * np.sin(3 * np.arctan2(x, -y)) * np.sin(math.pi * np.clip((r - eye) / (rim - eye), 0, 1))
-    lines = arms * 5
+    lines = arms * 4
     for i in range(lines):
         off = (turn - 2 * math.pi * i / lines + math.pi) % (2 * math.pi) - math.pi
         # How far a place is from the arm, straight across it
         away = off * r / math.sqrt(1 + slant**2)
-        # The cream arms reach the eye, the dark water between them ends where it would run together
-        ends = rim - (0 if i % 5 == 0 else (10, 3, 0, 5)[i % 5 - 1])
-        starts = eye if i % 5 == 0 else (46, 30, 38, 54)[i % 5 - 1]
-        p.line(away, *(LIGHT if i % 5 == 0 else DARK), within=np.maximum(r - ends, starts - r))
-    p.line(r - eye + 5, *LIGHT)
+        if i % 4 == 0:
+            p.line(away, *LIGHT, within=np.maximum(r - clear, eye - r))
+            p.line(away, *DARK, within=np.maximum(r - rim, clear + 4 - r))
+        else:
+            # The dark water between two arms ends where it would run together
+            ends, starts = rim - (8, 0, 4)[i % 4 - 1], (40, 28, 46)[i % 4 - 1]
+            p.line(away, *DARK, within=np.maximum(r - ends, starts - r))
+    p.line(r - eye + 4, *LIGHT)
     return p
 
 
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
-    "rotary": dict(paint="#5f2c12", dark="#220d04", light=CREAM, grain=0.10, rough=0.28, draw=maelstrom),
+    "rotary": dict(paint="#5c2d10", dark="#210e04", light=CREAM, grain=0.10, rough=0.28, draw=maelstrom),
 }
 
 

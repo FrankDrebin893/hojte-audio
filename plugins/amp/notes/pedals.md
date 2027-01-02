@@ -5,7 +5,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
   Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
-  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  cabinet: the drive, the fuzz, the two distortions and the Rotary's Drive raise the rate themselves for it (as the amp does: 4x, 2x from
   88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
@@ -225,8 +225,14 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - The horn is also heard off three walls (`WALL_MS`, `WALL_LEVEL`), each facing it at its own moment of the turn. Their sum is
     kept under what the horn has left when it points away. Louder walls cancel it there: with 0.36, 0.46 and 0.32 and more
     loss the highs fell 28 to 46 dB at Depth 7.5, which is no swirl but holes
-  - Two microphones 72 degrees apart behind the cabinet (`TWO_MICS`), one in front of the amp. Left and right are about 0.65
-    alike at Depth 5 and 0.33 at 10, and the mono sum is 1.2 and 2.4 LU quieter than the two
+  - Two microphones a quarter of a turn apart behind the cabinet (`TWO_MICS`), one in front of the amp. Left and right are about
+    0.58 alike at Depth 5 and 0.33 at 10, and the mono sum is 1.5 and 2.2 LU quieter than switched off (slow 1.6 and 2.5)
+  - It hears the middle of the two channels, as one cabinet does. What comes to it wide (a ping-pong delay, a chorus behind the
+    cabinet) is one sound to it, and what is opposite left and right is gone
+  - Switched on, it hears the input for 6 ms (`FILL_MS`) before it is faded in, and so does its Drive, turned up from Off
+    (`Entrance`). Its delays and filters start empty, and a fade that begins at once lets the horn, the walls and the drum jump
+    in one after the other: a tick at -61 to -54 dB on a low note, now under -109. The fade has no corners, for the drum's low
+    notes come later than the input's
   - The rotors' speeds (`HORN_HZ`, `DRUM_HZ`) glide with a time constant each way each (`HORN_RAMP_S`, `DRUM_RAMP_S`): the horn is
     95 % there in 1 s up and 1.7 s down, the drum in 4.8 and 3.9 s. They are in f64, as the slow oscillator is
   - Fast is the slot's fifth knob, over the middle or not: a new slot has it in the middle, which is slow. It is drawn as a

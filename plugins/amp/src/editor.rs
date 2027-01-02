@@ -314,9 +314,9 @@ const SYNC_BUTTON: Vec2 = vec2(60.0, 212.0);
 const TAP_BUTTON: Vec2 = vec2(52.0, 283.0);
 const TAP_CAPTION: Vec2 = vec2(TAP_BUTTON.x, 256.0);
 // The Rotary's Fast (slow or fast) is a button in the same place. Its caption and its lamp stand
-// side by side over it
-const FAST_CAPTION: Vec2 = vec2(TAP_BUTTON.x - 6.0, TAP_CAPTION.y);
-const FAST_LED: Vec2 = vec2(TAP_BUTTON.x + 21.0, TAP_CAPTION.y);
+// side by side over it, a little lower than Tap: the lamp's ring clears the plate's foot too
+const FAST_CAPTION: Vec2 = vec2(TAP_BUTTON.x - 6.0, TAP_CAPTION.y + 2.0);
+const FAST_LED: Vec2 = vec2(TAP_BUTTON.x + 21.0, TAP_CAPTION.y + 2.0);
 // The Tremolo's Sync stack (#604) is the same on the slim face: the Delay's heights, at the x of
 // the slim pedal's first knob, in the lower right that the Depth knob and the switch leave empty
 const TREM_SYNC_CAPTION: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_CAPTION.y);
