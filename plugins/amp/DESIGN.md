@@ -28,8 +28,8 @@ The reasons behind choices that the code alone does not explain. What it does is
 - Clippers are antialiased (first-order antiderivative, f64) on top of oversampling; plain 4x
   measured about -40 dB aliasing at full gain, this gives -87 dB or better. Second order only
   where it pays (Thunder's second and third stages, the drive); everywhere cost twice as much
-  for the same figures. With the drive on, a stage that would be hit by square waves clips at
-  twice the rate instead (`finer_when_driven`)
+  for the same figures. With a pedal that pushes the amp on (the Drive, a distortion), a
+  stage that would be hit by square waves clips at twice the rate instead (`finer_when_driven`)
 - Oversampling is minimum-phase IIR half-bands: 4x at 44.1 and 48 kHz, 2x from 88.2 kHz
 - Biquads are f64: at 4 x 192 kHz a 100 Hz filter sits too close to the unit circle for f32
 - A 1e-20 constant in every feedback path keeps denormals away (tests run without

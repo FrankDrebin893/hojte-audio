@@ -355,6 +355,12 @@ fn look_shots() {
     use EffectKind::*;
     params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
     save_look("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    // The two that play from a slot only, beside the other ones that distort
+    params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
+    save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // The Swell on either side of the amps, beside pedals whose paint is near its own
+    params.chain.put(chain_of(&[Comp, Swell, Drive], &[Phaser, Swell, Delay]));
+    save_look("swell", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
@@ -3065,8 +3071,8 @@ fn risen(view: &Rc<RefCell<View>>, from: (crate::order::Zone, usize)) {
     view.borrow_mut().effects = Some(sheet);
 }
 
-/// The effects most of the bank's frames are made with: seven of the twelve, the rest not in
-/// the chain
+/// The effects most of the bank's frames are made with: seven of them, the rest not in the
+/// chain
 fn half_chain() -> Chain {
     use EffectKind::*;
     chain_of(&[Fuzz, Comp, Drive, Phaser], &[Chorus, Delay, Reverb])
@@ -3285,8 +3291,8 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    // The flanger: the ninth card
-    let flanger = crate::bank::card_rect(sheet, 8).center();
+    let card = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Flanger).unwrap();
+    let flanger = crate::bank::card_rect(sheet, card).center();
     let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
     carry(&mut harness, flanger, target);
     harness.render_check("bank_dragging");
@@ -4245,11 +4251,15 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
 /// Whether the window has `text` painted on it
 #[cfg(target_os = "linux")]
 fn paints(harness: &Harness, text: &str) -> bool {
+    painted(harness, text) > 0
+}
+
+/// How many times the window has `text` painted on it
+#[cfg(target_os = "linux")]
+fn painted(harness: &Harness, text: &str) -> usize {
     use nih_plug_egui::egui::Shape;
-    harness.output().shapes.iter().any(|shape| match &shape.shape {
-        Shape::Text(painted) => painted.galley.text() == text,
-        _ => false,
-    })
+    let is_text = |shape: &Shape| matches!(shape, Shape::Text(it) if it.galley.text() == text);
+    harness.output().shapes.iter().filter(|clipped| is_text(&clipped.shape)).count()
 }
 
 // The panel reads about the card under the pointer, and about the one playing when the pointer is
@@ -5978,6 +5988,28 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.render_check("more_comp_off");
+}
+
+// Tight of the Distortion and of the Buzzsaw, which have no slot of their own: Off all the way down
+// as the Comp's Blend is, and a dial over it
+#[test]
+#[cfg(target_os = "linux")]
+fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
+    for kind in [EffectKind::Distortion, EffectKind::Buzzsaw] {
+        let params = GuitarAmpParams::default();
+        let chain = chain_of(&[kind], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        assert!(paints(&harness, "TIGHT"), "{kind:?}: no Tight");
+        assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
+        assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
+    }
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,

@@ -98,7 +98,7 @@ finding where something lives.
 | `cab.rs`, `user_cab.rs`, `cab_stage.rs`, `SPEAKERS` in `amp/model.rs`, the cabinet choice | `notes/cabinets.md` |
 | `presets.rs`, `user_presets.rs`, `dial_memory.rs`, banks, saving a preset, switching amp | `notes/presets.md` |
 | `slots.rs`, `layout.rs`, `extras.rs`, `effect.rs`, `effects.rs`, `order.rs`, `chain.rs` (pedal sides, order) | `notes/slots-and-effects.md` |
-| `pitch.rs`, `eq.rs`, `wah.rs`, `fuzz.rs`, `comp.rs`, `drive.rs`, `delay.rs`, `reverb.rs`, `mods/` | `notes/pedals.md` |
+| `pitch.rs`, `eq.rs`, `wah.rs`, `fuzz.rs`, `comp.rs`, `drive.rs`, `stomp.rs`, `distortion.rs`, `buzzsaw.rs`, `swell.rs`, `strike.rs`, `delay.rs`, `reverb.rs`, `mods/` | `notes/pedals.md` |
 | `amp/` (`preamp.rs`, `tonestack.rs`, `poweramp.rs`), `gate.rs`, loudness matching, a level or a tail | `notes/levels.md` |
 | `second.rs`, the second amp, Blend | `notes/two-amps.md` |
 | `lib.rs` (parameters), `src/settings.rs`, any parameter's id, default or range | `notes/parameters.md` |

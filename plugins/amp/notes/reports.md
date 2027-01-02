@@ -94,6 +94,19 @@ cargo test -p amp --release drive_report -- --ignored --nocapture
 # crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
 cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 
+# The Distortion and the Buzzsaw (#803) at the ends of their dials beside the Drive and the Fuzz, in front of three
+# amps and behind a cabinet: loudness, crest, distortion, octave bands, and how far each is from the Drive and the
+# Fuzz. render_distortions writes them as WAV files in target/renders (amp_dist_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_distortions -- --ignored
+
+# The Swell (#810): when it starts a new note in recordings of a dry guitar at Sens 0, 5 and 10, and its cost; each
+# recording through the pedal alone goes to target/renders (amp_swell_alone_*.wav). render_swell writes it in front of
+# and behind three amps (amp_swell_*.wav)
+AMP_INPUT_WAV=<a.wav:b.wav> cargo test -p amp --profile optimised swell_picks_report -- --ignored --nocapture
+AMP_INPUT_WAV=<a.wav> cargo test -p amp --profile optimised render_swell -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

@@ -1,12 +1,12 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, swell, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
-  rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
-  the oversampler's fraction of a millisecond while it is on
+  Either way without latency (but for the pitch shifter and the swell, below). The pedals that clip are the exception behind the
+  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
@@ -199,6 +199,50 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
+  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+  blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
+  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
+    top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
+  - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    side at 960 and 1300 Hz (-4 to 9 dB each)
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+    rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
+    what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
+    of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Swell (#810, `swell.rs`) is one gain that follows the guitar as it arrives at the plugin (`Effect::hear`), not what reaches the
+  pedal: behind a clipper the level says nothing about a new note. `Follower` makes the gain: a pick shuts it in `SHUT_MS`, it
+  opens over Rise as the share of Rise to the power `RISE_POWER`, and after `QUIET_MS` of a quiet guitar it shuts until something is
+  heard again, pick or not. Held notes stay open
+  - The signal is held back `HOLD_BACK_MS` = 3 ms while the pedal is on, since a pick is over before it can be known. On four
+    dry recordings the pick (over 900 Hz) is a median 7 dB softer without that and 19 dB with 2 to 3 ms; more adds little. Like the
+    pitch pedal's lag it is not reported to the host. When the pedal wakes up, the fade to it waits until the lines are full
+  - Over a note that rings the pedal has to hear the pick first. On made-up strings picked equally loud, half a second apart (the older one
+    is about 8 dB down by then), at Sens 5: shut 3 ms after the pick for nine in ten, 5 ms after it for all it hears, at most one in sixty missed
+  - Notes that follow each other faster are harder. Of sixty made-up ones it hears, at Sens 5 / 7 / 9 (`swell_picks_report`): 0.4 s apart
+    60 / 60 / 60 over another string and 55 / 59 / 60 on the same one, 0.3 s apart 52 / 55 / 59 and 42 / 52 / 55, 0.2 s apart 42 / 54 / 58
+    and 24 / 32 / 38. They have no noise of a pick and are harder than a guitar: of 55 picks 0.25 to 0.35 s after another in the
+    recordings below it missed 2 at Sens 5. A note it misses goes on coming up with the one before it
+  - Behind a pitch pedal the gains wait for the signal: `hear` gets the sum of the lags ahead (`front_lag`, `back_lag`) as `lag`. A new
+    pedal that answers late has to give both
+  - Held notes with vibrato or a bend, and low ones, do not start it up to Sens 9, two strings that beat 1 to 8 times a second up to Sens 7
+    (at 8 and 9 about one pair in a hundred does, seconds after the pick). Two made-up tones whose harmonics are all as loud and in
+    step do, already at Sens 5: then every band falls silent between the beats
+  - In front of a high gain amp the fade is lost: on one of those recordings a note 100 ms after its pick at Rise 5 is 26 dB under itself behind Thunder at Gain 7
+    and 2 dB in front of it (Bloom at Gain 5: 26 and 17 dB; Clear the same on both sides)
+  - Cost at 44.1 kHz: about 0.9 % of a core in front of the amp, 0.6 % behind the cabinet
+- `Strikes` (`strike.rs`) hears a pick: three bands from 300 Hz to 7 kHz, and every half millisecond how far the level of each is over
+  the loudest it was from 80 to 5 ms ago, clamped and added up. The loudest and not the mean, so that beats, vibrato and the waves of a
+  low string are no picks. Against 180 clear picks in four dry recordings (single notes over ringing ones, bends, chords), marked by a slower look at the spectrum that also sees what comes after, the
+  Swell misses 25 and finds 2 too many at Sens 0, 4 and 8 at Sens 5, 2 and 23 at Sens 10; 20 dB quieter 14 and 5 at Sens 5, 1 and 9 at
+  Sens 10. Soft notes on a low string while three others ring loud are the hard ones
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

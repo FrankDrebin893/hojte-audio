@@ -81,7 +81,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   (`led_display`, `led_width`, `LED_HEIGHT`, and the `tuner_display` on it, with a needle of
   17 thin lamps, green when in tune; the amp's tempo display
   is one too). Readouts are capitals from the left
-- `art.rs` - `Motif`: what is painted on a mini pedal under its controls
+- `art.rs` - `Motif`: what is painted on a mini pedal under its controls. The amp's pedals show a picture of their box instead
+  (`artwork.rs`, `assets/art/pedals/`, 360 x 620 or 240 x 620); `scripts/pedal-art.py` renders a new one to match the others
 - `amp.rs` - The half stack of a rig: `amp_head` (handle, tolex, grille with piping and a stripe if it has
   them, panel with a printed line if it has one, jewel pilot lamp lit or not; `head_faces` says where its faces go)
   and `cabinet` (tolex, chrome or steel `Corners` if it has them, piping if it has it, control plate, grille

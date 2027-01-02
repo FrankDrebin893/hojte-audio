@@ -4,6 +4,8 @@ What each script in this folder does, and the detail behind the rules in `CLAUDE
 
 - `install.ps1` - Builds the VST3 bundles from this checkout (or with `-main`, from the latest `origin/main`) and installs them on Windows (see Install)
 - `check.sh` - What CI runs, run before a push (see Testing); `quick` is the script modes, the long-line check, format and clippy
+- `pedal-art.py` - Renders the boxes of the amp's Distortion, Buzzsaw and Swell in 3D (Blender from PyPI), into
+  `crates/suite_common/assets/art/pedals/`; a new pedal is a print and a line in it
 - `make-art.py` - Makes the pedals' artwork in `crates/suite_common/assets/art/`
 - `make_badge.py` - Draws the Højte badge: `site/hojt.svg`, `site/favicon.svg` and, with `--png`, the social image,
   the apple touch icon and `favicon-32.png` (headless Chrome), from Bebas Neue's outlines and the spacing rules
