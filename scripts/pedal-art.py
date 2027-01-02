@@ -164,10 +164,10 @@ def fiddlehead():
 
 def crystal():
     """A snow crystal, and the frost that has grown line after line from it over the pane"""
-    p, (cx, cy) = Print(), MIDDLE
+    p, (cx, cy) = Print(218), MIDDLE
     # One arm, upwards: its stem, and pairs of twigs (how far out they leave it, how long they are)
-    strokes = [((0, 0), (0, 73))]
-    for at, reach in ((37, 27), (56, 13)):
+    strokes = [((0, 0), (0, 47))]
+    for at, reach in ((23, 18), (36, 9)):
         for side in (-1, 1):
             strokes.append(((0, at), (side * reach * math.sin(math.pi / 3), at + reach * math.cos(math.pi / 3))))
     away = np.full_like(p.x, 1e9)
@@ -180,14 +180,12 @@ def crystal():
             t = np.clip((u * dx + v * dy) / (dx * dx + dy * dy), 0, 1)
             away = np.minimum(away, np.hypot(u - t * dx, v - t * dy))
     # The plate it grew from has six sides, each across an arm
-    side = [(cx + 24 * math.cos(math.pi * (i / 3)), cy + 24 * math.sin(math.pi * (i / 3))) for i in range(6)]
-    plate = p.around(side)
-    outline = np.minimum(away - 5, plate)
-    field = np.hypot(p.x - cx, p.y - cy) - 92
-    for i in range(1, 9):
-        p.line(outline - 8.5 * i, *DARK, within=field)
+    side = [(cx + 15 * math.cos(math.pi * (i / 3)), cy + 15 * math.sin(math.pi * (i / 3))) for i in range(6)]
+    outline = np.minimum(away - 3.6, p.around(side))
+    field = np.hypot(p.x - cx, p.y - cy - 40) - 123
+    for i in range(1, 15):
+        p.line(outline - 10.5 * i, *DARK, within=field)
     p.line(outline, *LIGHT)
-    p.line(p.around([(cx + 0.5 * (x - cx), cy + 0.5 * (y - cy)) for x, y in side]), *LIGHT)
     return p
 
 

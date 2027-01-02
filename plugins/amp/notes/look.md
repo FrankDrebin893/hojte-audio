@@ -136,7 +136,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   value holds a width, so a project from before opens as that line) and is never stretched. A block draws from its own parameters where it
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
-  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the four of the EQ and the Buzzsaw, the
+  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the four of the EQ, the Buzzsaw and the Freeze, the
   wah's rocker, the delay's Sync); a duplicate looks as the original. A pedal with two knobs is
   either a pair side by side (radius 24) or on a diagonal (`SLIM_LED`, `SLIM_KNOBS`,
   `SLIM_SWITCH`): the LED where a trio's upper left knob is, the two radius-17 knobs upper right
