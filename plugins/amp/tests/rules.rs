@@ -286,7 +286,7 @@ fn named(text: &str, names: &[u64]) -> Vec<(usize, String)> {
     words.iter().cloned().chain(pairs).filter(|(_, name)| names.contains(&fnv1a(name))).collect()
 }
 
-/// The twelve pedals' types, by the name they have in the code: the effect itself, its
+/// The pedals' types, by the name they have in the code: the effect itself, its
 /// settings, and the `Effect` type some of them have (#371)
 const PEDAL_TYPES: &[&str] = &[
     "Drive",
@@ -302,6 +302,8 @@ const PEDAL_TYPES: &[&str] = &[
     "Tremolo",
     "Delay",
     "Reverb",
+    "Distortion",
+    "Buzzsaw",
 ];
 
 /// The pedal types a line names, and the variants of `Pedal` and `EffectKind` that name one:

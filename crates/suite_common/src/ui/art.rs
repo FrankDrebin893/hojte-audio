@@ -56,6 +56,10 @@ pub enum Motif {
     Columns,
     /// A waterfall falling in tiers over a ledge, with spray (wide, a rocker and two knobs)
     Foss,
+    /// A bolt of lightning in a round field (wide, three knobs)
+    Lightning,
+    /// A saw blade in the rings of the spruce it is felling (wide, four knobs)
+    Sawblade,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -83,6 +87,8 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Horizon => horizon(&print),
         Motif::Columns => columns(&print),
         Motif::Foss => foss(&print),
+        Motif::Lightning => lightning(&print),
+        Motif::Sawblade => sawblade(&print),
     }
 }
 
@@ -490,4 +496,39 @@ fn foss(print: &Print) {
     for (x, y) in [(18.0, 277.0), (44.0, 276.0)] {
         print.disc((x, y), 1.8, SILK);
     }
+}
+
+/// Where the round motifs of `scripts/pedal-art.py` have their middle
+const ROUND_CENTER: (f32, f32) = (90.0, 114.0);
+
+fn lightning(print: &Print) {
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 20.0), 64.0, print.coat());
+    let bolt = [
+        (6.5, -27.0),
+        (-12.5, 3.5),
+        (-2.5, 3.5),
+        (-9.0, 26.0),
+        (12.0, -4.5),
+        (2.0, -4.5),
+        (13.5, -27.0),
+        (6.5, -27.0),
+    ];
+    print.path(&bolt.map(|(dx, dy)| (x + dx, y + dy)), LINE, SILK);
+}
+
+fn sawblade(print: &Print) {
+    const TEETH: usize = 14;
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 15.0), 66.0, print.coat());
+    let mut teeth = Vec::with_capacity(3 * TEETH + 1);
+    for tooth in 0..TEETH {
+        for (turn, radius) in [(0.0, 19.5), (0.1, 26.0), (0.62, 21.0)] {
+            let angle = (tooth as f32 + turn) / TEETH as f32 * std::f32::consts::TAU;
+            teeth.push((x + radius * angle.sin(), y - radius * angle.cos()));
+        }
+    }
+    teeth.push(teeth[0]);
+    print.path(&teeth, LINE, SILK);
+    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
 }

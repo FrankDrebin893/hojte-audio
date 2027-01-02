@@ -18,10 +18,12 @@
 //! reads them as it always did, so a host's automation of them keeps working and nothing is
 //! copied or renamed. Every other block (a second delay, a pedal on the wrong slot, anything
 //! on slots the pedals do not own) keeps its values in the slot parameters, which the audio reads
-//! (`layout`, `extras`, #268). A pedal the chain does not hold is not played, whatever its own
-//! switch says. A project or preset from before
-//! has no `chain` and opens as `Chain::from_order` of its `chain-order`: the same twelve
-//! pedals, in the saved order, with their own on/off state, which stays in their parameters.
+//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw) has no
+//! parameters of its own at all, only ever a slot's, and is in no project until it is put in.
+//! A pedal the chain does not hold is not played, whatever its own switch says. A project or
+//! preset from before has no `chain` and opens as `Chain::from_order` of its `chain-order`: the
+//! same twelve pedals, in the saved order, with their own on/off state, which stays in their
+//! parameters.
 //!
 //! **Instances.** A chain holds at most `MAX_PER_KIND` (2) blocks of a kind: the audio makes the
 //! effects that are not a pedal's own with the chain, that many of each kind (`extras::Pool`),
@@ -67,6 +69,9 @@ pub const MAX_PER_KIND: usize = 2;
 /// Amp lanes. The first is always there; the second is as it is today
 pub const MAX_AMPS: usize = 2;
 
+/// The words a chain is handed to the audio thread in (`Chain::to_words`)
+const WORDS: usize = MAX_SLOTS / 4 + 1;
+
 /// What a slot can hold
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EffectKind {
@@ -83,10 +88,12 @@ pub enum EffectKind {
     Tremolo,
     Delay,
     Reverb,
+    Distortion,
+    Buzzsaw,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 13] = [
+    pub const ALL: [EffectKind; 15] = [
         EffectKind::Gate,
         EffectKind::Drive,
         EffectKind::Comp,
@@ -100,6 +107,8 @@ impl EffectKind {
         EffectKind::Tremolo,
         EffectKind::Delay,
         EffectKind::Reverb,
+        EffectKind::Distortion,
+        EffectKind::Buzzsaw,
     ];
 
     /// Frozen: what a saved project calls the kind (one line of the table, `effects.rs`)
@@ -128,7 +137,7 @@ impl EffectKind {
     }
 
     /// The pedal the amp had before it had a chain. `None` for the gate, which stood in front
-    /// of the chain and was never part of its order
+    /// of the chain and was never part of its order, and for the pedals made since
     pub fn pedal(self) -> Option<Pedal> {
         effects::pedal_of(self)
     }
@@ -138,9 +147,16 @@ impl EffectKind {
     }
 
     /// The gate listens to the guitar as it arrives, so it only stands in front of the amps;
-    /// the rest stand where their pedal does
+    /// the twelve stand where their pedal does, and the pedals made since on either side
     pub fn can_be_in(self, zone: Zone) -> bool {
-        self.pedal().map_or(zone == Zone::Front, |pedal| pedal.can_be_in(zone))
+        self.only_on_a_slot()
+            || self.pedal().map_or(zone == Zone::Front, |pedal| pedal.can_be_in(zone))
+    }
+
+    /// Whether the kind is a pedal made since the twelve, which has no parameters of its own
+    /// and plays from whichever slot it stands on
+    pub fn only_on_a_slot(self) -> bool {
+        self != EffectKind::Gate && self.pedal().is_none()
     }
 
     /// The slot (counted from 0) of a pedal's own parameters, if the kind is one of them
@@ -148,7 +164,7 @@ impl EffectKind {
         self.pedal().map(Pedal::index)
     }
 
-    // Four bits in the saved word: 0 is no block
+    // Its number in the words the audio thread reads: 0 is no block
     fn code(self) -> u64 {
         self.index() as u64 + 1
     }
@@ -405,39 +421,40 @@ impl Chain {
         }
     }
 
-    // The chain as three words: sixteen bytes of blocks (kind code and slot, 0 for none),
-    // then the number of blocks in front and of amp lanes
-    fn to_words(self) -> [u64; 3] {
-        let mut words = [0u64; 3];
+    // The chain as `WORDS` words: sixteen blocks of sixteen bits (kind code and slot, a byte
+    // each, 0 for none), four to a word, then the number of blocks in front and of amp lanes.
+    // Only ever in memory, never saved
+    fn to_words(self) -> [u64; WORDS] {
+        let mut words = [0u64; WORDS];
         for (place, block) in self.blocks().iter().enumerate() {
-            let byte = (block.kind.code() << 4) | block.slot as u64;
-            words[place / 8] |= byte << (8 * (place % 8));
+            let bits = (block.kind.code() << 8) | block.slot as u64;
+            words[place / 4] |= bits << (16 * (place % 4));
         }
-        words[2] = self.front as u64 | ((self.amps as u64) << 8);
+        words[WORDS - 1] = self.front as u64 | ((self.amps as u64) << 8);
         words
     }
 
     /// `None` for words no chain has
-    fn from_words(words: [u64; 3]) -> Option<Chain> {
+    fn from_words(words: [u64; WORDS]) -> Option<Chain> {
         let mut chain = Chain::empty();
         let mut taken = [false; MAX_SLOTS];
         let mut ended = false;
         for place in 0..MAX_SLOTS {
-            let byte = (words[place / 8] >> (8 * (place % 8))) & 0xff;
-            if byte == 0 {
+            let bits = (words[place / 4] >> (16 * (place % 4))) & 0xffff;
+            if bits == 0 {
                 ended = true;
                 continue;
             }
-            let kind = EffectKind::from_code(byte >> 4)?;
-            let slot = (byte & 0xf) as usize;
-            if ended || std::mem::replace(&mut taken[slot], true) {
+            let kind = EffectKind::from_code(bits >> 8)?;
+            let slot = (bits & 0xff) as usize;
+            if ended || std::mem::replace(taken.get_mut(slot)?, true) {
                 return None;
             }
             chain.blocks[place] = Block { slot: slot as u8, kind };
             chain.len += 1;
         }
-        chain.front = (words[2] & 0xff) as usize;
-        chain.amps = ((words[2] >> 8) & 0xff) as usize;
+        chain.front = (words[WORDS - 1] & 0xff) as usize;
+        chain.amps = ((words[WORDS - 1] >> 8) & 0xff) as usize;
         let legal = chain.front <= chain.len
             && EffectKind::ALL.iter().all(|&kind| chain.count_of(kind) <= MAX_PER_KIND)
             && (1..=MAX_AMPS).contains(&chain.amps)
@@ -649,10 +666,10 @@ impl Memory {
 }
 
 struct Inner {
-    // Three words and a sequence number: a write makes the number odd while it changes the
+    // The chain's words and a sequence number: a write makes the number odd while it changes the
     // words, so a read that saw an odd or a changed number tries again
     sequence: AtomicU32,
-    words: [AtomicU64; 3],
+    words: [AtomicU64; WORDS],
     // A `chain` came with the state being loaded: the `chain-order` that follows it is the
     // older form of the same, and is left alone
     explicit: AtomicBool,
@@ -891,6 +908,10 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
         ),
         EffectKind::Reverb => {
             (p.reverb_on.as_ptr(), vec![p.reverb_decay.as_ptr(), p.reverb_mix.as_ptr()])
+        }
+        // No parameters of their own, so no block of theirs is at home (`Chain::is_home`)
+        EffectKind::Distortion | EffectKind::Buzzsaw => {
+            unreachable!("{kind:?} only plays from a slot")
         }
     }
 }
@@ -1144,7 +1165,9 @@ impl StoredChain {
 
     /// Put a block of `kind` into the chain, with the values the last of its kind had when it
     /// was taken out. With none remembered, what its slot holds otherwise, but with its More
-    /// side Off: a More value left on the slot is another block's, and means something else here
+    /// side Off: a More value left on the slot is another block's, and means something else here.
+    /// A kind with no parameters of its own starts from `SlotValues::DEFAULT` instead: what
+    /// another block left there would be its first sound
     pub fn put_in(
         &self,
         values: &impl Values,
@@ -1157,6 +1180,8 @@ impl StoredChain {
         let block = Block { slot, kind };
         if let Some(remembered) = self.memory().recall(kind) {
             values.write(block, remembered);
+        } else if kind.only_on_a_slot() {
+            values.write(block, SlotValues::DEFAULT);
         } else if !Chain::is_home(block) {
             let held = values.read(block);
             if held.more != [0.0; MORE_KNOBS] {
@@ -1321,7 +1346,16 @@ mod tests {
         assert_eq!(Chain::from_ids(["comp@1"]), Chain::default());
         assert_eq!(Chain::from_ids([]), Chain::default());
         // Words no chain has
-        for words in [[u64::MAX; 3], [0, 0, 5], [0x10, 0x10, 0x100]] {
+        let comp = 0x0100;
+        for words in [
+            [u64::MAX; WORDS],
+            [0, 0, 0, 0, 5],
+            // The same slot twice, a slot and a kind there is none of, and a hole in the line
+            [comp, comp, 0, 0, 0x100],
+            [comp | 0x10, 0, 0, 0, 0x100],
+            [0xff00, 0, 0, 0, 0x100],
+            [0, comp, 0, 0, 0x100],
+        ] {
             assert_eq!(Chain::from_words(words), None, "{words:x?}");
         }
         // More than sixteen are cut at the sixteenth
@@ -1417,7 +1451,7 @@ mod tests {
         assert_eq!(params.slot(2).k2.name(), "Slot 3 Knob 2");
         assert_eq!(params.slot(15).on.name(), "Slot 16 On");
         assert_eq!(params.slots().len(), MAX_SLOTS);
-        for kind in EffectKind::ALL {
+        for kind in EffectKind::ALL.into_iter().filter(|kind| !kind.only_on_a_slot()) {
             let (_, knobs) = pedal_params(&params, kind);
             assert_eq!(knobs.len(), kind.knob_count(), "{kind:?}");
         }
@@ -1638,6 +1672,8 @@ mod tests {
             BlockSettings::Tremolo(s) => vec![s.rate_hz, s.depth],
             BlockSettings::Delay(s) => vec![s.time_ms, s.feedback, s.mix],
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
+            BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
+            BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
         }
     }
 
@@ -1647,7 +1683,7 @@ mod tests {
     #[test]
     fn test_a_slot_knob_means_what_the_pedals_own_knob_does_at_that_position() {
         let params = GuitarAmpParams::default();
-        for kind in EffectKind::ALL {
+        for kind in EffectKind::ALL.into_iter().filter(|kind| !kind.only_on_a_slot()) {
             let (on, own) = pedal_params(&params, kind);
             assert!(on != params.slot(0).on.as_ptr());
             for step in 0..=8usize {
@@ -1671,6 +1707,59 @@ mod tests {
             assert!(!params
                 .block_settings_from(kind, false, [0.5; KNOBS], [0.0; MORE_KNOBS], None)
                 .is_on());
+        }
+    }
+
+    /// A pedal made since the twelve has no parameters of its own: its knobs and its Tight are
+    /// the slot's positions, in the order of the table
+    #[test]
+    fn test_a_pedal_that_only_plays_from_a_slot_is_told_the_slots_own_positions() {
+        let params = GuitarAmpParams::default();
+        let knobs = [0.1, 0.2, 0.3, 0.4, 0.5];
+        let more = [0.7, 0.8, 0.9, 1.0];
+        let mut kinds = 0;
+        for kind in EffectKind::ALL.into_iter().filter(|kind| kind.only_on_a_slot()) {
+            let told = params.block_settings_from(kind, true, knobs, more, None);
+            assert!(told.is_on());
+            assert_eq!(numbers(told), knobs[..kind.knob_count()], "{kind:?}");
+            let tight = match told {
+                BlockSettings::Distortion(s) => s.tight,
+                BlockSettings::Buzzsaw(s) => s.tight,
+                other => panic!("{other:?}"),
+            };
+            assert_eq!(tight, more[0], "{kind:?}");
+            assert_eq!(kind.home(), None);
+            assert!(kind.can_be_in(Zone::Front) && kind.can_be_in(Zone::Back), "{kind:?}");
+            kinds += 1;
+        }
+        assert_eq!(kinds, 2);
+    }
+
+    /// It stands on no slot of its own, so the line as it always was does not hold it, and put in
+    /// for the first time it starts from the middle of its dials, whatever another block left on
+    /// the slot; taken out and put in again it has its own values back
+    #[test]
+    fn test_a_pedal_that_only_plays_from_a_slot_starts_from_the_middle_and_is_remembered() {
+        for kind in EffectKind::ALL.into_iter().filter(|kind| kind.only_on_a_slot()) {
+            let chain = StoredChain::new();
+            assert_eq!(chain.get().count_of(kind), 0);
+            let store = Store::default();
+            // What a block that is gone left on the first free slot
+            let left = SlotValues { on: true, knobs: [1.0; KNOBS], more: [1.0; MORE_KNOBS] };
+            store.write(block(EffectKind::Gate, SPARE as u8), left);
+            let put = chain.put_in(&store, kind, Zone::Front, 0).unwrap();
+            assert_eq!(put, block(kind, SPARE as u8));
+            assert_eq!(store.read(put), SlotValues::DEFAULT, "{kind:?}");
+            let set = SlotValues { on: true, knobs: [0.9; KNOBS], more: [0.4, 0.0, 0.0, 0.0] };
+            store.write(put, set);
+            assert_eq!(chain.take_out(&store, put.slot), Some(put));
+            store.write(put, left);
+            let again = chain.put_in(&store, kind, Zone::Back, 0).unwrap();
+            assert_eq!(store.read(again), set, "{kind:?}");
+            // A project that holds it opens with it, and reads the same by an id that is frozen
+            let saved = chain.get().ids();
+            assert!(saved.contains(&format!("{}@{}", kind.id(), SPARE + 1)), "{saved:?}");
+            assert_eq!(Chain::from_ids(saved.iter().map(String::as_str)), chain.get());
         }
     }
 
