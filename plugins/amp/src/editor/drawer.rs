@@ -24,7 +24,7 @@ use suite_common::ui;
 use crate::amp::model::{CabModel, SPEAKERS};
 use crate::bank::close_rect;
 use crate::cab_stage::{CabLoader, CabStatus};
-use crate::guide::{self, Gain, Size};
+use crate::guide::{self, Group, Size};
 use crate::looks;
 use crate::user_cab;
 use crate::Amp;
@@ -45,17 +45,36 @@ pub(crate) const SHEET_HEIGHT: f32 = 576.0;
 const PAD: f32 = 24.0;
 const HEADING_Y: f32 = 73.0;
 
-// The amps' columns: where each starts, how many cards one holds before it goes on beside itself
-const AMP_COLUMN_X: [f32; 3] = [PAD, 380.0, 1060.0];
-/// Where each ends: the second is two cards wide
-const AMP_COLUMN_RIGHT: [f32; 3] =
-    [PAD + AMP_CARD.x, 380.0 + 2.0 * AMP_CARD.x + 12.0, AMP_LIST_RIGHT];
-const AMP_COLUMN_ROWS: [usize; 3] = [6, 4, 6];
-const AMP_CARD: Vec2 = vec2(324.0, 70.0);
+/// The amps' columns, one a group (`guide::Group`): how many cards each has beside each other
+const AMP_COLUMN_CARDS: [usize; 4] = [1, 1, 1, 2];
+/// The space between two cards of a column, and between two columns
+const AMP_CARD_GAP: f32 = 12.0;
+const AMP_COLUMN_GAP: f32 = 24.0;
+const AMP_CARD: Vec2 = vec2(268.0, 70.0);
 const AMP_CARDS_TOP: f32 = 92.0;
 const AMP_ROW_PITCH: f32 = 80.0;
 /// Where the amps' cards end, from the sheet's left edge
-const AMP_LIST_RIGHT: f32 = 1384.0;
+const AMP_LIST_RIGHT: f32 = amp_column(AMP_COLUMN_CARDS.len() - 1)[1];
+
+/// How many cards a column has under each other before it goes on beside itself: as few as the
+/// amps of its group leave room for
+fn amp_column_rows(column: usize) -> usize {
+    let amps = guide::AMPS.iter().filter(|each| each.group == Group::ALL[column]).count();
+    amps.div_ceil(AMP_COLUMN_CARDS[column])
+}
+
+/// Where a column of the amps' drawer starts and ends, from the sheet's left edge
+const fn amp_column(column: usize) -> [f32; 2] {
+    let mut span = [0.0, PAD - AMP_COLUMN_GAP];
+    let mut each = 0;
+    while each <= column {
+        let cards = AMP_COLUMN_CARDS[each] as f32;
+        let left = span[1] + AMP_COLUMN_GAP;
+        span = [left, left + cards * AMP_CARD.x + (cards - 1.0) * AMP_CARD_GAP];
+        each += 1;
+    }
+    span
+}
 
 // The cabinets' columns: one a size, then full range with the amp's own, then the player's files
 const CAB_COLUMN_PITCH: f32 = 270.0;
@@ -112,18 +131,18 @@ pub(crate) fn panel_rect(sheet: Rect, what: What, lane: usize) -> Rect {
 
 /// Where the card of `amp` stands: in the column of its group, in the order of `guide::AMPS`
 pub(crate) fn amp_card_rect(sheet: Rect, amp: Amp) -> Rect {
-    let gain = guide::amp(amp).gain;
-    let column = Gain::ALL.iter().position(|each| *each == gain).unwrap_or_default();
+    let group = guide::amp(amp).group;
+    let column = Group::ALL.iter().position(|each| *each == group).unwrap_or_default();
     let place = guide::AMPS
         .iter()
-        .filter(|each| each.gain == gain)
+        .filter(|each| each.group == group)
         .position(|each| each.amp == amp)
         .unwrap_or_default();
-    let (across, down) = (place / AMP_COLUMN_ROWS[column], place % AMP_COLUMN_ROWS[column]);
+    let (across, down) = (place / amp_column_rows(column), place % amp_column_rows(column));
     Rect::from_min_size(
         sheet.min
             + vec2(
-                AMP_COLUMN_X[column] + across as f32 * (AMP_CARD.x + 12.0),
+                amp_column(column)[0] + across as f32 * (AMP_CARD.x + AMP_CARD_GAP),
                 AMP_CARDS_TOP + down as f32 * AMP_ROW_PITCH,
             ),
         AMP_CARD,
@@ -599,10 +618,10 @@ pub(super) fn show_amps(
         format!("For Amp {}. Point at one to read about it, click to play it.", open.lane + 1);
     let heads = pedals.heads.get();
     let playing = chosen_of(pedals, open.lane);
-    let headings: Vec<(&str, [f32; 2])> = Gain::ALL
+    let headings: Vec<(&str, [f32; 2])> = Group::ALL
         .iter()
         .enumerate()
-        .map(|(column, gain)| (gain.title(), [AMP_COLUMN_X[column], AMP_COLUMN_RIGHT[column]]))
+        .map(|(column, group)| (group.title(), amp_column(column)))
         .collect();
     let listing = Listing {
         title: "AMPS",

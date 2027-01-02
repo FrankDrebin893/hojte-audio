@@ -4,27 +4,29 @@
 //!
 //! The tables are in the order the cards stand in, column by column. The words and the cabinets to
 //! try are a judgement from the models and the measurements. Dirt is set by hand in a band for
-//! each group (Clean 1 to 2, Crunch 3 to 6, High gain 7 to 10); Low end and Bright are measured.
-//! `chain/tests/guide_meters.rs` holds both.
+//! each group (Acoustic and Clean 1 to 2, Crunch 3 to 6, High gain 7 to 10); Low end and Bright are
+//! measured. `chain/tests/guide_meters.rs` holds both.
 
 use crate::Amp;
 
 /// The columns of the amps' drawer
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Gain {
+pub(crate) enum Group {
+    Acoustic,
     Clean,
     Crunch,
     High,
 }
 
-impl Gain {
-    pub(crate) const ALL: [Gain; 3] = [Gain::Clean, Gain::Crunch, Gain::High];
+impl Group {
+    pub(crate) const ALL: [Group; 4] = [Group::Acoustic, Group::Clean, Group::Crunch, Group::High];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
-            Gain::Clean => "Clean",
-            Gain::Crunch => "Crunch",
-            Gain::High => "High gain",
+            Group::Acoustic => "Acoustic",
+            Group::Clean => "Clean",
+            Group::Crunch => "Crunch",
+            Group::High => "High gain",
         }
     }
 }
@@ -75,7 +77,7 @@ impl Meters {
 #[derive(Debug)]
 pub(crate) struct AmpGuide {
     pub amp: Amp,
-    pub gain: Gain,
+    pub group: Group,
     pub words: &'static str,
     pub sentence: &'static str,
     pub meters: Meters,
@@ -92,10 +94,26 @@ pub(crate) struct CabGuide {
     pub sentence: &'static str,
 }
 
-pub(crate) const AMPS: [AmpGuide; 17] = [
+pub(crate) const AMPS: [AmpGuide; 18] = [
+    AmpGuide {
+        amp: Amp::Wood,
+        group: Group::Acoustic,
+        words: "open, even",
+        sentence: "Makes an electric guitar sound close to an acoustic. Even, for strumming.",
+        meters: Meters { dirt: 1, low_end: 8, bright: 6 },
+        also_try: ["full-range", "1x12-open", "1x12-clear"],
+    },
+    AmpGuide {
+        amp: Amp::Folk,
+        group: Group::Acoustic,
+        words: "woody ring",
+        sentence: "A small acoustic guitar whose body rings. For fingerpicking.",
+        meters: Meters { dirt: 1, low_end: 9, bright: 8 },
+        also_try: ["full-range", "1x12-clear", "1x10-small"],
+    },
     AmpGuide {
         amp: Amp::Clear,
-        gain: Gain::Clean,
+        group: Group::Clean,
         words: "glassy",
         sentence: "Clean and glassy. Stays clean up the Gain dial at normal playing level.",
         meters: Meters { dirt: 1, low_end: 8, bright: 10 },
@@ -103,7 +121,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Snap,
-        gain: Gain::Clean,
+        group: Group::Clean,
         words: "bright, quick",
         sentence: "Bright, tight clean. Two notes played together stay apart.",
         meters: Meters { dirt: 1, low_end: 8, bright: 9 },
@@ -111,23 +129,15 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Flat,
-        gain: Gain::Clean,
+        group: Group::Clean,
         words: "neutral",
         sentence: "Adds no colour of its own. For pedals and acoustic sounds.",
         meters: Meters { dirt: 1, low_end: 7, bright: 5 },
         also_try: ["full-range", "1x12-open", "2x12-open"],
     },
     AmpGuide {
-        amp: Amp::Wood,
-        gain: Gain::Clean,
-        words: "acoustic-like",
-        sentence: "Makes an electric guitar sound close to an acoustic.",
-        meters: Meters { dirt: 1, low_end: 8, bright: 6 },
-        also_try: ["full-range", "1x12-open", "1x12-clear"],
-    },
-    AmpGuide {
         amp: Amp::Velvet,
-        gain: Gain::Clean,
+        group: Group::Clean,
         words: "dark, soft",
         sentence: "Dark, warm clean. Softens into breakup when played hard or with Gain high.",
         meters: Meters { dirt: 2, low_end: 9, bright: 1 },
@@ -135,7 +145,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Glow,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "warm breakup",
         sentence: "Warm and chiming. Light picking is clean, hard picking grinds.",
         meters: Meters { dirt: 3, low_end: 9, bright: 6 },
@@ -143,7 +153,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Pocket,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "small, honky",
         sentence: "A small amp turned up: honky, and fuzzy at full Gain.",
         meters: Meters { dirt: 5, low_end: 5, bright: 1 },
@@ -151,7 +161,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Roar,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "crunch, mids",
         sentence: "Mid-forward crunch. Chords stay clear.",
         meters: Meters { dirt: 6, low_end: 6, bright: 5 },
@@ -159,7 +169,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Crack,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "thick, woolly",
         sentence: "Thick, warm, slightly woolly mid gain.",
         meters: Meters { dirt: 4, low_end: 8, bright: 3 },
@@ -167,7 +177,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Spark,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "chimey crunch",
         sentence: "The bright, chiming cousin of Crack.",
         meters: Meters { dirt: 3, low_end: 8, bright: 7 },
@@ -175,7 +185,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Solid,
-        gain: Gain::Crunch,
+        group: Group::Crunch,
         words: "hard, bright",
         sentence: "Transistor style: bright, with a hard clip at the top.",
         meters: Meters { dirt: 4, low_end: 1, bright: 7 },
@@ -183,7 +193,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Song,
-        gain: Gain::High,
+        group: Group::High,
         words: "singing lead",
         sentence: "A smooth, squeezed lead tone that sustains.",
         meters: Meters { dirt: 7, low_end: 6, bright: 4 },
@@ -191,7 +201,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Thunder,
-        gain: Gain::High,
+        group: Group::High,
         words: "tight, modern",
         sentence: "Modern high gain with a tight low end.",
         meters: Meters { dirt: 10, low_end: 2, bright: 2 },
@@ -199,7 +209,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Sharp,
-        gain: Gain::High,
+        group: Group::High,
         words: "crisp, biting",
         sentence: "Crisp, tight high gain with a bite and a deep sag.",
         meters: Meters { dirt: 8, low_end: 3, bright: 7 },
@@ -207,7 +217,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Edge,
-        gain: Gain::High,
+        group: Group::High,
         words: "dense, hot",
         sentence: "Dense, hot-rodded high gain with a looser low end.",
         meters: Meters { dirt: 9, low_end: 4, bright: 4 },
@@ -215,7 +225,7 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Rumble,
-        gain: Gain::High,
+        group: Group::High,
         words: "big, dark",
         sentence: "Big, loose and dark, with the low end let through.",
         meters: Meters { dirt: 9, low_end: 10, bright: 3 },
@@ -223,8 +233,8 @@ pub(crate) const AMPS: [AmpGuide; 17] = [
     },
     AmpGuide {
         amp: Amp::Bloom,
-        gain: Gain::High,
-        words: "long, round lead",
+        group: Group::High,
+        words: "long, round",
         sentence: "A singing lead for one note at a time: long, round and smooth on top.",
         meters: Meters { dirt: 8, low_end: 2, bright: 2 },
         also_try: ["2x12-punch", "1x12-closed", "1x12-hush"],

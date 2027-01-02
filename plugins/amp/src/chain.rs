@@ -864,7 +864,7 @@ impl AmpChain {
             // Nothing is heard of it while bypassed, or before the first block
             self.second.on_fade = if self.second.wanted_on { self.amp_fade_len } else { 0 };
         }
-        // The stages follow the first amp's drive pedal like the first amp's own
+        // The stages follow the pedals that push the amp like the first amp's own
         let driven = self.driven();
         let steps = self.drive_fade_steps();
         self.second.preamp.set_driven(driven, steps);

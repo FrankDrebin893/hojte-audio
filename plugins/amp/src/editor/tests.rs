@@ -333,6 +333,8 @@ fn look_shots() {
         ("two-velvet-pocket", Amp::Velvet, Some(Amp::Pocket)),
         ("one-bloom", Amp::Bloom, None),
         ("two-bloom-song", Amp::Bloom, Some(Amp::Song)),
+        ("one-folk", Amp::Folk, None),
+        ("two-folk-wood", Amp::Folk, Some(Amp::Wood)),
     ] {
         save_look(name, harness_of(&rig(amp, second), &setter, None, |_| {}));
     }
@@ -381,7 +383,7 @@ fn look_drawers() {
     let (mut pointed, view) = bank_harness(&bloom, &setter);
     view.borrow_mut().drawer = amps;
     pointed.run_ok();
-    hover(&mut pointed, drawer::amp_card_rect(amp_sheet(), Amp::Glow).center());
+    hover(&mut pointed, drawer::amp_card_rect(amp_sheet(), Amp::Folk).center());
     save_look("drawer-amps-pointed", pointed);
     // In a window wider than the line of pedals
     let (mut wide, view) = line_harness(2600, MIN_HEIGHT, &bloom, &setter, 0.0);
@@ -395,6 +397,8 @@ fn look_drawers() {
     view.borrow_mut().drawer = amps;
     first.run_ok();
     save_look("drawer-amps-default", first);
+    let folk = rig(Amp::Folk, None);
+    save_look("drawer-amps-folk", harness_of(&folk, &setter, None, |view| view.drawer = amps));
     let pair = rig(Amp::Roar, Some(Amp::Glow));
     save_look("drawer-amps-two", harness_of(&pair, &setter, None, |view| view.drawer = amps));
     // The cabinets' drawer: on the amp's own, pointed at another, with the player's files, with
@@ -4104,17 +4108,24 @@ fn assert_drawer_layout(sheet: Rect, rects: &[Rect]) {
 // The columns are the groups of the guide's table: how each amp is described and played
 #[test]
 fn test_the_amps_stand_in_the_columns_of_their_groups() {
-    use crate::guide::Gain;
+    use crate::guide::Group;
     let sheet = drawer::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    let span = |gain: Gain| {
+    let span = |group: Group| {
         crate::guide::AMPS
             .iter()
-            .filter(|told| told.gain == gain)
+            .filter(|told| told.group == group)
             .map(|told| drawer::amp_card_rect(sheet, told.amp))
             .fold(Rect::NOTHING, Rect::union)
     };
-    let [clean, crunch, high] = Gain::ALL.map(span);
-    assert!(clean.right() < crunch.left() && crunch.right() < high.left());
+    let columns = Group::ALL.map(span);
+    assert!(columns.windows(2).all(|pair| pair[0].right() < pair[1].left()), "{columns:?}");
+    // The two amps that make an electric guitar sound acoustic have one of their own
+    let acoustic: Vec<Amp> = crate::guide::AMPS
+        .iter()
+        .filter(|told| told.group == Group::Acoustic)
+        .map(|told| told.amp)
+        .collect();
+    assert_eq!(acoustic, [Amp::Wood, Amp::Folk]);
 }
 
 #[test]

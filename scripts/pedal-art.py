@@ -82,7 +82,7 @@ class Print:
 
 # The light ink stands in the clear paint between the controls alone, the dark one may run under them but not behind a
 # word (`notes/look.md`, "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle
-# of 55 pixels about here
+# of 60 pixels about here
 LIGHT, DARK = ("light", 3.4), ("dark", 3.0)
 MIDDLE = (W / 2, 228)
 
