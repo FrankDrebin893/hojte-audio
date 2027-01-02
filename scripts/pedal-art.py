@@ -134,14 +134,15 @@ def sawblade():
 
 def fiddlehead():
     """A young fern on its way out of its coil, as the head of a violin is cut: the outline of the stem, which thins
-    towards the heart of the coil, and the small curled leaves on its back"""
+    towards the heart of the coil, and the small curled leaves on its back. Round it its outline again and again, each
+    further from the last, as a sound that swells"""
     p, (cx, cy) = Print(228), MIDDLE
-    # From the heart outwards: two turns, then the stem from the left side of the coil, leaning right at its foot
+    # From the heart outwards: 1.75 turns, then the stem from the left side of the coil, leaning right at its foot
     t = np.linspace(0, 1, 800)
     turn, r = math.pi + 2 * math.pi * 1.75 * (1 - t), 4 + 32 * t**1.1
-    coil = np.stack([cx + 6 + r * np.cos(turn), cy - 15 + r * np.sin(turn)], axis=1)
+    coil = np.stack([cx + 6 + r * np.cos(turn), cy - 17 + r * np.sin(turn)], axis=1)
     f = np.linspace(0, 1, 300)[1:]
-    stem = coil[-1] + np.stack([26 * f**2.2 - 2 * np.sin(math.pi * f), 60 * f], axis=1)
+    stem = coil[-1] + np.stack([24 * f**2.2 - 2 * np.sin(math.pi * f), 52 * f], axis=1)
     line = np.concatenate([coil, stem])
     half = np.concatenate([1.2 + 3.8 * t**1.2, np.linspace(5, 6.5, len(stem))])
     p.line(p.along(line, half), *LIGHT)
@@ -158,6 +159,12 @@ def fiddlehead():
         hook = line[i] + out * (half[i] + 5 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
         p.line(p.along(hook, np.zeros(len(hook))), *DARK)
         at += 0.4 * size + 4
+    # The fern without its curls, for what goes round it
+    whole = [tuple(q) for q in coil[-460::20]] + [tuple(q) for q in stem[::20]]
+    away = p.around(whole)
+    field = np.hypot(p.x - cx, p.y - cy - 40) - 128
+    for out in (28, 39, 53, 70, 90, 113):
+        p.line(away - out, *DARK, within=field)
     return p
 
 

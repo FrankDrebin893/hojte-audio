@@ -30,18 +30,28 @@ const PICK_STRENGTH: [f32; 2] = [14.0, 3.5];
 
 /// The guitar has gone quiet under this level with Sens at 0 and at 10, in dBFS
 const QUIET_DB: [f32; 2] = [-44.0, -72.0];
-/// and is heard again this much over it
+
+/// A guitar that has gone quiet is heard again this much over that level
 const BACK_DB: f32 = 4.0;
-/// How long it has to be quiet before the pedal shuts, and how long that takes
+
+/// How long the guitar has to be quiet before the pedal shuts
 const QUIET_MS: f32 = 80.0;
+
+/// How long the pedal takes to shut for a quiet guitar
 const FALL_MS: f32 = 150.0;
-/// How long its level is averaged, and what is too low to be a string
+
+/// How long the guitar's level is averaged, for whether it is quiet
 const QUIET_LEVEL_MS: f32 = 5.0;
+
+/// What is under this is not a string and does not count for that level
 const RUMBLE_HZ: f32 = 70.0;
 
-/// How long the gain takes to shut on a pick, and how much later than the guitar the signal
-/// comes, in ms
+/// How long the gain takes to shut on a pick
 const SHUT_MS: f32 = 2.5;
+
+/// How much later than the guitar the signal leaves the pedal. Not given to the pedals behind it
+/// (`Effect::front_lag`, `Effect::back_lag`), on purpose: a second Swell there is that much early,
+/// but the chain would play the gate again over the fade
 const HOLD_BACK_MS: f32 = 3.0;
 
 /// The guitar is looked at this often, in ms
@@ -56,8 +66,11 @@ pub const LEVEL_DB: f32 = 12.0;
 
 /// Crossfade to and from the untouched signal when the pedal is switched
 const FADE_MS: f32 = 10.0;
+
 /// How fast the level follows its dial
 const LEVEL_SMOOTH_MS: f32 = 20.0;
+
+/// The level has reached its dial when it is this close to it
 const LEVEL_SETTLED: f32 = 1e-5;
 
 /// What the pedal is told: its switch and its dials, 0.0 to 1.0

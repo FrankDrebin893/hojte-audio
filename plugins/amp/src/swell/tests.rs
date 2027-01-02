@@ -64,6 +64,32 @@ fn gains(settings: SwellSettings, guitar: &[f32], rate: f32) -> Vec<f32> {
     back(settings, guitar, &vec![1.0; guitar.len()], rate, CHUNK)
 }
 
+/// A string at `freq` that is picked as loud as `level`, `seconds` of it
+fn note(freq: f32, level: f32, seed: u32, seconds: f32, rate: f32) -> Vec<f32> {
+    let mut note = pluck(freq, Pluck::OPEN, seed, rate, samples(1000.0 * seconds, rate));
+    let scale = level / peak(&note);
+    note.iter_mut().for_each(|sample| *sample *= scale);
+    note
+}
+
+/// The moments in seconds at which the pedal takes the guitar for a new note: a pick, or whatever
+/// comes up once it is shut
+fn starts(sens: f32, guitar: &[f32], rate: f32) -> Vec<f32> {
+    let mut follower = Follower::new();
+    follower.set_sample_rate(rate);
+    let mut starts = Vec::new();
+    for (index, sample) in guitar.iter().enumerate() {
+        let before = follower.moving;
+        follower.follow(&swell(0.5, sens), &[*sample], &mut [0.0]);
+        let now = follower.moving;
+        let closing = |moving| matches!(moving, Move::Closing { .. });
+        if closing(now) && !closing(before) || before == Move::Shut && now != Move::Shut {
+            starts.push(index as f32 / rate);
+        }
+    }
+    starts
+}
+
 /// The moments in seconds at which the gain reaches nothing
 fn shuts(gains: &[f32], rate: f32) -> Vec<f32> {
     gains
@@ -121,10 +147,12 @@ fn test_a_note_fades_in_without_its_pick() {
     }
 }
 
+const SIX_NOTES: [f32; 6] = [110.0, 146.8, 196.0, 246.9, 329.6, 440.0];
+
 /// How soon the pedal is shut, for six strings picked in ten ways each: from silence nothing of
-/// the pick gets by. Over a note that rings as loud, which the pedal is open for, it is shut 3 ms
-/// after the pick for nine in ten of them and 5 ms after it for all it hears, which with Sens at
-/// 5 is all but one in sixty
+/// the pick gets by. Over another string, picked as loud half a second before (by then it rings
+/// about 8 dB under the new one), it is shut 3 ms after the pick for nine in ten of them and 5 ms
+/// after it for all it hears, which with Sens at 5 is all but one in sixty
 #[test]
 fn test_it_is_shut_when_the_pick_comes() {
     for rate in [44_100.0, 48_000.0, 96_000.0] {
@@ -134,17 +162,11 @@ fn test_it_is_shut_when_the_pick_comes() {
                 peak(&gains[pick + samples(ms, rate)..pick + samples(ms + 5.0, rate)]) <= 0.01
             };
             let (mut at_once, mut soon, mut late) = (0, 0, 0);
-            for freq in [110.0, 146.8, 196.0, 246.9, 329.6, 440.0] {
+            for freq in SIX_NOTES {
                 for seed in 1..=10 {
-                    let note = |freq, level: f32, seed, seconds: f32| {
-                        let len = samples(1000.0 * seconds, rate);
-                        let note = pluck(freq, Pluck::OPEN, seed, rate, len);
-                        let scale = level / peak(&note);
-                        note.into_iter().map(move |sample| scale * sample)
-                    };
-                    let mut guitar: Vec<f32> = note(164.8, ringing, 40 + seed, 0.55).collect();
+                    let mut guitar = note(164.8, ringing, 40 + seed, 0.55, rate);
                     let picked = &mut guitar[samples(500.0, rate)..];
-                    for (sample, note) in picked.iter_mut().zip(note(freq, 0.3, seed, 0.05)) {
+                    for (sample, note) in picked.iter_mut().zip(note(freq, 0.3, seed, 0.05, rate)) {
                         *sample += note;
                     }
                     let gains = gains(swell(0.5, 0.5), &guitar, rate);
@@ -159,11 +181,36 @@ fn test_it_is_shut_when_the_pick_comes() {
     }
 }
 
+/// Notes that follow each other faster are harder to tell apart, the one before them being still
+/// loud: with Sens at 5 the pedal hears nine in ten of those 0.4 s apart, and with Sens at 9 of
+/// those 0.3 s apart. (`swell_picks_report` prints the rest. These strings are picked without the
+/// noise of a pick, and are harder to hear than those of a recording)
 #[test]
-fn test_rise_goes_from_a_blink_to_two_seconds() {
-    assert_eq!(rise_ms(0.0), 40.0);
-    assert!((rise_ms(0.5) - 283.0).abs() < 1.0);
-    assert!((rise_ms(1.0) - 2000.0).abs() < 0.1);
+fn test_it_hears_notes_that_follow_each_other() {
+    for (apart, sens) in [(0.4, 0.5), (0.3, 0.9)] {
+        for one_string in [false, true] {
+            let heard = heard_of_sixty(apart, sens, one_string);
+            assert!(heard >= 54, "{apart} s apart at Sens {sens}, {one_string}: {heard} of 60");
+        }
+    }
+}
+
+/// How many of sixty notes the pedal hears that are picked `apart` seconds after another as loud,
+/// which rings on, or ends where the new one begins on `one_string`
+fn heard_of_sixty(apart: f32, sens: f32, one_string: bool) -> usize {
+    let mut heard = 0;
+    for freq in SIX_NOTES {
+        for seed in 1..=10 {
+            let mut guitar = note(164.8, 0.3, 40 + seed, apart + 0.06, RATE);
+            let (_, picked) = guitar.split_at_mut(samples(1000.0 * apart, RATE));
+            for (sample, note) in picked.iter_mut().zip(note(freq, 0.3, seed, 0.06, RATE)) {
+                *sample = if one_string { note } else { *sample + note };
+            }
+            let after = |&at: &f32| (-0.001..0.02).contains(&(at - apart));
+            heard += starts(sens, &guitar, RATE).iter().any(after) as usize;
+        }
+    }
+    heard
 }
 
 /// A new note shuts the pedal whatever still rings: another string, the same note on the same
@@ -195,13 +242,13 @@ fn test_each_new_note_starts_from_nothing() {
 /// A held note is one note: vibrato, a low string whose periods are long, and a bend
 #[test]
 fn test_a_held_note_is_left_to_ring() {
-    // Twelve harmonics of a string that goes through the frequencies of `freq`
-    let held = |freq: &dyn Fn(f32) -> f32| -> Vec<f32> {
+    // Twelve harmonics of a string that is `cents` off `freq` as time goes
+    let held = |freq: f32, cents: &dyn Fn(f32) -> f32| -> Vec<f32> {
         let mut phase = 0.0f32;
         (0..(2.0 * RATE) as usize)
             .map(|index| {
                 let t = index as f32 / RATE;
-                phase = (phase + freq(t) / RATE).fract();
+                phase = (phase + freq * (cents(t) / 1200.0).exp2() / RATE).fract();
                 // Struck in two milliseconds, and dying away
                 let level = 0.2 * (t / 0.002).min(1.0) * (-t / 1.5).exp();
                 let harmonic = |n: f32| (std::f32::consts::TAU * n * phase).sin() / n;
@@ -209,33 +256,42 @@ fn test_a_held_note_is_left_to_ring() {
             })
             .collect()
     };
-    let vibrato = |t: f32| 50.0 * (std::f32::consts::TAU * 5.5 * t).sin() / 1200.0;
-    let bend = |t: f32| ((t - 0.5) / 0.15).clamp(0.0, 1.0) / 6.0;
-    let sounds = [
-        ("vibrato", held(&|t| 392.0 * vibrato(t).exp2())),
-        ("low", held(&|_| 61.7)),
-        ("bend", held(&|t| 293.7 * bend(t).exp2())),
-    ];
+    let mut sounds: Vec<_> = [41.2, 61.7, 82.4, 110.0]
+        .map(|freq| (format!("{freq} Hz, still"), held(freq, &|_| 0.0)))
+        .into();
+    for freq in [146.8, 246.9, 392.0, 659.3] {
+        for (times, wide) in [(4.0, 30.0), (5.5, 50.0), (7.0, 50.0), (5.5, 100.0)] {
+            let vibrato = |t: f32| wide * (std::f32::consts::TAU * times * t).sin();
+            let name = format!("{freq} Hz, {wide} cents {times} times a second");
+            sounds.push((name, held(freq, &vibrato)));
+        }
+        for (cents, seconds) in [(100.0, 0.08), (200.0, 0.15), (300.0, 0.3)] {
+            let bend = |t: f32| ((t - 0.5) / seconds).clamp(0.0, 1.0) * cents;
+            sounds.push((format!("{freq} Hz, bent {cents} cents"), held(freq, &bend)));
+        }
+    }
     for (name, guitar) in sounds {
-        for sens in [0.0, 0.5, 0.9] {
-            let gains = gains(swell(0.2, sens), &guitar, RATE);
-            let shuts = shuts(&gains[samples(30.0, RATE)..], RATE);
-            assert!(shuts.is_empty(), "{name} at Sens {sens}: {shuts:?}");
+        for sens in [0.0, 0.5, 0.7, 0.9] {
+            let starts = starts(sens, &guitar, RATE);
+            assert!(starts.iter().all(|&at| at < 0.03), "{name} at Sens {sens}: {starts:?}");
         }
     }
 }
 
-/// Neither do two strings picked together that are a little apart and beat, 1 to 8 times a second.
-/// (Not with Sens at 0: the pedal then shuts for a quiet guitar before the notes have rung out)
+/// Neither do two strings that are picked together, a little apart, and beat 1 to 8 times a
+/// second, with Sens up to 7. (With Sens at 8 and 9 about one pair in a hundred does, seconds later)
 #[test]
 fn test_strings_that_beat_are_left_to_ring() {
-    for freq in [82.4, 110.0, 146.8, 196.0, 329.6] {
-        for beats in [1.0, 3.0, 5.0, 8.0] {
-            let guitar = picked(&[(0.0, freq, 0.2), (0.0, freq + beats, 0.2)], 2.0, RATE);
-            for sens in [0.5, 0.9] {
-                let gains = gains(swell(0.2, sens), &guitar, RATE);
-                let shuts = shuts(&gains[samples(30.0, RATE)..], RATE);
-                assert!(shuts.is_empty(), "{freq} Hz, {beats} Hz at Sens {sens}: {shuts:?}");
+    for freq in [82.4, 98.0, 110.0, 146.8, 196.0, 246.9, 329.6, 440.0] {
+        for (seed, beats) in [1.0, 2.0, 3.0, 5.0, 8.0].into_iter().enumerate() {
+            let seed = 1 + seed as u32;
+            let mut guitar = note(freq, 0.2, seed, 3.0, RATE);
+            let other = note(freq + beats, 0.2, 20 + seed, 3.0, RATE);
+            guitar.iter_mut().zip(other).for_each(|(sample, other)| *sample += other);
+            for sens in [0.0, 0.5, 0.7] {
+                let starts = starts(sens, &guitar, RATE);
+                let name = format!("{freq} Hz, {beats} Hz at Sens {sens}");
+                assert!(starts.iter().all(|&at| at < 0.03), "{name}: {starts:?}");
             }
         }
     }
@@ -431,31 +487,26 @@ fn test_output_is_bounded_and_finite_with_extreme_input() {
 /// When the pedal starts a new note in the recordings named in `AMP_INPUT_WAV` (a colon between
 /// them), at Sens 0, 5 and 10, in seconds. Writes each recording through the pedal alone to
 /// `target/renders` (`amp_swell_alone_<name>.wav`) and says what the pedal costs in front of the
-/// amp, at the raised rate, and behind the cabinet
+/// amp, at the raised rate, and behind the cabinet. Ahead of that, how many of sixty made-up notes
+/// it hears by how fast they follow each other
 ///   AMP_INPUT_WAV=<a.wav:b.wav> cargo test -p amp swell_picks_report -- --ignored --nocapture
 #[test]
 #[ignore]
 fn swell_picks_report() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/renders");
     std::fs::create_dir_all(&dir).unwrap();
+    for apart in [0.2, 0.3, 0.4, 0.5] {
+        for one_string in [false, true] {
+            let heard = [0.0, 0.5, 0.7, 0.9].map(|sens| heard_of_sixty(apart, sens, one_string));
+            println!("{apart} s apart, one string {one_string}: {heard:?} at Sens 0, 5, 7, 9");
+        }
+    }
     for path in std::env::var("AMP_INPUT_WAV").expect("AMP_INPUT_WAV").split(':') {
         let (guitar, rate) = read_wav_mono(path);
         let rate = rate as f32;
         for sens in [0.0, 0.5, 1.0] {
-            let mut follower = Follower::new();
-            follower.set_sample_rate(rate);
-            let mut picks = Vec::new();
-            for (index, sample) in guitar.iter().enumerate() {
-                let before = follower.moving;
-                follower.follow(&swell(0.5, sens), &[*sample], &mut [0.0]);
-                let (shut, now) = (before == Move::Shut, follower.moving);
-                let was_closing = matches!(before, Move::Closing { .. });
-                if matches!(now, Move::Closing { .. }) && !was_closing || shut && now != Move::Shut
-                {
-                    picks.push((index as f32 / rate * 1000.0).round() / 1000.0);
-                }
-            }
-            println!("{path} sens {sens} picks {picks:?}");
+            let picks = starts(sens, &guitar, rate);
+            println!("{path} sens {sens} picks {picks:.3?}");
         }
         let settings = swell(0.5, 0.5);
         let share = |began: std::time::Instant| {

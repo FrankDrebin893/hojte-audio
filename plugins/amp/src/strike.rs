@@ -5,9 +5,9 @@
 //! out there even when it is the same note as loud as before. The signal is split into three
 //! bands, and every `look_len` samples the level of each is held against the loudest it has been
 //! in the last `PAST_MS`. That it is the loudest and not the mean keeps the slow pulse of a low
-//! string, two strings that beat and vibrato from passing for picks: none of them gets louder
-//! than it just was. The numbers were set on 180 picks marked by hand in four dry recordings
-//! (single notes on ringing strings, bends, chords)
+//! string, two strings that beat and vibrato from passing for picks: they seldom make the bands
+//! much louder than they just were. The numbers were set on 180 clear picks in four dry
+//! recordings (single notes on ringing strings, bends, chords)
 
 use crate::dsp::filters::{Biquad, BiquadCoeffs};
 use crate::dsp::smoothing_coeff;
@@ -19,8 +19,10 @@ const BANDS: [([f32; 2], f32); 3] =
 /// How long a band's level is averaged
 const LEVEL_MS: f32 = 1.5;
 
-/// A band is held against the loudest it was from `PAST_MS` ago until `NOW_MS` ago
+/// A band is held against the loudest it was from this long ago
 const PAST_MS: f32 = 80.0;
+
+/// until this long ago: what is newer may be the pick itself
 const NOW_MS: f32 = 5.0;
 
 /// The most one band can say for a pick and against it, in dB

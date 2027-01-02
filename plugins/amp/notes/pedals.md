@@ -224,18 +224,23 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - The signal is held back `HOLD_BACK_MS` = 3 ms while the pedal is on, since a pick is over before it can be known. On four
     dry recordings the pick (over 900 Hz) is a median 7 dB softer without that and 19 dB with 2 to 3 ms; more adds little. Like the
     pitch pedal's lag it is not reported to the host. When the pedal wakes up, the fade to it waits until the lines are full
-  - Over a note that rings the pedal has to hear the pick first: with synthetic strings at Sens 5 it is shut 3 ms after the pick for
-    nine in ten, 5 ms after it for all it hears, and it misses at most one in sixty
+  - Over a note that rings the pedal has to hear the pick first. On made-up strings picked equally loud, half a second apart (the older one
+    is about 8 dB down by then), at Sens 5: shut 3 ms after the pick for nine in ten, 5 ms after it for all it hears, at most one in sixty missed
+  - Notes that follow each other faster are harder. Of sixty made-up ones it hears, at Sens 5 / 7 / 9 (`swell_picks_report`): 0.4 s apart
+    60 / 60 / 60 over another string and 55 / 59 / 60 on the same one, 0.3 s apart 52 / 55 / 59 and 42 / 52 / 55, 0.2 s apart 42 / 54 / 58
+    and 24 / 32 / 38. They have no noise of a pick and are harder than a guitar: of 55 picks 0.25 to 0.35 s after another in the
+    recordings below it missed 2 at Sens 5. A note it misses goes on coming up with the one before it
   - Behind a pitch pedal the gains wait for the signal: `hear` gets the sum of the lags ahead (`front_lag`, `back_lag`) as `lag`. A new
     pedal that answers late has to give both
-  - Plucked strings that beat 1 to 8 times a second do not start it up to Sens 9. Two made-up tones whose harmonics are all as loud and in
+  - Held notes with vibrato or a bend, and low ones, do not start it up to Sens 9, two strings that beat 1 to 8 times a second up to Sens 7
+    (at 8 and 9 about one pair in a hundred does, seconds after the pick). Two made-up tones whose harmonics are all as loud and in
     step do, already at Sens 5: then every band falls silent between the beats
   - In front of a high gain amp the fade is lost: on one of those recordings a note 100 ms after its pick at Rise 5 is 26 dB under itself behind Thunder at Gain 7
     and 2 dB in front of it (Bloom at Gain 5: 26 and 17 dB; Clear the same on both sides)
   - Cost at 44.1 kHz: about 0.9 % of a core in front of the amp, 0.6 % behind the cabinet
 - `Strikes` (`strike.rs`) hears a pick: three bands from 300 Hz to 7 kHz, and every half millisecond how far the level of each is over
   the loudest it was from 80 to 5 ms ago, clamped and added up. The loudest and not the mean, so that beats, vibrato and the waves of a
-  low string are no picks. Against 180 picks marked by hand in four dry recordings (single notes over ringing ones, bends, chords) the
+  low string are no picks. Against 180 clear picks in four dry recordings (single notes over ringing ones, bends, chords), marked by a slower look at the spectrum that also sees what comes after, the
   Swell misses 25 and finds 2 too many at Sens 0, 4 and 8 at Sens 5, 2 and 23 at Sens 10; 20 dB quieter 14 and 5 at Sens 5, 1 and 9 at
   Sens 10. Soft notes on a low string while three others ring loud are the hard ones
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
