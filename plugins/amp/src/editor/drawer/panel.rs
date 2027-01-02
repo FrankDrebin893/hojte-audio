@@ -133,7 +133,7 @@ pub(super) fn amp_panel(
             hint: None,
         };
         let picture = cab_picture(&choice, amp, CabStatus::Fine);
-        let on = pointed(ui, &response);
+        let on = pointed(ui, response.id, response.hovered());
         let face = paint_card(ui, at, &card, What::Cabinet, picture, on, None);
         ui::miniature(ui, face, picture.full, ("drawer-also", lane, index), |ui, face| {
             paint_cab(ui, &choice, amp, CabStatus::Fine, face)

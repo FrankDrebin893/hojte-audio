@@ -357,6 +357,17 @@ The reasons behind choices that the code alone does not explain. What it does is
   beside the looks (`guide.rs`), the tone curves come from the cabinet as designed and Low end and Bright are measured, so
   neither drifts from the sound. Dirt is set by hand in a band for each group: measured distortion at Gain 5 read Roar (a
   crunch amp) dirtier than most high gain ones
+- The pedals are picked as the amps and cabinets are, in the same layout and not one of their own: the effects bank of
+  #272 was a row of twelve small pedals with a name, which neither told what one does nor had room for a thirteenth. What the
+  build chose, and what it was chosen over:
+  - **One drawer**, the bank grown up, and not a second picker beside it. The plus, the cross and the drag work as they did
+  - **Swapping is its own way in** (the chevron, as on an amp's nameplate, and a double-click on the title), since a new
+    rig has every pedal in it and adding says little there. A card that swaps without saying so was turned down: the header names the pedal
+  - **The rig slides up** while the drawer is open. Covering the pedals hides what is being changed, and a lower sheet
+    has no room for the panel
+  - **A picked pedal comes in switched on.** One that is added and silent reads as a fault
+  - **What a pedal does is measured**, by playing notes through it, and each kind has the picture that shows it: a tone
+    curve says nothing about a tremolo. Here Dirt is measured too (a held note, dials at noon), as two pedals of one group compare as they sound
 - The window's size is persisted under a key of its own (`editor-state-rig12`); it is renamed
   whenever the default size changes, so a project saved before opens at the new size. The key
   is not renamed for #270: a saved size is still a size, and it is clamped to the screen at
@@ -393,7 +404,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   `WIDTH` caption stands beside the knob, on the line to its left (`WIDTH_CAPTION`): over the Output
   meter it would name the wrong knob
 - **#272 (plus, bank and drag; picks #261 A, #262 option 1) and what the build did differently from the
-  frames.** The explore's window is 650 high with the pedals in the middle; the build's was 584 high with
+  frames** (the bank's own look is gone since: the pedals' drawer, above). The explore's window is 650 high with the pedals in the middle; the build's was 584 high with
   the heads standing over the pedals, so the sheet (196 high) covers the lower half of the pedals and
   the plus of the gap the bank was opened from stands above it (it stands at the plug's height
   otherwise). The cards are drawn flat in the pedal's paint with a lighter upper half, a card in

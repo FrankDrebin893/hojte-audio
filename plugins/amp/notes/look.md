@@ -255,8 +255,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - **Plates and the sheet** (#259, replacing "a list that drops open is for the preset banks and
   nothing else"): configuration that is not on show at all times is a **hardware plate** that
   opens from an icon or a display on the strip and drops under it (`ui::plate`; `drop_panel_with`
-  for the preset plate), or the effects **sheet** that rises from below (built with the signal
-  line, #272). No other pop-ups, no dropdowns, and no widget of egui's own. A plate keeps the
+  for the preset plate), or a **sheet** that rises from below (the drawers of pedals, amps and
+  cabinets, next). No other pop-ups, no dropdowns, and no widget of egui's own. A plate keeps the
   amp's plate look: dark with a chrome edge, label tape rows, steppers, lit lamps; its title is
   a `silk_label`. **One is open at a time:** `View.plate` is one field, so opening one closes
   the other (a test clicks through them). It closes on a click outside it (the icon or display
@@ -270,14 +270,31 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   the standalone program the machine's audio with Apply, MIDI learn and Cancel, three chrome buttons 110 points apart: the audio's choice opens with
   the plate and is let go when it closes; MIDI learn closes it and rings the knob that waits for a controller, #479). Icons are `ui::icon_switch`: a drawing, and where the
   thing can be on or off a lamp and a chrome switch; the tuner's is its switch
-- **The effects bank's cards are miniature pedals** (#445): one row of twelve, each card a plate
-  round the real pedal at half size (`editor::paint_miniature` in `ui::miniature`: paint, art, title,
-  LED, knobs at mid travel and footswitch; no captions or value tapes, no Sync, no Auto, the Wah's
-  rocker a bare slot) with the count under it; a pedal not in the chain is dimmed. `SHEET_HEIGHT` is
-  250, which leaves the tops of the pedals and the gaps' plus in view above it. The ghost under a
-  dragged card is the same miniature
+- **The pedals' drawer** (`bank.rs`, drawn by `editor/drawer/pedals.rs`; the effects bank of #272 and #445 until it got
+  the amps' and cabinets' layout): the same sheet, cards and panel as the drawers below, titled `PEDALS`. Columns
+  `Dirt`, `Shape`, `Movement`, `Space` (`guide::Use`), four cards to a column; a group with more goes on in a column
+  beside it, and two groups stand further apart than two columns of one. As pedals come the cards get narrower, and when that would leave them under 230 points they get lower
+  instead, up to seven to a column (`bank::Grid`; the panel keeps its room, and the 28 pedals planned fit in five
+  columns: `pedals-planned.png` of `look_drawers` shows them). A card is a miniature pedal on the floor (`editor::paint_miniature` in `ui::miniature`: paint, art, LED,
+  knobs at mid travel and footswitch), the name and two or three words, and a lamp for each one of the kind in the
+  chain, lit when it is switched on. The panel has the pedal large with its dials named (`editor::paint_portrait`), how
+  it stands in the chain, a sentence, what each dial and the More side does, and on the glass what it does to a sound
+  (`trace.rs`, which picture is the pedal's `guide::Shows`). Against the sound without the pedal: the shape of a held
+  note, with the three meters, for the Dirt group, and without them for the Pitch; the level of a note as it rings for
+  the Comp, the Tremolo, the Delay and the Reverb. Against the pedal itself: the tone at both ends of the dials' travel
+  for the EQ and the Wah, and at two moments for the Phaser, the Chorus and the Flanger
+  - Three ways in: the plus in a gap (a click on a card **adds** there), the cross on a pedal (the same, with a note
+    and Undo), and the chevron on a pedal's other corner or a double-click on its title (a click on a card **puts that
+    pedal in its place**, `StoredChain::swap`, and the next click the next one; the pedal being swapped has the 2 px
+    brass line on the board and on its card). A card can be dragged into any gap either way. A press in the first 0.4 s
+    (`bank::SETTLED_S`) does nothing on a card: it is the second half of a double-click on what opened the drawer. What is picked comes in
+    switched on, with the settings it had last, or as it comes
+  - **The rig slides up** by `bank::lift` while the drawer is open, behind the strip, so the whole of every pedal stands
+    over the sheet and can be played with there: a click on the pedals' row is not a click outside. In a window so high
+    that there is room for both nothing moves. Whatever finds a place on the board from the window's own points has to
+    take the lift off (`board::board` gets its window already moved)
 - **The drawers, read first** (#447, #448, #778, `editor/drawer.rs`; its cards, panel and tone display in `editor/drawer/`): a
-  sheet like the bank's (its look: `STYLE.md`, "A sheet, in detail"), `SHEET_HEIGHT` 576 points
+  sheet that rises from below (its look: `STYLE.md`, "A sheet, in detail"), `SHEET_HEIGHT` 576 points
   (the first lane's head stays in view above it), titled `AMPS` or `CABINETS` with a note naming the lane and Close. Compact
   cards in columns at the left, a large **panel** beside them in the rest of the sheet (`panel_rect`, up to 1700 points). The panel
   reads about the card under the pointer, and about the one playing when the pointer is on none; pointing changes the panel and
@@ -377,5 +394,5 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 - Which view shows is `PedalView { Face, More }`, held by the window per slot (`View::views`, `Views`), never stored and never a parameter: every pedal opens on its face, and a pedal taken out loses its view. A click asks for a repaint in the frame that draws the change (ADR 0006)
 - A control of a More list is a knob or a row of positions (`MoreLists::steps`, labels per control; none means a knob). A row of positions is the Delay's Sync idiom (a lamp, a chrome push button and a label per position, the chosen one lit, under a title) and fills the plate, so a list that has one has it alone: the Drive's voicing is "Voicing" over Soft / Hard / Asym (`paint_steps`). A position `i` of `n` is the normalized value `i / (n - 1)` on the pedal's own parameter (`pedal_more` in `slots.rs`) and on a slot's More value alike, so one set of code serves a block on its own slot (`Src::Own`) and on a slot of its own (`slot<n>_m1..m4`); only a slot's knob is drawn for a plain control (`Pedals::more_layer`)
 - The plate holds three knobs (`MORE_PLATE_KNOBS`), one fewer than a slot has More values: the Reverb's fourth control, its voicing (#731), is on no plate yet
-- The icon's hit area is `MORE_ICON_HIT` (48) square, inside the pedal and about 21 pixels at `MIN_ZOOM`. The effects bank's miniature shows the face with the icon, unlit, never the plate (`paint_miniature_listed`)
+- The icon's hit area is `MORE_ICON_HIT` (48) square, inside the pedal and about 21 pixels at `MIN_ZOOM`. The pedals' drawer's miniature shows the face with the icon, unlit, never the plate (`paint_miniature_listed`)
 - The tests of the pattern give a Drive three knobs and a Comp two, in place of the lists they ship, with `Shared::more` (`MoreLists`), a thread-local in `editor/tests.rs`

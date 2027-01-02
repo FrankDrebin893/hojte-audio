@@ -75,6 +75,10 @@ A saved setting of the whole rig. Factory presets ship with the plugin; the play
 **Bank**:
 A named group of a player's presets.
 
+**Drawer**:
+The sheet that rises from below to pick an amp, a cabinet or a pedal from: cards in columns, and a panel that reads about the one pointed at.
+_Avoid_: effects bank (a bank holds presets), picker, browser
+
 **Tuner**, **Metronome**, **Looper**:
 The practice tools on the strip. They act on the whole rig, not on one pedal.
 

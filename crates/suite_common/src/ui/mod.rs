@@ -62,9 +62,9 @@ pub use audio_lamp::{
     HostAudio,
 };
 pub use frame::{
-    coupler, enclosure, lifted, mini_pedal, patch_cable, pedal, rig, rig_layer, slim_print,
-    slim_strip, strip, strip_plate, title_grip, MiniStyle, Ornament, PedalStyle, SlimPrint,
-    SupportAt, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED,
+    coupler, enclosure, lifted, mini_pedal, mini_title, patch_cable, pedal, rig, rig_layer,
+    slim_print, slim_strip, strip, strip_plate, title_grip, MiniStyle, Ornament, PedalStyle,
+    SlimPrint, SupportAt, BENCH_MARGIN, MODEL_LEFT, PLUG_Y, SLIM_KNOBS, SLIM_KNOB_RADIUS, SLIM_LED,
     SLIM_PRINT_REACH, SLIM_STRIP_HEIGHT, SLIM_SWITCH, STRIP_BAND_WIDTH,
 };
 pub use icons::{
@@ -78,8 +78,8 @@ pub use raster::{Grille, KnobCap, Plate, Tolex};
 pub use ring::{lamp_ring, Ring, RING_AMBER, RING_GREEN, RING_LAMPS, RING_RED};
 pub use sheet::{
     aside, center_label, cross_button, dashed_frame, dashed_rule, floating, left_label, miniature,
-    plus_button, pointer_over, quiet_print, sheet, sheet_title, BRASS, BRASS_DARK, PLUS_RADIUS,
-    SHEET,
+    plus_button, pointer_over, quiet_print, sheet, sheet_title, swap_button, BRASS, BRASS_DARK,
+    PLUS_RADIUS, SHEET,
 };
 pub use support::{support, support_rect};
 pub use theme::install;

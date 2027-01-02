@@ -6,7 +6,7 @@
 //! switch and knobs make its settings (`slot`), the `Pedal` that has parameters of its own for
 //! it (`None` for the gate, which is no pedal of the order), its `Effect` type, that type's
 //! settings and how they are read from `AmpSettings` and the dials the chain is at (`home`).
-//! The lines stand in the order of the effects bank's cards. The macro makes from it:
+//! The macro makes from it:
 //!
 //! - `BlockSettings`: what a block of the chain is told, one variant a kind
 //! - `Body`: the effect itself, one variant a kind
@@ -16,7 +16,7 @@
 //!   so it is static (no `dyn`, no heap) and a kind left out of the table does not compile
 //! - `home_settings`, what a pedal on its own parameters is told, `pedal_of` and `kind_of`
 //! - `id_of`, `knobs_of` and `slot_settings`, read by `slots.rs` (and `order.rs`: a pedal's id
-//!   is its kind's), and `CARDS`, the effects bank's cards
+//!   is its kind's), and `CARDS`, the kinds that have a card in the pedals' drawer
 //!
 //! A new pedal is its module with its `Effect` impl and one line here (and its parameters in
 //! `lib.rs`, its paint in the editor).
@@ -286,8 +286,9 @@ macro_rules! effects {
             }
         }
 
-        /// The cards of the effects bank, in the order the table lists the kinds: every kind
-        /// that is a pedal, the gate (the line's own first piece) having none
+        /// The kinds that have a card in the pedals' drawer, in the order the table lists them:
+        /// every kind that is a pedal, the gate (the line's own first piece) having none. Where a
+        /// card stands is the guide's (`guide::PEDALS`)
         pub const CARDS: [EffectKind; Pedal::ALL.len()] = {
             let kinds = [$(EffectKind::$kind,)*];
             let mut cards = [EffectKind::Gate; Pedal::ALL.len()];
@@ -563,8 +564,8 @@ mod tests {
         }
     }
 
-    /// What the table now answers for `slots.rs`, `order.rs` and the bank is what those files
-    /// held in matches of their own (frozen: saved projects and the look of the bank)
+    /// What the table now answers for `slots.rs`, `order.rs` and the pedals' drawer is what those
+    /// files held in matches of their own (frozen: saved projects)
     #[test]
     fn test_the_tables_facts_are_the_ones_that_were_frozen() {
         use EffectKind::*;
@@ -603,7 +604,7 @@ mod tests {
         for pedal in Pedal::ALL {
             assert_eq!(pedal.id(), id_of(kind_of(pedal)));
         }
-        // The bank's cards: two rows of six, as drawn since the bank was made
+        // The kinds with a card
         assert_eq!(
             CARDS,
             [Pitch, Wah, Comp, Fuzz, Drive, Eq, Phaser, Chorus, Flanger, Tremolo, Delay, Reverb]

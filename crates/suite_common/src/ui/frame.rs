@@ -316,27 +316,36 @@ fn titled_box(painter: &Painter, rect: Rect, style: &MiniStyle) -> Rect {
         screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
         top
     };
+    if !style.title.is_empty() {
+        mini_title(painter, top, style.title, 1.0);
+    }
+    top
+}
+
+/// The title of a mini pedal whose top face is `top`, which `mini_pedal` prints. For a picture of
+/// a pedal at `scale` that is drawn without one: print is sharp only at the size it is laid out at
+pub fn mini_title(painter: &Painter, top: Rect, title: &str, scale: f32) {
     spaced_text(
         painter,
-        Pos2::new(top.center().x, top.top() + MINI_TITLE_Y),
+        Pos2::new(top.center().x, top.top() + MINI_TITLE_Y * scale),
         Align2::CENTER_CENTER,
-        &style.title.to_uppercase(),
-        display(MINI_TITLE_SIZE),
+        &title.to_uppercase(),
+        display(MINI_TITLE_SIZE * scale),
         SILK,
         0.16,
     );
-    top
 }
 
 /// The title of a mini pedal as the handle it is moved by. `top` is the pedal's top face.
 /// The pointer is an open hand over it and a closed one while it is held. Returns the
-/// drag response: the caller moves the pedal.
+/// response: the caller moves the pedal when it is dragged, and may have an answer to a
+/// double-click.
 pub fn title_grip(ui: &mut Ui, top: Rect, id_source: &str) -> Response {
     let grip = Rect::from_min_max(
         Pos2::new(top.left() + GRIP_INSET, top.top() + GRIP_TOP),
         Pos2::new(top.right() - GRIP_INSET, top.top() + GRIP_BOTTOM),
     );
-    let response = ui.interact(grip, Id::new(("title_grip", id_source)), Sense::drag());
+    let response = ui.interact(grip, Id::new(("title_grip", id_source)), Sense::click_and_drag());
     if response.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     } else if response.hovered() {

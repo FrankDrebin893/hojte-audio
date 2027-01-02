@@ -42,8 +42,8 @@ use suite_common::update::UpdateCheck;
 /// The width of the line's design layer for the chain a project had before it could be built:
 /// the gate, the twelve pedals and the stack. The strip's places are made at this width and move
 /// with the layer's (`Fit`); the line's own width follows its chain (`board::Line::width`)
-const WINDOW_WIDTH: u32 = 2760;
-const WINDOW_HEIGHT: u32 = (PEDAL_TOP + PEDAL_HEIGHT + 36.0) as u32;
+pub(crate) const WINDOW_WIDTH: u32 = 2760;
+pub(crate) const WINDOW_HEIGHT: u32 = (PEDAL_TOP + PEDAL_HEIGHT + 36.0) as u32;
 
 const MIN_ZOOM: f32 = 0.45;
 const MAX_ZOOM: f32 = 1.0;
@@ -52,7 +52,7 @@ const DEFAULT_WIDTH: u32 = FALLBACK_SCREEN_WIDTH - SCREEN_MARGIN;
 const DEFAULT_ZOOM: f32 = DEFAULT_WIDTH as f32 / WINDOW_WIDTH as f32;
 /// The narrowest the strip may be: what the controls on it need to stand clear of each other.
 /// It stretches with the window from there, and so does the layer
-const STRIP_MIN_WIDTH: f32 = 2600.0;
+pub(crate) const STRIP_MIN_WIDTH: f32 = 2600.0;
 /// How far the scroll bar stands in from the window's edges
 const SCROLL_INSET: f32 = 40.0;
 const MIN_WIDTH: u32 = (STRIP_MIN_WIDTH * MIN_ZOOM) as u32 + 1;
@@ -423,10 +423,17 @@ pub(crate) fn is_slim(kind: EffectKind) -> bool {
 /// The pedal of `kind` as a picture, for a miniature (`ui::miniature`): its paint, art and
 /// title, the LED, its knobs at the middle of their travel and the footswitch, drawn as the
 /// pedal in the line draws them and answering nothing. Left off, as nothing of it reads at half
-/// size: the knobs' captions and value tapes, the Delay's Sync, the Wah's rocker and Auto
-/// button (the rocker's slot is drawn bare). `rect` is the pedal's full size; `lit` is its LED
-pub(crate) fn paint_miniature(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) -> Rect {
-    paint_miniature_listed(ui, rect, kind, lit, kind.more_count())
+/// size: the knobs' captions and value tapes, the Sync of the Delay and the Tremolo and the Wah's
+/// Auto button, and the title too unless `titled`: a card of the drawer has the name beside it.
+/// `rect` is the pedal's full size; `lit` is its LED
+pub(crate) fn paint_miniature(
+    ui: &Ui,
+    rect: Rect,
+    kind: EffectKind,
+    lit: bool,
+    titled: bool,
+) -> Rect {
+    paint_miniature_listed(ui, rect, kind, lit, titled, kind.more_count())
 }
 
 /// `paint_miniature` for a pedal whose More list has `more` controls: the face as it is, with
@@ -437,34 +444,21 @@ pub(crate) fn paint_miniature_listed(
     rect: Rect,
     kind: EffectKind,
     lit: bool,
+    titled: bool,
     more: usize,
 ) -> Rect {
-    let face = ui::mini_pedal(ui, rect, &kind_look(kind));
+    let look = kind_look(kind);
+    let title = if titled { look.title } else { "" };
+    let face = ui::mini_pedal(ui, rect, &ui::MiniStyle { title, ..look });
     let (painter, top) = (ui.painter(), face.center_top());
-    let (radius, led) = match kind {
-        EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq => (QUAD_RADIUS, PEDAL_LED),
-        EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
-        _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
-        EffectKind::Drive | EffectKind::Delay => (TRIO_RADIUS, PEDAL_LED),
-        _ => (PAIR_RADIUS, PEDAL_LED),
+    let led = match kind {
+        EffectKind::Wah => WAH_LED,
+        _ if is_slim(kind) => SLIM_LED,
+        _ => PEDAL_LED,
     };
-    let knobs: &[Vec2] = match kind {
-        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay => &TRIO_KNOBS,
-        EffectKind::Eq => &QUAD_KNOBS,
-        EffectKind::Wah => &WAH_KNOBS,
-        _ if is_slim(kind) => &SLIM_KNOBS,
-        _ => &PAIR_KNOBS,
-    };
+    let (knobs, radius) = knobs_of(kind);
     if kind == EffectKind::Wah {
-        let slot =
-            Rect::from_min_size(top + ROCKER_TOP - vec2(7.0, 0.0), vec2(14.0, ROCKER_LENGTH));
-        painter.rect_filled(slot, 6.0, Color32::from_black_alpha(190));
-        painter.rect_filled(
-            Rect::from_center_size(slot.center(), vec2(34.0, 26.0)),
-            5.0,
-            theme::CHROME_LIGHT,
-        );
+        ui::widgets::paint_rocker(painter, top + ROCKER_TOP, ROCKER_LENGTH, 0.5, theme::SILK);
     }
     for &offset in knobs {
         ui::widgets::knob_with(
@@ -484,6 +478,69 @@ pub(crate) fn paint_miniature_listed(
         more::paint_icon(painter, top + more::MORE_ICON, kind_look(kind).paint, false, false);
     }
     face
+}
+
+/// Where the round knobs of the pedal of `kind` stand, from its top centre, and their radius
+fn knobs_of(kind: EffectKind) -> (&'static [Vec2], f32) {
+    match kind {
+        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay => (&TRIO_KNOBS, TRIO_RADIUS),
+        EffectKind::Eq => (&QUAD_KNOBS, QUAD_RADIUS),
+        EffectKind::Wah => (&WAH_KNOBS, WAH_KNOB_RADIUS),
+        _ if is_slim(kind) => (&SLIM_KNOBS, SLIM_KNOB_RADIUS),
+        _ => (&PAIR_KNOBS, PAIR_RADIUS),
+    }
+}
+
+/// The pedal of `kind` as a large picture filling `rect`, for the panel of the pedals' drawer: the
+/// miniature with what reads at that size, its title, the names of its dials (`guide::PedalGuide`)
+/// and its small buttons. The print is laid out at the size it is shown, over the scaled picture
+pub(crate) fn paint_portrait(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) {
+    /// The small buttons: where the name stands, the name, the lamp if it has one, the button
+    type Button = (Vec2, &'static str, Option<Vec2>, Vec2);
+    let buttons: &[Button] = match kind {
+        EffectKind::Wah => &[(AUTO_CAPTION, "Auto", Some(AUTO_LED), AUTO_BUTTON)],
+        EffectKind::Tremolo => {
+            &[(TREM_SYNC_CAPTION, "Sync", Some(TREM_SYNC_LED), TREM_SYNC_BUTTON)]
+        }
+        EffectKind::Delay => &[
+            (SYNC_CAPTION, "Sync", Some(SYNC_LED), SYNC_BUTTON),
+            (TAP_CAPTION, "Tap", None, TAP_BUTTON),
+        ],
+        _ => &[],
+    };
+    let full = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
+    ui::miniature(ui, rect, full, "pedal-portrait", |ui, face| {
+        let face = paint_miniature(ui, face, kind, lit, false);
+        let (painter, top) = (ui.painter(), face.center_top());
+        for &(_, _, led, button) in buttons {
+            if let Some(led) = led {
+                rig_led(painter, top + led, false);
+            }
+            ui::widgets::paint_chrome_button(painter, top + button);
+        }
+    });
+    let scale = rect.width() / PEDAL_WIDTH;
+    ui::miniature(ui, rect, rect.size(), "pedal-portrait-print", |ui, face| {
+        let painter = ui.painter();
+        let at = |offset: Vec2| face.center_top() + offset * scale;
+        ui::mini_title(painter, face, kind_look(kind).title, scale);
+        // The Wah's first dial is its rocker, which is no knob
+        let first = usize::from(kind == EffectKind::Wah);
+        let (knobs, radius) = knobs_of(kind);
+        for ((name, _), &knob) in crate::guide::pedal(kind).dials.iter().skip(first).zip(knobs) {
+            ui::widgets::knob_name(painter, at(knob), radius, name, theme::SILK, scale);
+        }
+        for &(caption, name, ..) in buttons {
+            silk_label(painter, at(caption), name, LAMP_CAPTION_SIZE * scale);
+        }
+        if kind == EffectKind::Wah {
+            for (place, name) in
+                [(ROCKER_TOE, "Toe"), (ROCKER_HEEL, "Heel"), (ROCKER_CAPTION, "Rocker")]
+            {
+                silk_label(painter, at(place), name, ROCKER_END_SIZE * scale);
+            }
+        }
+    });
 }
 
 /// What the blocks of the line are drawn from
@@ -684,6 +741,28 @@ impl Pedals<'_> {
     pub(crate) fn put_in(&self, kind: EffectKind, zone: Zone, place: usize) -> Option<Block> {
         let live = Live { params: self.params, setter: self.setter };
         self.params.chain.put_in(&live, kind, zone, place).ok()
+    }
+
+    /// Whether the block is switched on
+    pub(crate) fn is_on(&self, block: Block) -> bool {
+        self.params.values_of(block).on
+    }
+
+    /// Puts a block of `kind` that was picked from the drawer into the chain as number `place` of
+    /// `zone`, switched on (`StoredChain::pick`). None when the chain has no room for it
+    pub(crate) fn pick(&self, kind: EffectKind, zone: Zone, place: usize) -> Option<Block> {
+        let live = Live { params: self.params, setter: self.setter };
+        self.params.chain.pick(&live, kind, zone, place).ok()
+    }
+
+    /// Puts a block of `kind` in the place of the block on `slot`, whose settings are kept
+    /// (`StoredChain::swap`). It shows its face, also when it stands on the slot of one that was
+    /// turned to its More side. None when it cannot be
+    pub(crate) fn swap(&self, slot: u8, kind: EffectKind) -> Option<Block> {
+        let live = Live { params: self.params, setter: self.setter };
+        let block = self.params.chain.swap(&live, slot, kind).ok()?;
+        self.views.set(self.views.get().faced(block.slot));
+        Some(block)
     }
 
     /// The pedals with a pair or a trio of knobs (and the Delay's Sync): the gate, drive,
@@ -1222,11 +1301,11 @@ pub(crate) struct View {
     delay_taps: TapTempo,
     /// How far the line is scrolled sideways, in points of the layer
     scroll: f32,
-    /// The effects bank, rising from below the line while it is open. One surface is open at a
-    /// time, a plate or the sheet
+    /// The pedals' drawer (`bank.rs`), rising from below while it is open. One surface is open at
+    /// a time, a plate or a drawer
     effects: Option<crate::bank::Sheet>,
     /// The amp's (or the cabinet's) drawer, rising from below the line while it is open: the
-    /// third surface beside the plates and the bank, of which one is open at a time
+    /// third surface beside the plates and the pedals' drawer, of which one is open at a time
     drawer: Option<drawer::Drawer>,
     /// Which MIDI controller moves which knob, and where learn stands (#479)
     midi_map: MidiMap,
@@ -1747,14 +1826,17 @@ fn draw(
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
     ui::rig(ctx, |ui, window| {
+        let now = ui.input(|input| input.time);
         // The room, whose middle is the window's as the stack's is, whatever the line is scrolled
-        // to
-        let room = Rect::from_min_size(window, vec2(fit.visible, ui.max_rect().height()));
+        // to. It and all that stands in it slides up while the pedals' drawer is open
+        let height = ui.max_rect().bottom() - window.y;
+        let lifted = crate::bank::lifted(ui, height, view.effects.is_some());
+        let rig = window - vec2(0.0, lifted);
+        let room = Rect::from_min_size(rig, vec2(fit.visible, ui.max_rect().height() + lifted));
         ui::artwork::paint_room(ui.painter(), room, ui::artwork::AMP_ROOM, ROOM_MARGIN, ROOM_FLOOR);
         // The update runs with every frame of the window whether it is painted
         // or not, so this costs two atomic reads per frame, and a repaint only
         // when a lamp changes
-        let now = ui.input(|input| input.time);
         if view.lamps.look(shared.lamp_reading, params.gate_on.value(), now) {
             ui.ctx().request_repaint();
         }
@@ -2009,7 +2091,7 @@ fn draw(
         // while the pointer is over it and no plate is open, and so does the bar along the foot
         view.scroll = view.scroll.clamp(0.0, fit.furthest());
         if fit.furthest() > 0.0 && view.plate.is_none() {
-            // Not over the sheet of the bank, which stands on the line's lower part
+            // Not over the sheet of an open drawer
             let below = ui.max_rect().bottom() - window.y;
             let sheet_top = view
                 .effects
@@ -2026,9 +2108,14 @@ fn draw(
                     (view.scroll - (wheel.x + wheel.y) / fit.zoom).clamp(0.0, fit.furthest());
             }
         }
+        // What is slid up goes behind the strip
+        let clip = ui.clip_rect();
+        if lifted > 0.0 {
+            ui.set_clip_rect(clip.with_min_y(strip.bottom()));
+        }
         crate::board::board(
             ui,
-            window,
+            rig,
             fit.visible,
             &pedals,
             &params.chain,
@@ -2036,16 +2123,15 @@ fn draw(
             view.scroll,
             now,
         );
-        // A pedal taken out of the line takes its More view with it
-        view.views = pedals.views.get().kept_for(&params.chain.get());
+        ui.set_clip_rect(clip);
         view.delay_taps = pedals.delay_taps.take();
-        // Opening the bank closes the plate that was open, and the drawer
+        // Opening the pedals' drawer closes the plate that was open, and the other drawer
         if view.effects.as_ref().is_some_and(|bank| bank.fresh) {
             view.close_plate(host);
             view.drawer = None;
         }
         // A double-click on a head, or its nameplate's button, opens that lane's drawer, or
-        // closes it if it is the one open; it takes the bank and the plate down
+        // closes it if it is the one open; it takes the pedals' drawer and the plate down
         if let Some((lane, what)) = pedals.drawer_ask.take() {
             if view.drawer.is_some_and(|open| open.lane == lane && open.what == what) {
                 view.drawer = None;
@@ -2063,9 +2149,20 @@ fn draw(
         );
         view.scroll = ui::scroll_bar(ui, "line", track, fit.visible, fit.layer, view.scroll);
 
-        // The bank and the plates after everything else, each in a layer above the window; one is
-        // open at most
-        crate::bank::show(ui, window, fit.visible, &pedals, &mut view.effects, view.scroll, now);
+        // The drawers and the plates after everything else, each in a layer above the window; one
+        // is open at most
+        crate::bank::show(
+            ui,
+            window,
+            fit.visible,
+            &pedals,
+            &mut view.effects,
+            view.scroll,
+            lifted,
+            now,
+        );
+        // A pedal taken out of the line, by its cross or for another, takes its More view with it
+        view.views = pedals.views.get().kept_for(&params.chain.get());
         drawer::show_amps(ui, window, fit.visible, &pedals, &mut view.drawer, now);
         drawer::show_cabs(ui, window, fit.visible, &pedals, &mut view.drawer, now);
         presets.plate(ui, origin, view, now);
@@ -2107,7 +2204,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-mod drawer;
+pub(crate) mod drawer;
 mod learn;
 mod looper;
 mod looper_preset;

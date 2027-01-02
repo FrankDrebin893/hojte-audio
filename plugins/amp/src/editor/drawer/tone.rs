@@ -1,7 +1,8 @@
 //! The instrument at the foot of a drawer's panel: one dark glass with the three meters of an amp
-//! and the tone curve of a cabinet on it. What is lit on it is what is known about the sound,
-//! in brass; the glass's own print is quiet. When the pointer goes to another card the meters and
-//! the curve go to their new places over a moment, and then nothing is painted again.
+//! and the tone curve of a cabinet on it, or with what a pedal does to a sound (`trace.rs`). What
+//! is lit on it is what is known about the sound, in brass; the glass's own print is quiet. When
+//! the pointer goes to another card the meters and the curve go to their new places over a moment,
+//! and then nothing is painted again.
 
 use nih_plug_egui::egui::{
     epaint::Vertex, vec2, Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, Ui,
@@ -11,6 +12,8 @@ use suite_common::ui::{self, theme};
 use super::card::{print_heading, quiet};
 use crate::amp::model::CabModel;
 use crate::guide::Meters;
+use crate::slots::EffectKind;
+use crate::trace::{self, Axis, Trace};
 
 /// How long the meters and the curve take to another card's, in seconds
 const GLIDE_S: f64 = 0.16;
@@ -26,10 +29,10 @@ const SEGMENT_GAP: f32 = 5.0;
 const SEGMENT_HEIGHT: f32 = 12.0;
 
 /// The lowest and highest frequency of a tone curve
-const CURVE_HZ: [f32; 2] = [60.0, 10_000.0];
+const CURVE_HZ: [f32; 2] = trace::TONE_HZ;
 /// The level at a curve's top and at its foot
 const CURVE_DB: [f32; 2] = [8.0, -26.0];
-const CURVE_POINTS: usize = 192;
+const CURVE_POINTS: usize = trace::POINTS;
 /// The width of a tone curve's line
 const CURVE_STROKE: f32 = 3.0;
 /// Where the lows end and the highs begin
@@ -41,6 +44,8 @@ pub(super) enum Curves<'a> {
     Amp(Meters, &'a CabModel),
     /// A cabinet's under a heading, and that of the one that plays now behind it if it is another
     Cabinet(&'a str, &'a CabModel, Option<&'a CabModel>),
+    /// What a pedal does to a sound, with its meters if it distorts
+    Pedal(EffectKind),
     /// A file of the player's, which has none
     None,
 }
@@ -53,25 +58,35 @@ pub(super) fn paint(ui: &Ui, glass: Rect, curves: &Curves, id: Id) {
     let mut plot = glass;
     match curves {
         Curves::Amp(meters, own) => {
-            paint_meters(ui, glass, *meters, id);
-            plot.min.x += METERS_WIDTH;
-            painter.vline(
-                plot.left(),
-                glass.top() + 24.0..=glass.bottom() - 24.0,
-                Stroke::new(1.0_f32, etched()),
-            );
+            plot = beside_meters(ui, glass, *meters, id);
             plot_curve(ui, plot, "Tone of its own cabinet", own, None, id);
         }
         Curves::Cabinet(heading, model, playing) => {
             plot_curve(ui, plot, heading, model, *playing, id)
         }
+        Curves::Pedal(kind) => {
+            let trace = trace::of(*kind);
+            if let Some(meters) = trace.meters {
+                plot = beside_meters(ui, glass, meters, id);
+            }
+            plot_trace(ui, plot, trace, kind.index() as u64, id);
+        }
         Curves::None => {
-            paint_grid(painter, plot_area(plot));
+            paint_grid(painter, plot_area(plot), CURVE_DB);
             let text = "No tone curve for a file of your own";
             let font = theme::body(LABEL_SIZE);
             painter.text(glass.center(), Align2::CENTER_CENTER, text, font, quiet());
         }
     }
+}
+
+/// The meters at the left end of `glass`. Returns what is left of it
+fn beside_meters(ui: &Ui, glass: Rect, meters: Meters, id: Id) -> Rect {
+    paint_meters(ui, glass, meters, id);
+    let plot = glass.with_min_x(glass.left() + METERS_WIDTH);
+    let edge = Stroke::new(1.0_f32, etched());
+    ui.painter().vline(plot.left(), glass.top() + 24.0..=glass.bottom() - 24.0, edge);
+    plot
 }
 
 /// The thin lines etched in the glass
@@ -158,7 +173,7 @@ fn curve_x(freq_hz: f32) -> f32 {
 fn levels(model: &CabModel) -> Vec<f32> {
     const RATE: f32 = 48_000.0;
     /// How many points on either side of one have a say in it
-    const REACH: usize = 9;
+    const REACH: usize = 18;
     let ir = crate::cab::design_ir(model, RATE);
     let power: Vec<f32> = (0..CURVE_POINTS + 2 * REACH)
         .map(|point| {
@@ -193,22 +208,22 @@ fn kept_levels(ui: &Ui, model: &CabModel) -> (u64, std::sync::Arc<Vec<f32>>) {
     (of, kept)
 }
 
-/// The line through `levels` across `area`, far enough inside it that its width stays in it. Where
-/// it falls below the foot for good it ends, on the foot
-fn line(levels: &[f32], area: Rect) -> Vec<Pos2> {
+/// The line through `levels` across `area`, whose top and foot are at the levels of `range`, far
+/// enough inside it that its width stays in it. Where it falls below the foot for good it ends, on
+/// the foot
+fn line(levels: &[f32], area: Rect, [top, foot]: [f32; 2]) -> Vec<Pos2> {
     let area = area.shrink(CURVE_STROKE);
     let at = |point: f32, level: f32| {
         let along = point / (CURVE_POINTS - 1) as f32;
-        let level = level.clamp(CURVE_DB[1], CURVE_DB[0]);
-        let down = (CURVE_DB[0] - level) / (CURVE_DB[0] - CURVE_DB[1]);
+        let down = (top - level.clamp(foot, top)) / (top - foot);
         Pos2::new(area.left() + along * area.width(), area.top() + down * area.height())
     };
-    let last = levels.iter().rposition(|level| *level > CURVE_DB[1]).unwrap_or(0);
+    let last = levels.iter().rposition(|level| *level > foot).unwrap_or(0);
     let mut line: Vec<Pos2> =
         levels[..=last].iter().enumerate().map(|(place, level)| at(place as f32, *level)).collect();
     if let Some(next) = levels.get(last + 1) {
-        let share = (levels[last] - CURVE_DB[1]) / (levels[last] - next);
-        line.push(at(last as f32 + share.clamp(0.0, 1.0), CURVE_DB[1]));
+        let share = (levels[last] - foot) / (levels[last] - next);
+        line.push(at(last as f32 + share.clamp(0.0, 1.0), foot));
     }
     line
 }
@@ -216,7 +231,7 @@ fn line(levels: &[f32], area: Rect) -> Vec<Pos2> {
 /// The tone curve of a cabinet across `area`, as `paint` draws it
 #[cfg(test)]
 pub(crate) fn curve(model: &CabModel, area: Rect) -> Vec<Pos2> {
-    line(&levels(model), area)
+    line(&levels(model), area, CURVE_DB)
 }
 
 /// The tone curve of `model` with its print: `heading` above it, and under it where the lows, the
@@ -231,26 +246,78 @@ fn plot_curve(
     id: Id,
 ) {
     let painter = ui.painter();
-    let (left, right) = (plot.left() + MARGIN, plot.right() - MARGIN);
-    let header = plot.top() + 25.0;
-    print_heading(painter, Pos2::new(left, header), heading);
     let area = plot_area(plot);
-    paint_grid(painter, area);
+    print_plot_heading(painter, plot, heading);
+    paint_grid(painter, area, CURVE_DB);
     paint_axis(painter, area);
 
     if let Some(behind) = behind {
         let (of, levels) = kept_levels(ui, behind);
         let shown = glide(ui, id.with("behind"), of, &levels);
-        let stroke = Stroke::new(2.0_f32, dashed());
-        painter.extend(Shape::dashed_line(&line(&shown, area), stroke, 7.0, 6.0));
-        paint_legend(painter, Pos2::new(right, header));
+        paint_behind(painter, &line(&shown, area, CURVE_DB));
+        paint_legend(painter, plot, Some("playing now"), "this cabinet");
     }
     let (of, levels) = kept_levels(ui, model);
-    let shown = line(&glide(ui, id.with("curve"), of, &levels), area);
-    paint_fill(painter, &shown, area);
+    let shown = line(&glide(ui, id.with("curve"), of, &levels), area, CURVE_DB);
+    paint_fill(painter, &shown, area, area.bottom());
+    paint_line(painter, shown);
+}
+
+/// What a pedal does to a sound, with its print: the sound it is compared with dashed behind it,
+/// and a legend that says which is which. `of` tells one pedal from another
+fn plot_trace(ui: &Ui, plot: Rect, trace: &Trace, of: u64, id: Id) {
+    let painter = ui.painter();
+    let mut area = plot_area(plot);
+    if trace.axis == Axis::Wave {
+        // Nothing is printed under it
+        area.max.y = plot.bottom() - 18.0;
+    }
+    let [behind, over] = &trace.names;
+    print_plot_heading(painter, plot, &trace.heading);
+    let behind = trace.is_two_lines().then_some(behind.as_str());
+    paint_legend(painter, plot, behind, over);
+    match trace.axis {
+        Axis::Tone => {
+            paint_grid(painter, area, trace.range);
+            paint_axis(painter, area);
+        }
+        Axis::Seconds(seconds) => paint_seconds(painter, area, seconds, trace.range),
+        Axis::Wave => {
+            let edge = Stroke::new(1.0_f32, etched());
+            painter.hline(area.x_range(), area.center().y, edge);
+        }
+    }
+    // Two pedals' pictures have little in common but where they stand: the lines go from one to the
+    // other as heights
+    let [top, foot] = trace.range;
+    let heights =
+        |line: &[f32]| line.iter().map(|at| (at - foot) / (top - foot)).collect::<Vec<f32>>();
+    let shown = |name: &str, heights: &[f32]| {
+        line(&glide(ui, id.with(name), of, heights), area, [1.0, 0.0])
+    };
+    let [behind, over] = &trace.lines;
+    paint_behind(painter, &shown("behind", &heights(behind)));
+    let over = shown("curve", &heights(over));
+    let middle = trace.axis == Axis::Wave;
+    paint_fill(painter, &over, area, if middle { area.center().y } else { area.bottom() });
+    paint_line(painter, over);
+}
+
+/// The heading of `plot`, over where its curve stands
+fn print_plot_heading(painter: &Painter, plot: Rect, heading: &str) {
+    print_heading(painter, Pos2::new(plot.left() + MARGIN, plot.top() + 25.0), heading);
+}
+
+/// The curve that is read about
+fn paint_line(painter: &Painter, line: Vec<Pos2>) {
     let glow = Stroke::new(CURVE_STROKE * 3.0, ui::BRASS.gamma_multiply(0.12));
-    painter.add(Shape::line(shown.clone(), glow));
-    painter.add(Shape::line(shown, Stroke::new(CURVE_STROKE, ui::BRASS)));
+    painter.add(Shape::line(line.clone(), glow));
+    painter.add(Shape::line(line, Stroke::new(CURVE_STROKE, ui::BRASS)));
+}
+
+/// The curve behind the one that is read about
+fn paint_behind(painter: &Painter, line: &[Pos2]) {
+    painter.extend(Shape::dashed_line(line, Stroke::new(2.0_f32, dashed()), 7.0, 6.0));
 }
 
 /// The colour of the curve of the cabinet that plays, behind the one that is read about
@@ -269,20 +336,50 @@ fn plot_area(plot: Rect) -> Rect {
     )
 }
 
-/// Lines at the octaves that count and every 10 dB
-fn paint_grid(painter: &Painter, area: Rect) {
+/// Lines at the octaves that count and every 10 dB of `range`
+fn paint_grid(painter: &Painter, area: Rect, range: [f32; 2]) {
     let x = |freq_hz: f32| area.left() + curve_x(freq_hz) * area.width();
     let faint = Stroke::new(1.0_f32, theme::SILK.gamma_multiply(0.06));
     for freq_hz in [100.0, 500.0, 1000.0, 5000.0] {
         painter.vline(x(freq_hz), area.y_range(), faint);
     }
-    for db in [0.0, -10.0, -20.0] {
-        let down = (CURVE_DB[0] - db) / (CURVE_DB[0] - CURVE_DB[1]);
-        painter.hline(area.x_range(), area.top() + down * area.height(), faint);
-    }
+    paint_levels(painter, area, range);
     let edge = Stroke::new(1.0_f32, etched());
     for freq_hz in ZONES_HZ {
         painter.vline(x(freq_hz), area.top()..=area.bottom() + 6.0, edge);
+    }
+    painter.hline(area.x_range(), area.bottom(), edge);
+}
+
+/// A line every 10 dB of `range`, whose ends are at the top and the foot of `area`
+fn paint_levels(painter: &Painter, area: Rect, [top, foot]: [f32; 2]) {
+    let faint = Stroke::new(1.0_f32, theme::SILK.gamma_multiply(0.06));
+    for db in (-4..=1).map(|tens| tens as f32 * 10.0).filter(|db| (foot..top).contains(db)) {
+        let down = (top - db) / (top - foot);
+        painter.hline(area.x_range(), area.top() + down * area.height(), faint);
+    }
+}
+
+/// The lines and the print of a level as the time goes: every half second, a number at the whole
+/// ones
+fn paint_seconds(painter: &Painter, area: Rect, seconds: f32, range: [f32; 2]) {
+    paint_levels(painter, area, range);
+    let faint = Stroke::new(1.0_f32, theme::SILK.gamma_multiply(0.06));
+    let edge = Stroke::new(1.0_f32, etched());
+    let y = area.bottom() + 20.0;
+    for half in 0..=(seconds * 2.0) as usize {
+        let x = area.left() + half as f32 / (seconds * 2.0) * area.width();
+        if half % 2 == 1 {
+            painter.vline(x, area.y_range(), faint);
+            continue;
+        }
+        let align = match half {
+            0 => Align2::LEFT_CENTER,
+            _ if half as f32 >= seconds * 2.0 => Align2::RIGHT_CENTER,
+            _ => Align2::CENTER_CENTER,
+        };
+        painter.vline(x, area.top()..=area.bottom() + 6.0, faint);
+        painter.text(Pos2::new(x, y), align, format!("{} s", half / 2), theme::mono(18.0), quiet());
     }
     painter.hline(area.x_range(), area.bottom(), edge);
 }
@@ -307,31 +404,45 @@ fn paint_axis(painter: &Painter, area: Rect) {
     }
 }
 
-/// Which line is which, ending at `right_center`
-fn paint_legend(painter: &Painter, right_center: Pos2) {
-    const SAMPLE: f32 = 30.0;
-    let mut right = right_center.x;
-    for (text, solid) in [("playing now", false), ("this cabinet", true)] {
+/// How long the line beside each name of a legend is
+const SAMPLE: f32 = 26.0;
+/// The space between it and the name
+const SAMPLE_GAP: f32 = 10.0;
+/// The space between two entries
+const LEGEND_GAP: f32 = 20.0;
+
+/// How far to the left of its name an entry of a legend reaches
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn legend_reach() -> f32 {
+    SAMPLE_GAP + SAMPLE
+}
+
+/// Which line is which at the right end of `plot`'s heading: the dashed one, if it shows, and the
+/// other
+fn paint_legend(painter: &Painter, plot: Rect, behind: Option<&str>, over: &str) {
+    let y = plot.top() + 25.0;
+    let mut right = plot.right() - MARGIN;
+    let behind = behind.map(|text| (text, false));
+    for (text, solid) in behind.into_iter().chain([(over, true)]) {
         let font = theme::body(LEGEND_SIZE);
-        let at = Pos2::new(right, right_center.y);
+        let at = Pos2::new(right, y);
         let printed = painter.text(at, Align2::RIGHT_CENTER, text, font, theme::SILK);
-        let end = Pos2::new(printed.left() - 10.0, right_center.y + 1.0);
+        let end = Pos2::new(printed.left() - SAMPLE_GAP, y + 1.0);
         let sample = [end - vec2(SAMPLE, 0.0), end];
         if solid {
             painter.line_segment(sample, Stroke::new(CURVE_STROKE, ui::BRASS));
         } else {
-            painter.extend(Shape::dashed_line(&sample, Stroke::new(2.0_f32, dashed()), 7.0, 6.0));
+            paint_behind(painter, &sample);
         }
-        right = end.x - SAMPLE - 28.0;
+        right = end.x - SAMPLE - LEGEND_GAP;
     }
 }
 
-/// Light under a curve, gone at the foot of `area`
-fn paint_fill(painter: &Painter, line: &[Pos2], area: Rect) {
+/// Light between a curve across `area` and the height `foot`, where it is gone
+fn paint_fill(painter: &Painter, line: &[Pos2], area: Rect, foot: f32) {
     let mut mesh = Mesh::default();
-    let foot = area.bottom();
     for at in line {
-        let share = ((foot - at.y) / area.height()).clamp(0.0, 1.0);
+        let share = ((foot - at.y).abs() / area.height()).clamp(0.0, 1.0);
         for (y, strength) in [(at.y, 0.34 * share), (foot, 0.0)] {
             mesh.vertices.push(Vertex {
                 pos: Pos2::new(at.x, y),
