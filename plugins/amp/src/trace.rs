@@ -262,7 +262,7 @@ fn held(player: &mut Player, periods: usize, name: &str) -> Trace {
             .collect()
     };
     Trace {
-        heading: "A held note".to_owned(),
+        heading: "Held note".to_owned(),
         lines: [shape(&note), shape(&player.play(&note))],
         names: ["clean".to_owned(), name.to_owned()],
         range: [1.25, -1.25],
@@ -431,9 +431,9 @@ fn power_at(ir: &[f32], freq_hz: f32) -> f32 {
 /// The level of the response `ir` at each point of a tone curve in dB, evened out over a sixth of
 /// an octave: the teeth of a comb up there are finer than an ear hears apart
 fn tone_of(ir: &[f32]) -> Vec<f32> {
-    /// How many frequencies are looked at for each point of the curve, and how many of them on
-    /// either side of one have a say in it
+    /// How many frequencies are looked at for each point of the curve
     const FINER: usize = 2;
+    /// How many of them on either side of a point have a say in it
     const REACH: usize = 17;
     let last = ((POINTS - 1) * FINER) as f32;
     let power: Vec<f32> = (0..(POINTS - 1) * FINER + 1 + 2 * REACH)

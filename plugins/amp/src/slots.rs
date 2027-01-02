@@ -1058,8 +1058,11 @@ impl GuitarAmpParams {
 /// stands in for them in a test, since a parameter can only be set through the host
 pub trait Values {
     fn read(&self, block: Block) -> SlotValues;
-    /// A kind's unused knobs are left alone
-    fn write(&self, block: Block, values: SlotValues);
+    /// Gives each of `all` its values, as one edit. A kind's unused knobs are left alone
+    fn write_all(&self, all: &[(Block, SlotValues)]);
+    fn write(&self, block: Block, values: SlotValues) {
+        self.write_all(&[(block, values)]);
+    }
     /// A pedal of `kind` that nobody has turned yet, switched on
     fn as_it_comes(&self, kind: EffectKind) -> SlotValues;
 }
@@ -1120,8 +1123,10 @@ impl Values for Live<'_> {
         self.params.values_of(block)
     }
 
-    fn write(&self, block: Block, values: SlotValues) {
-        set_together(self.setter, &self.params.edits_of(block, values));
+    fn write_all(&self, all: &[(Block, SlotValues)]) {
+        let edits: Vec<Edit> =
+            all.iter().flat_map(|&(block, values)| self.params.edits_of(block, values)).collect();
+        set_together(self.setter, &edits);
     }
 
     fn as_it_comes(&self, kind: EffectKind) -> SlotValues {
@@ -1210,7 +1215,7 @@ impl StoredChain {
 
     /// Put a block of `kind` where the block on `slot` stands, which is taken out as `take_out`
     /// does, its values kept by kind, and the new one comes in as `pick` has it. The chain changes
-    /// once. A kind that is there already, or that the chain has as many of as it may, changes
+    /// once, and the host gets one edit. A kind that is there already, or that the chain has as many of as it may, changes
     /// nothing
     pub fn swap(
         &self,
@@ -1235,11 +1240,12 @@ impl StoredChain {
         // Read before anything is written: the new one may stand on the slot of the old
         let kept = values.read(old);
         self.memory().remember(old.kind, kept);
-        values.write(block, self.picked(values, block));
-        self.put(chain);
+        let mut all = vec![(block, self.picked(values, block))];
         if Chain::is_home(old) && kept.on {
-            values.write(old, SlotValues { on: false, ..kept });
+            all.push((old, SlotValues { on: false, ..kept }));
         }
+        values.write_all(&all);
+        self.put(chain);
         Ok(block)
     }
 
@@ -1516,7 +1522,7 @@ mod tests {
     /// Stands in for the parameters: the values of a block that stands on its pedal's slot are
     /// kept apart from those of a block on a slot of its own, as the parameters keep them
     #[derive(Default)]
-    struct Store(RefCell<HashMap<(bool, u8), SlotValues>>);
+    struct Store(RefCell<HashMap<(bool, u8), SlotValues>>, std::cell::Cell<usize>);
 
     impl Values for Store {
         fn read(&self, block: Block) -> SlotValues {
@@ -1527,8 +1533,11 @@ mod tests {
                 ..SlotValues::DEFAULT
             })
         }
-        fn write(&self, block: Block, values: SlotValues) {
-            self.0.borrow_mut().insert((Chain::is_home(block), block.slot), values);
+        fn write_all(&self, all: &[(Block, SlotValues)]) {
+            self.1.set(self.1.get() + 1);
+            for &(block, values) in all {
+                self.0.borrow_mut().insert((Chain::is_home(block), block.slot), values);
+            }
         }
         fn as_it_comes(&self, _kind: EffectKind) -> SlotValues {
             SlotValues { on: true, knobs: [0.4; KNOBS], ..SlotValues::DEFAULT }
@@ -1683,7 +1692,9 @@ mod tests {
         let before = chain.get();
         let place = before.front().iter().position(|each| *each == drive).unwrap();
 
+        let edits = store.1.get();
         let fuzz = chain.swap(&store, drive.slot, EffectKind::Fuzz).unwrap();
+        assert_eq!(store.1.get(), edits + 1, "the host gets one edit for the two pedals");
         let mut expected = kinds(before.blocks());
         expected[place] = EffectKind::Fuzz;
         assert_eq!(kinds(chain.get().blocks()), expected);

@@ -483,7 +483,7 @@ pub(crate) fn show(
     });
 
     // The pedal that follows the pointer, above everything
-    if let Some(drag) = sheet.drag.filter(|_| action.is_none()) {
+    if let Some(drag) = sheet.drag.filter(|_| action.is_none() && !close.escape) {
         let full = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
         // Held above the pointer, so that the place it opens in the line stays in view
         let at = drag.pointer - vec2(0.0, GHOST_LIFT);
@@ -500,6 +500,8 @@ pub(crate) fn show(
     // A line narrower than the window is centred in it
     let line_left = window.x + ((visible - line.width()) / 2.0).max(0.0) - scroll;
     let mut edited = false;
+    // Escape lets go of a card that is being dragged, and nothing else
+    let let_go = close.escape && sheet.drag.is_some();
     match action {
         Some(Action::Pick(kind)) => {
             edited = match swapped {
@@ -524,7 +526,7 @@ pub(crate) fn show(
         Some(Action::Drop(kind, pointer)) => {
             sheet.drag = None;
             // Let go over the sheet it came from, it goes back
-            if pointer.y < risen_top {
+            if pointer.y < risen_top && !let_go {
                 if let Some(gap) = line.drop_target(kind, pointer.x - line_left) {
                     if pedals.pick(kind, gap.zone, gap.place).is_some() {
                         sheet.from = (gap.zone, gap.place + 1);
@@ -544,6 +546,10 @@ pub(crate) fn show(
         }
         None => {}
     }
+    if let_go {
+        sheet.drag = None;
+        ui.ctx().request_repaint();
+    }
     if edited {
         sheet.kept = None;
         ui.ctx().request_repaint();
@@ -558,7 +564,7 @@ pub(crate) fn show(
         let from_global = ui.ctx().layer_transform_from_global(ui.layer_id()).unwrap_or_default();
         row.contains(from_global * at) && (from_global * at).y < top
     });
-    if (close.escape || (close.outside && !on_row)) && !edited {
+    if (close.escape || (close.outside && !on_row)) && !edited && !let_go {
         *slot = None;
         ui.ctx().request_repaint();
     }

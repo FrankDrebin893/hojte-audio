@@ -363,8 +363,7 @@ fn look_shots() {
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
 
-/// Pictures of the sheets that rise over the rig, the drawers and the effects bank, for somebody
-/// to look at, not a check
+/// Pictures of the drawers that rise over the rig, for somebody to look at, not a check
 ///
 ///     LOOK_OUT=/tmp/look cargo test -p amp --lib look_drawers -- --ignored
 #[test]
@@ -3105,7 +3104,7 @@ fn full_chain_of_sixteen() -> Chain {
     sixteen_blocks()
 }
 
-// The effects bank (#272): the plus in a gap, the sheet that rises, the card dragged into a
+// The pedals' drawer, the effects bank of #272: the plus in a gap, the sheet that rises, the card dragged into a
 // gap, the cross on a block, the empty chain and the full one
 
 /// The pointer moved to `at` (window points at full size), and a frame drawn
@@ -3416,6 +3415,15 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     carry(&mut harness, flanger, flanger + vec2(300.0, 20.0));
     release(&mut harness, flanger + vec2(300.0, 20.0));
     assert_eq!(params.chain.get().blocks().len(), 8);
+
+    // Escape over the line takes it back, and the drawer stays
+    let chorus = pedal_card(EffectKind::Chorus).center();
+    carry(&mut harness, chorus, target);
+    assert!(view.borrow().effects.as_ref().is_some_and(|sheet| sheet.drag.is_some()));
+    press_escape(&mut harness);
+    release(&mut harness, target);
+    assert_eq!(params.chain.get().blocks().len(), 8);
+    assert!(view.borrow().effects.as_ref().is_some_and(|sheet| sheet.drag.is_none()));
 }
 
 // Escape, a click outside and the sheet's handle close it; a plate takes its place and the
@@ -5709,7 +5717,7 @@ fn test_the_line_at_minimum_zoom_looks_as_it_did_with_a_more_view_open() {
     harness.render_check("more_view_min_zoom");
 }
 
-// The effects bank's card shows the face, with the icon where the kind has a list, unlit
+// A miniature, as on a card of the drawer, shows the face, with the icon where the kind has a list, unlit
 #[test]
 #[cfg(target_os = "linux")]
 fn test_a_miniature_with_a_more_list_looks_as_it_did() {

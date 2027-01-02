@@ -177,8 +177,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   that one's place (`Pedals::swap`, `StoredChain::swap`). A card dragged out opens a place in
   the nearest gap of the line (`Line::drop_target`) and lands there when it is let go over the line, over the
   sheet it goes back; the cross on a block (`Pedals::take_out`, `StoredChain::take_out`) opens the drawer with a
-  note that its settings are kept and an Undo. What plays: the audio plays the pedal on its own slot, so a
-  second block of a kind, or one off its pedal's slot, is drawn, kept and saved but silent until #268's last
-  piece; taking out a pedal on its own slot switches its parameter off (`Chain::order` puts the pedal back, so
-  only its switch keeps it silent) and putting it in again brings the values and the switch back
-  (kept by kind, `Memory`). The plus under the amps (`Chain::add_amp`) shows while the chain has fewer lanes than `MAX_AMPS` (two: the chain is limited to two amps, by the engineer's decision on #269 after four amps cost 7.8 to 9.0 % of a core at Gain 10, over the 8 % limit); the stack always draws both lanes, so today it only shows for a chain saved with one, and amp lanes have no cross yet (amp 1 never)
+  note that its settings are kept and an Undo. What plays: the audio plays the pedal on its own slot, and a
+  second block of a kind, or one off its pedal's slot, from the slot's parameters; taking out a pedal on its own slot
+  switches its parameter off (`Chain::order` puts the pedal back, so only its switch keeps it silent). Its values are
+  kept by kind (`Memory`): Undo brings them back with the switch as it was, a card picks the kind with them and
+  switched on. The plus under the amps (`Chain::add_amp`) shows while the chain has fewer lanes than `MAX_AMPS` (two: the chain is limited to two amps, by the engineer's decision on #269 after four amps cost 7.8 to 9.0 % of a core at Gain 10, over the 8 % limit); the stack always draws both lanes, so today it only shows for a chain saved with one, and amp lanes have no cross yet (amp 1 never)

@@ -404,10 +404,22 @@ fn paint_axis(painter: &Painter, area: Rect) {
     }
 }
 
+/// How long the line beside each name of a legend is
+const SAMPLE: f32 = 26.0;
+/// The space between it and the name
+const SAMPLE_GAP: f32 = 10.0;
+/// The space between two entries
+const LEGEND_GAP: f32 = 20.0;
+
+/// How far to the left of its name an entry of a legend reaches
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn legend_reach() -> f32 {
+    SAMPLE_GAP + SAMPLE
+}
+
 /// Which line is which at the right end of `plot`'s heading: the dashed one, if it shows, and the
 /// other
 fn paint_legend(painter: &Painter, plot: Rect, behind: Option<&str>, over: &str) {
-    const SAMPLE: f32 = 30.0;
     let y = plot.top() + 25.0;
     let mut right = plot.right() - MARGIN;
     let behind = behind.map(|text| (text, false));
@@ -415,14 +427,14 @@ fn paint_legend(painter: &Painter, plot: Rect, behind: Option<&str>, over: &str)
         let font = theme::body(LEGEND_SIZE);
         let at = Pos2::new(right, y);
         let printed = painter.text(at, Align2::RIGHT_CENTER, text, font, theme::SILK);
-        let end = Pos2::new(printed.left() - 10.0, y + 1.0);
+        let end = Pos2::new(printed.left() - SAMPLE_GAP, y + 1.0);
         let sample = [end - vec2(SAMPLE, 0.0), end];
         if solid {
             painter.line_segment(sample, Stroke::new(CURVE_STROKE, ui::BRASS));
         } else {
             paint_behind(painter, &sample);
         }
-        right = end.x - SAMPLE - 28.0;
+        right = end.x - SAMPLE - LEGEND_GAP;
     }
 }
 

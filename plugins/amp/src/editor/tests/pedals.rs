@@ -308,6 +308,12 @@ fn test_the_drawers_print_is_whole_and_readable() {
                 .iter()
                 .filter(|run| !run.text.is_empty())
                 .map(|run| (run.rect / zoom, &run.text, run.covered))
+                // A name in the glass's legend has its line before it
+                .map(|(at, text, covered)| {
+                    let legend = crate::trace::of(kind).names.contains(text);
+                    let reach = if legend { drawer::legend_reach() } else { 0.0 };
+                    (at.with_min_x(at.left() - reach), text, covered)
+                })
                 .filter(|(at, ..)| sheet.contains(at.center()))
                 .filter(|(at, ..)| !pictures.iter().any(|picture| picture.contains(at.center())))
                 .inspect(|(_, text, covered)| assert!(!covered, "{kind:?}: {text:?} is covered"))
@@ -357,6 +363,27 @@ fn printed(draw: impl Fn(&mut nih_plug_egui::egui::Ui, Rect)) -> Vec<String> {
         }
     }
     texts
+}
+
+// What the panel says is on a pedal's More side is what its plate has: each of the knobs, by a word
+// that stands for its name there, and no voicing that is not there to be picked
+#[test]
+fn test_the_more_side_told_about_is_the_one_on_the_plate() {
+    for told in &crate::guide::PEDALS {
+        let (count, lists) = (told.kind.more_count(), more::SHIPPED);
+        let voicings = (0..count).any(|index| !(lists.steps)(told.kind, index).is_empty());
+        assert_eq!(told.more.contains("voicing"), voicings, "{:?}: {}", told.kind, told.more);
+        for index in 0..count.min(more::MORE_PLATE_KNOBS) {
+            let caption = (lists.caption)(told.kind, index).to_lowercase();
+            let word = match caption.as_str() {
+                "blend" => "clean",
+                "pre-dly" => "pre-delay",
+                cut if cut.ends_with(" cut") => "cut",
+                named => named,
+            };
+            assert!(told.more.contains(word), "{:?}: no {word} in {}", told.kind, told.more);
+        }
+    }
 }
 
 // The dials the drawer tells about are the ones on the pedal, by the names printed there, and the

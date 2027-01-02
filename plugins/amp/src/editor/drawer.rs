@@ -39,6 +39,8 @@ mod tone;
 pub(crate) use card::{pointed, print_column_heading, Standing};
 #[cfg(test)]
 pub(crate) use tone::curve;
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) use tone::legend_reach;
 
 /// How long it takes to rise, in seconds
 const RISE_S: f64 = 0.2;

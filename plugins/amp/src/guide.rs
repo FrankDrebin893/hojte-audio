@@ -524,7 +524,7 @@ pub(crate) const PEDALS: [PedalGuide; 12] = [
         words: "room around you",
         sentence: "Puts a room round the sound. The attack and the low notes stay clear.",
         dials: &[("Decay", "how long it lasts"), ("Mix", "how much room")],
-        more: "room, plate, spring",
+        more: "pre-delay, cuts",
         shows: Shows::After(1.0),
     },
 ];
