@@ -22,6 +22,7 @@
 //! - `update_line`: the line of label tape that says a newer version is out, with its download
 //!   link, its off switch and its cross
 //! - `audio_lamp`: the red lamp with NO AUDIO under it, for a standalone whose audio is the dummy
+//! - `version_link`: which release or commit the build is, small print that opens its page
 //! - `snapshot` (feature `snapshot`, tests only): draws an editor off screen into a picture
 
 pub mod amp;
@@ -46,6 +47,7 @@ pub mod snapshot;
 pub mod support;
 pub mod theme;
 pub mod update_line;
+pub mod version_link;
 pub mod widgets;
 
 pub use amp::{
@@ -78,6 +80,7 @@ pub use sheet::{
 pub use support::{support, support_rect};
 pub use theme::install;
 pub use update_line::{update_line, UPDATE_LINE_HEIGHT};
+pub use version_link::version_link;
 pub use widgets::{
     bare_param_knob, bare_param_knob_compact, beat_lamp, beat_lamp_sized, cents_meter,
     chrome_button, crossfader, crossfader_horizontal, drop_panel, drop_panel_size, drop_panel_with,

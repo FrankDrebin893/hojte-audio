@@ -37,6 +37,16 @@ public partial class UpdateNoticeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsVisible))]
     private bool _dismissed;
 
+    /// <summary>What Settings says this build was made from. The screenshot harness sets a made-up one, so its pictures are the same on every commit.</summary>
+    [ObservableProperty]
+    private BuildInfo _build = BuildInfo.Of(typeof(UpdateNoticeViewModel).Assembly);
+
+    [RelayCommand]
+    private void OpenBuild()
+    {
+        if (Build.Url is { } url) _openUrl(url);
+    }
+
     public bool IsVisible => CheckEnabled && Available is not null && !Dismissed;
 
     public string Text => Available is { } info ? $"Version {info.DisplayVersion} is out" : "";
