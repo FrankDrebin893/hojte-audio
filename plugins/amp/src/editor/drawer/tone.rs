@@ -1,8 +1,8 @@
 //! The instrument at the foot of a drawer's panel: one dark glass with the three meters of an amp
-//! and the tone curve of a cabinet on it, or with what a pedal does to a sound (`trace.rs`). What is
-//! lit on it is what is known about the sound, in brass; the glass's own print is quiet. When the
-//! pointer goes to another card the meters and the curve go to their new places over a moment, and
-//! then nothing is painted again.
+//! and the tone curve of a cabinet on it, or with what a pedal does to a sound (`trace.rs`). What
+//! is lit on it is what is known about the sound, in brass; the glass's own print is quiet. When
+//! the pointer goes to another card the meters and the curve go to their new places over a moment,
+//! and then nothing is painted again.
 
 use nih_plug_egui::egui::{
     epaint::Vertex, vec2, Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, Ui,
