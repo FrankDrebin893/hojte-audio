@@ -369,7 +369,7 @@ fn sweep(params: &GuitarAmpParams, kind: EffectKind, knobs: [f32; KNOBS]) -> Tra
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .unwrap_or((0.0, 0, 0));
     let mut trace = tone(
-        [first, second].map(|moment| tone_of(&clicks[moment])),
+        [second, first].map(|moment| tone_of(&clicks[moment])),
         ["a moment later", "one moment"],
     );
     trace.range = [9.0, -21.0];
