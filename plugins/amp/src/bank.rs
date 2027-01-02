@@ -39,8 +39,6 @@ const CARDS_TOP: f32 = 46.0;
 /// The miniature pedal on a card: the full pedal at half its size
 const MINI_SCALE: f32 = 0.5;
 const MINI_TOP: f32 = 8.0;
-const TITLE_SIZE: f32 = 22.0;
-const NOTE_SIZE: f32 = 15.0;
 const CLOSE_SIZE: (f32, f32) = (108.0, 30.0);
 const UNDO_SIZE: (f32, f32) = (84.0, 30.0);
 /// How far above the pointer a card that is dragged is held
@@ -188,39 +186,29 @@ pub(crate) fn show(
     let mut action = None;
     let close = ui::sheet(ui, rect, "bank", fresh, |ui, rect| {
         // The title, and what the bank says about the chain
-        let row = rect.top() + 32.0;
-        let title = ui::left_label(
-            ui.painter(),
-            Pos2::new(rect.left() + PAD, row),
-            "Effects bank",
-            TITLE_SIZE,
-            theme::SILK,
-        );
-        let note_at = Pos2::new(title.right() + 34.0, row + 1.0);
+        let title = |ui: &Ui, note: &str| {
+            let at = rect.min + vec2(PAD, 26.0);
+            ui::sheet_title(ui.painter(), at, "Effects bank", note, 28.0);
+        };
         if let Some(kept) = kept {
             // What was taken out, and the way back: in the header, clear of the line
-            ui::left_label(
-                ui.painter(),
-                note_at,
-                &format!("{} taken out · settings kept", kind_look(kept.kind).title),
-                NOTE_SIZE,
-                theme::SILK,
-            );
-            if sheet_button(ui, undo_rect(rect), "bank-undo", "Undo") {
+            let taken = kind_look(kept.kind).title;
+            title(ui, &format!("{taken} is taken out. Its settings are kept."));
+            if ui::key_button(ui, undo_rect(rect), "bank-undo", "Undo", ui::Mark::Back).clicked() {
                 action = Some(Action::Undo(kept));
             }
         } else {
             let note = if full {
-                "All 16 slots in use. Take a block out to add another".to_owned()
+                "All 16 slots in use. Take a block out to add another.".to_owned()
             } else {
                 format!(
-                    "Drag a pedal into the chain · {} of {MAX_SLOTS} slots in use",
+                    "Drag a pedal into the chain. {} of {MAX_SLOTS} slots in use.",
                     chain.blocks().len()
                 )
             };
-            ui::left_label(ui.painter(), note_at, &note, NOTE_SIZE, theme::SILK);
+            title(ui, &note);
         }
-        if sheet_button(ui, close_rect(rect), "bank-close", "Close") {
+        if ui::key_button(ui, close_rect(rect), "bank-close", "Close", ui::Mark::Cross).clicked() {
             action = Some(Action::Close);
         }
 
@@ -308,25 +296,6 @@ pub(crate) fn show(
         *slot = None;
         ui.ctx().request_repaint();
     }
-}
-
-/// A chrome button in a sheet's header (Close, Undo) filling `rect`: true when it was clicked
-pub(crate) fn sheet_button(ui: &mut Ui, rect: Rect, id: &'static str, label: &str) -> bool {
-    let response = ui.interact(rect, Id::new(id), Sense::click());
-    let painter = ui.painter();
-    painter.rect_filled(
-        rect,
-        3.0,
-        if response.hovered() { theme::CHROME_SHINE } else { theme::CHROME_LIGHT },
-    );
-    painter.rect_stroke(
-        rect,
-        3.0,
-        Stroke::new(1.0_f32, Color32::from_black_alpha(120)),
-        StrokeKind::Inside,
-    );
-    ui::center_label(painter, rect.center(), label, 14.0, theme::INK);
-    response.clicked()
 }
 
 /// The pedal of `kind` as a miniature filling `rect` (the window's points): the pedal itself, in

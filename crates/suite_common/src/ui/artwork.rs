@@ -4,7 +4,10 @@
 //! drawn, generated: anything that ends up as an RGBA PNG). A picture is scaled to cover the
 //! top face, cut to its rounded corners and kept as a texture. Nothing else knows how it was made.
 
-use nih_plug_egui::egui::{Color32, ColorImage, Painter, Pos2, Rangef, Rect, TextureHandle, Vec2};
+use nih_plug_egui::egui::{
+    epaint::RectShape, Color32, ColorImage, CornerRadius, Painter, Pos2, Rangef, Rect,
+    TextureHandle, Vec2,
+};
 
 use super::raster::{blit, cached, rounded_box};
 
@@ -252,9 +255,70 @@ fn decode_sprite(png_bytes: &[u8]) -> ColorImage {
     ColorImage { size: [picture.width, picture.height], pixels }
 }
 
-/// Blit a pre-rendered RGBA PNG sprite into `rect`, decoding and caching its texture once.
+/// How many times smaller than its own pixels a sprite is shown before a halved copy is drawn:
+/// a texture is read four pixels at a time, so at three times and more it skips some and the
+/// weave of a grille turns to stripes
+const SHRUNK: f32 = 3.0;
+
+/// How often a sprite `pixels` wide is halved to be shown `shown` pixels wide
+fn halvings(pixels: f32, shown: f32) -> u32 {
+    let shrink = pixels / shown.max(1.0);
+    if shrink < SHRUNK {
+        0
+    } else {
+        shrink.log2() as u32
+    }
+}
+
+/// `image` at half its size, each pixel the mean of four
+fn halved(image: &ColorImage) -> ColorImage {
+    let [width, height] = image.size;
+    let size = [(width / 2).max(1), (height / 2).max(1)];
+    let mut pixels = Vec::with_capacity(size[0] * size[1]);
+    for y in 0..size[1] {
+        for x in 0..size[0] {
+            let mut sum = [0u32; 4];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let at = (2 * y + dy).min(height - 1) * width + (2 * x + dx).min(width - 1);
+                for (sum, channel) in sum.iter_mut().zip(image.pixels[at].to_array()) {
+                    *sum += u32::from(channel);
+                }
+            }
+            let [r, g, b, a] = sum.map(|sum| ((sum + 2) / 4) as u8);
+            pixels.push(Color32::from_rgba_premultiplied(r, g, b, a));
+        }
+    }
+    ColorImage { size, pixels }
+}
+
+/// A PNG's width, in its header
+fn png_width(png_bytes: &[u8]) -> f32 {
+    png_bytes
+        .get(16..20)
+        .and_then(|bytes| bytes.try_into().ok())
+        .map_or(0.0, |bytes| u32::from_be_bytes(bytes) as f32)
+}
+
+/// Blit a pre-rendered RGBA PNG sprite into `rect`, decoding and caching its texture once. Shown
+/// much smaller than it is (a miniature), a smaller copy of it is made and drawn
 pub fn paint_sprite(painter: &Painter, rect: Rect, png_bytes: &'static [u8]) {
-    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let ctx = painter.ctx();
+    let scale =
+        ctx.layer_transform_to_global(painter.layer_id()).map_or(1.0, |layer| layer.scaling);
+    let shown = rect.width() * scale * ctx.pixels_per_point();
+    let times = halvings(png_width(png_bytes), shown);
+    if times == 0 {
+        blit(painter, &sprite_texture(ctx, png_bytes), rect);
+        return;
+    }
+    let key = ("sprite-small", png_bytes.as_ptr() as usize, png_bytes.len(), times);
+    let texture = cached(ctx, key, || {
+        let mut small = halved(&sprite_image(png_bytes));
+        for _ in 1..times {
+            small = halved(&small);
+        }
+        small
+    });
     blit(painter, &texture, rect);
 }
 
@@ -270,6 +334,23 @@ pub fn paint_light(painter: &Painter, rect: Rect, png_bytes: &'static [u8], stre
     // Without alpha it covers nothing of what is under it
     let light = Color32::from_rgba_premultiplied(level, level, level, 0);
     painter.image(texture.id(), rect, whole, light);
+}
+
+/// The part `source` of a picture (in its pixels) laid on `rect`, its corners cut round by
+/// `radius` and every pixel dimmed by `tint` (white leaves it as it is)
+pub fn paint_part(
+    painter: &Painter,
+    rect: Rect,
+    radius: impl Into<CornerRadius>,
+    png_bytes: &'static [u8],
+    source: Rect,
+    tint: Color32,
+) {
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let size = texture.size_vec2();
+    let share = |at: Pos2| Pos2::new(at.x / size.x, at.y / size.y);
+    let uv = Rect::from_min_max(share(source.min), share(source.max));
+    painter.add(RectShape::filled(rect, radius, tint).with_texture(texture.id(), uv));
 }
 
 /// How far out from the ends of a room's picture its shade has nearly its full depth
@@ -481,6 +562,40 @@ pub fn sprite_opaque_bounds(png_bytes: &'static [u8]) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A sprite shown near its own size is drawn as it is, and a miniature from a copy that is
+    // less than three times as large as it is shown
+    #[test]
+    fn test_a_miniature_is_drawn_from_a_copy_near_its_size() {
+        assert_eq!(halvings(1200.0, 1200.0), 0);
+        assert_eq!(halvings(1200.0, 500.0), 0);
+        for shown in [30.0, 64.0, 96.0, 200.0, 399.0] {
+            let times = halvings(1200.0, shown);
+            let shrink = 1200.0 / 2.0_f32.powi(times as i32) / shown;
+            assert!(times > 0 && (1.0..2.0).contains(&shrink), "{shown}: {times}, {shrink}");
+        }
+    }
+
+    // Each pixel of a halved image is the mean of four, and an odd edge is not read past
+    #[test]
+    fn test_a_halved_image_is_the_mean_of_its_pixels() {
+        let gray = |level| Color32::from_rgb(level, level, level);
+        let pixels = vec![gray(0), gray(100), gray(40), gray(100), gray(200), gray(80)];
+        let small = halved(&ColorImage { size: [3, 2], pixels });
+        assert_eq!(small.size, [1, 1]);
+        assert_eq!(small.pixels, [gray(100)]);
+        let line = halved(&ColorImage { size: [1, 3], pixels: vec![gray(10), gray(20), gray(90)] });
+        assert_eq!((line.size, line.pixels), ([1, 1], vec![gray(15)]));
+    }
+
+    // The width in a PNG's header is that of the picture in it
+    #[test]
+    fn test_a_pngs_width_is_read_from_its_header() {
+        for png in [HEAD_ROAR, CAB_ROAR, AMP_ROOM] {
+            assert_eq!(png_width(png) as usize, decode(png).unwrap().width);
+        }
+        assert_eq!(png_width(&[1, 2, 3]), 0.0);
+    }
 
     // A window wider than the picture of the room shows no seam and no gap: the pieces cover it
     // from end to end, and where two meet they show the same column of the picture

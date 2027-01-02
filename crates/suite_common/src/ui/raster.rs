@@ -12,8 +12,8 @@
 use std::hash::Hash;
 
 use nih_plug_egui::egui::{
-    pos2, Color32, ColorImage, Context, Id, ImageData, Painter, Pos2, Rect, TextureHandle,
-    TextureOptions, Vec2,
+    epaint::RectShape, pos2, Color32, ColorImage, Context, CornerRadius, Id, ImageData, Painter,
+    Pos2, Rect, TextureHandle, TextureOptions, Vec2,
 };
 
 use super::theme::{CHROME, INK, KNOB_CAP_EDGE, KNOB_CAP_TOP, KNOB_SKIRT};
@@ -1013,11 +1013,21 @@ pub(super) fn cached<I: Into<ImageData>>(
     key: impl Hash,
     render: impl FnOnce() -> I,
 ) -> TextureHandle {
+    cached_as(ctx, key, TextureOptions::LINEAR, render)
+}
+
+/// `cached` for a texture that is read as `options` says
+fn cached_as<I: Into<ImageData>>(
+    ctx: &Context,
+    key: impl Hash,
+    options: TextureOptions,
+    render: impl FnOnce() -> I,
+) -> TextureHandle {
     let id = Id::new(("raster", key));
     if let Some(texture) = ctx.data(|data| data.get_temp::<TextureHandle>(id)) {
         return texture;
     }
-    let texture = ctx.load_texture("raster", render(), TextureOptions::LINEAR);
+    let texture = ctx.load_texture("raster", render(), options);
     ctx.data_mut(|data| data.insert_temp(id, texture.clone()));
     texture
 }
@@ -1029,6 +1039,61 @@ pub(super) fn blit(painter: &Painter, texture: &TextureHandle, rect: Rect) {
         Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
         Color32::WHITE,
     );
+}
+
+/// Satin paint or metal on `rect`, its corners cut round by `radius`: `top` at its top edge going
+/// over into `bottom` at its foot, with a grain too fine to see that keeps the two from showing
+/// as bands
+pub fn paint_satin(
+    painter: &Painter,
+    rect: Rect,
+    radius: impl Into<CornerRadius>,
+    top: Color32,
+    bottom: Color32,
+) {
+    /// The image, in pixels: it repeats across and is stretched down
+    const SIZE: [usize; 2] = [128, 256];
+    /// How much the grain lifts or lowers a pixel, in steps of its 255
+    const GRAIN: f32 = 1.6;
+    let texture =
+        cached_as(painter.ctx(), ("satin", top, bottom), TextureOptions::LINEAR_REPEAT, || {
+            let (from, to) = (rgb(top), rgb(bottom));
+            let mut pixels = Vec::with_capacity(SIZE[0] * SIZE[1]);
+            for y in 0..SIZE[1] {
+                let share = y as f32 / (SIZE[1] - 1) as f32;
+                for x in 0..SIZE[0] {
+                    let grain = (hash(x as i32, y as i32, 131) - 0.5) * 2.0 * GRAIN;
+                    let [r, g, b] = [0, 1, 2].map(|channel| {
+                        let level = from[channel] + (to[channel] - from[channel]) * share + grain;
+                        level.clamp(0.0, 255.0).round() as u8
+                    });
+                    pixels.push(Color32::from_rgb(r, g, b));
+                }
+            }
+            ColorImage { size: SIZE, pixels }
+        });
+    // Half a pixel in from the top and the foot, or the two would mix where the image repeats
+    let inset = 0.5 / SIZE[1] as f32;
+    let uv = Rect::from_min_max(pos2(0.0, inset), pos2(rect.width() / SIZE[0] as f32, 1.0 - inset));
+    painter.add(RectShape::filled(rect, radius, Color32::WHITE).with_texture(texture.id(), uv));
+}
+
+/// A shade over `rect`, its corners cut round by `radius`: black as strong as `top` (0 to 1) at its
+/// top edge, gone a third of the way down, as a recess is shaded by the edge over it
+pub fn paint_shade(painter: &Painter, rect: Rect, radius: impl Into<CornerRadius>, top: f32) {
+    const HEIGHT: usize = 128;
+    let strength = (top.clamp(0.0, 1.0) * 255.0) as u8;
+    let texture = cached(painter.ctx(), ("shade", strength), || {
+        let pixels = (0..HEIGHT)
+            .map(|y| {
+                let away = (1.0 - 3.0 * y as f32 / (HEIGHT - 1) as f32).max(0.0);
+                Color32::from_black_alpha((f32::from(strength) * away * away) as u8)
+            })
+            .collect();
+        ColorImage { size: [1, HEIGHT], pixels }
+    });
+    let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+    painter.add(RectShape::filled(rect, radius, Color32::WHITE).with_texture(texture.id(), uv));
 }
 
 /// Paint `rect` as a bevelled box in powder coat, with its lower edge `edge_height` tall and a

@@ -103,13 +103,15 @@ pub fn shade(paint: Color32, depth: f32) -> Color32 {
 const DISPLAY: &str = "display";
 const MODEL: &str = "model";
 const MONO: &str = "mono";
+const BODY: &str = "body";
 
 /// Register the suite's fonts. Call once from the build closure of `create_egui_editor`.
 pub fn install(ctx: &Context) {
-    let faces: [(&str, &'static [u8]); 3] = [
+    let faces: [(&str, &'static [u8]); 4] = [
         (DISPLAY, include_bytes!("../../assets/fonts/BebasNeue-Regular.ttf")),
         (MODEL, include_bytes!("../../assets/fonts/BowlbyOneSC-Regular.ttf")),
         (MONO, include_bytes!("../../assets/fonts/IBMPlexMono-Medium.ttf")),
+        (BODY, include_bytes!("../../assets/fonts/SourceSans3-Medium.ttf")),
     ];
 
     let mut fonts = FontDefinitions::default();
@@ -133,6 +135,11 @@ pub fn model(size: f32) -> FontId {
 /// Parameter values
 pub fn mono(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(MONO.into()))
+}
+
+/// Sentences and short descriptions: what is read, not glanced at. The page's own body face
+pub fn body(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(BODY.into()))
 }
 
 /// Single line of text with letter spacing given as a fraction of the font size

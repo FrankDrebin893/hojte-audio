@@ -10,19 +10,26 @@
 
 use nih_plug_egui::egui::{
     emath::TSTransform, vec2, Align2, Area, Color32, CornerRadius, Id, Key, Order, Painter, Pos2,
-    Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
+    Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind, Ui, Vec2,
 };
 
-use super::plate::{Close, PLATE_RADIUS};
+use super::plate::Close;
 use super::theme::*;
 
 /// The warm brass of the plus and of what is picked: the one colour on the line that is not
 /// paint, hardware or print
 pub const BRASS: Color32 = Color32::from_rgb(240, 214, 150);
-/// The brass in shade, the plus's rim
-const BRASS_DARK: Color32 = Color32::from_rgb(150, 118, 56);
+/// The brass in shade: the plus's rim, the line round a sheet
+pub const BRASS_DARK: Color32 = Color32::from_rgb(150, 118, 56);
+/// A sheet's own metal, at its top edge and at its foot: the satin espresso of the panel in the
+/// front of the rig's console, which it is a drawer of
+pub const SHEET: [Color32; 2] = [Color32::from_rgb(43, 36, 30), Color32::from_rgb(25, 22, 19)];
+/// The rounding of a sheet's two upper corners
+const SHEET_RADIUS: u8 = 12;
+/// How far the shadow of a sheet reaches past its edges
+const SHADOW_REACH: u8 = 36;
 /// The handle on a sheet's top edge: how wide it is drawn and how big a click on it is
-const HANDLE: (f32, f32) = (46.0, 5.0);
+const HANDLE: (f32, f32) = (84.0, 6.0);
 const HANDLE_HIT: (f32, f32) = (150.0, 20.0);
 /// The radius of the plus in a gap of the line
 pub const PLUS_RADIUS: f32 = 12.0;
@@ -54,7 +61,7 @@ pub fn sheet(
             // own points: at a zoom under 1 it ends above the sheet's foot, and what stands
             // below it neither shows nor answers. The sheet's own rectangle (and its shadow
             // above it) is what it may draw in
-            ui.set_clip_rect(rect.expand(8.0));
+            ui.set_clip_rect(rect.expand(f32::from(SHADOW_REACH)));
             ui.allocate_rect(rect, Sense::click_and_drag());
             paint_sheet(ui.painter(), rect);
 
@@ -64,13 +71,13 @@ pub fn sheet(
             );
             let grip = ui.interact(handle, Id::new(("sheet-handle", id_source)), Sense::click());
             let lit = grip.hovered();
-            ui.painter().rect_filled(
+            paint_pull(
+                ui.painter(),
                 Rect::from_center_size(
-                    Pos2::new(rect.center().x, rect.top() + 10.0),
+                    Pos2::new(rect.center().x, rect.top() + 11.0),
                     vec2(HANDLE.0, HANDLE.1),
                 ),
-                CornerRadius::same(3),
-                if lit { CHROME_LIGHT } else { CHROME_DARK },
+                lit,
             );
 
             add_contents(ui, rect);
@@ -85,20 +92,44 @@ pub fn sheet(
     close
 }
 
-/// The body of a sheet: its shadow above it, the dark metal with a chrome edge along the top
+/// Print on a sheet that is there to be found and not to be seen first: a heading, a note
+pub fn quiet_print() -> Color32 {
+    blend(SHEET[0], SILK, 0.64)
+}
+
+/// A sheet's title from `left_center`, in capitals `size` points high, and beside it a note: what
+/// can be done on the sheet
+pub fn sheet_title(painter: &Painter, left_center: Pos2, title: &str, note: &str, size: f32) {
+    let (font, title) = (display(size), title.to_uppercase());
+    let printed = spaced_text(painter, left_center, Align2::LEFT_CENTER, &title, font, SILK, 0.04);
+    let at = Pos2::new(printed.right() + 18.0, left_center.y + 1.0);
+    painter.text(at, Align2::LEFT_CENTER, note, body(size * 0.3 + 11.0), quiet_print());
+}
+
+/// The body of a sheet: its shadow round it, the satin metal and a thin brass line along its
+/// edge, as round the console's panel
 fn paint_sheet(painter: &Painter, rect: Rect) {
-    let top_round =
-        CornerRadius { nw: PLATE_RADIUS as u8 + 4, ne: PLATE_RADIUS as u8 + 4, sw: 0, se: 0 };
-    painter.rect_filled(rect.translate(vec2(0.0, -5.0)).expand(2.0), top_round, SHADOW);
-    painter.rect_filled(rect, top_round, PANEL);
-    painter.rect_stroke(rect, top_round, Stroke::new(1.5_f32, CHROME_DARK), StrokeKind::Inside);
-    painter.line_segment(
-        [
-            Pos2::new(rect.left() + 14.0, rect.top() + 2.0),
-            Pos2::new(rect.right() - 14.0, rect.top() + 2.0),
-        ],
-        Stroke::new(1.0_f32, CHROME.gamma_multiply(0.55)),
-    );
+    let round = CornerRadius { nw: SHEET_RADIUS, ne: SHEET_RADIUS, sw: 0, se: 0 };
+    let shadow = Shadow {
+        offset: [0, -2],
+        blur: SHADOW_REACH,
+        spread: 0,
+        color: Color32::from_black_alpha(170),
+    };
+    painter.add(shadow.as_shape(rect, round));
+    let [top, bottom] = SHEET;
+    super::raster::paint_satin(painter, rect, round, top, bottom);
+    let brass = Stroke::new(1.5_f32, BRASS_DARK);
+    painter.rect_stroke(rect, round, brass, StrokeKind::Inside);
+}
+
+/// A sheet's handle: a low brass pull, lit along its upper edge
+fn paint_pull(painter: &Painter, rect: Rect, lit: bool) {
+    let round = rect.height() / 2.0;
+    painter.rect_filled(rect.translate(vec2(0.0, 2.0)), round, Color32::from_black_alpha(130));
+    let (top, bottom) =
+        if lit { (Color32::from_rgb(255, 240, 200), BRASS) } else { (BRASS, BRASS_DARK) };
+    super::raster::paint_satin(painter, rect, round, top, bottom);
 }
 
 /// A round brass button with a plus engraved in it: what opens the sheet from a gap of the line.
