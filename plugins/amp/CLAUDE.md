@@ -55,7 +55,7 @@ Signal flow:
    stack, power amp. 4x at 44.1 and 48 kHz, 2x from 88.2 kHz on. The clippers are antialiased
    (antiderivative method; second order where the gain is highest)
 3. Cabinet: a short impulse response (5 to 10 ms) with the speaker resonance as a filter behind
-   it, then the Mic and Resonance dials, DC blocker
+   it and, for a cabinet that is a body (Folk's), the body's own notes, then the Mic and Resonance dials, DC blocker
 4. Two channels from here: the pedals behind the cabinet in their order. (A delay or reverb
    dragged in front of the amp runs in step 2 instead, on one channel.) Delay and reverb add
    wet to an untouched dry signal, smooth their own settings, ring out when switched off and

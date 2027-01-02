@@ -1588,7 +1588,7 @@ pub mod tests {
                 to_db(ringing.magnitude(freq_hz, sample_rate))
                     - to_db(still.magnitude(freq_hz, sample_rate))
             };
-            for [freq_hz, _, gain_db] in &body.modes[..2] {
+            for [freq_hz, _, gain_db] in &body.modes {
                 let more = lift(*freq_hz) - lift(6000.0) - gain_db;
                 assert!((0.0..1.0).contains(&more), "{freq_hz} Hz at {sample_rate}: {more:.2}");
             }

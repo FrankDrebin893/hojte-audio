@@ -89,7 +89,7 @@ The reasons behind choices that the code alone does not explain. What it does is
   as near by this count (4.1 to 6.1); what it does not do is ring
 - Mic is a shelf pair and Resonance a bell after the IR, skipped at 5.0 so the default is
   bit-identical
-- More cabinets than amps: seventeen built in (`SPEAKERS`), picked
+- Seventeen cabinets besides the amps' own are built in (`SPEAKERS`), picked
   in the same drawer as files (each lane's, since #177; a drawer of miniature cabinets since #448, opened by a double-click on the cabinet or the button on its nameplate, before that a stepper), between `OWN` and the files.
   Not a parameter, like the file: one stored choice. Each is a `CabModel` like the amps' own, so it
   is designed, levelled and resampled alike and the dials work on its own frequencies.
