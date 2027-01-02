@@ -12,7 +12,7 @@ use nih_plug_egui::egui::{
     Vec2,
 };
 
-use super::artwork::{paint_sprite, paint_sprite_region_shifted};
+use super::artwork::{paint_sprite, paint_sprite_region_shifted, sprite_opaque_bounds};
 use super::raster::{
     blit, cached, device, diffuse, hash, image, paint_grille, paint_grille_shifted, paint_plate,
     paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille,
@@ -34,6 +34,10 @@ const COVER_RADIUS: f32 = 10.0;
 // Covering between the edge of the box and the faces
 const HEAD_BORDER: f32 = 12.0;
 const CAB_BORDER: f32 = 16.0;
+/// How high the box of a cabinet with a picture stands on its feet
+const CAB_PICTURE_FEET: f32 = 13.0;
+/// How far its piping and its corners reach in over the cloth
+const CAB_TRIM: f32 = 6.0;
 // Covering between two faces
 const FACE_GAP: f32 = 8.0;
 const GRILLE_RADIUS: f32 = 4.0;
@@ -732,6 +736,15 @@ fn box_corners(rect: Rect) -> [(Pos2, [bool; 2]); 4] {
     ]
 }
 
+/// What of a cabinet's picture in `rect` moves with its speakers: the cloth, and neither the box
+/// with its feet nor the piping and the corners that reach in over the cloth
+fn pictured_grille(rect: Rect, art: &'static [u8]) -> Rect {
+    let [left, top, right, bottom] = sprite_opaque_bounds(art);
+    let at = |x: f32, y: f32| rect.min + vec2(x * rect.width(), y * rect.height());
+    let foot = vec2(0.0, CAB_PICTURE_FEET);
+    Rect::from_min_max(at(left, top), at(right, bottom) - foot).shrink(CAB_BORDER + CAB_TRIM)
+}
+
 /// A speaker cabinet filling `rect`: the box covered in tolex with a metal corner on each
 /// corner if it has them, the control plate across its top, the grille under it with the
 /// speakers behind it and piping round it if it has it. Returns the faces, for the caller's
@@ -751,7 +764,8 @@ pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity
             let offset =
                 vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
             let scale = 1.0 + (activity.punch * 0.014 + activity.level * 0.005).min(0.02);
-            paint_sprite_region_shifted(painter, rect, faces.grille, art, offset, scale);
+            let cloth = pictured_grille(rect, art);
+            paint_sprite_region_shifted(painter, rect, cloth, art, offset, scale);
         }
         return faces;
     }
@@ -1249,6 +1263,18 @@ mod tests {
                 assert!(faces.grille.top() <= faces.grille.bottom(), "{faces:?}");
             }
         }
+    }
+
+    // Under loud sound the cloth in a cabinet's picture moves. Bloom's has bright piping and
+    // corners, which would be seen to jump: where its cloth is, in the picture's 420 by 420 pixels,
+    // is from `scripts/bloom-art.py`, and the amp shows it 294 points wide and high
+    #[test]
+    fn test_only_the_cloth_moves_in_the_picture_of_a_cabinet() {
+        let shown = Rect::from_min_size(Pos2::ZERO, Vec2::splat(294.0));
+        let moves = pictured_grille(shown, crate::ui::artwork::CAB_BLOOM);
+        let cloth = Rect::from_min_max(pos2(26.0, 72.0) * 0.7, pos2(394.0, 376.0) * 0.7);
+        assert!(cloth.contains_rect(moves), "{moves:?} is not inside the piping, {cloth:?}");
+        assert!(moves.area() > 0.75 * cloth.area(), "only {moves:?} of the cloth moves");
     }
 
     #[test]
