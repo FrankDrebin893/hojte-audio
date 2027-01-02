@@ -1,12 +1,12 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
-  rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
-  the oversampler's fraction of a millisecond while it is on
+  Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
+  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
@@ -199,6 +199,50 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
+  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+  blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
+  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
+    top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
+  - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    side at 960 and 1300 Hz (-4 to 9 dB each)
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+    rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
+    what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
+    of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Slicer (#808, `slicer.rs`; it plays from a slot only) multiplies the signal by a pattern and does nothing else to it: a full
+  note is the signal itself, a soft one (Pulse) 0.35 of the way from the gap to it (so 0.35 of it from Depth 5 up, 0.39 at 2), and
+  nothing is made up for the gaps. No buffers, no latency
+  - What is heard is a pure function of the place in the song (`Shape::gain` at `locate`), so a jump, a loop or a start in the middle
+    needs no state; the glass in the editor draws the same `Shape`. A round of the pattern that is a whole number of bars takes
+    that many (1/8 in 4/4 takes two, counted from the start of the song, so a loop of the second bar alone plays the second half),
+    any other starts again with every bar (3/4), so step one is always on a bar line
+  - `ROWS` and `Speed::ALL` are frozen in number and order once released: a slot keeps the dial's position. A pattern is a row of 16
+    steps and one of 12 for the triplet speeds, written as text and read at compile time
+  - **Where the song is** (`song.rs`): `process` in `lib.rs` works out a `Song` once a block, only while a Slicer that is on is in the
+    chain (`wants_song`), and the chain moves it along piece by piece (`AmpChain::song`) and hands it to every effect before
+    it plays (`Effect::follow_song`; only the Slicer reads it). In order: the host's song while it plays and says where it is, the
+    metronome's click while that is on, and else a tempo without a place: the host's, or the metronome's knob. The
+    standalone's transport is not read: it always runs, at 120 (only a click with Sync on follows it there, and the pedal the click)
+  - **With no place** it runs by itself: it stands on step one (open, or shut where the pattern begins with a rest), while the input is under -54 dBFS for 0.2 s, and the chord that
+    goes over -48 dBFS starts it, its first note open from the strike on. Behind an amp whose hiss is louder than that it just runs on
+  - **Clicks:** the fastest edge is 3 ms and eased at both ends, and the gain of each channel is never steeper than the middle of that edge,
+    whatever jumps (the song, a pattern, Length): a jump into the middle of a note opens in 2 ms. A note is
+    never open for less than two edges, 6 ms, which is over Length's 10 % at 1/32 from 125 bpm up. Depth and Sides glide as the other pedals' dials do
+  - **Depth** is 12 dB a number and silence at 10. Behind the cabinet a gap is that deep, and in front of Clear at Gain 3 down to
+    Depth 5 (60 dB; 84 and 86 dB at 7.5 and 10); an amp with its Gain up lifts it back up (Depth 5 in front of Roar at Gain 8:
+    23 dB, Thunder at 5: 31 dB). At 6 dB a number, as it was first, Roar filled the gaps of Depth 5 to within 2 dB
+  - **Sides** counts the notes from the start of the song, those a short bar cuts off left out (`locate`), so they take turns over every
+    bar line. It needs the two channels behind the cabinet: in front of the amp and in a mono layout it does nothing
+  - Cost at 48 kHz: 0.4 % of a core in front of the amp, 0.2 % behind the cabinet. Even at 1/16, Length 5 and Depth 5 or more is 2.6 to
+    3.3 LU quieter than the chord held, in front of and behind the four amps of `slicer_report` at the Gains it prints
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

@@ -355,8 +355,69 @@ fn look_shots() {
     use EffectKind::*;
     params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
     save_look("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    // The two that play from a slot only, beside the other ones that distort
+    params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
+    save_look("distortions", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
+}
+
+/// Pictures of the Slicer for somebody to look at, not a check: as it comes, playing other rhythms
+/// with a note lit, and with its More side open
+///
+///     LOOK_OUT=/tmp/look cargo test -p amp --lib look_slicer -- --ignored
+#[test]
+#[ignore = "draws pictures to look at"]
+#[cfg(target_os = "linux")]
+fn look_slicer() {
+    use EffectKind::{Delay, Slicer, Tremolo};
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    // The rhythm, the speed, Length, Depth, Soft and Sides of each of the two
+    for (name, dials) in [
+        ("slicer-as-it-comes", [[0.5, 0.5, 0.5, 0.5, 0.0, 0.0]; 2]),
+        ("slicer-playing", [[0.7, 0.5, 0.7, 1.0, 0.0, 0.0], [0.1, 0.75, 0.8, 0.1, 0.6, 1.0]]),
+        ("slicer-others", [[0.6, 0.5, 0.6, 0.8, 1.0, 0.0], [1.0, 0.25, 1.0, 1.0, 0.0, 0.5]]),
+    ] {
+        let mut params = rig(Amp::Clear, None);
+        let chain = chain_of(&[Slicer], &[Tremolo, Slicer, Delay]);
+        let slots: Vec<u8> = chain
+            .blocks()
+            .iter()
+            .filter(|block| block.kind == Slicer)
+            .map(|block| block.slot)
+            .collect();
+        assert_eq!(slots, [0, 1]);
+        params.chain.put(chain);
+        let on = name != "slicer-as-it-comes";
+        for (nth, (slot, [k1, k2, k3, k4, ..])) in
+            [&mut params.slot1, &mut params.slot2].into_iter().zip(dials).enumerate()
+        {
+            slot.on = BoolParam::new(format!("{nth} on"), on);
+            let places = [&mut slot.k1, &mut slot.k2, &mut slot.k3, &mut slot.k4];
+            for (at, (knob, value)) in places.into_iter().zip([k1, k2, k3, k4]).enumerate() {
+                *knob = crate::dial_param(&format!("{nth} {at}"), value);
+            }
+        }
+        for (more, [.., m1, m2]) in [&mut params.more1, &mut params.more2].into_iter().zip(dials) {
+            more.m1 = crate::dial_param(&format!("{name} {m1} soft"), m1);
+            more.m2 = crate::dial_param(&format!("{name} {m2} sides"), m2);
+        }
+        let reading = LampReading::new();
+        let mut lit = [None; crate::slots::MAX_SLOTS];
+        (lit[0], lit[1]) = (Some(4), Some(4));
+        reading.set_steps(&lit);
+        save_look(
+            name,
+            harness_of(&params, &setter, None, |view| {
+                if on {
+                    // Long from now, so the window's own look does not put it out again
+                    view.lamps.look(&reading, false, 1e9);
+                    view.views = more::Views::default().turned(slots[1]);
+                }
+            }),
+        );
+    }
 }
 
 /// Pictures of the sheets that rise over the rig, the drawers and the effects bank, for somebody
@@ -3065,8 +3126,8 @@ fn risen(view: &Rc<RefCell<View>>, from: (crate::order::Zone, usize)) {
     view.borrow_mut().effects = Some(sheet);
 }
 
-/// The effects most of the bank's frames are made with: seven of the twelve, the rest not in
-/// the chain
+/// The effects most of the bank's frames are made with: seven of them, the rest not in the
+/// chain
 fn half_chain() -> Chain {
     use EffectKind::*;
     chain_of(&[Fuzz, Comp, Drive, Phaser], &[Chorus, Delay, Reverb])
@@ -3285,8 +3346,8 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    // The flanger: the ninth card
-    let flanger = crate::bank::card_rect(sheet, 8).center();
+    let card = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Flanger).unwrap();
+    let flanger = crate::bank::card_rect(sheet, card).center();
     let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
     carry(&mut harness, flanger, target);
     harness.render_check("bank_dragging");
@@ -4245,11 +4306,15 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
 /// Whether the window has `text` painted on it
 #[cfg(target_os = "linux")]
 fn paints(harness: &Harness, text: &str) -> bool {
+    painted(harness, text) > 0
+}
+
+/// How many times the window has `text` painted on it
+#[cfg(target_os = "linux")]
+fn painted(harness: &Harness, text: &str) -> usize {
     use nih_plug_egui::egui::Shape;
-    harness.output().shapes.iter().any(|shape| match &shape.shape {
-        Shape::Text(painted) => painted.galley.text() == text,
-        _ => false,
-    })
+    let is_text = |shape: &Shape| matches!(shape, Shape::Text(it) if it.galley.text() == text);
+    harness.output().shapes.iter().filter(|clipped| is_text(&clipped.shape)).count()
 }
 
 // The panel reads about the card under the pointer, and about the one playing when the pointer is
@@ -5978,6 +6043,108 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.render_check("more_comp_off");
+}
+
+// Tight of the Distortion and of the Buzzsaw, which have no slot of their own: Off all the way down
+// as the Comp's Blend is, and a dial over it
+#[test]
+#[cfg(target_os = "linux")]
+fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
+    for kind in [EffectKind::Distortion, EffectKind::Buzzsaw] {
+        let params = GuitarAmpParams::default();
+        let chain = chain_of(&[kind], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        assert!(paints(&harness, "TIGHT"), "{kind:?}: no Tight");
+        assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
+        assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
+    }
+}
+
+// The Slicer's tapes say the rhythm and the step by name, and Soft and Sides are told as Off all
+// the way down
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_slicers_dials_are_told_by_name() {
+    for (pattern, speed, told) in [
+        (0.5, 0.5, ["EVEN", "1/16"]),
+        (0.0, 0.25, ["HALVES", "1/8 T"]),
+        (1.0, 1.0, ["BUILD", "1/32"]),
+    ] {
+        let mut params = GuitarAmpParams::default();
+        let chain = chain_of(&[EffectKind::Slicer], &[]);
+        let slot = chain.front()[0].slot;
+        assert_eq!(slot, 0);
+        params.chain.put(chain);
+        params.slot1.k1 = crate::dial_param("pattern", pattern);
+        params.slot1.k2 = crate::dial_param("speed", speed);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        for name in told {
+            assert!(paints(&harness, name), "{name}");
+        }
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        assert!(paints(&harness, "SOFT") && paints(&harness, "SIDES"));
+        assert_eq!(painted(&harness, "OFF"), off + 2);
+        assert_eq!(painted(&harness, "0.0"), zero);
+    }
+}
+
+// The Slicer's glass is drawn on its pedal, over an open More side too, and the note that plays is
+// lit in it: of the sixteen notes of Even one, of Halves the one that is held for half the round
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_slicers_glass_lights_the_note_that_plays() {
+    use nih_plug_egui::egui::Shape;
+    // How much of the rhythm is drawn in a colour, in columns of the glass
+    let drawn = |harness: &Harness, color| {
+        let of = |shape: &Shape| match shape {
+            Shape::Mesh(mesh) => mesh.vertices.iter().filter(|it| it.color == color).count() / 4,
+            _ => 0,
+        };
+        harness.output().shapes.iter().map(|clipped| of(&clipped.shape)).sum::<usize>()
+    };
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    for (pattern, share) in [(0.5, 16), (0.0, 2)] {
+        let mut params = GuitarAmpParams::default();
+        let chain = chain_of(&[EffectKind::Slicer], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        params.slot1.k1 = crate::dial_param("pattern", pattern);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let all = drawn(&harness, slices::DARK);
+        assert!(all > 0 && drawn(&harness, slices::LIT) == 0, "{all} columns");
+
+        let reading = LampReading::new();
+        let mut lit = [None; crate::slots::MAX_SLOTS];
+        lit[slot as usize] = Some(0);
+        reading.set_steps(&lit);
+        // Long from now, so the window's own look does not put it out again
+        view.borrow_mut().lamps.look(&reading, false, 1e9);
+        for more in [false, true] {
+            if more {
+                view.borrow_mut().views = more::Views::default().turned(slot);
+            }
+            harness.run_ok();
+            let (dark, lit) = (drawn(&harness, slices::DARK), drawn(&harness, slices::LIT));
+            assert_eq!((dark + lit, lit), (all, all / share), "{pattern}, More open: {more}");
+        }
+    }
+    // No other pedal has one
+    let params = GuitarAmpParams::default();
+    params.chain.put(chain_of(&[EffectKind::Tremolo], &[]));
+    let (harness, _) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+    assert_eq!(drawn(&harness, slices::DARK), 0);
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,

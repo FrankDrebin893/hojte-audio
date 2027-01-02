@@ -6,7 +6,7 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
 
 - `theme.rs` - Colours, the four embedded fonts (`install`), text helpers. One paint colour per plugin,
   one per mini pedal of a rig (`PEDAL_PAINTS`), and `shade` for darker tones of a paint
-- `widgets.rs` - `param_knob` (fluted knob, name, value on label tape; `param_knob_as` for a knob whose value is told in the terms of another parameter, `scroll_bar` for a line wider than the window; `param_knob_with` for another
+- `widgets.rs` - `param_knob` (fluted knob, name, value on label tape; `param_knob_as` for a knob whose value is told in the terms of another parameter, `param_knob_stops` for a parameter with no steps of its own that is read as one of a few named ones: a click stop each, and its name on the tape, `scroll_bar` for a line wider than the window; `param_knob_with` for another
   `KnobCap` and print colour), `panel_knob` (a knob on an amp head's panel: name above, value tape under,
   where there is room for one line of controls; `panel_knob_rect` is the room it takes),
   `nameplate_stepper` (a name on a plate with a chrome step button each side; `nameplate_stepper_sized` for print of another size), `nameplate_opener` (the name on a plate with one chrome button at its right, a chevron up, that opens a drawer: the amp's head, a cabinet's foot),
@@ -81,7 +81,8 @@ software renderer, `raster.rs`, and cached as textures; there are no image files
   (`led_display`, `led_width`, `LED_HEIGHT`, and the `tuner_display` on it, with a needle of
   17 thin lamps, green when in tune; the amp's tempo display
   is one too). Readouts are capitals from the left
-- `art.rs` - `Motif`: what is painted on a mini pedal under its controls
+- `art.rs` - `Motif`: what is painted on a mini pedal under its controls. The amp's pedals show a picture of their box instead
+  (`artwork.rs`, `assets/art/pedals/`, 360 x 620 or 240 x 620); `scripts/pedal-art.py` renders a new one to match the others
 - `amp.rs` - The half stack of a rig: `amp_head` (handle, tolex, grille with piping and a stripe if it has
   them, panel with a printed line if it has one, jewel pilot lamp lit or not; `head_faces` says where its faces go)
   and `cabinet` (tolex, chrome or steel `Corners` if it has them, piping if it has it, control plate, grille

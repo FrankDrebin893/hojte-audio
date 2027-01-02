@@ -12,14 +12,15 @@ use crate::effect::{Rates, CHUNK, OVERSAMPLED_CHUNK};
 use crate::effects::{home_settings, kind_of, BlockSettings, Body};
 use crate::extras::Pool;
 use crate::gate::{Gate, LateGate, GATE_RELEASE_MS, GATE_THRESHOLD_DB};
-use crate::lamps::LampReading;
+use crate::lamps::{LampReading, LitSteps};
 use crate::layout::{Layout, Voice};
 use crate::order::{Pedal, Zone};
 #[cfg(test)]
 use crate::second::BLEND_LAW;
 use crate::second::{Second, Timing};
 pub use crate::settings::AmpSettings;
-use crate::slots::{EffectKind, MAX_SLOTS};
+use crate::slots::MAX_SLOTS;
+use crate::song::Song;
 use crate::tuner::{Tuner, TunerReading};
 use crate::width::Widener;
 use std::sync::Arc;
@@ -225,6 +226,8 @@ pub struct AmpChain {
     // Samples left until the dials are read again. Counted across blocks, so the output
     // does not depend on how the host cuts the stream into blocks
     until_tick: usize,
+    // The song at the first sample of the piece that is played, for a pedal that follows it
+    song: Song,
 
     // Share of the amp in the output: 1.0 playing, 0.0 bypassed
     wet: f32,
@@ -296,6 +299,7 @@ impl AmpChain {
             mic_type_applied: None,
             primed: false,
             until_tick: 0,
+            song: Song::default(),
             wet: 1.0,
             wet_step: 1.0,
             amp_fade: 1,
@@ -394,21 +398,20 @@ impl AmpChain {
         self.homes[pedal.index()].put_away();
     }
 
-    /// Whether a drive that plays from a slot is switched on in front of the amp
-    fn slot_drive_in_front(&self) -> bool {
+    /// Whether a pedal that plays from a slot pushes the amp: one that does (`pushes_the_amp`)
+    /// and is switched on in front of it
+    fn pushed_from_a_slot(&self) -> bool {
         self.layout.front().iter().any(|voice| match *voice {
-            Voice::Slot { kind: EffectKind::Drive, slot, .. } => {
-                self.slot_settings[slot as usize].is_on()
-            }
+            Voice::Slot { slot, .. } => self.slot_settings[slot as usize].pushes_the_amp(),
             _ => false,
         })
     }
 
-    /// Whether the amp is pushed by a drive pedal: one that is on in front of it
+    /// Whether the amp is pushed by a pedal (the drive, a distortion): one that is on in front
     fn driven(&self) -> bool {
         (self.home_settings[Pedal::Drive.index()].is_on()
             && self.layout.home_zone(Pedal::Drive) == Some(Zone::Front))
-            || self.slot_drive_in_front()
+            || self.pushed_from_a_slot()
     }
 
     /// Moves the effects of the pool to where the layout puts them. Does not allocate
@@ -773,6 +776,7 @@ impl AmpChain {
             }
             let end = start + len;
             let right_chunk = right.as_deref_mut().map(|right| &mut right[start..end]);
+            self.song = settings.song.after(start, self.sample_rate);
             self.process_chunk(wet_target, &mut left[start..end], right_chunk);
             self.cabinet_busy = self.cabinet_busy.saturating_sub(len);
             self.second.cabinet_busy = self.second.cabinet_busy.saturating_sub(len);
@@ -780,13 +784,29 @@ impl AmpChain {
             start = end;
         }
 
-        // For the lamps. Two stores per block, and nothing is read back: the sound does
+        // For the lamps. A few stores per block, and nothing is read back: the sound does
         // not depend on them. While bypassed the gate is at rest, which reads as closed
         self.lamps.set_gate_gain(self.gate.gain());
+        self.lamps.set_steps(&self.lit_steps());
         if self.clipped {
             self.lamps.count_clip();
             self.clipped = false;
         }
+    }
+
+    /// The steps the pedals that play a pattern are on, by slot. None while nothing of them is
+    /// heard
+    fn lit_steps(&self) -> LitSteps {
+        let mut lit = [None; MAX_SLOTS];
+        if self.wet == 0.0 {
+            return lit;
+        }
+        for voice in self.layout.front().iter().chain(self.layout.back()) {
+            if let Voice::Slot { kind, slot, rank } = *voice {
+                lit[slot as usize] = self.pool.lit_step(kind, rank);
+            }
+        }
+        lit
     }
 
     /// Moves the dials a step towards the settings and passes them on to the stages
@@ -865,7 +885,7 @@ impl AmpChain {
             // Nothing is heard of it while bypassed, or before the first block
             self.second.on_fade = if self.second.wanted_on { self.amp_fade_len } else { 0 };
         }
-        // The stages follow the first amp's drive pedal like the first amp's own
+        // The stages follow the pedals that push the amp like the first amp's own
         let driven = self.driven();
         let steps = self.drive_fade_steps();
         self.second.preamp.set_driven(driven, steps);
@@ -1086,6 +1106,7 @@ impl AmpChain {
                 &self.slot_settings,
                 voice,
             );
+            effect.follow_song(&self.song, false);
             effect.process_front(settings, high);
             rings_on |= effect.has_tail() && (settings.is_on() || !effect.is_idle());
             let lag = effect.front_lag(settings) / self.factor;
@@ -1166,6 +1187,7 @@ impl AmpChain {
                 &self.slot_settings,
                 voice,
             );
+            effect.follow_song(&self.song, right.is_some());
             effect.process_back(settings, wide_left, wide_right);
         }
         // Width spreads what the pedals made, in front of the Output level and the safety clip.

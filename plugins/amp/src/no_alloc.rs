@@ -585,8 +585,10 @@ fn test_the_chain_model_allocates_nothing() {
 
 /// What a block of `kind` is told at dial position `dial` (0.0 to 1.0), switched on or off
 fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extras::BlockSettings {
+    use crate::buzzsaw::BuzzsawSettings;
     use crate::comp::CompSettings;
     use crate::delay::DelaySettings;
+    use crate::distortion::DistortionSettings;
     use crate::drive::{DriveSettings, DriveVoicing};
     use crate::eq::EqSettings;
     use crate::extras::BlockSettings;
@@ -598,6 +600,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::mods::tremolo::TremoloSettings;
     use crate::pitch::PitchSettings;
     use crate::reverb::{ReverbSettings, ReverbVoicing};
+    use crate::slicer::SlicerSettings;
     use crate::slots::EffectKind;
     use crate::wah::{WahMode, WahSettings};
     match kind {
@@ -680,6 +683,30 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             tail_low_cut: 1.0 - dial,
             tail_high_cut: dial,
             voicing: ReverbVoicing::ALL[(dial * 7.0) as usize % 3],
+        }),
+        EffectKind::Distortion => BlockSettings::Distortion(DistortionSettings {
+            on,
+            dist: dial,
+            tone: 1.0 - dial,
+            level: dial,
+            tight: dial,
+        }),
+        EffectKind::Buzzsaw => BlockSettings::Buzzsaw(BuzzsawSettings {
+            on,
+            dist: dial,
+            low: 1.0 - dial,
+            high: dial,
+            level: 1.0 - dial,
+            tight: dial,
+        }),
+        EffectKind::Slicer => BlockSettings::Slicer(SlicerSettings {
+            on,
+            pattern: dial,
+            speed: 1.0 - dial,
+            length: dial,
+            depth: 1.0 - dial,
+            soft: dial,
+            sides: dial,
         }),
     }
 }
@@ -916,6 +943,32 @@ fn test_a_synced_delay_and_tremolo_on_slots_allocate_nothing() {
             };
             assert_following_the_tempo_allocates_nothing(
                 &format!("Guitar Amp with a synced {kind:?} on a slot, {zone:?}"),
+                &mut plugin,
+            );
+        }
+    }
+}
+
+/// The Slicer on a slot, in front of the amp and behind the cabinet, through the plugin's own
+/// `process`: along with a host that plays and stops, and with the metronome's click
+#[test]
+fn test_a_slicer_allocates_nothing() {
+    use crate::slots::{Chain, EffectKind};
+    use nih_plug::prelude::BoolParam;
+    for zone in [crate::order::Zone::Front, crate::order::Zone::Back] {
+        for click in [false, true] {
+            let mut params = crate::GuitarAmpParams::default();
+            let mut chain = Chain::default();
+            assert_eq!(chain.add(EffectKind::Slicer, zone, 0).unwrap(), 12);
+            params.chain.put(chain);
+            params.slot13.on = BoolParam::new("on", true);
+            params.metronome_on = BoolParam::new("click", click);
+            let mut plugin = GuitarAmpPlugin {
+                params: std::sync::Arc::new(params),
+                ..GuitarAmpPlugin::default()
+            };
+            assert_following_the_tempo_allocates_nothing(
+                &format!("Guitar Amp with a Slicer on a slot, {zone:?}"),
                 &mut plugin,
             );
         }

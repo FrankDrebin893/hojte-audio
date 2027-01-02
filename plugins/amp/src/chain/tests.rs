@@ -1,10 +1,12 @@
 use super::*;
 use crate::amp::model::speaker_index;
+use crate::buzzsaw::BuzzsawSettings;
 use crate::cab::tests::{design_ms, off_the_design_rate};
 use crate::cab::{user_ir_len, MAX_USER_IR_LEN, USER_IR_MS};
 use crate::cab_stage::{CabLoader, CabStatus};
 use crate::comp::CompSettings;
 use crate::delay::DelaySettings;
+use crate::distortion::DistortionSettings;
 use crate::drive::tests::new_drive;
 use crate::drive::DriveSettings;
 use crate::dsp::shaper::{asym_clip, AsymClipper};
@@ -21,7 +23,8 @@ use crate::order::{ChainOrder, Pedal};
 use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
 use crate::second::SecondSettings;
-use crate::slots::Chain;
+use crate::slicer::SlicerSettings;
+use crate::slots::{Chain, EffectKind};
 use crate::test_util::*;
 use crate::tuner::tests::{note_hz as tuner_note_hz, string as tuner_string};
 use crate::user_cab::tests::{test_dir, whole_response, write_ir_wav};
@@ -33,12 +36,14 @@ use std::time::Instant;
 mod acoustic;
 mod bloom;
 mod dial_reach;
+mod distortions;
 mod drive_reach;
 mod flat_and_velvet;
 mod folk;
 mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
+mod slicer;
 mod squeal;
 mod width;
 
@@ -7221,6 +7226,27 @@ fn block_on(kind: EffectKind) -> BlockSettings {
         }
         EffectKind::Delay => BlockSettings::Delay(delay_on(120.0, 0.4, 0.6)),
         EffectKind::Reverb => BlockSettings::Reverb(reverb_on(0.8, 0.6)),
+        EffectKind::Distortion => BlockSettings::Distortion(DistortionSettings {
+            on: true,
+            dist: 0.7,
+            tone: 0.4,
+            level: 0.6,
+            tight: 0.3,
+        }),
+        EffectKind::Buzzsaw => BlockSettings::Buzzsaw(BuzzsawSettings {
+            on: true,
+            dist: 0.7,
+            low: 0.8,
+            high: 0.6,
+            level: 0.6,
+            tight: 0.3,
+        }),
+        EffectKind::Slicer => BlockSettings::Slicer(SlicerSettings {
+            on: true,
+            depth: 0.9,
+            soft: 0.3,
+            ..SlicerSettings::default()
+        }),
     }
 }
 
@@ -7239,6 +7265,11 @@ fn block_off(kind: EffectKind) -> BlockSettings {
         BlockSettings::Tremolo(s) => BlockSettings::Tremolo(TremoloSettings { on: false, ..s }),
         BlockSettings::Delay(s) => BlockSettings::Delay(DelaySettings { on: false, ..s }),
         BlockSettings::Reverb(s) => BlockSettings::Reverb(ReverbSettings { on: false, ..s }),
+        BlockSettings::Distortion(s) => {
+            BlockSettings::Distortion(DistortionSettings { on: false, ..s })
+        }
+        BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Slicer(s) => BlockSettings::Slicer(SlicerSettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7266,6 +7297,8 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Tremolo(s) => settings.tremolo = s,
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
+        // Only ever on a slot
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Slicer(_) => {}
     }
     settings
 }
@@ -7289,7 +7322,9 @@ fn zones_of(kind: EffectKind) -> Vec<Zone> {
 fn test_an_effect_on_a_slot_plays_as_the_pedal_does_to_the_bit() {
     let input = power_chords(SAMPLE_RATE, 1.0);
     for kind in EffectKind::ALL {
-        if kind == EffectKind::Gate {
+        // The gate's block is not the gate that is always first, and a pedal made since the
+        // twelve is only ever on a slot
+        if kind.home().is_none() {
             continue;
         }
         for zone in zones_of(kind) {
@@ -7681,7 +7716,7 @@ fn slot_report() {
                 ..on_the_spare_slot(line_of(kind, zone, false), block)
             };
             let chords = power_chords(SAMPLE_RATE, 3.0);
-            let same = if kind == EffectKind::Gate {
+            let same = if kind.home().is_none() {
                 "-"
             } else {
                 let own = on_its_own(

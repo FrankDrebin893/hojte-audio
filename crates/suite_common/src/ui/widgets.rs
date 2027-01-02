@@ -245,6 +245,27 @@ pub fn param_knob_as<P: Param, Q: Param>(
     response
 }
 
+/// A `param_knob` of a plain 0 to 1 parameter that picks one of `stops`, which are spread evenly
+/// over its travel (a slot of the Guitar Amp's chain): the cap stands on the stop it is nearest
+/// to, and the tape names it. The parameter itself is turned as it is, without steps
+pub fn param_knob_stops<P: Param>(
+    ui: &mut Ui,
+    setter: &ParamSetter,
+    param: &P,
+    stops: &[&str],
+    center: Pos2,
+    radius: f32,
+    label: &str,
+) -> Response {
+    let (response, normalized) = turn_param(ui, setter, param, center, radius);
+    let last = stops.len().saturating_sub(1).max(1) as f32;
+    let stop = (normalized.clamp(0.0, 1.0) * last).round();
+    knob_with(ui.painter(), center, radius, stop / last, None, KnobCap::Fluted, SILK);
+    let value = stops.get(stop as usize).copied().unwrap_or_default();
+    knob_caption(ui.painter(), center, radius, label, value, SILK);
+    response
+}
+
 /// A knob bound to a parameter with no name or value printed round it, for a strip too slim for
 /// them: its scale ticks and the cap only. Dragged like every knob. The name and the value show
 /// as a hint while the pointer rests on it.

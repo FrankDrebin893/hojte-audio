@@ -94,6 +94,19 @@ cargo test -p amp --release drive_report -- --ignored --nocapture
 # crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
 cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 
+# The Distortion and the Buzzsaw (#803) at the ends of their dials beside the Drive and the Fuzz, in front of three
+# amps and behind a cabinet: loudness, crest, distortion, octave bands, and how far each is from the Drive and the
+# Fuzz. render_distortions writes them as WAV files in target/renders (amp_dist_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_distortions -- --ignored
+
+# The Slicer (#808) in front of four amps and behind their cabinets: how deep its gaps are at each Depth, how much quieter a
+# held chord gets, and what it costs. render_slicer writes held chords through it as WAV files in target/renders
+# (amp_slicer_*.wav), in a song at 100 bpm; with AMP_INPUT_WAV=<recording> that, with no song to follow
+cargo test -p amp --profile optimised slicer_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_slicer -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

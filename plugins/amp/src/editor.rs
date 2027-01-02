@@ -20,7 +20,8 @@ use crate::board::Line;
 use crate::cab::MicType;
 use crate::cab_stage::{CabLoader, CabStatus, NO_FILES_SHOWN};
 use crate::delay::tapped_time_ms;
-use crate::lamps::{LampReading, LampView};
+use crate::effects::BlockSettings;
+use crate::lamps::{LampReading, LampView, LitSteps};
 use crate::looks;
 use crate::looper::{CountIn, LoopBars, LoopClick, LooperControl, State as LoopState, Take};
 use crate::metronome::{BeatReading, ClickOut, Sound, TapTempo, TimeSignature, BPM_MAX, BPM_MIN};
@@ -28,6 +29,7 @@ use crate::midi::MidiInbox;
 use crate::midi_map::MidiMap;
 use crate::order::Zone;
 use crate::presets::{self, PRESETS};
+use crate::slicer::{SlicerSettings, Speed, PATTERN_NAMES};
 use crate::slots::{Block, Chain, EffectKind, Live, SlotParams};
 #[cfg(all(test, target_os = "linux"))]
 use crate::standalone::Prefs;
@@ -258,9 +260,10 @@ fn lane_dials(panel: Rect) -> [Pos2; 6] {
     })
 }
 
-// The blocks of the line, all as wide as each other: the gate, drive, delay and reverb with a trio
-// or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the pitch shifter
-// is a trio, the EQ has four knobs in two rows and the wah the rocker
+// The blocks of the line, all as wide as each other: the gate, drive, distortion, delay and reverb
+// with a trio or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the
+// pitch shifter is a trio, the EQ and the Buzzsaw have four knobs in two rows, the Slicer too, with
+// its glass between them, and the wah has the rocker
 
 // On every pedal, from its top centre: the LED under the title, the knobs, the switch at the bottom.
 // Two knobs sit side by side. Three do not fit in a row, so they are smaller and in a triangle,
@@ -270,8 +273,9 @@ const PEDAL_SWITCH: Vec2 = vec2(0.0, 273.0);
 const PAIR_RADIUS: f32 = 24.0;
 const PAIR_KNOBS: [Vec2; 2] = [vec2(-45.0, 144.0), vec2(45.0, 144.0)];
 const TRIO_RADIUS: f32 = 17.0;
-// The EQ's four: Low and High, the shelves, in the left column, and Mid with its Freq under it
-// in the right one, the LED between the upper two as on a trio
+// Four, the LED between the upper two as on a trio. The EQ's: Low and High, the shelves, in the
+// left column, and Mid with its Freq under it in the right one. The Buzzsaw's: Dist over Level, and
+// Low over High
 const QUAD_KNOBS: [Vec2; 4] =
     [vec2(-45.0, 68.0), vec2(45.0, 68.0), vec2(45.0, 174.0), vec2(-45.0, 174.0)];
 // Smaller than a trio's, so the two rows' ticks and tapes leave room between them and for the switch
@@ -404,6 +408,15 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         }
         EffectKind::Eq => look("EQ", theme::PAINT_BARK, Motif::Columns, ui::artwork::PEDAL_EQ),
         EffectKind::Wah => look("Wah", theme::PAINT_BRASS, Motif::Foss, ui::artwork::PEDAL_WAH),
+        EffectKind::Distortion => {
+            look("Distortion", theme::PAINT_TAR, Motif::Lightning, ui::artwork::PEDAL_DISTORTION)
+        }
+        EffectKind::Buzzsaw => {
+            look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
+        }
+        EffectKind::Slicer => {
+            look("Slicer", theme::PAINT_LINGON, Motif::Slices, ui::artwork::PEDAL_SLICER)
+        }
     }
 }
 
@@ -443,15 +456,19 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Slicer => (slices::KNOB_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
-        EffectKind::Drive | EffectKind::Delay => (TRIO_RADIUS, PEDAL_LED),
+        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
         _ => (PAIR_RADIUS, PEDAL_LED),
     };
     let knobs: &[Vec2] = match kind {
-        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay => &TRIO_KNOBS,
-        EffectKind::Eq => &QUAD_KNOBS,
+        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
+            &TRIO_KNOBS
+        }
+        EffectKind::Eq | EffectKind::Buzzsaw => &QUAD_KNOBS,
+        EffectKind::Slicer => &slices::KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -477,6 +494,9 @@ pub(crate) fn paint_miniature_listed(
             theme::SILK,
         );
     }
+    if kind == EffectKind::Slicer {
+        slices::paint(painter, top, &SlicerSettings::default(), None);
+    }
     rig_led(painter, top + led, lit);
     let switch = if is_slim(kind) { SLIM_SWITCH } else { PEDAL_SWITCH };
     ui::paint_small_footswitch(painter, top + switch);
@@ -491,6 +511,8 @@ pub(crate) struct Pedals<'a> {
     params: &'a GuitarAmpParams,
     setter: &'a ParamSetter<'a>,
     gate_open: bool,
+    /// The step that is lit on each slot's pedal, for one that plays a pattern
+    lit: LitSteps,
     activity: ui::AmpActivity,
     cab_loader: &'a CabLoader,
     /// Has the chosen cabinet read in the background
@@ -582,6 +604,57 @@ impl Pedals<'_> {
         face
     }
 
+    /// A pedal made since the twelve, which has no parameters of its own: its knobs are the
+    /// first of the slot it stands on, at `knobs`, each with its caption. Returns its top face
+    fn slot_pedal(
+        &self,
+        ui: &mut Ui,
+        src: Src,
+        kind: EffectKind,
+        rect: Rect,
+        knobs: &[(Vec2, &str)],
+        radius: f32,
+    ) -> Rect {
+        let face = ui::mini_pedal(ui, rect, &kind_look(kind));
+        let top = face.center_top();
+        if let Src::Slot(slot, _) = src {
+            for (index, &(offset, caption)) in knobs.iter().enumerate() {
+                let own = slot.knobs()[index];
+                self.knob(ui, src, index, own, top + offset, radius, caption);
+            }
+            self.on_switch(ui, src, &slot.on, top + PEDAL_SWITCH, top + PEDAL_LED);
+        }
+        face
+    }
+
+    /// The Slicer: the two knobs over its glass pick one of a list and say which, and the two
+    /// under it are dials. The glass itself is drawn last (`block`), over an open More plate.
+    /// Returns its top face
+    fn slicer_pedal(&self, ui: &mut Ui, src: Src, rect: Rect) -> Rect {
+        let face = ui::mini_pedal(ui, rect, &kind_look(EffectKind::Slicer));
+        let top = face.center_top();
+        if let Src::Slot(slot, _) = src {
+            let (knobs, radius) = (slot.knobs(), slices::KNOB_RADIUS);
+            let places = slices::KNOBS.map(|offset| top + offset);
+            let [pattern, speed, ..] = places;
+            ui::param_knob_stops(
+                ui,
+                self.setter,
+                knobs[0],
+                &PATTERN_NAMES,
+                pattern,
+                radius,
+                "Pattern",
+            );
+            ui::param_knob_stops(ui, self.setter, knobs[1], &Speed::NAMES, speed, radius, "Speed");
+            for (index, caption) in [(2, "Length"), (3, "Depth")] {
+                self.knob(ui, src, index, knobs[index], places[index], radius, caption);
+            }
+            self.on_switch(ui, src, &slot.on, top + PEDAL_SWITCH, top + PEDAL_LED);
+        }
+        face
+    }
+
     /// The wah: the rocker, Bite and Sens, the Auto button and the switch. Returns its top face
     fn wah_pedal(&self, ui: &mut Ui, src: Src, rect: Rect) -> Rect {
         let (params, setter) = (self.params, self.setter);
@@ -657,6 +730,12 @@ impl Pedals<'_> {
         let face = self.plain_pedal(ui, src, block.kind, rect);
         self.plate.set(None);
         self.more_layer(ui, src, block, face);
+        if let BlockSettings::Slicer(settings) =
+            self.params.block_settings(block.kind, block.slot as usize, None)
+        {
+            let lit = self.lit[block.slot as usize];
+            slices::paint(ui.painter(), face.center_top(), &settings, lit);
+        }
         face
     }
 
@@ -740,6 +819,17 @@ impl Pedals<'_> {
             EffectKind::Pitch => return self.pitch_pedal(ui, src, rect),
             EffectKind::Eq => return self.eq_pedal(ui, src, rect),
             EffectKind::Wah => return self.wah_pedal(ui, src, rect),
+            EffectKind::Distortion => {
+                let knobs =
+                    [(TRIO_KNOBS[0], "Dist"), (TRIO_KNOBS[1], "Tone"), (TRIO_KNOBS[2], "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
+            }
+            EffectKind::Buzzsaw => {
+                let [dist, low, high, level] = QUAD_KNOBS;
+                let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::Slicer => return self.slicer_pedal(ui, src, rect),
         };
         let face = ui::mini_pedal(ui, rect, &kind_look(kind));
         let top = face.center_top();
@@ -1993,6 +2083,7 @@ fn draw(
             params,
             setter,
             gate_open,
+            lit: *view.lamps.steps(),
             activity: view.lamps.amp_activity(),
             cab_loader: shared.cab_loader,
             load_cabinet: shared.load_cabinet,
@@ -2117,6 +2208,7 @@ pub(crate) mod mix;
 mod more;
 mod preset_display;
 mod settings;
+mod slices;
 
 use self::looper::*;
 use self::looper_preset::*;

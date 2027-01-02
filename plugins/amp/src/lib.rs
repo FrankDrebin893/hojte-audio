@@ -6,6 +6,7 @@ mod amp;
 mod bank;
 pub mod bench;
 mod board;
+mod buzzsaw;
 mod cab;
 mod cab_stage;
 mod chain;
@@ -14,6 +15,7 @@ mod clean;
 mod comp;
 mod delay;
 mod dial_memory;
+mod distortion;
 mod drive;
 mod dsp;
 mod editor;
@@ -41,8 +43,11 @@ mod presets;
 mod reverb;
 mod second;
 mod settings;
+mod slicer;
 mod slots;
+mod song;
 pub mod standalone;
+mod stomp;
 #[cfg(test)]
 mod test_util;
 mod tuner;
@@ -73,6 +78,7 @@ use pitch::{PitchSettings, LATENCY_MS, SEMITONES};
 use reverb::{ReverbSettings, ReverbVoicing, DECAY_MAX_S, DECAY_MIN_S};
 use second::SecondSettings;
 use slots::{EffectKind, SlotFourthParams, SlotMoreParams, SlotParams, StoredChain};
+use song::{Place, Song};
 use suite_common::dsp::NoteValue;
 use wah::{WahMode, WahSettings};
 
@@ -1081,6 +1087,17 @@ impl GuitarAmpParams {
         })
     }
 
+    /// Whether a pedal that plays keeps time with the song's bar, so `process` works out where
+    /// the song is: a Slicer that is switched on
+    fn wants_song(&self, layout: &Layout) -> bool {
+        layout.voices().iter().any(|voice| match *voice {
+            Voice::Slot { kind: EffectKind::Slicer, slot, .. } => {
+                self.slot(slot as usize).on.value()
+            }
+            _ => false,
+        })
+    }
+
     fn settings_on(&self, layout: Layout, tempo_bpm: Option<f64>) -> AmpSettings {
         AmpSettings {
             bypass: self.bypass.value(),
@@ -1206,6 +1223,8 @@ impl GuitarAmpParams {
             tuner_on: self.tuner_on.value(),
             slots: self.slot_settings(&layout, tempo_bpm),
             layout,
+            // `process` puts it in, where a pedal follows it (`wants_song`)
+            song: Song::default(),
         }
     }
 }
@@ -1473,16 +1492,8 @@ impl Plugin for GuitarAmpPlugin {
         let layout = Layout::of(&self.params.chain.get());
         let tempo_bpm =
             if self.params.wants_tempo(&layout) { context.transport().tempo } else { None };
-        let settings = self.params.settings_on(layout, tempo_bpm);
+        let mut settings = self.params.settings_on(layout, tempo_bpm);
 
-        match buffer.as_slice() {
-            [left, right] => self.chain.process(&settings, left, Some(&mut **right)),
-            [mono] => self.chain.process(&settings, mono, None),
-            _ => {}
-        }
-
-        // The click goes on top of the finished sound: the amp never distorts it, and
-        // neither the Output knob nor Bypass changes it. The tuner hushes it, the clock running on
         // The host's tempo and place are only asked for while the click follows them
         let following = self.params.metronome_on.value() && self.params.metronome_sync.value();
         let (tempo, playing, beats) = if following {
@@ -1492,6 +1503,24 @@ impl Plugin for GuitarAmpPlugin {
             (None, false, None)
         };
         let mut metronome = self.params.metronome_settings(tempo, playing, beats);
+        // Where the song is, only while a pedal keeps time with its bar. The standalone program
+        // has no song: its transport always runs, at a tempo nobody set, so there it is the click
+        if self.params.wants_song(&settings.layout) {
+            let host = (context.plugin_api() != PluginApi::Standalone).then(|| context.transport());
+            settings.song = Song::followed(
+                host.and_then(Song::host_bpm),
+                host.and_then(Place::of_host),
+                self.metronome.song(&metronome),
+                self.params.metronome_bpm.value(),
+            );
+        }
+
+        match buffer.as_slice() {
+            [left, right] => self.chain.process(&settings, left, Some(&mut **right)),
+            [mono] => self.chain.process(&settings, mono, None),
+            _ => {}
+        }
+
         // The loop records the finished sound and plays on top of it, before the click, which
         // is therefore never in it. A whole bar is the metronome's, where it is on; a set number
         // of bars is that many of them (with the click off the bar is none, so it is Free)
@@ -1548,6 +1577,8 @@ impl Plugin for GuitarAmpPlugin {
             if control.extra_recording() { looper::State::Recording } else { control.state() };
         metronome.hushed =
             self.params.looper_click.value().hushes(heard_as) || self.params.tuner_on.value();
+        // The click goes on top of the finished sound: the amp never distorts it, and
+        // neither the Output knob nor Bypass changes it. The tuner hushes it, the clock running on
         // Mixed: on top of the amp. Separate: alone on the "Metronome" output, and the main
         // output is the amp alone. Where the host gives no such output (the standalone
         // program, or a host that left it off) the click is mixed in, so it is never lost
@@ -2862,6 +2893,115 @@ mod tests {
         assert!(!duplicates(true, 0.5, true), "a slot that was never set is Off");
         assert!(duplicates(false, 1.0, false), "the duplicated Delay follows the tempo too");
         assert!(!duplicates(false, 0.5, true));
+    }
+
+    /// A host whose transport says what it is told to
+    struct SongHost {
+        api: PluginApi,
+        transport: Transport,
+    }
+
+    impl ProcessContext<GuitarAmpPlugin> for SongHost {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute_background(&self, _task: Task) {}
+        fn execute_gui(&self, _task: Task) {}
+        fn transport(&self) -> &Transport {
+            &self.transport
+        }
+        fn next_event(&mut self) -> Option<PluginNoteEvent<GuitarAmpPlugin>> {
+            None
+        }
+        fn send_event(&mut self, _event: PluginNoteEvent<GuitarAmpPlugin>) {}
+        fn set_latency_samples(&self, _samples: u32) {}
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    /// The steps a Slicer that plays every sixteenth goes through in two seconds of a held chord,
+    /// behind the cabinet of an amp whose metronome is at 150 and `click`s, in a host of the
+    /// given kind whose song is at 60
+    fn sliced_steps(api: PluginApi, click: bool) -> Vec<u8> {
+        let mut params = GuitarAmpParams::default();
+        let mut chain = slots::Chain::default();
+        assert_eq!(chain.add(EffectKind::Slicer, crate::order::Zone::Back, 0).unwrap(), 12);
+        params.chain.put(chain);
+        params.slot13.on = BoolParam::new("on", true);
+        params.metronome_on = BoolParam::new("click", click);
+        params.metronome_bpm = FloatParam::new(
+            "bpm",
+            150.0,
+            FloatRange::Linear { min: metronome::BPM_MIN, max: metronome::BPM_MAX },
+        );
+        let mut amp = GuitarAmpPlugin { params: Arc::new(params), ..GuitarAmpPlugin::default() };
+        amp.chain.set_sample_rate(48_000.0);
+        amp.metronome.set_sample_rate(48_000.0);
+        amp.looper.set_sample_rate(48_000.0);
+        // It plays, but gives no place: a `Transport` made here cannot
+        let mut transport = Transport::new(48_000.0);
+        transport.tempo = Some(60.0);
+        transport.playing = true;
+        let mut host = SongHost { api, transport };
+        let (reading, mut steps) = (amp.chain.lamp_reading(), Vec::new());
+        for block in 0..200 {
+            let mut left: Vec<f32> =
+                (0..480).map(|i| 0.3 * ((block * 480 + i) as f32 * 0.029).sin()).collect();
+            let mut right = left.clone();
+            let mut buffer = Buffer::default();
+            // SAFETY: the slices live as long as the buffer
+            unsafe {
+                buffer.set_slices(480, |slices| *slices = vec![&mut left[..], &mut right[..]]);
+            }
+            let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+            amp.process(&mut buffer, &mut aux, &mut host);
+            if let Some(step) = reading.steps()[12] {
+                if steps.last() != Some(&step) {
+                    steps.push(step);
+                }
+            }
+        }
+        steps
+    }
+
+    /// Whose tempo the Slicer goes at: a DAW's, the click's while that is on and no song gives
+    /// its place, and in the standalone program, whose transport always runs at a tempo nobody
+    /// set, the metronome's knob
+    #[test]
+    fn test_the_slicer_follows_the_song_the_click_or_the_metronomes_tempo() {
+        // Four steps a second at 60, ten at 150
+        for (api, click, expected) in [
+            (PluginApi::Vst3, false, 8),
+            (PluginApi::Clap, false, 8),
+            (PluginApi::Vst3, true, 20),
+            (PluginApi::Standalone, false, 20),
+            (PluginApi::Standalone, true, 20),
+        ] {
+            let steps = sliced_steps(api, click);
+            assert!(
+                (expected - 1..=expected + 1).contains(&steps.len()),
+                "{api:?}, click {click}: {steps:?}"
+            );
+            // From the first step on, one after the other
+            for (nth, &step) in steps.iter().enumerate() {
+                assert_eq!(usize::from(step), nth % 16, "{api:?}, click {click}: {steps:?}");
+            }
+        }
+    }
+
+    /// The song is only asked for while a Slicer that is on follows it
+    #[test]
+    fn test_the_song_is_asked_for_only_while_a_slicer_follows_it() {
+        let wants = |kind: EffectKind, on: bool| {
+            let mut params = GuitarAmpParams::default();
+            let mut chain = slots::Chain::default();
+            assert_eq!(chain.add(kind, crate::order::Zone::Front, 0).unwrap(), 12);
+            params.chain.put(chain);
+            params.slot13.on = BoolParam::new("on", on);
+            params.wants_song(&Layout::of(&params.chain.get()))
+        };
+        assert!(wants(EffectKind::Slicer, true));
+        assert!(!wants(EffectKind::Slicer, false));
+        assert!(!wants(EffectKind::Tremolo, true));
     }
 
     #[test]
