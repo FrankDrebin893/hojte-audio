@@ -95,11 +95,12 @@ fn test_wood_has_the_response_of_an_acoustic_guitar() {
     }
     assert!(level(10000.0) > -3.0, "10 kHz: {:.1} dB over 700 Hz", level(10000.0));
     assert!((1.5..6.0).contains(&level(200.0)), "200 Hz: {:.1} dB over 700 Hz", level(200.0));
-    // No other amp reaches up there: at 8 kHz every one of them is under its own mids
+    // No amp but the acoustic ones and Clear reaches up there: at 8 kHz the rest are under their
+    // own mids
     for amp in Amp::ALL {
         let top = response_db(amp, 8000.0) - response_db(amp, 700.0);
         assert!(
-            amp == Amp::Wood || amp == Amp::Clear || top < 0.0,
+            matches!(amp, Amp::Wood | Amp::Folk | Amp::Clear) || top < 0.0,
             "{amp:?} at 8 kHz: {top:.1} dB over 700 Hz"
         );
     }
@@ -115,7 +116,7 @@ fn wood_report() {
     let chords = at_rms_db(&power_chords(SAMPLE_RATE, 1.5), REFERENCE_DI_DB);
     println!("\nLoudness (LUFS), peak (dBFS) and crest (dB) per Gain, riffs and clean playing");
     println!("amp   gain  level   riffs: LUFS   peak  crest   clean: LUFS   peak  crest");
-    for amp in [Amp::Clear, Amp::Wood] {
+    for amp in [Amp::Clear, Amp::Wood, Amp::Folk] {
         for gain in [0.0, 0.25, 0.5, 0.75, 1.0] {
             for level_db in [REFERENCE_DI_DB, REFERENCE_DI_DB + 6.0] {
                 print!("{:<5} {:>4.1} {:>6.0}", format!("{amp:?}"), gain * 10.0, level_db);
@@ -153,7 +154,7 @@ fn wood_report() {
     println!("\nBetween two held notes (196 and 247 Hz), dB below the whole, and THD of one");
     println!("amp   gain   -36    -30    -24    -18 dBFS RMS    THD 220 Hz");
     let held = sine(220.0, HELD_NOTE, SAMPLE_RATE, 19_200);
-    for amp in [Amp::Clear, Amp::Wood] {
+    for amp in [Amp::Clear, Amp::Wood, Amp::Folk] {
         for gain in [0.0, 0.25, 0.5, 0.75, 1.0] {
             let settings = AmpSettings { gate_on: false, ..with_amp(amp, gain) };
             print!("{:<5} {:>4.1}", format!("{amp:?}"), gain * 10.0);
@@ -177,7 +178,7 @@ fn wood_report() {
     };
     print!("{:<9}", "guitar");
     whole(&chords);
-    for amp in [Amp::Clear, Amp::Spark, Amp::Wood] {
+    for amp in [Amp::Clear, Amp::Spark, Amp::Wood, Amp::Folk] {
         print!("{:<9}", format!("{amp:?}"));
         whole(&run(&with_amp(amp, 0.5), &chords, SAMPLE_RATE));
     }
@@ -196,17 +197,20 @@ fn wood_report() {
     println!(
         "\nAliasing at Gain 10, 44.1 kHz, dB below the whole: plain, drive flat out, fuzz flat out"
     );
-    for freq_hz in ALIAS_TONES_HZ {
-        println!(
-            "{:>5} Hz {:>7.1} {:>7.1} {:>7.1}",
-            freq_hz,
-            aliasing_db_at(&with_amp(Amp::Wood, 1.0), freq_hz, 44100.0),
-            aliasing_db_at(&with_drive(Amp::Wood, 1.0, 1.0, 1.0, 1.0), freq_hz, 44100.0),
-            aliasing_db_at(
-                &AmpSettings { fuzz: fuzz_on(1.0, 1.0), ..with_amp(Amp::Wood, 1.0) },
+    for amp in [Amp::Wood, Amp::Folk] {
+        for freq_hz in ALIAS_TONES_HZ {
+            println!(
+                "{:<5} {:>5} Hz {:>7.1} {:>7.1} {:>7.1}",
+                format!("{amp:?}"),
                 freq_hz,
-                44100.0
-            ),
-        );
+                aliasing_db_at(&with_amp(amp, 1.0), freq_hz, 44100.0),
+                aliasing_db_at(&with_drive(amp, 1.0, 1.0, 1.0, 1.0), freq_hz, 44100.0),
+                aliasing_db_at(
+                    &AmpSettings { fuzz: fuzz_on(1.0, 1.0), ..with_amp(amp, 1.0) },
+                    freq_hz,
+                    44100.0
+                ),
+            );
+        }
     }
 }

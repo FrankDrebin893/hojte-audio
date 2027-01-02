@@ -18,7 +18,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `tonestack.rs`, `poweramp.rs`
 - `src/cab.rs` - Cabinet: impulse response designed in code at 48 kHz and resampled for other
   rates, direct FIR; a player's response of 641 taps or more keeps its first two blocks as a
-  direct FIR and runs the rest through the `Tail`; Mic and Resonance filters behind it (on the frequencies of the built-in cabinet that plays, or on `NEUTRAL_CAB` while a file is picked)
+  direct FIR and runs the rest through the `Tail`; the body's own notes of a cabinet that has them (`CabModel.modes`, Folk's), Mic and Resonance filters behind it (on the frequencies of the built-in cabinet that plays, or on `NEUTRAL_CAB` while a file is picked)
 - `src/user_cab.rs` - The player's own cabinets: folder, WAV reading, resampler, trim, cut, level
 - `src/cab_stage.rs` - `CabStage` (lock-free hand-off of a cabinet to the audio thread) and
   `CabLoader` (reads the chosen file on a background task)
@@ -97,7 +97,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   2. Guards that refuse a value of the constants.
      `test_sag_lowers_sustained_peaks_and_recovers` (named; `amp/poweramp.rs`: an amp with
      `sag` 0 is named in its `matches!`, every other amp must sag), `test_gain_dial_adds_distortion` (named) and `test_level_is_consistent_across_the_gain_dial` (seen; `chain/tests.rs`:
-     `level_db`, `makeup_db` and, on Flat, Velvet and Wood, `gain_lift_db` (the output is turned down by it) keep the level the same across the dial),
+     `level_db`, `makeup_db` and, on Flat, Velvet, Wood and Folk, `gain_lift_db` (the output is turned down by it) keep the level the same across the dial),
      `test_snap_keeps_the_attack_better_than_every_other_amp` (named; `chain/tests.rs`: every amp but those named in its `matches!` has a lower crest than Snap),
      `test_ir_has_the_shape_of_a_guitar_speaker` (named; `cab.rs`: the `CabModel`), and the click tests (named) of switching into the amp:
      `test_switching_amps_does_not_click`, `test_switching_amps_with_the_pedals_on_does_not_click` and
@@ -113,7 +113,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `test_every_amp_and_every_built_in_cabinet_has_one_entry`). Dirt is a hand-set number in its group's band
      (`test_the_dirt_meter_is_in_the_band_of_the_amps_group`); Low end and Bright are measured:
      `test_the_low_end_and_bright_meters_are_what_each_amp_measures` (`chain/tests/guide_meters.rs`) prints the numbers to write.
-     An amp in the Clean column bends nothing at Gain 5. The amps' drawer has its place from the table
+     An amp in the Acoustic or the Clean column bends nothing at Gain 5. The amps' drawer has its place from the table
      (`test_every_amp_card_and_the_panel_lie_on_the_sheet_apart_and_clear_of_close`). The editor's `match` on an amp's
      id (`editor.rs`, where the drawer's card sets the amp) takes the id too
   5. Two factory presets in `presets.rs`: `test_every_amp_has_presets` wants at least two, and
