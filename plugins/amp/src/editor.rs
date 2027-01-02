@@ -423,8 +423,9 @@ pub(crate) fn is_slim(kind: EffectKind) -> bool {
 /// The pedal of `kind` as a picture, for a miniature (`ui::miniature`): its paint, art and
 /// title, the LED, its knobs at the middle of their travel and the footswitch, drawn as the
 /// pedal in the line draws them and answering nothing. Left off, as nothing of it reads at half
-/// size: the knobs' captions and value tapes, the Delay's Sync and the Wah's Auto button. `rect`
-/// is the pedal's full size; `lit` is its LED
+/// size: the knobs' captions and value tapes, the Sync of the Delay and the Tremolo and the Wah's
+/// Auto button, and the title too unless `titled`: a card of the drawer has the name beside it.
+/// `rect` is the pedal's full size; `lit` is its LED
 pub(crate) fn paint_miniature(
     ui: &Ui,
     rect: Rect,
@@ -1825,10 +1826,9 @@ fn draw(
     let fit = Fit::of(ctx.screen_rect().size(), line_width);
     ctx.set_transform_layer(ui::rig_layer(), TSTransform::from_scaling(fit.zoom));
     ui::rig(ctx, |ui, window| {
-        // The room, whose middle is the window's as the stack's is, whatever the line is scrolled
-        // to
         let now = ui.input(|input| input.time);
-        // The room and all that stands in it slides up while the pedals' drawer is open
+        // The room, whose middle is the window's as the stack's is, whatever the line is scrolled
+        // to. It and all that stands in it slides up while the pedals' drawer is open
         let height = ui.max_rect().bottom() - window.y;
         let lifted = crate::bank::lifted(ui, height, view.effects.is_some());
         let rig = window - vec2(0.0, lifted);

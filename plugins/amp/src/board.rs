@@ -308,8 +308,8 @@ struct Board {
 /// The whole line under the strip, in the order `chain` holds, which a block that is dragged and
 /// let go changes. `window` is the layer's top left corner (the line's own, scrolled by
 /// `scroll`); `pedals` draws each piece. `sheet` is the pedals' drawer if it is open: the line
-/// opens it from a plus or a cross, and shows the place a card that is dragged out of it will
-/// land in
+/// opens it from a plus, a cross, a chevron or a double-click on a title, and shows the place a
+/// card that is dragged out of it will land in
 #[allow(clippy::too_many_arguments)]
 pub fn board(
     ui: &mut Ui,
