@@ -3472,9 +3472,9 @@ fn test_an_empty_chain_invites_the_first_effect() {
     // A card clicked lands in front of the amps
     view.borrow_mut().effects.as_mut().unwrap().since = -10.0;
     harness.run_ok();
-    // The fuzz, fourth card
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    click(&mut harness, crate::bank::card_rect(sheet, 3).center());
+    let fuzz = crate::effects::CARDS.iter().position(|&kind| kind == EffectKind::Fuzz).unwrap();
+    click(&mut harness, crate::bank::card_rect(sheet, fuzz).center());
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 1);
     assert_eq!(chain.front().len(), 1);
