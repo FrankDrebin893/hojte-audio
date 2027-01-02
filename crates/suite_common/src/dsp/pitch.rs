@@ -2,8 +2,9 @@
 //!
 //! `PitchShifter` is what the plugins hold: the dry signal, the blend, the switch to and from a
 //! shift of nothing, and the step down to the rate the engine works at. The shifting itself is
-//! in `spectral`, and what keeps the guitar's tone in `tone`.
+//! in `spectral`, and what keeps the guitar's tone in `tone` and `age`.
 
+mod age;
 mod pick;
 mod spectral;
 mod tone;

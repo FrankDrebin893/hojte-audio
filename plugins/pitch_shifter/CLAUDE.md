@@ -10,7 +10,8 @@ milliseconds of each frame.
 - DSP: `crates/suite_common/src/dsp/pitch.rs` (`suite_common::dsp::pitch::PitchShifter`: the dry
   signal, the blend, the switch to and from a shift of nothing, the step down to the engine's rate),
   `crates/suite_common/src/dsp/pitch/spectral.rs` (the engine), `pitch/tone.rs` (the guitar's tone,
-  read off the partials) and `pitch/pick.rs` (when a string is picked). Shared with the Guitar Amp's
+  read off the partials), `pitch/age.rs` (how it changes as a note rings) and `pitch/pick.rs` (when a
+  string is picked). Shared with the Guitar Amp's
   pitch pedal, with its tests and the two tools below
 - `src/editor.rs` - egui GUI: orange pedal, four knobs, bypass footswitch (`test_the_controls_do_not_touch` keeps them apart)
 
@@ -37,7 +38,13 @@ Algorithm (the engine's module comment has it in full):
    that up. Level is kept over about 400 ms, for the tracks and the rest apart, and a partial's gain is
    held over 250 ms, or a chord's beats would make all of it waver. What is left beside a track takes
    that track's gain while a note is being stopped: there the two cancel, and with two gains they would
-   not. Otherwise it takes the lower of that and its own, since it can be the next note's pick
+   not. Otherwise it takes the lower of that and its own, since it can be the next note's pick.
+   On top of that comes the age (`pitch/age.rs`): a string fretted higher up starts brighter and loses its
+   overtones sooner, so shifted down a note's start gets less treble (it wears off in 40 to 150 ms) and its
+   ring more (it grows for a second), and shifted up the other way round. Each bin has an age of its own,
+   and starts over when the overtones of the whole frame grow at once (a strum over a ringing chord has
+   no edge for `pick.rs`). Growth is over the most there was in the last 19 ms, there and in the next bin to either side:
+   the short chunks take in a low string pulse by pulse, and a bent note moves into bins where it was not
 6. Each partial and region carries a rotation on from frame to frame, so the chunks join. At a pick
    (`pitch/pick.rs` finds it in the input) they start over from nothing for what the pick started, or
    the overtones, which leave the string in step, come out scattered and the note starts softly. What
@@ -99,6 +106,13 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch/tests.rs` and cove
   right after a lower one starts at its own level
 - The pick: its first pulse is as sharp as it was at every latency, and a string that rings goes on through another one's.
   `pitch/pick.rs` has tests of its own: every pick found where it is, none in a ringing string, noise or a swell
+- The tone as a note rings: the treble of a chord that does not fade starts lower and comes up when it is shifted down,
+  the other way round shifted up, and a second chord strummed over it starts over alone. Held low notes and chords, vibrato
+  and a bend do not start over at any latency, nor does what rings when the shift is switched on or the latency
+  changed, and a bend does not get brighter. (The strings are made up
+  and held for a second or two; recorded low ones do start over in part at 6 ms, later on.) `pitch/age.rs` has tests
+  of its own.
+  A steady tone is therefore measured after it has rung for two seconds (`STEADY`)
 - Reset and silence
 
 Two ignored tests are tools for working on the sound:
