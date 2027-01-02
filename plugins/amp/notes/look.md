@@ -49,13 +49,25 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
   | Pocket (#564) | sage green, ivory corners | oatmeal cloth, ivory nameplate | cream lacquer, dark | gold top | none |
   | Solid (#564) | graphite hammertone | black perforated metal, steel nameplate | black, orange | black fluted | none |
-  | Bloom | dusky plum levant, chrome corners | silver cloth | brushed chrome, ink | machined dark | pale silver |
+  | Bloom | dark violet levant | a flower cut through purple metal, lit from behind | the same sheet of metal, cream | chrome skirt | none |
 
   (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering, cloth and panel colours in `looks.rs` (burgundy, warm red, slate and the rest) are not what the pictures show: they are the values the code-drawn fallback and the tests that keep looks apart use, and the table rows above say what the pictures show.)
 
-  (Bloom has no picture yet: its head and cabinet are drawn by code, with a rose lamp, and the row above is what the code draws. A head drawn by
-  code has the pictures' proportions, `GRILLE_HEIGHT` of it grille and the rest panel, its dials in an even row from the jack to the lamp
-  (`editor::lane_dials`), and the drawer's miniature gets its knobs and nameplate from `drawer::paint_amp`.)
+  (Bloom's front is one sheet of brushed purple metal, grille and panel in one: a round flower whose petals grow ring by
+  ring is cut through it, its heart behind the steel nameplate, flat at the top and bottom of the window it is seen through
+  and ending in a whole petal at each side. The light behind it goes from warm cream at the heart over rose to violet at the
+  ends, and falls a little on the metal and the cut edges round it. The captions are the suite's Bebas Neue in cream. Its
+  cabinet has a whole flower before each speaker and its plate at the foot. Purple is the front and not only the edges: a
+  grey cloth and a chrome panel in a purple box were turned down as "a big grey box with purple edges". The pictures are
+  rendered in 3D by `scripts/bloom-art.py`, which names the places that `baked_layout` has too; change the script and render
+  them again, never paint on the PNGs. The cabinet's picture is square, as the lane shows it, so its flowers are round.
+  As the amp is played the light in the petals swells, on head and cabinet: `lit` is a picture of that light alone, which
+  `paint_light` adds to the front, so none of it lands on the metal (that is why Bloom has no `tube_glow`). A front with
+  `lit` stands still; the other cabinets' cloth moves with the speakers.)
+
+  (No amp is drawn by code today. A head without a picture still can be: it has the pictures' proportions, `GRILLE_HEIGHT`
+  of it grille and the rest panel, its dials in an even row from the jack to the lamp (`editor::lane_dials`), and the
+  drawer's miniature gets its knobs and nameplate from `drawer::paint_amp`.)
 
   The amp is picked from a drawer (#447, below): a double-click on the head opens it, and the
   `nameplate_opener` in the middle of the grille, its name on a plate of the panel's metal with one
@@ -63,7 +75,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   jack the cable from the pedals goes into, the six dials in the amp's cap, and the jewel pilot lamp. On a head with a
   picture (`baked_layout`) the `In`, the captions and the lamp, always lit, are in the picture: the code draws the jack
   over the picture's, the caps (`panel_knob_bare`, at the picture's own `knob_radius`, no scale and no value tape) and a glow
-  over the lamp that follows the sound while the amp is On. On a head drawn by code the dials are `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption
+  over the lamp that follows the sound while the amp is On. Its nameplate and its own cabinet's `OWN` are in the pictures too,
+  without the chrome button: a click on the head's plate, or a double-click anywhere on either, opens the drawer. On a head drawn by code the dials are `panel_knob`s (radius 15, `LANE_DIAL_RADIUS`, caption
   above, value tape under, in the panel's print), the jack has its `In` caption, and the lamp is lit while the amp is On. Tests hold every scale, caption and
   tape on the panel and apart, and the nameplate's buttons on the grille under the handle.
 
@@ -83,7 +96,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Velvet | deep teal smooth | dark chocolate cloth | one 15" | none |
   | `OWN`, Pocket | sage green, ivory corners | oatmeal cloth | one 8", set high (the picture shows one large speaker, centred) | none |
   | `OWN`, Solid | graphite hammertone | black perforated metal | two 10" (`Speakers::Two10`, #564; the picture shows no speaker shapes) | none |
-  | `OWN`, Bloom | dusky plum levant | silver cloth | two 12" | pale silver piping, chrome corners |
+  | `OWN`, Bloom | dark violet levant | purple metal, a lit flower cut before each speaker | two 12" | none |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |

@@ -3982,6 +3982,56 @@ fn test_a_miniature_head_has_the_look_of_its_amp() {
     }
 }
 
+// A front lit from behind (Bloom's) gets brighter as the amp is played, and nothing of it moves:
+// all that was drawn at rest is drawn where it was, and light without alpha is added to it
+#[test]
+fn test_a_front_lit_from_behind_stands_still_and_its_light_swells() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput, Shape, Ui};
+    let ctx = Context::default();
+    let drawn = |paint: &dyn Fn(&Ui)| -> Vec<Shape> {
+        let output = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| paint(ui));
+        });
+        output.shapes.into_iter().map(|shape| shape.shape).collect()
+    };
+    // The brightest of the pictures laid over `rect` that cover nothing
+    let light = |shapes: &[Shape], rect: Rect| {
+        let over = shapes.iter().filter_map(|shape| match shape {
+            Shape::Mesh(mesh) if mesh.calc_bounds() == rect => Some(mesh.vertices[0].color),
+            _ => None,
+        });
+        over.filter(|tint| tint.a() == 0).map(|tint| tint.r()).max().unwrap_or(0)
+    };
+    let played =
+        |loud: f32| ui::AmpActivity { level: loud, punch: loud, thermal: loud, phase: 1.0 };
+    let head = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+    let cab = Rect::from_min_size(Pos2::ZERO, vec2(LANE_CAB_WIDTH, LANE_CAB_HEIGHT));
+    let mut lit = 0;
+    for amp in Amp::ALL {
+        let (front, own) = (&looks::look(amp).head, looks::cab_look(amp, "", CabStatus::Fine));
+        let head_at = |ui: &Ui, loud| {
+            ui::amp_head_live(ui, head, front, true, played(loud));
+        };
+        let cab_at = |ui: &Ui, loud| {
+            ui::cabinet_live(ui, cab, own, played(loud));
+        };
+        for (rect, picture, light_of, paint) in [
+            (head, front.artwork, front.lit, &head_at as &dyn Fn(&Ui, f32)),
+            (cab, own.artwork, own.lit, &cab_at),
+        ] {
+            let Some(light_of) = light_of else { continue };
+            lit += 1;
+            let size = |png: &[u8]| png[16..24].to_vec();
+            assert_eq!(size(light_of), size(picture.unwrap()), "{amp:?}: not its picture's size");
+            let [rest, soft, loud] = [0.0, 0.3, 1.0].map(|at| drawn(&|ui| paint(ui, at)));
+            assert_eq!(loud[..rest.len()], rest[..], "{amp:?}: something moved");
+            let [rest, soft, loud] = [rest, soft, loud].map(|shapes| light(&shapes, rect));
+            assert!(rest == 0 && soft > 0 && loud > soft, "{amp:?}: {rest}, {soft}, {loud}");
+        }
+    }
+    assert_eq!(lit, 2, "Bloom's head and its cabinet");
+}
+
 // A picture has the knobs and the nameplate in it. On a head drawn by code they are painted: the
 // amp's name on the grille and a knob at each dial's place
 #[test]

@@ -1545,6 +1545,7 @@ mod tests {
                     plaque_mask: None,
                 }),
                 artwork: None,
+                lit: None,
                 baked_layout: None,
             },
             CabStyle {
@@ -1560,6 +1561,7 @@ mod tests {
                 plate_height: 120.0,
                 print: SILK,
                 artwork: None,
+                lit: None,
                 baked_own: false,
             },
             KnobCap::ChickenHead,
@@ -1580,6 +1582,7 @@ mod tests {
                 corners: None,
                 tube_glow: None,
                 artwork: None,
+                lit: None,
                 baked_layout: None,
             },
             CabStyle {
@@ -1595,6 +1598,7 @@ mod tests {
                 plate_height: 120.0,
                 print: SILK,
                 artwork: None,
+                lit: None,
                 baked_own: false,
             },
             KnobCap::GoldTop,

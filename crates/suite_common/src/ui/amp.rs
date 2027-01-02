@@ -12,7 +12,7 @@ use nih_plug_egui::egui::{
     Vec2,
 };
 
-use super::artwork::{paint_sprite, paint_sprite_region_shifted};
+use super::artwork::{paint_light, paint_sprite, paint_sprite_region_shifted};
 use super::raster::{
     blit, cached, device, diffuse, hash, image, paint_grille, paint_grille_shifted, paint_plate,
     paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille,
@@ -118,6 +118,9 @@ pub struct HeadStyle {
     pub tube_glow: Option<TubeGlow>,
     /// Optional pre-rendered photorealistic blank chassis PNG sprite
     pub artwork: Option<&'static [u8]>,
+    /// The light behind holes cut in `artwork`'s front, a PNG of its size with nothing but that
+    /// light in it: it is laid over `artwork`, the louder the amp is played the brighter
+    pub lit: Option<&'static [u8]>,
     /// Coordinates for baked faceplate controls when `artwork` includes labels, jack, jewel, and plaque
     pub baked_layout: Option<BakedLayout>,
 }
@@ -226,6 +229,9 @@ pub struct CabStyle {
     pub print: Color32,
     /// Optional pre-rendered photorealistic blank cabinet PNG sprite
     pub artwork: Option<&'static [u8]>,
+    /// The light behind holes cut in `artwork`'s front, as `HeadStyle::lit`. That front is a
+    /// sheet of metal and stands still, where a cloth moves with its speakers
+    pub lit: Option<&'static [u8]>,
     /// True when `artwork` carries its own baked `OWN` badge
     pub baked_own: bool,
 }
@@ -307,6 +313,9 @@ pub fn amp_head_live(
             if lit {
                 let warmth = tube_warmth(activity);
                 if warmth > 0.0 {
+                    if let Some(light) = style.lit {
+                        paint_light(painter, rect, light, warmth * LIT_SWELL);
+                    }
                     if let Some(glow) = style.tube_glow {
                         let grille_area = baked_grille_rect(rect, &layout);
                         paint_tube_glow(painter, rect, grille_area, glow, warmth, activity.phase);
@@ -565,6 +574,9 @@ fn baked_grille_rect(rect: Rect, layout: &BakedLayout) -> Rect {
     )
 }
 
+/// How much of its own light a front lit from behind (`HeadStyle::lit`) gains at its loudest
+const LIT_SWELL: f32 = 0.3;
+
 /// Smooth, continuous thermal warmth ramp (`0.0` at `AmpActivity::IDLE`, `1.0` at peak)
 fn tube_warmth(activity: AmpActivity) -> f32 {
     let raw = (activity.thermal * 0.72 + activity.level * 0.28).clamp(0.0, 1.0);
@@ -746,7 +758,9 @@ pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity
     let faces = cab_faces(rect, style);
     if let Some(art) = style.artwork {
         paint_sprite(painter, rect, art);
-        if activity.level > 0.005 || activity.punch > 0.005 {
+        if let Some(light) = style.lit {
+            paint_light(painter, rect, light, tube_warmth(activity) * LIT_SWELL);
+        } else if activity.level > 0.005 || activity.punch > 0.005 {
             let amp = ((activity.level * 0.6 + activity.punch * 0.8) * 0.9).min(1.2);
             let offset =
                 vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
@@ -1188,6 +1202,7 @@ mod tests {
             corners: None,
             tube_glow: None,
             artwork: None,
+            lit: None,
             baked_layout: None,
         }
     }
@@ -1206,6 +1221,7 @@ mod tests {
             plate_height,
             print: SILK,
             artwork: None,
+            lit: None,
             baked_own: false,
         }
     }

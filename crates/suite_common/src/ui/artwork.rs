@@ -37,6 +37,8 @@ pub const HEAD_FLAT: &[u8] = include_bytes!("../../assets/art/amps/head_flat.png
 pub const HEAD_VELVET: &[u8] = include_bytes!("../../assets/art/amps/head_velvet.png");
 pub const HEAD_POCKET: &[u8] = include_bytes!("../../assets/art/amps/head_pocket.png");
 pub const HEAD_SOLID: &[u8] = include_bytes!("../../assets/art/amps/head_solid.png");
+pub const HEAD_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/head_bloom.png");
+pub const HEAD_BLOOM_LIT: &[u8] = include_bytes!("../../assets/art/amps/head_bloom_lit.png");
 
 pub const CAB_CLEAR: &[u8] = include_bytes!("../../assets/art/amps/cab_clear.png");
 pub const CAB_ROAR: &[u8] = include_bytes!("../../assets/art/amps/cab_roar.png");
@@ -54,6 +56,8 @@ pub const CAB_FLAT: &[u8] = include_bytes!("../../assets/art/amps/cab_flat.png")
 pub const CAB_VELVET: &[u8] = include_bytes!("../../assets/art/amps/cab_velvet.png");
 pub const CAB_POCKET: &[u8] = include_bytes!("../../assets/art/amps/cab_pocket.png");
 pub const CAB_SOLID: &[u8] = include_bytes!("../../assets/art/amps/cab_solid.png");
+pub const CAB_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom.png");
+pub const CAB_BLOOM_LIT: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom_lit.png");
 
 /// Photorealistic blank stompbox enclosure sprites for all 13 guitar pedals
 pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
@@ -252,6 +256,20 @@ fn decode_sprite(png_bytes: &[u8]) -> ColorImage {
 pub fn paint_sprite(painter: &Painter, rect: Rect, png_bytes: &'static [u8]) {
     let texture = sprite_texture(painter.ctx(), png_bytes);
     blit(painter, &texture, rect);
+}
+
+/// Lay a picture of nothing but light over `rect`: what is there stays, and `strength` (0 to 1) of
+/// the light is added to it
+pub fn paint_light(painter: &Painter, rect: Rect, png_bytes: &'static [u8], strength: f32) {
+    let level = (strength.clamp(0.0, 1.0) * 255.0).round() as u8;
+    if level == 0 {
+        return;
+    }
+    let texture = sprite_texture(painter.ctx(), png_bytes);
+    let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+    // Without alpha it covers nothing of what is under it
+    let light = Color32::from_rgba_premultiplied(level, level, level, 0);
+    painter.image(texture.id(), rect, whole, light);
 }
 
 /// How far out from the ends of a room's picture its shade has nearly its full depth
