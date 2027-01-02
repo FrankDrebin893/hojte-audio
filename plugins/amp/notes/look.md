@@ -230,6 +230,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   plate open or shut. Its taps are `View::delay_taps`, a `TapTempo` of their own (the metronome's `beat.taps` is not
   touched); two taps write the Time knob (a slot's `k1`, normalized through `delay_time`) with `delay::tapped_time_ms`:
   the quarter note, or with Sync on the chosen note, halved into the knob's range. No parameter, no stored tempo
+- **The Rotary's Fast (#807):** a `chrome_button` where the Delay has its Tap, its `silk_label` and a `rig_led` side by side
+  over it (`FAST_CAPTION`, `FAST_LED`), there with the More plate open too. It takes `slot<n>_k5` from one end to the other
 - **The Tremolo's Sync (#604):** the same stack on the slim face, in the lower right at the x of
   the first knob (`TREM_SYNC_CAPTION`, `_LED`, `_BUTTON` at the Delay's heights), drawn for the pedal
   and for a duplicate, not in the line's miniature. Lit, the Rate knob picks Tremolo Note

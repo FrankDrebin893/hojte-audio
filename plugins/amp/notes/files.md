@@ -28,6 +28,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   hand or by the playing (Auto)
 - `src/pitch.rs` - Pitch shifter pedal: `suite_common::dsp::pitch::PitchShifter` (the Pitch Shifter
   plugin's algorithm) as a stage in front of the amp, with its switch fade
+- `src/mods/rotary.rs` - The Rotary (#807), a spinning speaker cabinet; on a slot only, with tests of its own in
+  `src/mods/rotary/tests.rs` and `chain/tests/rotary.rs`
 - `src/mods/` - `chorus.rs`, `flanger.rs`, `phaser.rs`, `tremolo.rs`, with `lfo.rs` and `line.rs`
   (the modulated delay line of chorus and flanger)
 - `src/order.rs` - `ChainOrder`: which of the twelve pedals stand in front of the amp and which
@@ -43,7 +45,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   in that pedal's parameters, which hosts and old projects know, so automation of them keeps
   working; any other block (a duplicate, anything on slots 13 to 16) keeps them in its slot's
   parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). A kind made since the twelve (#803: the Distortion, the
-  Buzzsaw) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
+  Buzzsaw; #807: the Rotary) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
   state with no `chain` (every project and preset from before) opens as the twelve pedals in the
   order of its `chain-order`; with both, `chain` wins (keys are read in alphabetical order, so
   `LegacyOrder` skips the `chain-order` that follows a `chain`). Slot ids are frozen
@@ -66,7 +68,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   and its picture); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
   kind need one arm each (by design: exhaustive matches, a forgotten pedal fails to compile). `chain.rs`,
   `extras.rs`, `layout.rs` and `bank.rs` stay untouched.
-  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion and the Buzzsaw are): no
+  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion, the Buzzsaw and the Rotary are): no
   `Pedal`, no parameters in `lib.rs`, no field in `settings.rs` and nothing in `order.rs`. It is its module with its `Effect`
   impl (for one that distorts a `Voice` in `stomp.rs` is enough), its line in the table with `pedal: None`, its `EffectKind`
   at the end of `ALL` in `slots.rs`, its look in `editor.rs` (`kind_look`, the miniature's knobs, its captions; `more.rs` for a

@@ -597,6 +597,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::mods::chorus::ChorusSettings;
     use crate::mods::flanger::FlangerSettings;
     use crate::mods::phaser::PhaserSettings;
+    use crate::mods::rotary::RotarySettings;
     use crate::mods::tremolo::TremoloSettings;
     use crate::pitch::PitchSettings;
     use crate::reverb::{ReverbSettings, ReverbVoicing};
@@ -697,6 +698,15 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high: dial,
             level: 1.0 - dial,
             tight: dial,
+        }),
+        EffectKind::Rotary => BlockSettings::Rotary(RotarySettings {
+            on,
+            fast: dial > 0.5,
+            speed: dial,
+            ramp: 1.0 - dial,
+            depth: dial,
+            horn: 1.0 - dial,
+            drive: dial,
         }),
     }
 }

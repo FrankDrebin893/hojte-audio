@@ -214,6 +214,23 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
     what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
   - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
     of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Rotary (#807, `mods/rotary.rs`) has no dry signal beside it: all that is heard comes out of the cabinet
+  - The way through: the middle of the channels, the optional amplifier (`Growl`), `Split` at 800 Hz (two one-poles in a row
+    each way, whose difference has every frequency at its level, so at Depth 0 the cabinet is only the horn's ring and top),
+    then a delay line each for the horn and the drum, read at a distance that turns. Turning moves the delay (the pitch),
+    the level and the highs (`HORN_LOSS`, `DRUM_LOSS`: more is lost over `BEAM_HZ` and `THROB_HZ`) together
+  - The horn is also heard off three walls (`WALL_MS`, `WALL_LEVEL`), each facing it at its own moment of the turn. Their sum is
+    kept under what the horn has left when it points away. Louder walls cancel it there: with 0.36, 0.46 and 0.32 and more
+    loss the highs fell 28 to 46 dB at Depth 7.5, which is no swirl but holes
+  - Two microphones 72 degrees apart behind the cabinet (`TWO_MICS`), one in front of the amp. Left and right are about 0.65
+    alike at Depth 5 and 0.33 at 10, and the mono sum is 1.2 and 2.4 LU quieter than the two
+  - The rotors' speeds (`HORN_HZ`, `DRUM_HZ`) glide with a time constant each way each (`HORN_RAMP_S`, `DRUM_RAMP_S`): the horn is
+    95 % there in 1 s up and 1.7 s down, the drum in 4.8 and 3.9 s. They are in f64, as the slow oscillator is
+  - Fast is the slot's fifth knob, over the middle or not: a new slot has it in the middle, which is slow. It is drawn as a
+    button with a lamp in the Delay's Tap place (`rotary_pedal` in `editor.rs`), and a host can automate it
+  - Its trims (`DEPTH_TRIM_DB`, `HORN_TRIM_DB`, `DRIVE_TRIM_DB`) come from `rotary_report`, behind the cabinet at 48 kHz and
+    `PEDAL_DI_DB`. Drive's gain starts at -9 dB, where the clipper is clean, so that turning it up from Off is no step
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: 1.6 and 0.8 % of a core, with Drive 1.9 and 1.1 %
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

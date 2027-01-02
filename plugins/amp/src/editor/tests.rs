@@ -358,6 +358,15 @@ fn look_shots() {
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
+    // The ones that move the sound, a spinning cabinet at its slow speed and one at its fast, and
+    // the second with its More side open
+    let mut params = rig(Amp::Clear, None);
+    params.slot1.on = BoolParam::new("Slot 1 On", true);
+    params.slot2.k5 = crate::dial_param("Slot 2 Knob 5", 1.0);
+    params.chain.put(chain_of(&[Phaser, Rotary, Rotary, Tremolo], &[]));
+    save_look("rotary", harness_of(&params, &setter, None, |_| {}));
+    let turned = more::Views::default().turned(1);
+    save_look("rotary-more", harness_of(&params, &setter, None, |view| view.views = turned));
 }
 
 /// Pictures of the sheets that rise over the rig, the drawers and the effects bank, for somebody
@@ -2664,6 +2673,45 @@ fn test_the_delays_tap_leaves_the_metronomes_tempo_alone() {
     assert!(set.iter().any(|&(ptr, _)| ptr == params.delay_time.as_ptr()));
     // The metronome's own taps are where they were
     assert_eq!(format!("{:?}", view.borrow().beat.taps), format!("{:?}", TapTempo::default()));
+}
+
+/// The Rotary's Fast is where the Delay has its Tap: it takes its slot's fifth knob from one end to
+/// the other, with the More side open too, and its lamp stands clear of the caption and the edge
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_rotarys_button_takes_it_from_slow_to_fast_and_back() {
+    use crate::user_presets::tests::Host;
+    let chain = chain_of(&[EffectKind::Rotary], &[]);
+    let slot = chain.blocks().iter().find(|block| block.kind == EffectKind::Rotary).unwrap().slot;
+    assert_eq!(slot, 0, "it stands on the first slot");
+    // Where a new one has the knob, which is slow, where a click leaves it, and where a preset may
+    for (stands, expected) in [(0.5, 1.0), (1.0, 0.0), (0.0, 1.0), (0.7, 0.0)] {
+        for turned in [false, true] {
+            let mut params = GuitarAmpParams::default();
+            params.slot1.k5 = crate::dial_param("Slot 1 Knob 5", stands);
+            params.chain.put(chain);
+            let host = Host::default();
+            let setter = ParamSetter::new(&host);
+            let (mut harness, view) =
+                line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+            if turned {
+                view.borrow_mut().views = more::Views::default().turned(slot);
+                harness.run_ok();
+            }
+            let top = pedal_top(&harness, slot).unwrap();
+            click(&mut harness, top + TAP_BUTTON);
+            let set = host.set.lock().unwrap();
+            let want = vec![(params.slot1.k5.as_ptr(), expected)];
+            assert!(*set == want, "From {stands}, More side {turned}: {} set", set.len());
+        }
+    }
+    // Across, over the button: "Fast" is 27 points wide, a lamp with its ring 16
+    in_a_row(&[
+        ("the On switch", -SWITCH, SWITCH),
+        ("the Fast caption", FAST_CAPTION.x - 14.0, FAST_CAPTION.x + 14.0),
+        ("the Fast lamp", FAST_LED.x - 8.0, FAST_LED.x + 8.0),
+        ("the face's edge", PEDAL_WIDTH / 2.0, PEDAL_WIDTH),
+    ]);
 }
 
 /// The faces of every amp's head in the lane it stands in (the first or the second)

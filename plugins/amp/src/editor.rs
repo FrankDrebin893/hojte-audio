@@ -313,6 +313,10 @@ const SYNC_BUTTON: Vec2 = vec2(60.0, 212.0);
 // More plate's foot (`MORE_PLATE_BOTTOM`), which is drawn over the face, so it reads open or shut
 const TAP_BUTTON: Vec2 = vec2(52.0, 283.0);
 const TAP_CAPTION: Vec2 = vec2(TAP_BUTTON.x, 256.0);
+// The Rotary's Fast (slow or fast) is a button in the same place. Its caption and its lamp stand
+// side by side over it
+const FAST_CAPTION: Vec2 = vec2(TAP_BUTTON.x - 6.0, TAP_CAPTION.y);
+const FAST_LED: Vec2 = vec2(TAP_BUTTON.x + 21.0, TAP_CAPTION.y);
 // The Tremolo's Sync stack (#604) is the same on the slim face: the Delay's heights, at the x of
 // the slim pedal's first knob, in the lower right that the Depth knob and the switch leave empty
 const TREM_SYNC_CAPTION: Vec2 = vec2(SLIM_KNOBS[0].x, SYNC_CAPTION.y);
@@ -410,6 +414,9 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         EffectKind::Buzzsaw => {
             look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
         }
+        EffectKind::Rotary => {
+            look("Rotary", theme::PAINT_CHESTNUT, Motif::Maelstrom, ui::artwork::PEDAL_ROTARY)
+        }
     }
 }
 
@@ -449,7 +456,7 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq | EffectKind::Buzzsaw => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Rotary => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
         EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
@@ -459,7 +466,7 @@ pub(crate) fn paint_miniature_listed(
         EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
             &TRIO_KNOBS
         }
-        EffectKind::Eq | EffectKind::Buzzsaw => &QUAD_KNOBS,
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Rotary => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -609,6 +616,26 @@ impl Pedals<'_> {
                 self.knob(ui, src, index, own, top + offset, radius, caption);
             }
             self.on_switch(ui, src, &slot.on, top + PEDAL_SWITCH, top + PEDAL_LED);
+        }
+        face
+    }
+
+    /// The rotary: four knobs, and the button that takes it from slow to fast, with a lamp that is
+    /// lit while it is fast, where the Delay has its Tap: on the face, whether the More side is
+    /// open or not. Returns its top face
+    fn rotary_pedal(&self, ui: &mut Ui, src: Src, rect: Rect) -> Rect {
+        let [speed, depth, horn, ramp] = QUAD_KNOBS;
+        let knobs = [(speed, "Speed"), (ramp, "Ramp"), (depth, "Depth"), (horn, "Horn")];
+        let face = self.slot_pedal(ui, src, EffectKind::Rotary, rect, &knobs, QUAD_RADIUS);
+        let top = face.center_top();
+        if let Src::Slot(slot, _) = src {
+            let fast = slot.k5.value() > 0.5;
+            silk_label(ui.painter(), top + FAST_CAPTION, "Fast", LAMP_CAPTION_SIZE);
+            rig_led(ui.painter(), top + FAST_LED, fast);
+            let id = format!("rotary-fast-{}", src.key());
+            if chrome_button(ui, top + TAP_BUTTON, &id).clicked() {
+                set(self.setter, &slot.k5, if fast { 0.0 } else { 1.0 });
+            }
         }
         face
     }
@@ -781,6 +808,7 @@ impl Pedals<'_> {
                 let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
             }
+            EffectKind::Rotary => return self.rotary_pedal(ui, src, rect),
         };
         let face = ui::mini_pedal(ui, rect, &kind_look(kind));
         let top = face.center_top();

@@ -36,6 +36,7 @@ use crate::gate::{Gate, GateSettings};
 use crate::mods::chorus::{Chorus, ChorusSettings};
 use crate::mods::flanger::{Flanger, FlangerSettings};
 use crate::mods::phaser::{Phaser, PhaserSettings};
+use crate::mods::rotary::{Rotary, RotarySettings};
 use crate::mods::tremolo::{Tremolo, TremoloSettings};
 use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
@@ -511,6 +512,16 @@ effects! {
         pedal: Some(Pedal::Tremolo), effect: Tremolo, settings: TremoloSettings,
         home: |s, _| s.tremolo
     },
+    // No parameters of its own, like the distortions. Its fifth knob is a switch: slow up to the
+    // middle, where a slot's knobs start, and fast over it
+    Rotary {
+        id: "rotary", knobs: 5, more: 1,
+        slot: |_, on, [speed, ramp, depth, horn, fast], [drive, ..], _| RotarySettings {
+            on, fast: fast > 0.5, speed, ramp, depth, horn, drive,
+        },
+        pedal: None, effect: Rotary, settings: RotarySettings,
+        home: |_, _| RotarySettings::default()
+    },
     Delay {
         id: "delay", knobs: 5, more: 3,
         slot: |p, on, [k1, k2, k3, k4, k5], [m1, m2, m3, ..], tempo_bpm| DelaySettings {
@@ -580,6 +591,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Rotary(_), BlockSettings::Rotary(_)) => EffectKind::Rotary,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +628,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Rotary, "rotary", 5),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -626,6 +639,8 @@ mod tests {
                 EffectKind::Drive | EffectKind::Fuzz | EffectKind::Comp => 1,
                 // Tight
                 EffectKind::Distortion | EffectKind::Buzzsaw => 1,
+                // Drive
+                EffectKind::Rotary => 1,
                 EffectKind::Eq => 2,
                 // Three dials each: the Gate's and the Delay's (#602)
                 EffectKind::Gate | EffectKind::Delay => 3,
@@ -644,7 +659,7 @@ mod tests {
             CARDS,
             [
                 Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Tremolo, Rotary, Delay, Reverb
             ]
         );
     }

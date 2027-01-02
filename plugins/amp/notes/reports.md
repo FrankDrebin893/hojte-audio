@@ -97,6 +97,12 @@ cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocaptur
 cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
 cargo test -p amp --profile optimised render_distortions -- --ignored
 
+# The Rotary (#807) by itself: how far level and pitch of seven tones move at five Depths, slow and fast; loudness, left
+# against right and the mono sum across each dial; octave bands; Drive's distortion; cost. render_rotary writes it
+# behind a clean amp, going from slow to fast and back, in target/renders (amp_rotary_*.wav); with AMP_INPUT_WAV too
+cargo test -p amp --profile optimised rotary_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_rotary -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

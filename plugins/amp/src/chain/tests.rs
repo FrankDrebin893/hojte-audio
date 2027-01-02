@@ -18,6 +18,7 @@ use crate::gate::GateSettings;
 use crate::mods::chorus::ChorusSettings;
 use crate::mods::flanger::FlangerSettings;
 use crate::mods::phaser::PhaserSettings;
+use crate::mods::rotary::RotarySettings;
 use crate::mods::tremolo::TremoloSettings;
 use crate::order::{ChainOrder, Pedal};
 use crate::pitch::PitchSettings;
@@ -41,6 +42,7 @@ mod flat_and_velvet;
 mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
+mod rotary;
 mod squeal;
 mod width;
 
@@ -7221,6 +7223,15 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Rotary => BlockSettings::Rotary(RotarySettings {
+            on: true,
+            fast: true,
+            speed: 0.6,
+            ramp: 0.4,
+            depth: 0.7,
+            horn: 0.6,
+            drive: 0.3,
+        }),
     }
 }
 
@@ -7243,6 +7254,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Rotary(s) => BlockSettings::Rotary(RotarySettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7271,7 +7283,7 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Rotary(_) => {}
     }
     settings
 }

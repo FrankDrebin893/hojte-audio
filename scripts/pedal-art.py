@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Rotary in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py rotary     [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` each writes its picture, `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -116,9 +117,32 @@ def sawblade():
     return p
 
 
+def maelstrom():
+    """A maelstrom from above: arms of water that wind into its eye, closer and closer together"""
+    p, (cx, cy), arms, eye, rim = Print(), MIDDLE, 5, 15, 97
+    x, y = p.x - cx, p.y - cy
+    r = np.maximum(np.hypot(x, y), 1e-3)
+    # Along an arm the angle goes on by the same much for every doubling of the distance, so they all have the same slant
+    slant = 0.62 * 2 * math.pi / math.log(rim / eye)
+    turn = np.arctan2(x, -y) + slant * np.log(r / rim)
+    turn += 0.05 * np.sin(3 * np.arctan2(x, -y)) * np.sin(math.pi * np.clip((r - eye) / (rim - eye), 0, 1))
+    lines = arms * 5
+    for i in range(lines):
+        off = (turn - 2 * math.pi * i / lines + math.pi) % (2 * math.pi) - math.pi
+        # How far a place is from the arm, straight across it
+        away = off * r / math.sqrt(1 + slant**2)
+        # The cream arms reach the eye, the dark water between them ends where it would run together
+        ends = rim - (0 if i % 5 == 0 else (10, 3, 0, 5)[i % 5 - 1])
+        starts = eye if i % 5 == 0 else (46, 30, 38, 54)[i % 5 - 1]
+        p.line(away, *(LIGHT if i % 5 == 0 else DARK), within=np.maximum(r - ends, starts - r))
+    p.line(r - eye + 5, *LIGHT)
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "rotary": dict(paint="#5f2c12", dark="#220d04", light=CREAM, grain=0.10, rough=0.28, draw=maelstrom),
 }
 
 

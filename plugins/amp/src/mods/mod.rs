@@ -1,4 +1,5 @@
-//! The modulation pedals: chorus, flanger, phaser and tremolo, each with a Rate and a Depth.
+//! The modulation pedals: chorus, flanger, phaser and tremolo, each with a Rate and a Depth, and
+//! the rotary, a speaker that spins.
 //! A pedal runs in one of two places: in front of the amp, on one channel at the amp's
 //! oversampled rate, or behind the cabinet, on two channels at the host's rate. It sounds
 //! the same in both
@@ -8,6 +9,7 @@ pub mod flanger;
 pub mod lfo;
 pub mod line;
 pub mod phaser;
+pub mod rotary;
 pub mod tremolo;
 
 use crate::dsp::smoothing_coeff;

@@ -18,7 +18,7 @@
 //! reads them as it always did, so a host's automation of them keeps working and nothing is
 //! copied or renamed. Every other block (a second delay, a pedal on the wrong slot, anything
 //! on slots the pedals do not own) keeps its values in the slot parameters, which the audio reads
-//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw) has no
+//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw, the Rotary) has no
 //! parameters of its own at all, only ever a slot's, and is in no project until it is put in.
 //! A pedal the chain does not hold is not played, whatever its own switch says. A project or
 //! preset from before has no `chain` and opens as `Chain::from_order` of its `chain-order`: the
@@ -90,10 +90,11 @@ pub enum EffectKind {
     Reverb,
     Distortion,
     Buzzsaw,
+    Rotary,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 15] = [
+    pub const ALL: [EffectKind; 16] = [
         EffectKind::Gate,
         EffectKind::Drive,
         EffectKind::Comp,
@@ -109,6 +110,7 @@ impl EffectKind {
         EffectKind::Reverb,
         EffectKind::Distortion,
         EffectKind::Buzzsaw,
+        EffectKind::Rotary,
     ];
 
     /// Frozen: what a saved project calls the kind (one line of the table, `effects.rs`)
@@ -910,7 +912,7 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
             (p.reverb_on.as_ptr(), vec![p.reverb_decay.as_ptr(), p.reverb_mix.as_ptr()])
         }
         // No parameters of their own, so no block of theirs is at home (`Chain::is_home`)
-        EffectKind::Distortion | EffectKind::Buzzsaw => {
+        EffectKind::Distortion | EffectKind::Buzzsaw | EffectKind::Rotary => {
             unreachable!("{kind:?} only plays from a slot")
         }
     }
@@ -1674,6 +1676,8 @@ mod tests {
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
             BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
             BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
+            // Its fifth knob is the switch Fast, which has a test of its own
+            BlockSettings::Rotary(s) => vec![s.speed, s.ramp, s.depth, s.horn],
         }
     }
 
@@ -1710,7 +1714,7 @@ mod tests {
         }
     }
 
-    /// A pedal made since the twelve has no parameters of its own: its knobs and its Tight are
+    /// A pedal made since the twelve has no parameters of its own: its knobs and its More side are
     /// the slot's positions, in the order of the table
     #[test]
     fn test_a_pedal_that_only_plays_from_a_slot_is_told_the_slots_own_positions() {
@@ -1721,18 +1725,35 @@ mod tests {
         for kind in EffectKind::ALL.into_iter().filter(|kind| kind.only_on_a_slot()) {
             let told = params.block_settings_from(kind, true, knobs, more, None);
             assert!(told.is_on());
-            assert_eq!(numbers(told), knobs[..kind.knob_count()], "{kind:?}");
-            let tight = match told {
+            let dials = numbers(told);
+            assert_eq!(dials, knobs[..dials.len()], "{kind:?}");
+            let first_more = match told {
                 BlockSettings::Distortion(s) => s.tight,
                 BlockSettings::Buzzsaw(s) => s.tight,
+                BlockSettings::Rotary(s) => s.drive,
                 other => panic!("{other:?}"),
             };
-            assert_eq!(tight, more[0], "{kind:?}");
+            assert_eq!(first_more, more[0], "{kind:?}");
             assert_eq!(kind.home(), None);
             assert!(kind.can_be_in(Zone::Front) && kind.can_be_in(Zone::Back), "{kind:?}");
             kinds += 1;
         }
-        assert_eq!(kinds, 2);
+        assert_eq!(kinds, 3);
+    }
+
+    /// The Rotary's fifth knob is its switch: slow where a slot's knobs start, and at both ends
+    /// what the button on its face writes
+    #[test]
+    fn test_a_slot_rotary_is_slow_until_its_switch_is_over_the_middle() {
+        let params = GuitarAmpParams::default();
+        for (position, fast) in [(0.0, false), (0.5, false), (0.51, true), (1.0, true)] {
+            let knobs = [0.5, 0.5, 0.5, 0.5, position];
+            let told = params.block_settings_from(EffectKind::Rotary, true, knobs, [0.0; 4], None);
+            match told {
+                BlockSettings::Rotary(rotary) => assert_eq!(rotary.fast, fast, "{position}"),
+                other => panic!("{other:?}"),
+            }
+        }
     }
 
     /// It stands on no slot of its own, so the line as it always was does not hold it, and put in

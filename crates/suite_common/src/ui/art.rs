@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// A maelstrom from above: arms of water that wind into its eye (wide, four knobs)
+    Maelstrom,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +91,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Maelstrom => maelstrom(&print),
     }
 }
 
@@ -533,4 +536,23 @@ fn sawblade(print: &Print) {
     for radius in [22.5, 9.0] {
         print.ring(ROUND_CENTER, radius, LINE, SILK);
     }
+}
+
+fn maelstrom(print: &Print) {
+    const ARMS: usize = 5;
+    let (x, y) = ROUND_CENTER;
+    print.disc(ROUND_CENTER, 49.0, print.coat());
+    for arm in 0..ARMS {
+        // From the rim into the eye, three fifths of a turn on the way
+        let points: Vec<(f32, f32)> = (0..=24)
+            .map(|step| {
+                let way = step as f32 / 24.0;
+                let radius = 47.0 * (9.0f32 / 47.0).powf(way);
+                let angle = (arm as f32 / ARMS as f32 + 0.6 * way) * std::f32::consts::TAU;
+                (x + radius * angle.sin(), y - radius * angle.cos())
+            })
+            .collect();
+        print.path(&points, LINE, SILK);
+    }
+    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
 }
