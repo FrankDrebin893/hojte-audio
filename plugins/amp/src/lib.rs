@@ -26,6 +26,7 @@ mod extras;
 mod fuzz;
 pub mod gate;
 mod guide;
+mod harmony;
 mod lamps;
 mod layout;
 mod looks;

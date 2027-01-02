@@ -63,7 +63,7 @@ pub const CAB_BLOOM: &[u8] = include_bytes!("../../assets/art/amps/cab_bloom.png
 pub const CAB_FOLK: &[u8] = include_bytes!("../../assets/art/amps/cab_folk.png");
 
 /// Photorealistic blank stompbox enclosure sprites for the guitar pedals, one each. The
-/// Distortion's and the Buzzsaw's are rendered in 3D by `scripts/pedal-art.py`
+/// Distortion's, the Buzzsaw's and the Harmony's are rendered in 3D by `scripts/pedal-art.py`
 pub const PEDAL_GATE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_gate.png");
 pub const PEDAL_DRIVE: &[u8] = include_bytes!("../../assets/art/pedals/pedal_drive.png");
 pub const PEDAL_DELAY: &[u8] = include_bytes!("../../assets/art/pedals/pedal_delay.png");
@@ -79,6 +79,7 @@ pub const PEDAL_EQ: &[u8] = include_bytes!("../../assets/art/pedals/pedal_eq.png
 pub const PEDAL_WAH: &[u8] = include_bytes!("../../assets/art/pedals/pedal_wah.png");
 pub const PEDAL_DISTORTION: &[u8] = include_bytes!("../../assets/art/pedals/pedal_distortion.png");
 pub const PEDAL_BUZZSAW: &[u8] = include_bytes!("../../assets/art/pedals/pedal_buzzsaw.png");
+pub const PEDAL_HARMONY: &[u8] = include_bytes!("../../assets/art/pedals/pedal_harmony.png");
 
 /// Photorealistic studio cabinet sprites for the 17 built-in speaker cabs and the file cab
 pub const CAB_1X10_SMALL: &[u8] = include_bytes!("../../assets/art/cabs/cab_1x10_small.png");

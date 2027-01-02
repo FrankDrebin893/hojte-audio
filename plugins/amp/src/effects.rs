@@ -33,6 +33,7 @@ use crate::effect::{Effect, EffectSettings, Rates};
 use crate::eq::{Eq, EqSettings};
 use crate::fuzz::{Fuzz, FuzzSettings};
 use crate::gate::{Gate, GateSettings};
+use crate::harmony::{self, Harmony, HarmonySettings};
 use crate::mods::chorus::{Chorus, ChorusSettings};
 use crate::mods::flanger::{Flanger, FlangerSettings};
 use crate::mods::phaser::{Phaser, PhaserSettings};
@@ -374,6 +375,22 @@ effects! {
         pedal: Some(Pedal::Pitch), effect: PitchEffect, settings: PitchSettings,
         home: |s, _| s.pitch
     },
+    // It came after the twelve as well: only ever on a slot, where the first three dials have
+    // steps
+    Harmony {
+        id: "harmony", knobs: 4, more: 2,
+        slot: |_, on, [key, scale, interval, level, _], [spread, loose, ..], _| HarmonySettings {
+            on,
+            key: harmony::at(key),
+            scale: harmony::at(scale),
+            interval: harmony::at(interval),
+            level,
+            spread,
+            loose,
+        },
+        pedal: None, effect: Harmony, settings: HarmonySettings,
+        home: |_, _| HarmonySettings::default()
+    },
     Wah {
         id: "wah", knobs: 4, more: 0,
         slot: |p, on, [k1, k2, k3, k4, _], _, _| WahSettings {
@@ -580,6 +597,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Harmony(_), BlockSettings::Harmony(_)) => EffectKind::Harmony,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +634,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Harmony, "harmony", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -627,6 +646,8 @@ mod tests {
                 // Tight
                 EffectKind::Distortion | EffectKind::Buzzsaw => 1,
                 EffectKind::Eq => 2,
+                // Spread and Loose
+                EffectKind::Harmony => 2,
                 // Three dials each: the Gate's and the Delay's (#602)
                 EffectKind::Gate | EffectKind::Delay => 3,
                 // Three dials (#603) and the voicing (#731)
@@ -643,8 +664,8 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Pitch, Harmony, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus,
+                Flanger, Tremolo, Delay, Reverb
             ]
         );
     }

@@ -15,6 +15,7 @@ use crate::eq::EqSettings;
 use crate::fuzz::FuzzSettings;
 use crate::gate::tests::{decaying_note, gain_trace, hiss, transitions as gate_changes};
 use crate::gate::GateSettings;
+use crate::harmony::HarmonySettings;
 use crate::mods::chorus::ChorusSettings;
 use crate::mods::flanger::FlangerSettings;
 use crate::mods::phaser::PhaserSettings;
@@ -7239,6 +7240,13 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Harmony => BlockSettings::Harmony(HarmonySettings {
+            on: true,
+            level: 0.7,
+            spread: 0.8,
+            loose: 0.4,
+            ..HarmonySettings::default()
+        }),
     }
 }
 
@@ -7261,6 +7269,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Harmony(s) => BlockSettings::Harmony(HarmonySettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7289,7 +7298,7 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Harmony(_) => {}
     }
     settings
 }
@@ -7505,7 +7514,9 @@ fn test_a_slot_reverbs_voicing_plays_as_the_pedals_own_to_the_bit_on_each_side()
 
 #[test]
 fn test_an_effect_on_a_slot_is_heard_when_on_and_leaves_the_amp_alone_when_off() {
-    let input = power_chords(SAMPLE_RATE, 1.0);
+    // A string on its own behind the chords: the Harmony has nothing to play to a chord
+    let mut input = power_chords(SAMPLE_RATE, 1.0);
+    input.extend(stiff_string(220.0, 0.0, Pluck::OPEN, SAMPLE_RATE, 9600));
     for kind in EffectKind::ALL {
         for zone in zones_of(kind) {
             let bare = run_stereo(

@@ -594,6 +594,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::extras::BlockSettings;
     use crate::fuzz::{FuzzSettings, FuzzVoicing};
     use crate::gate::GateSettings;
+    use crate::harmony::{self, HarmonySettings};
     use crate::mods::chorus::ChorusSettings;
     use crate::mods::flanger::FlangerSettings;
     use crate::mods::phaser::PhaserSettings;
@@ -697,6 +698,15 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high: dial,
             level: 1.0 - dial,
             tight: dial,
+        }),
+        EffectKind::Harmony => BlockSettings::Harmony(HarmonySettings {
+            on,
+            key: harmony::at(dial),
+            scale: harmony::at(1.0 - dial),
+            interval: harmony::at(dial),
+            level: dial,
+            spread: dial,
+            loose: 1.0 - dial,
         }),
     }
 }

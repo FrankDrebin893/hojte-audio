@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Harmony in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py harmony    [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` they write `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -121,9 +122,49 @@ def sawblade():
     return p
 
 
+# One side of a tern seen from below, flying along x, from its beak over the tip of the wing to its forked tail. The
+# corners that stay sharp have a 1
+TERN = [(50, 0, 1), (38, 5, 0), (21, 7, 0), (25, 26, 0), (24, 42, 0), (12, 62, 0), (-8, 81, 0), (-34, 98, 1), (-14, 70, 0)]
+TERN += [(-2, 46, 0), (-7, 24, 0), (-11, 8, 0), (-26, 5, 0), (-46, 9, 0), (-72, 17, 1), (-46, 0, 1)]
+
+
+def tern(x, y, turn, size):
+    """The outline of one in the picture, flying `turn` degrees over the horizontal"""
+    whole = TERN + [(along, -across, sharp) for along, across, sharp in TERN[-2:0:-1]]
+    for _ in range(3):
+        # Each corner is cut off, twice as many are left and they are half as sharp
+        cut = []
+        for before, at, after in zip(whole[-1:] + whole[:-1], whole, whole[1:] + whole[:1]):
+            if at[2]:
+                cut.append(at)
+            else:
+                cut += [tuple(0.75 * a + 0.25 * b for a, b in zip(at[:2], to)) + (0,) for to in (before, after)]
+        whole = cut
+    c, s = size * math.cos(math.radians(turn)), size * math.sin(math.radians(turn))
+    return [(x + c * along - s * across, y - s * along - c * across) for along, across, _ in whole]
+
+
+def terns():
+    """Two terns on the same way, one over the other in the clear paint between the four knobs, and the wind that carries
+    them in pairs of lines"""
+    p, (cx, cy) = Print(218), MIDDLE
+    birds = [p.around(tern(cx + x, cy + y, 50, 0.48)) for x, y in ((-5, -4), (2, 109))]
+    x, y = (p.x - cx) / 98, p.y - cy - 52
+    free = np.maximum((np.hypot((p.x - cx) / 122, y / 118) - 1) * 118, 9 - np.minimum(*birds))
+    wind = y + 13 * np.sin(2.6 * x + 0.5) - 20 * x
+    for i in range(-7, 9):
+        for apart in (0, 6.5):
+            p.line(wind - 19 * i - apart, *DARK, within=free)
+    for away in birds:
+        p.line(away, *LIGHT)
+        p.line(away + 6, *DARK)
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "harmony": dict(paint="#5f4e88", dark="#1f1735", light=CREAM, grain=0.22, rough=0.38, draw=terns),
 }
 
 

@@ -18,7 +18,7 @@
 //! reads them as it always did, so a host's automation of them keeps working and nothing is
 //! copied or renamed. Every other block (a second delay, a pedal on the wrong slot, anything
 //! on slots the pedals do not own) keeps its values in the slot parameters, which the audio reads
-//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw) has no
+//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw, the Harmony) has no
 //! parameters of its own at all, only ever a slot's, and is in no project until it is put in.
 //! A pedal the chain does not hold is not played, whatever its own switch says. A project or
 //! preset from before has no `chain` and opens as `Chain::from_order` of its `chain-order`: the
@@ -90,10 +90,11 @@ pub enum EffectKind {
     Reverb,
     Distortion,
     Buzzsaw,
+    Harmony,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 15] = [
+    pub const ALL: [EffectKind; 16] = [
         EffectKind::Gate,
         EffectKind::Drive,
         EffectKind::Comp,
@@ -109,6 +110,7 @@ impl EffectKind {
         EffectKind::Reverb,
         EffectKind::Distortion,
         EffectKind::Buzzsaw,
+        EffectKind::Harmony,
     ];
 
     /// Frozen: what a saved project calls the kind (one line of the table, `effects.rs`)
@@ -910,7 +912,7 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
             (p.reverb_on.as_ptr(), vec![p.reverb_decay.as_ptr(), p.reverb_mix.as_ptr()])
         }
         // No parameters of their own, so no block of theirs is at home (`Chain::is_home`)
-        EffectKind::Distortion | EffectKind::Buzzsaw => {
+        EffectKind::Distortion | EffectKind::Buzzsaw | EffectKind::Harmony => {
             unreachable!("{kind:?} only plays from a slot")
         }
     }
@@ -1196,6 +1198,8 @@ impl StoredChain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::harmony::{Interval, Key, Scale};
+    use nih_plug::prelude::Enum;
     use std::cell::RefCell;
     use std::collections::{BTreeMap, HashMap};
 
@@ -1674,6 +1678,16 @@ mod tests {
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
             BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
             BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
+            // Its first three dials have steps: how far along each of them is
+            BlockSettings::Harmony(s) => {
+                let along = |step: usize, steps: usize| step as f32 / (steps - 1) as f32;
+                vec![
+                    along(s.key.to_index(), Key::variants().len()),
+                    along(s.scale.to_index(), Scale::variants().len()),
+                    along(s.interval.to_index(), Interval::variants().len()),
+                    s.level,
+                ]
+            }
         }
     }
 
@@ -1710,8 +1724,8 @@ mod tests {
         }
     }
 
-    /// A pedal made since the twelve has no parameters of its own: its knobs and its Tight are
-    /// the slot's positions, in the order of the table
+    /// A pedal made since the twelve has no parameters of its own: its knobs and its More side
+    /// are the slot's positions, in the order of the table, a dial with steps at the nearest
     #[test]
     fn test_a_pedal_that_only_plays_from_a_slot_is_told_the_slots_own_positions() {
         let params = GuitarAmpParams::default();
@@ -1721,18 +1735,25 @@ mod tests {
         for kind in EffectKind::ALL.into_iter().filter(|kind| kind.only_on_a_slot()) {
             let told = params.block_settings_from(kind, true, knobs, more, None);
             assert!(told.is_on());
-            assert_eq!(numbers(told), knobs[..kind.knob_count()], "{kind:?}");
-            let tight = match told {
-                BlockSettings::Distortion(s) => s.tight,
-                BlockSettings::Buzzsaw(s) => s.tight,
+            let (half_a_step, sides): ([f32; 3], _) = match told {
+                BlockSettings::Distortion(s) => ([0.0; 3], vec![s.tight]),
+                BlockSettings::Buzzsaw(s) => ([0.0; 3], vec![s.tight]),
+                BlockSettings::Harmony(s) => {
+                    ([0.5 / 11.0, 0.5 / 5.0, 0.5 / 9.0], vec![s.spread, s.loose])
+                }
                 other => panic!("{other:?}"),
             };
-            assert_eq!(tight, more[0], "{kind:?}");
+            assert_eq!(numbers(told).len(), kind.knob_count(), "{kind:?}");
+            for (index, number) in numbers(told).into_iter().enumerate() {
+                let off = half_a_step.get(index).map_or(0.0, |half| half * 1.001);
+                assert!((number - knobs[index]).abs() <= off, "{kind:?} knob {index}: {number}");
+            }
+            assert_eq!(sides, more[..kind.more_count()], "{kind:?}");
             assert_eq!(kind.home(), None);
             assert!(kind.can_be_in(Zone::Front) && kind.can_be_in(Zone::Back), "{kind:?}");
             kinds += 1;
         }
-        assert_eq!(kinds, 2);
+        assert_eq!(kinds, 3);
     }
 
     /// It stands on no slot of its own, so the line as it always was does not hold it, and put in

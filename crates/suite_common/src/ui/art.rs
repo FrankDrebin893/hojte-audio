@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// A saw blade in the rings of the spruce it is felling (wide, four knobs)
     Sawblade,
+    /// Two terns side by side over the wind (wide, four knobs)
+    Terns,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +91,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Terns => terns(&print),
     }
 }
 
@@ -531,4 +534,32 @@ fn sawblade(print: &Print) {
     teeth.push(teeth[0]);
     print.path(&teeth, LINE, SILK);
     print.ring(ROUND_CENTER, 5.0, LINE, SILK);
+}
+
+fn terns(print: &Print) {
+    // One side of a tern from below, flying along x: beak, wrist, tip of the wing, forked tail
+    const TERN: [(f32, f32); 12] = [
+        (12.0, 0.0),
+        (7.2, 1.6),
+        (5.6, 4.0),
+        (5.6, 9.6),
+        (1.6, 16.0),
+        (-8.0, 23.2),
+        (-2.4, 14.4),
+        (-1.6, 6.4),
+        (-4.0, 1.6),
+        (-10.4, 2.0),
+        (-17.2, 4.0),
+        (-11.2, 0.0),
+    ];
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 26.0), 60.0, print.coat());
+    let (sin, cos) = 50.0_f32.to_radians().sin_cos();
+    for (right, down) in [(1.0, 54.5), (-2.5, -2.0)] {
+        let sides = TERN.into_iter().chain(TERN.into_iter().rev().map(|(dx, dy)| (dx, -dy)));
+        let outline: Vec<(f32, f32)> = sides
+            .map(|(dx, dy)| (x + right + cos * dx - sin * dy, y + down - sin * dx - cos * dy))
+            .collect();
+        print.path(&outline, LINE, SILK);
+    }
 }

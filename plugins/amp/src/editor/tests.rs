@@ -358,6 +358,12 @@ fn look_shots() {
     // The two that play from a slot only, beside the other ones that distort
     params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
     save_look("distortions", harness_of(&params, &setter, None, |_| {}));
+    // Steps with names on its dials, and where it is best: behind the cabinet
+    params.chain.put(chain_of(&[Drive], &[Harmony, Delay, Reverb]));
+    save_look("harmony", harness_of(&params, &setter, None, |_| {}));
+    let harmony = params.chain.get().back()[0].slot;
+    let turned = more::Views::default().turned(harmony);
+    save_look("harmony-more", harness_of(&params, &setter, None, |view| view.views = turned));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
@@ -3473,9 +3479,9 @@ fn test_an_empty_chain_invites_the_first_effect() {
     // A card clicked lands in front of the amps
     view.borrow_mut().effects.as_mut().unwrap().since = -10.0;
     harness.run_ok();
-    // The fuzz, fourth card
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    click(&mut harness, crate::bank::card_rect(sheet, 3).center());
+    let fuzz = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Fuzz).unwrap();
+    click(&mut harness, crate::bank::card_rect(sheet, fuzz).center());
     let chain = params.chain.get();
     assert_eq!(chain.blocks().len(), 1);
     assert_eq!(chain.front().len(), 1);
@@ -5987,12 +5993,16 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     harness.render_check("more_comp_off");
 }
 
-// Tight of the Distortion and of the Buzzsaw, which have no slot of their own: Off all the way down
-// as the Comp's Blend is, and a dial over it
+// The More dials of the pedals that have no slot of their own: Off all the way down as the Comp's
+// Blend is, and a dial over it
 #[test]
 #[cfg(target_os = "linux")]
-fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
-    for kind in [EffectKind::Distortion, EffectKind::Buzzsaw] {
+fn test_the_more_dials_of_a_pedal_without_a_slot_of_its_own_are_told_as_off() {
+    for (kind, dials) in [
+        (EffectKind::Distortion, &["TIGHT"][..]),
+        (EffectKind::Buzzsaw, &["TIGHT"]),
+        (EffectKind::Harmony, &["SPREAD", "LOOSE"]),
+    ] {
         let params = GuitarAmpParams::default();
         let chain = chain_of(&[kind], &[]);
         let slot = chain.front()[0].slot;
@@ -6003,8 +6013,10 @@ fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
         let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
         view.borrow_mut().views = more::Views::default().turned(slot);
         harness.run_ok();
-        assert!(paints(&harness, "TIGHT"), "{kind:?}: no Tight");
-        assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
+        for dial in dials {
+            assert!(paints(&harness, dial), "{kind:?}: no {dial}");
+        }
+        assert_eq!(painted(&harness, "OFF"), off + dials.len(), "{kind:?}");
         assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
     }
 }

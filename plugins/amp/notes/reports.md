@@ -101,6 +101,10 @@ cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocaptur
 cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
 cargo test -p amp --profile optimised render_distortions -- --ignored
 
+# The Harmony (#819): how long after the guitar it starts for notes from E2 up, how loud each interval is against the
+# guitar at Level 5, and its cost in front of the amp and behind the cabinet
+cargo test -p amp --profile optimised harmony_report -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

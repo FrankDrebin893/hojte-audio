@@ -83,6 +83,8 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Reverb, 1) => "Lo cut",
         (EffectKind::Reverb, 2) => "Hi cut",
         (EffectKind::Distortion | EffectKind::Buzzsaw, _) => "Tight",
+        (EffectKind::Harmony, 0) => "Spread",
+        (EffectKind::Harmony, 1) => "Loose",
         _ => "More",
     }
 }
@@ -90,13 +92,12 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
 /// The pedal's own parameter that a More knob of the plate stands for, where the pedal has one
 /// that is a knob (the Drive's and the Fuzz's voicing are rows of positions and have none): it is what the knob
 /// of a pedal's own slot turns, and what a slot's knob reads its value as (`Off`, 0.0 to 10.0). The
-/// Distortion and the Buzzsaw have no slot of their own, so theirs is only read: Tight is told as
-/// the Comp's Blend is
+/// Distortion, the Buzzsaw and the Harmony have no slot of their own, so theirs is only read:
+/// Tight, Spread and Loose are told as the Comp's Blend is
 fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<&FloatParam> {
     match (kind, index) {
-        (EffectKind::Comp | EffectKind::Distortion | EffectKind::Buzzsaw, 0) => {
-            Some(&params.comp_blend)
-        }
+        (EffectKind::Comp | EffectKind::Distortion | EffectKind::Buzzsaw, 0)
+        | (EffectKind::Harmony, _) => Some(&params.comp_blend),
         (EffectKind::Eq, 0) => Some(&params.eq_low_cut),
         (EffectKind::Eq, 1) => Some(&params.eq_high_cut),
         (EffectKind::Gate, 0) => Some(&params.gate_hum),
