@@ -18,6 +18,7 @@ use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
 use crate::second::SecondSettings;
 use crate::slots::MAX_SLOTS;
+use crate::song::Song;
 use crate::wah::WahSettings;
 
 /// What the knobs say, read once per block. The chain smooths the values itself
@@ -106,6 +107,10 @@ pub struct AmpSettings {
     /// What the effects that play from a slot's parameters are told, by slot (counted from 0);
     /// `None` for a slot no such effect stands on
     pub slots: [BlockSettings; MAX_SLOTS],
+
+    /// The song at the block's first sample, for a pedal that keeps time with its bar
+    /// (`GuitarAmpPlugin::song`). Only read from the host while one does
+    pub song: Song,
 }
 
 /// What the plugin starts with. The parameters in `lib.rs` take their defaults from here
@@ -154,6 +159,7 @@ impl Default for AmpSettings {
             tuner_on: false,
             layout: Layout::default(),
             slots: [BlockSettings::None; MAX_SLOTS],
+            song: Song::default(),
         }
     }
 }

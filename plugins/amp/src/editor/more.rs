@@ -83,6 +83,8 @@ fn shipped_caption(kind: EffectKind, index: usize) -> &'static str {
         (EffectKind::Reverb, 1) => "Lo cut",
         (EffectKind::Reverb, 2) => "Hi cut",
         (EffectKind::Distortion | EffectKind::Buzzsaw, _) => "Tight",
+        (EffectKind::Slicer, 0) => "Soft",
+        (EffectKind::Slicer, 1) => "Sides",
         _ => "More",
     }
 }
@@ -104,6 +106,9 @@ fn own_knob(params: &GuitarAmpParams, kind: EffectKind, index: usize) -> Option<
         (EffectKind::Reverb, 0) => Some(&params.reverb_pre_delay),
         (EffectKind::Reverb, 1) => Some(&params.reverb_low_cut),
         (EffectKind::Reverb, 2) => Some(&params.reverb_high_cut),
+        // The Slicer has no parameters of its own and never stands at home: Soft and Sides are
+        // only read as this one is, `Off` and then 0.1 to 10.0
+        (EffectKind::Slicer, _) => Some(&params.comp_blend),
         _ => None,
     }
 }

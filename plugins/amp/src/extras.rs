@@ -114,6 +114,11 @@ impl Pool {
         &mut self.units[Pool::index(kind, rank)]
     }
 
+    /// The step the pattern of a unit is on, for the editor (`Effect::lit_step`)
+    pub fn lit_step(&self, kind: EffectKind, rank: u8) -> Option<u8> {
+        self.units[Pool::index(kind, rank)].body.lit_step()
+    }
+
     pub fn units_mut(&mut self) -> impl Iterator<Item = &mut Unit> {
         self.units.iter_mut()
     }

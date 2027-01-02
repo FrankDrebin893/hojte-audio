@@ -8,6 +8,7 @@
 
 use crate::dsp::oversample::MAX_FACTOR;
 use crate::order::Zone;
+use crate::song::Song;
 
 // The chain works in pieces of at most this many samples, and reads the dials once per piece
 pub const CHUNK: usize = 32;
@@ -143,6 +144,17 @@ pub trait Effect {
     /// `steps` samples of the oversampled rate, the gate's), `None` where the block is not
     /// there: everything off. `snap` where nothing is heard of the pedal yet
     fn tell(&mut self, _settings: Option<&Self::Settings>, _zone: Zone, _steps: u32, _snap: bool) {}
+
+    /// Where the song is at the first sample of the piece that is processed next, told before
+    /// every piece, for a pedal that keeps time with the bar, and whether what it gives out
+    /// behind the cabinet is heard in `stereo`. Does not allocate
+    fn follow_song(&mut self, _song: &Song, _stereo: bool) {}
+
+    /// The step a pedal that plays a pattern is on, for the editor: the one the note that is
+    /// heard starts on. `None` in a rest and for every other pedal
+    fn lit_step(&self) -> Option<u8> {
+        None
+    }
 
     /// In front of the amp: one channel, at the oversampled rate. Does not allocate
     fn process_front(&mut self, settings: &Self::Settings, block: &mut [f32]);

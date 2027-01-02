@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// The sun cut into upright slices that have slid apart (wide, four knobs)
+    Slices,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +91,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Slices => slices(&print),
     }
 }
 
@@ -532,5 +535,25 @@ fn sawblade(print: &Print) {
     print.path(&teeth, LINE, SILK);
     for radius in [22.5, 9.0] {
         print.ring(ROUND_CENTER, radius, LINE, SILK);
+    }
+}
+
+fn slices(print: &Print) {
+    const RADIUS: f32 = 39.5;
+    const PITCH: f32 = 12.0;
+    const HALF: f32 = 4.5;
+    // Under the Slicer's display, which takes the place above
+    let (x, y) = (ROUND_CENTER.0, 165.0);
+    for slice in -3..=3 {
+        let (middle, slid) = (PITCH * slice as f32, if slice % 2 == 0 { -5.0 } else { 5.0 });
+        // Round its top from the left, then round its bottom back
+        let tops = (0..=6).map(|step| middle - HALF + 2.0 * HALF * step as f32 / 6.0);
+        let chord = |dx: f32| (RADIUS * RADIUS - dx * dx).max(0.0).sqrt();
+        let top: Vec<_> = tops.map(|dx| (x + dx, y + slid - chord(dx))).collect();
+        let bottom = top.iter().rev().map(|&(at, up)| (at, 2.0 * (y + slid) - up));
+        let mut outline: Vec<_> = top.iter().copied().chain(bottom).collect();
+        outline.push(outline[0]);
+        print.fill(&outline, print.coat());
+        print.path(&outline, LINE, SILK);
     }
 }

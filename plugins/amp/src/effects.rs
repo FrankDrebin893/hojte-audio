@@ -40,7 +40,9 @@ use crate::mods::tremolo::{Tremolo, TremoloSettings};
 use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
+use crate::slicer::{Slicer, SlicerSettings};
 use crate::slots::{EffectKind, KNOBS, MORE_KNOBS};
+use crate::song::Song;
 use crate::wah::{WahEffect, WahSettings};
 use crate::GuitarAmpParams;
 use nih_plug::prelude::Param;
@@ -209,6 +211,20 @@ macro_rules! effects {
                         }
                         (Body::$kind(effect), _) => Effect::tell(effect, None, zone, steps, snap),
                     )*
+                }
+            }
+
+            /// Where the song is as the next piece begins. Does not allocate
+            pub fn follow_song(&mut self, song: &Song, stereo: bool) {
+                match self {
+                    $(Body::$kind(effect) => Effect::follow_song(effect, song, stereo),)*
+                }
+            }
+
+            /// The step a pedal that plays a pattern is on, for the editor
+            pub fn lit_step(&self) -> Option<u8> {
+                match self {
+                    $(Body::$kind(effect) => Effect::lit_step(effect),)*
                 }
             }
 
@@ -511,6 +527,16 @@ effects! {
         pedal: Some(Pedal::Tremolo), effect: Tremolo, settings: TremoloSettings,
         home: |s, _| s.tremolo
     },
+    // Made after the twelve, and only ever on a slot. It is told where the song is by
+    // `follow_song`, not with the tempo here
+    Slicer {
+        id: "slicer", knobs: 4, more: 2,
+        slot: |_, on, [pattern, speed, length, depth, _], [soft, sides, ..], _| SlicerSettings {
+            on, pattern, speed, length, depth, soft, sides,
+        },
+        pedal: None, effect: Slicer, settings: SlicerSettings,
+        home: |_, _| SlicerSettings::default()
+    },
     Delay {
         id: "delay", knobs: 5, more: 3,
         slot: |p, on, [k1, k2, k3, k4, k5], [m1, m2, m3, ..], tempo_bpm| DelaySettings {
@@ -580,6 +606,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Slicer(_), BlockSettings::Slicer(_)) => EffectKind::Slicer,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +643,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Slicer, "slicer", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -627,6 +655,8 @@ mod tests {
                 // Tight
                 EffectKind::Distortion | EffectKind::Buzzsaw => 1,
                 EffectKind::Eq => 2,
+                // Soft and Sides
+                EffectKind::Slicer => 2,
                 // Three dials each: the Gate's and the Delay's (#602)
                 EffectKind::Gate | EffectKind::Delay => 3,
                 // Three dials (#603) and the voicing (#731)
@@ -644,7 +674,7 @@ mod tests {
             CARDS,
             [
                 Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Tremolo, Slicer, Delay, Reverb
             ]
         );
     }

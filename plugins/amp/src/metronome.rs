@@ -3,6 +3,7 @@
 //! and transport. The click is added to the plugin's output after the whole chain, so the amp
 //! never distorts it. Nothing here allocates: a voice is a few numbers.
 
+use crate::song::{Place, Song};
 use nih_plug::prelude::*;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
@@ -309,8 +310,12 @@ pub struct Metronome {
     /// Samples to the next beat. Zero or below: it falls on this sample. Kept as a fraction
     /// of a sample, so beats that are not a whole number of samples apart never drift
     until_beat: f64,
-    /// Which beat of the bar the next one is, from 0
+    /// Which beat of the bar the next one is, from 0, and which bar that is since the click was
+    /// switched on
     next_beat: u32,
+    next_bar: i64,
+    /// Samples from the beat before the next one to it, at the tempo it was counted out at
+    gap: f64,
     was_on: bool,
     voice: Voice,
     /// 1 while the click sounds, 0 while it is hushed, ramped between over `HUSH_SECONDS`
@@ -330,6 +335,8 @@ impl Metronome {
             sample_rate: 48_000.0,
             until_beat: 0.0,
             next_beat: 0,
+            next_bar: 0,
+            gap: 0.0,
             was_on: false,
             voice: Voice::IDLE,
             gate: 1.0,
@@ -421,6 +428,31 @@ impl Metronome {
         Some(at.min(f64::from(u32::MAX)) as u32)
     }
 
+    /// Where the click is at the next block's first sample and how fast it goes, for a pedal that
+    /// keeps time with the bar: `None` while it is off, or follows a host that is stopped. The
+    /// bars are counted from where it was switched on. Between two beats it goes at the tempo
+    /// they were counted out at, as the click does
+    pub fn song(&self, settings: &MetronomeSettings) -> Option<Song> {
+        let followed = settings.host_tempo.filter(|tempo| settings.sync && *tempo > 0.0);
+        if !settings.on || (followed.is_some() && !settings.host_playing) {
+            return None;
+        }
+        let signature = settings.time_signature;
+        let quarters = signature.quarters_per_beat();
+        let bar = f64::from(signature.beats()) * quarters;
+        let (beats, gap) = if self.was_on && self.gap > 0.0 {
+            (f64::from(self.next_beat) - self.until_beat / self.gap, self.gap)
+        } else {
+            let bpm = followed.unwrap_or(f64::from(settings.bpm.clamp(BPM_MIN, BPM_MAX)));
+            (0.0, self.period(bpm, quarters))
+        };
+        let number = if self.was_on { self.next_bar } else { 0 };
+        Some(Song {
+            bpm: 60.0 * quarters * f64::from(self.sample_rate) / gap,
+            place: Some(Place::new(beats * quarters, bar, number)),
+        })
+    }
+
     /// Adds the click to a block. A block of one channel is the left one
     pub fn process(
         &mut self,
@@ -490,6 +522,7 @@ impl Metronome {
                 self.was_on = true;
                 self.until_beat = 0.0;
                 self.next_beat = 0;
+                self.next_bar = 0;
             }
             if settings.sync {
                 if let Some(tempo) = settings.host_tempo.filter(|tempo| *tempo > 0.0) {
@@ -529,7 +562,9 @@ impl Metronome {
                     self.voice = Voice::start(settings.sound, accent, self.sample_rate);
                     self.reading.beat(accent);
                     self.next_beat = (self.next_beat + 1) % beats;
+                    self.next_bar += i64::from(self.next_beat == 0);
                     self.until_beat += period;
+                    self.gap = period;
                 }
                 self.until_beat -= 1.0;
             }
@@ -849,6 +884,62 @@ pub(crate) mod tests {
                 assert!(mean.abs() < 25.0, "{sound:?}: mean {mean}");
             }
         }
+    }
+
+    /// What a pedal that keeps time with the click is told: every click falls on a beat of the
+    /// bar, the downbeat on its line, in every time, also when the tempo is turned meanwhile
+    #[test]
+    fn test_the_song_of_the_click_has_its_beats_where_the_clicks_are() {
+        for time_signature in TimeSignature::ALL {
+            let quarters = time_signature.quarters_per_beat();
+            let bar = quarters * f64::from(time_signature.beats());
+            let mut metronome = Metronome::new();
+            metronome.set_sample_rate(48_000.0);
+            let reading = metronome.reading();
+            let (mut clicks, mut downbeats) = (0, 0);
+            for block in 0..1500 {
+                let bpm = [97.0, 211.0, 60.0][block / 500];
+                let settings = MetronomeSettings { time_signature, ..running(bpm) };
+                let song = metronome.song(&settings).unwrap();
+                let place = song.place.unwrap();
+                assert_eq!(place.bar, bar);
+                let mut left = [0.0f32; 256];
+                metronome.process(&settings, &mut left, None);
+                // The block's own click, if it has one, is where the song crosses a beat
+                let (count, accent) = reading.read();
+                let end = song.after(256, 48_000.0).place.unwrap();
+                let beat_of =
+                    |place: Place| (place.number as f64 * bar + place.into_bar) / quarters;
+                let crossed = (beat_of(end) - 1e-7).floor() > (beat_of(place) - 1e-7).floor();
+                assert_eq!(count != clicks, crossed, "{time_signature:?} block {block}: {place:?}");
+                if count != clicks {
+                    clicks = count;
+                    if accent {
+                        // The bar it starts is the one counted, from 0
+                        let line = if place.into_bar < 1e-7 { place.number } else { end.number };
+                        assert_eq!(line, downbeats, "{time_signature:?} block {block}");
+                        downbeats += 1;
+                    }
+                }
+            }
+            assert!(downbeats > 3, "{time_signature:?}");
+        }
+    }
+
+    #[test]
+    fn test_the_click_has_a_song_only_while_it_runs() {
+        let metronome = Metronome::new();
+        assert_eq!(metronome.song(&MetronomeSettings::default()), None);
+        // Just switched on: the next sample is the first of bar 0
+        let first = Place { into_bar: 0.0, bar: 4.0, number: 0 };
+        let song = metronome.song(&running(90.0)).unwrap();
+        assert!((song.bpm - 90.0).abs() < 1e-9 && song.place == Some(first), "{song:?}");
+        // Along with a host it stops when that does, and with one that gives no tempo it runs
+        let synced = MetronomeSettings { sync: true, host_tempo: Some(140.0), ..running(90.0) };
+        assert_eq!(metronome.song(&synced), None);
+        let song = metronome.song(&MetronomeSettings { host_playing: true, ..synced }).unwrap();
+        assert!((song.bpm - 140.0).abs() < 1e-9, "{song:?}");
+        assert!(metronome.song(&MetronomeSettings { host_tempo: None, ..synced }).is_some());
     }
 
     #[test]

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Slicer in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py slicer     [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` they write `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -116,9 +117,25 @@ def sawblade():
     return p
 
 
+def slices():
+    """The sun on the sea, cut into upright slices that have slid apart, every other one up. Smaller and lower than the
+    other round prints: the Slicer's display and the words over it take the place above"""
+    p, (cx, cy), pitch, gap = Print(), (MIDDLE[0], 330), 24, 6
+    for i in range(-3, 4):
+        slid = cy + (10 if i % 2 else -10)
+        x, y = p.x - cx - i * pitch, p.y - slid
+        away = np.maximum(np.abs(x) - (pitch - gap) / 2, np.hypot(p.x - cx, y) - 79)
+        p.line(away, *LIGHT)
+        # The light on the water, closer together towards the bottom
+        for at in (4, 19, 32, 43, 52, 60, 67):
+            p.line(y - at, *DARK, within=away + 3.5)
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "slicer": dict(paint="#7c0a2b", dark="#2e0310", light=CREAM, grain=0.16, rough=0.34, draw=slices),
 }
 
 

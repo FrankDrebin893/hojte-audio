@@ -360,6 +360,64 @@ fn look_shots() {
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
 }
 
+/// Pictures of the Slicer for somebody to look at, not a check: as it comes, playing other rhythms
+/// with a note lit, and with its More side open
+///
+///     LOOK_OUT=/tmp/look cargo test -p amp --lib look_slicer -- --ignored
+#[test]
+#[ignore = "draws pictures to look at"]
+#[cfg(target_os = "linux")]
+fn look_slicer() {
+    use EffectKind::{Delay, Slicer, Tremolo};
+    let host = NoHost;
+    let setter = ParamSetter::new(&host);
+    // The rhythm, the speed, Length, Depth, Soft and Sides of each of the two
+    for (name, dials) in [
+        ("slicer-as-it-comes", [[0.5, 0.5, 0.5, 0.5, 0.0, 0.0]; 2]),
+        ("slicer-playing", [[0.7, 0.5, 0.7, 1.0, 0.0, 0.0], [0.1, 0.75, 0.8, 0.1, 0.6, 1.0]]),
+        ("slicer-others", [[0.6, 0.5, 0.6, 0.8, 1.0, 0.0], [1.0, 0.25, 1.0, 1.0, 0.0, 0.5]]),
+    ] {
+        let mut params = rig(Amp::Clear, None);
+        let chain = chain_of(&[Slicer], &[Tremolo, Slicer, Delay]);
+        let slots: Vec<u8> = chain
+            .blocks()
+            .iter()
+            .filter(|block| block.kind == Slicer)
+            .map(|block| block.slot)
+            .collect();
+        assert_eq!(slots, [0, 1]);
+        params.chain.put(chain);
+        let on = name != "slicer-as-it-comes";
+        for (nth, (slot, [k1, k2, k3, k4, ..])) in
+            [&mut params.slot1, &mut params.slot2].into_iter().zip(dials).enumerate()
+        {
+            slot.on = BoolParam::new(format!("{nth} on"), on);
+            let places = [&mut slot.k1, &mut slot.k2, &mut slot.k3, &mut slot.k4];
+            for (at, (knob, value)) in places.into_iter().zip([k1, k2, k3, k4]).enumerate() {
+                *knob = crate::dial_param(&format!("{nth} {at}"), value);
+            }
+        }
+        for (more, [.., m1, m2]) in [&mut params.more1, &mut params.more2].into_iter().zip(dials) {
+            more.m1 = crate::dial_param(&format!("{name} {m1} soft"), m1);
+            more.m2 = crate::dial_param(&format!("{name} {m2} sides"), m2);
+        }
+        let reading = LampReading::new();
+        let mut lit = [None; crate::slots::MAX_SLOTS];
+        (lit[0], lit[1]) = (Some(4), Some(4));
+        reading.set_steps(&lit);
+        save_look(
+            name,
+            harness_of(&params, &setter, None, |view| {
+                if on {
+                    // Long from now, so the window's own look does not put it out again
+                    view.lamps.look(&reading, false, 1e9);
+                    view.views = more::Views::default().turned(slots[1]);
+                }
+            }),
+        );
+    }
+}
+
 /// Pictures of the sheets that rise over the rig, the drawers and the effects bank, for somebody
 /// to look at, not a check
 ///

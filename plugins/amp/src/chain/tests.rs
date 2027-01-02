@@ -23,6 +23,7 @@ use crate::order::{ChainOrder, Pedal};
 use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
 use crate::second::SecondSettings;
+use crate::slicer::SlicerSettings;
 use crate::slots::{Chain, EffectKind};
 use crate::test_util::*;
 use crate::tuner::tests::{note_hz as tuner_note_hz, string as tuner_string};
@@ -41,6 +42,7 @@ mod flat_and_velvet;
 mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
+mod slicer;
 mod squeal;
 mod width;
 
@@ -7221,6 +7223,12 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Slicer => BlockSettings::Slicer(SlicerSettings {
+            on: true,
+            depth: 0.9,
+            soft: 0.3,
+            ..SlicerSettings::default()
+        }),
     }
 }
 
@@ -7243,6 +7251,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Slicer(s) => BlockSettings::Slicer(SlicerSettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7271,7 +7280,7 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Slicer(_) => {}
     }
     settings
 }

@@ -3,7 +3,8 @@
 //! what it knows in atomics once per block, and the editor reads them when it draws. Neither
 //! waits for the other, and the sound is the same whether anyone looks or not.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use crate::slots::MAX_SLOTS;
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use suite_common::ui::{lit_level_lamps, AmpActivity, LEVEL_MIN_DB};
 
 // How long the clip lamp stays lit after the output was last over the knee: long enough to
@@ -35,7 +36,13 @@ pub struct LampReading {
     // keeps the largest
     input_peak: AtomicU32,
     output_peak: AtomicU32,
+    // By slot: the step a pedal that plays a pattern is on, counted from 1, or 0 for none
+    steps: [AtomicU8; MAX_SLOTS],
 }
+
+/// The step that is lit on the pedal of every slot, `None` for one that plays no pattern or
+/// rests
+pub type LitSteps = [Option<u8>; MAX_SLOTS];
 
 impl LampReading {
     pub fn new() -> Self {
@@ -44,6 +51,18 @@ impl LampReading {
             clips: AtomicU32::new(0),
             input_peak: AtomicU32::new(0),
             output_peak: AtomicU32::new(0),
+            steps: std::array::from_fn(|_| AtomicU8::new(0)),
+        }
+    }
+
+    /// The step each slot's pattern was on when the last block ended
+    pub fn steps(&self) -> LitSteps {
+        std::array::from_fn(|slot| self.steps[slot].load(Ordering::Relaxed).checked_sub(1))
+    }
+
+    pub fn set_steps(&self, lit: &LitSteps) {
+        for (step, lit) in self.steps.iter().zip(lit) {
+            step.store(lit.map_or(0, |step| step + 1), Ordering::Relaxed);
         }
     }
 
@@ -153,6 +172,9 @@ pub struct LampView {
     anim: AmpActivity,
     anim_at: f64,
     anim_shown_at: f64,
+    // The steps that are lit on the pedals that play a pattern
+    shown_steps: LitSteps,
+    steps_shown_at: f64,
 }
 
 impl LampView {
@@ -170,6 +192,8 @@ impl LampView {
             anim: AmpActivity::IDLE,
             anim_at: f64::NEG_INFINITY,
             anim_shown_at: f64::NEG_INFINITY,
+            shown_steps: [None; MAX_SLOTS],
+            steps_shown_at: f64::NEG_INFINITY,
         }
     }
 
@@ -194,6 +218,13 @@ impl LampView {
         if moved && now - self.levels_shown_at >= METER_REPAINT_S {
             self.shown_levels = levels;
             self.levels_shown_at = now;
+            changed = true;
+        }
+
+        let steps = reading.steps();
+        if steps != self.shown_steps && now - self.steps_shown_at >= METER_REPAINT_S {
+            self.shown_steps = steps;
+            self.steps_shown_at = now;
             changed = true;
         }
 
@@ -250,6 +281,11 @@ impl LampView {
     /// a repaint
     pub fn levels(&self) -> [f32; 2] {
         self.shown_levels
+    }
+
+    /// The step that is lit on each slot's pedal, as of the last look that asked for a repaint
+    pub fn steps(&self) -> &LitSteps {
+        &self.shown_steps
     }
 
     /// Whether the gate's lamp and the clip lamp are lit, as of the last look that asked

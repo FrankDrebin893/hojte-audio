@@ -331,8 +331,9 @@ impl<P: Plugin> ProcessContext<P> for Events<'_, P>
 where
     PluginNoteEvent<P>: Copy,
 {
+    /// A DAW: the standalone program has no song, and a plugin may leave its transport alone
     fn plugin_api(&self) -> PluginApi {
-        PluginApi::Standalone
+        PluginApi::Vst3
     }
     fn execute_background(&self, _task: P::BackgroundTask) {}
     fn execute_gui(&self, _task: P::BackgroundTask) {}
