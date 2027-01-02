@@ -109,7 +109,9 @@ Pitch shifter tests are in `crates/suite_common/src/dsp/pitch/tests.rs` and cove
 - The tone as a note rings: the treble of a chord that does not fade starts lower and comes up when it is shifted down,
   the other way round shifted up, and a second chord strummed over it starts over alone. Held low notes and chords, vibrato
   and a bend do not start over at any latency, nor does what rings when the shift is switched on or the latency
-  changed, and a bend does not get brighter. `pitch/age.rs` has tests of its own.
+  changed, and a bend does not get brighter. (The strings are made up
+  and held for a second or two; recorded low ones do start over in part at 6 ms, later on.) `pitch/age.rs` has tests
+  of its own.
   A steady tone is therefore measured after it has rung for two seconds (`STEADY`)
 - Reset and silence
 
