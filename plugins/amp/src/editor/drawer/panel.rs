@@ -98,7 +98,7 @@ pub(super) fn amp_panel(
     let told = guide::amp(amp);
     let picture = amp_picture(amp.index());
     let about = About {
-        group: told.gain.title(),
+        group: told.group.title(),
         name: amp.model().name,
         sentence: told.sentence,
         playing: plays.then(|| format!("playing on Amp {}", lane + 1)),

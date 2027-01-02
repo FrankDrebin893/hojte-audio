@@ -1,0 +1,16 @@
+[
+  {
+    "name": "folk_cab_gain3",
+    "di": "bench/di/di_clean.wav",
+    "ref": "bench/ref/fx_clean_acoustic.wav",
+    "cab_off": false,
+    "gain": 0.3
+  },
+  {
+    "name": "folk_cab_gain8",
+    "di": "bench/di/di_clean.wav",
+    "ref": "bench/ref/fx_clean_acoustic.wav",
+    "cab_off": false,
+    "gain": 0.8
+  }
+]

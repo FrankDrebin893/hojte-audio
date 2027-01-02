@@ -976,8 +976,10 @@ pub mod tests {
                 let taps = load(&path, sample_rate).unwrap();
                 let (difference, freq_hz) =
                     off_the_built_in_db(&taps, amp, sample_rate, BAND_HZ[1], 80);
+                // Folk's body still rings where a file is cut (`USER_IR_MS`)
+                let close = if amp == Amp::Folk { 0.9 } else { 0.25 };
                 assert!(
-                    difference.abs() < 0.25,
+                    difference.abs() < close,
                     "{:?} at {} Hz: {:.2} dB at {:.0} Hz",
                     amp,
                     sample_rate,

@@ -4,7 +4,7 @@
 //! the test holds each group's band instead
 
 use super::*;
-use crate::guide::{self, Gain};
+use crate::guide::{self, Group};
 
 /// The level of the note the dirt is measured with, in dBFS RMS
 const NOTE_DB: f32 = -30.0;
@@ -60,22 +60,22 @@ fn test_the_low_end_and_bright_meters_are_what_each_amp_measures() {
 #[test]
 fn test_the_dirt_meter_is_in_the_band_of_the_amps_group() {
     for each in &guide::AMPS {
-        let band = match each.gain {
-            Gain::Clean => 1..=2,
-            Gain::Crunch => 3..=6,
-            Gain::High => 7..=10,
+        let band = match each.group {
+            Group::Acoustic | Group::Clean => 1..=2,
+            Group::Crunch => 3..=6,
+            Group::High => 7..=10,
         };
         assert!(band.contains(&each.meters.dirt), "{:?}: {}", each.amp, each.meters.dirt);
     }
 }
 
-// The clean amps measure no distortion at Gain 5, so only the other two columns have an order
+// The acoustic and clean amps measure no distortion at Gain 5: only the other two columns have an order
 #[test]
 fn test_dirt_follows_the_measured_distortion_within_crunch_and_high_gain() {
-    for gain in [Gain::Crunch, Gain::High] {
+    for group in [Group::Crunch, Group::High] {
         let mut measured: Vec<(f32, Amp, u8)> = guide::AMPS
             .iter()
-            .filter(|each| each.gain == gain)
+            .filter(|each| each.group == group)
             .map(|each| (distortion_db(each.amp), each.amp, each.meters.dirt))
             .collect();
         measured.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -86,8 +86,9 @@ fn test_dirt_follows_the_measured_distortion_within_crunch_and_high_gain() {
 }
 
 #[test]
-fn test_no_amp_in_the_clean_column_bends_a_note_at_gain_5() {
-    for each in guide::AMPS.iter().filter(|each| each.gain == Gain::Clean) {
+fn test_no_amp_in_the_acoustic_and_clean_columns_bends_a_note_at_gain_5() {
+    let unbent = [Group::Acoustic, Group::Clean];
+    for each in guide::AMPS.iter().filter(|each| unbent.contains(&each.group)) {
         let thd = distortion_db(each.amp);
         assert!(thd < -100.0, "{:?}: {thd:.1} dB", each.amp);
     }

@@ -37,7 +37,7 @@ const PILOT_GREEN: Color32 = rgb(60, 214, 92);
 const PILOT_ROSE: Color32 = rgb(232, 92, 150);
 
 /// The looks, in the order of `Amp::ALL`
-const LOOKS: [Look; 17] = [
+const LOOKS: [Look; 18] = [
     // Clear: ivory, a wheat cloth with a fine gold thread, a chrome panel and chrome knobs
     Look {
         head: HeadStyle {
@@ -611,6 +611,36 @@ const LOOKS: [Look; 17] = [
         },
         knobs: KnobCap::MachinedDark,
     },
+    // Folk: the top of an acoustic guitar, rendered by `scripts/folk-art.py`. Spruce bound in ivory
+    // round an oval sound hole, with the name on the maker's label inside it, the knobs on a rosewood
+    // bridge and an amber lamp. The covering and the felt here are the fallback's
+    Look {
+        head: HeadStyle {
+            tolex: Tolex::Smooth,
+            covering: rgb(226, 182, 116),
+            piping: Some(rgb(243, 230, 198)),
+            grille: Grille::Felt,
+            cloth: rgb(58, 28, 18),
+            cloth_stripe: None,
+            grille_height: GRILLE_HEIGHT,
+            panel: Plate::DarkWood,
+            print: SILK,
+            panel_stripe: None,
+            jewel: PILOT_AMBER,
+            corners: None,
+            tube_glow: None,
+            artwork: Some(artwork::HEAD_FOLK),
+            baked_layout: Some(BakedLayout {
+                knob_x: [102.5, 146.0, 189.5, 233.0, 276.5, 320.0],
+                knob_y: 173.5,
+                knob_radius: 11.5,
+                jack: [61.0, 173.5],
+                jewel: [362.0, 173.5],
+                plaque_center: [210.0, 91.5],
+            }),
+        },
+        knobs: KnobCap::CreamChickenHead,
+    },
 ];
 
 /// The look of `amp`'s head
@@ -657,7 +687,7 @@ const STEEL_MESH: Color32 = rgb(150, 150, 148);
 const SILVER_CLOTH: Color32 = rgb(172, 172, 168);
 
 /// The amps' own cabinets, in the order of `Amp::ALL`
-const OWN_CABS: [CabStyle; 17] = [
+const OWN_CABS: [CabStyle; 18] = [
     // Clear: one 12" in an open back, ivory with a wheat cloth like its head's
     CabStyle {
         artwork: Some(artwork::CAB_CLEAR),
@@ -807,6 +837,14 @@ const OWN_CABS: [CabStyle; 17] = [
         piping: Some(rgb(206, 198, 210)),
         corners: Some(Corners::Chrome),
         ..cab(Tolex::Levant, rgb(68, 42, 82), Grille::Silver, SILVER_CLOTH, Speakers::Two12)
+    },
+    // Folk: no speaker but a guitar's sound hole, its strings running down to the bridge. The
+    // fallback is the nearest there is: one 8" behind felt
+    CabStyle {
+        piping: Some(rgb(243, 230, 198)),
+        artwork: Some(artwork::CAB_FOLK),
+        baked_own: true,
+        ..cab(Tolex::Smooth, rgb(226, 182, 116), Grille::Felt, rgb(58, 28, 18), Speakers::One8)
     },
 ];
 
@@ -1030,6 +1068,7 @@ mod tests {
             (Amp::Pocket, Tolex::Smooth, Plate::BrushedChrome, KnobCap::GoldTop),
             (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
             (Amp::Bloom, Tolex::Levant, Plate::BrushedChrome, KnobCap::MachinedDark),
+            (Amp::Folk, Tolex::Smooth, Plate::DarkWood, KnobCap::CreamChickenHead),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -1039,7 +1078,7 @@ mod tests {
 
     // Each head is told from the others at a glance: of its covering, its grille, its panel
     // and its knobs, at least two differ from any other head's (there are only four of
-    // some, so with seventeen amps some are shared), and so does the colour of its covering
+    // some, so with eighteen amps some are shared), and so does the colour of its covering
     #[test]
     fn test_no_two_heads_are_alike() {
         for (i, a) in LOOKS.iter().enumerate() {
@@ -1142,6 +1181,7 @@ mod tests {
             (Amp::Pocket, Tolex::Smooth, Grille::Basketweave, Speakers::One8, None),
             (Amp::Solid, Tolex::Smooth, Grille::Silver, Speakers::Two10, None),
             (Amp::Bloom, Tolex::Levant, Grille::Silver, Speakers::Two12, Some(Corners::Chrome)),
+            (Amp::Folk, Tolex::Smooth, Grille::Felt, Speakers::One8, None),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);

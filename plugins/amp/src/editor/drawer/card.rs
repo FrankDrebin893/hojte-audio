@@ -90,7 +90,7 @@ pub(super) fn pointed(ui: &Ui, response: &Response) -> f32 {
 /// How wide the niche of a card is
 fn niche_width(what: What, card: Rect) -> f32 {
     match what {
-        What::Amp => 108.0,
+        What::Amp => 96.0,
         // A narrower card has a narrower niche: the last columns', and those on the amps' panel
         What::Cabinet if card.width() < 230.0 => 58.0,
         What::Cabinet if card.width() < 255.0 => 72.0,
