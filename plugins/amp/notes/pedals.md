@@ -238,7 +238,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - Fast is the slot's fifth knob, over the middle or not: a new slot has it in the middle, which is slow. It is drawn as a
     button with a lamp in the Delay's Tap place (`rotary_pedal` in `editor.rs`), and a host can automate it
   - Its trims (`DEPTH_TRIM_DB`, `HORN_TRIM_DB`, `DRIVE_TRIM_DB`) come from `rotary_report`, behind the cabinet at 48 kHz and
-    `PEDAL_DI_DB`. Drive's gain starts at -9 dB, where the clipper is clean, so that turning it up from Off is no step
+    `PEDAL_DI_DB`. Drive's gain starts at -9 dB, where the clipper is clean, so that turning it up from Off is no step. In front
+    of an amp it does not push it, so at 10 what folds back is under -75 dB with every amp at Gain 3 and 10
   - Cost at 48 kHz, in front of the amp and behind the cabinet: 1.6 and 0.8 % of a core, with Drive 1.9 and 1.1 %
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development

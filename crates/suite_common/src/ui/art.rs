@@ -538,13 +538,10 @@ fn sawblade(print: &Print) {
 
 fn maelstrom(print: &Print) {
     const ARMS: usize = 5;
-    // As in its picture: between the upper knobs' values and the lower ones' ticks, where the
-    // cream arms have room
-    const EYE: (f32, f32) = (90.0, 145.0);
-    let (x, y) = EYE;
-    print.disc(EYE, 42.0, print.coat());
+    let (x, y) = ROUND_CENTER;
+    print.disc(ROUND_CENTER, 58.0, print.coat());
     for arm in 0..ARMS {
-        // Into the eye, two fifths of a turn on the way
+        // From the end of the clear paint into the eye, two fifths of a turn on the way
         let points: Vec<(f32, f32)> = (0..=24)
             .map(|step| {
                 let way = step as f32 / 24.0;
@@ -555,5 +552,5 @@ fn maelstrom(print: &Print) {
             .collect();
         print.path(&points, LINE, SILK);
     }
-    print.ring(EYE, 4.0, LINE, SILK);
+    print.ring(ROUND_CENTER, 4.0, LINE, SILK);
 }

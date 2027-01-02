@@ -124,13 +124,12 @@ def sawblade():
 
 def maelstrom():
     """A maelstrom from above: arms of water that wind into its eye, closer and closer together"""
-    # Higher than the other prints, where the values over it and the lower knobs' ticks leave the widest gap. The cream
-    # stays in that gap: further out an arm goes on in the dark, which may run under a knob
-    p, (cx, cy), arms, eye, clear, rim = Print(), (W / 2, 290), 5, 12, 50, 84
+    # An arm is cream as far as the clear paint goes, and goes on in the dark ink, which may run under a knob
+    p, (cx, cy), arms, eye, clear, rim = Print(218), MIDDLE, 5, 12, 50, 116
     x, y = p.x - cx, p.y - cy
     r = np.maximum(np.hypot(x, y), 1e-3)
     # Along an arm the angle goes on by the same much for every doubling of the distance, so they all have the same slant
-    slant = 0.62 * 2 * math.pi / math.log(rim / eye)
+    slant = 0.72 * 2 * math.pi / math.log(rim / eye)
     turn = np.arctan2(x, -y) + slant * np.log(r / rim)
     turn += 0.05 * np.sin(3 * np.arctan2(x, -y)) * np.sin(math.pi * np.clip((r - eye) / (rim - eye), 0, 1))
     lines = arms * 4
@@ -143,7 +142,7 @@ def maelstrom():
             p.line(away, *DARK, within=np.maximum(r - rim, clear + 4 - r))
         else:
             # The dark water between two arms ends where it would run together
-            ends, starts = rim - (8, 0, 4)[i % 4 - 1], (40, 28, 46)[i % 4 - 1]
+            ends, starts = rim - (10, 0, 5)[i % 4 - 1], (44, 30, 52)[i % 4 - 1]
             p.line(away, *DARK, within=np.maximum(r - ends, starts - r))
     p.line(r - eye + 4, *LIGHT)
     return p

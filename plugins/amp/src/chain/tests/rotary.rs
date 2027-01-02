@@ -65,6 +65,22 @@ fn test_it_is_wide_behind_the_cabinet_only() {
     }
 }
 
+/// Flat out in front of every amp, at Gain 3 and 10 and at the lowest rate, where it is worst,
+/// what folds back of its Drive and of the amp behind it is under -70 dB. The cabinet stands
+/// still, for a turning one puts tones of its own beside every harmonic
+#[test]
+fn test_its_drive_does_not_alias_in_front_of_any_amp() {
+    let flat_out = RotarySettings { depth: 0.0, drive: 1.0, ..FAST };
+    let tones = [(0.3, 1245.0), (0.3, 4186.0), (1.0, 1245.0), (1.0, 4186.0)];
+    let places: Vec<_> =
+        Amp::ALL.into_iter().flat_map(|amp| tones.map(|(gain, hz)| (amp, gain, hz))).collect();
+    on_all_cores(places, |(amp, gain, freq_hz)| {
+        let settings = settings(flat_out, Zone::Front, amp, gain);
+        let aliasing = aliasing_db_at(&settings, freq_hz, 44_100.0);
+        assert!(aliasing < -70.0, "{amp:?}, Gain {gain}, {freq_hz} Hz: {aliasing:.1} dB");
+    });
+}
+
 /// Writes clean playing through a clean amp as WAV files in `target/renders` (`amp_rotary_*.wav`):
 /// without the Rotary, and with it behind the cabinet going from slow to fast and back every four
 /// seconds, as it comes, with its Drive at 5 and with Depth at 10. `AMP_INPUT_WAV=<recording>`
