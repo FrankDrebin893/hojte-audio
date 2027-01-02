@@ -159,7 +159,7 @@ fn test_each_new_note_starts_from_nothing() {
 }
 
 /// A held note is one note: vibrato, two strings that beat against each other, a low string
-/// whose periods are long, and a bend
+/// whose periods are long, and a bend, with Sens up to 9. At 10 the beats start one
 #[test]
 fn test_a_held_note_is_left_to_ring() {
     let held = |partials: &dyn Fn(f32) -> Vec<(f32, f32)>| -> Vec<f32> {
@@ -198,7 +198,7 @@ fn test_a_held_note_is_left_to_ring() {
         ),
     ];
     for (name, guitar) in sounds {
-        for sens in [0.0, 0.5, 0.8] {
+        for sens in [0.0, 0.5, 0.9] {
             let gains = gains(swell(0.2, sens), &guitar, RATE);
             let shuts = shuts(&gains[samples(30.0, RATE)..samples(2000.0, RATE)], RATE);
             assert!(shuts.is_empty(), "{name} at Sens {sens}: {shuts:?}");
