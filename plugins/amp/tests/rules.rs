@@ -304,6 +304,7 @@ const PEDAL_TYPES: &[&str] = &[
     "Reverb",
     "Distortion",
     "Buzzsaw",
+    "Swell",
     "Freeze",
 ];
 

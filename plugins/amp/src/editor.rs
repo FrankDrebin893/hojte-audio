@@ -410,6 +410,9 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         EffectKind::Buzzsaw => {
             look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
         }
+        EffectKind::Swell => {
+            look("Swell", theme::PAINT_ROSE, Motif::Fiddlehead, ui::artwork::PEDAL_SWELL)
+        }
         EffectKind::Freeze => {
             look("Freeze", theme::PAINT_ICE, Motif::Snowflake, ui::artwork::PEDAL_FREEZE)
         }
@@ -455,13 +458,17 @@ pub(crate) fn paint_miniature_listed(
         EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
-        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
+        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion | EffectKind::Swell => {
+            (TRIO_RADIUS, PEDAL_LED)
+        }
         _ => (PAIR_RADIUS, PEDAL_LED),
     };
     let knobs: &[Vec2] = match kind {
-        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
-            &TRIO_KNOBS
-        }
+        EffectKind::Pitch
+        | EffectKind::Drive
+        | EffectKind::Delay
+        | EffectKind::Distortion
+        | EffectKind::Swell => &TRIO_KNOBS,
         EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
@@ -788,6 +795,11 @@ impl Pedals<'_> {
                 let [dist, low, high, level] = QUAD_KNOBS;
                 let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::Swell => {
+                let knobs =
+                    [(TRIO_KNOBS[0], "Rise"), (TRIO_KNOBS[1], "Sens"), (TRIO_KNOBS[2], "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
             }
         };
         let face = ui::mini_pedal(ui, rect, &kind_look(kind));

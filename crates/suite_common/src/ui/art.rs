@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// A young fern uncoiling, like the head of a violin (wide, three knobs)
+    Fiddlehead,
     /// A snow crystal in a round field (wide, four knobs)
     Snowflake,
 }
@@ -91,6 +93,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Fiddlehead => fiddlehead(&print),
         Motif::Snowflake => snowflake(&print),
     }
 }
@@ -555,4 +558,21 @@ fn sawblade(print: &Print) {
     for radius in [22.5, 9.0] {
         print.ring(ROUND_CENTER, radius, LINE, SILK);
     }
+}
+
+fn fiddlehead(print: &Print) {
+    const TURNS: f32 = 2.2;
+    let (x, y) = ROUND_CENTER;
+    print.disc(ROUND_CENTER, 49.0, print.coat());
+    // From the heart of the coil outwards, to where it runs out into the stem on the left
+    let mut line: Vec<_> = (0..=72)
+        .map(|step| {
+            let out = step as f32 / 72.0;
+            let angle = std::f32::consts::PI + (1.0 - out) * TURNS * std::f32::consts::TAU;
+            let radius = 2.0 + 27.0 * out;
+            (x + 3.0 + radius * angle.cos(), y - 12.0 + radius * angle.sin())
+        })
+        .collect();
+    line.extend([(x - 25.5, y + 6.0), (x - 22.0, y + 22.0), (x - 14.0, y + 42.0)]);
+    print.path(&line, LINE, SILK);
 }

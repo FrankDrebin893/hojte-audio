@@ -25,6 +25,7 @@ use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
 use crate::second::SecondSettings;
 use crate::slots::{Chain, EffectKind};
+use crate::swell::SwellSettings;
 use crate::test_util::*;
 use crate::tuner::tests::{note_hz as tuner_note_hz, string as tuner_string};
 use crate::user_cab::tests::{test_dir, whole_response, write_ir_wav};
@@ -44,6 +45,7 @@ mod guide_meters;
 mod late_gate;
 mod pocket_and_solid;
 mod squeal;
+mod swell;
 mod width;
 
 const SAMPLE_RATE: f32 = 48000.0;
@@ -7230,6 +7232,9 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Swell => {
+            BlockSettings::Swell(SwellSettings { on: true, rise: 0.4, sens: 0.6, level: 0.7 })
+        }
     }
 }
 
@@ -7252,6 +7257,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Swell(s) => BlockSettings::Swell(SwellSettings { on: false, ..s }),
         BlockSettings::Freeze(s) => BlockSettings::Freeze(FreezeSettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
@@ -7281,7 +7287,10 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Freeze(_) => {}
+        BlockSettings::Distortion(_)
+        | BlockSettings::Buzzsaw(_)
+        | BlockSettings::Swell(_)
+        | BlockSettings::Freeze(_) => {}
     }
     settings
 }

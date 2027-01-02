@@ -42,6 +42,7 @@ use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
 use crate::slots::{EffectKind, KNOBS, MORE_KNOBS};
+use crate::swell::{Swell, SwellSettings};
 use crate::wah::{WahEffect, WahSettings};
 use crate::GuitarAmpParams;
 use nih_plug::prelude::Param;
@@ -140,6 +141,18 @@ macro_rules! effects {
                     $(
                         (Body::$kind(effect), BlockSettings::$kind(settings)) => {
                             Effect::front_lag(effect, settings)
+                        }
+                        (Body::$kind(_), _) => 0,
+                    )*
+                }
+            }
+
+            /// How far it lags behind the cabinet
+            pub fn back_lag(&self, settings: &BlockSettings) -> usize {
+                match (self, settings) {
+                    $(
+                        (Body::$kind(effect), BlockSettings::$kind(settings)) => {
+                            Effect::back_lag(effect, settings)
                         }
                         (Body::$kind(_), _) => 0,
                     )*
@@ -459,6 +472,11 @@ effects! {
         pedal: None, effect: Buzzsaw, settings: BuzzsawSettings,
         home: |_, _| BuzzsawSettings::default()
     },
+    Swell {
+        id: "swell", knobs: 3, more: 0,
+        slot: |_, on, [rise, sens, level, ..], _, _| SwellSettings { on, rise, sens, level },
+        pedal: None, effect: Swell, settings: SwellSettings, home: |_, _| SwellSettings::default()
+    },
     Eq {
         id: "eq", knobs: 4, more: 2,
         slot: |p, on, [k1, k2, k3, k4, _], [m1, m2, ..], _| EqSettings {
@@ -598,6 +616,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Swell(_), BlockSettings::Swell(_)) => EffectKind::Swell,
                 (Body::Freeze(_), BlockSettings::Freeze(_)) => EffectKind::Freeze,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
@@ -635,6 +654,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Swell, "swell", 3),
             (Freeze, "freeze", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
@@ -663,8 +683,8 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Freeze, Reverb
+                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Swell, Eq, Phaser, Chorus,
+                Flanger, Tremolo, Delay, Freeze, Reverb
             ]
         );
     }

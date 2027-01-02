@@ -127,8 +127,8 @@ fn test_the_gate_does_not_cut_off_what_is_held() {
     }
 }
 
-/// Behind a pitch shifter in front of the amp, which holds the guitar up, the pedal is told by how
-/// much, and behind the cabinet too; without one it is told nothing
+/// Behind a pitch shifter, which holds the guitar up, the pedal is told by how much, whichever side
+/// of the amp either stands on; without one in front of it, it is told nothing
 #[test]
 fn test_the_pedal_is_told_how_late_a_pitch_shifter_in_front_of_it_is() {
     let guitar = strummed();
@@ -150,6 +150,8 @@ fn test_the_pedal_is_told_how_late_a_pitch_shifter_in_front_of_it_is() {
     let late = lag(&["amps=1", &pitch, &freeze, "amp"]);
     assert!(late > 0);
     assert_eq!(lag(&["amps=1", &pitch, "amp", &freeze]), late);
+    assert!(lag(&["amps=1", "amp", &pitch, &freeze]) > 0);
+    assert_eq!(lag(&["amps=1", "amp", &freeze, &pitch]), 0);
 }
 
 /// How well chords are held through clean and distorted amps, behind the cabinet and in front of

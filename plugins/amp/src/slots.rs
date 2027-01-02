@@ -18,9 +18,9 @@
 //! reads them as it always did, so a host's automation of them keeps working and nothing is
 //! copied or renamed. Every other block (a second delay, a pedal on the wrong slot, anything
 //! on slots the pedals do not own) keeps its values in the slot parameters, which the audio reads
-//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw,
-//! the Freeze) has no
-//! parameters of its own at all, only ever a slot's, and is in no project until it is put in.
+//! (`layout`, `extras`, #268). A pedal made since (the Distortion, the Buzzsaw, the Swell, the
+//! Freeze) has no parameters of its own at all, only ever a slot's, and is in no project until it
+//! is put in.
 //! A pedal the chain does not hold is not played, whatever its own switch says. A project or
 //! preset from before has no `chain` and opens as `Chain::from_order` of its `chain-order`: the
 //! same twelve pedals, in the saved order, with their own on/off state, which stays in their
@@ -91,11 +91,12 @@ pub enum EffectKind {
     Reverb,
     Distortion,
     Buzzsaw,
+    Swell,
     Freeze,
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 16] = [
+    pub const ALL: [EffectKind; 17] = [
         EffectKind::Gate,
         EffectKind::Drive,
         EffectKind::Comp,
@@ -111,6 +112,7 @@ impl EffectKind {
         EffectKind::Reverb,
         EffectKind::Distortion,
         EffectKind::Buzzsaw,
+        EffectKind::Swell,
         EffectKind::Freeze,
     ];
 
@@ -913,7 +915,7 @@ fn pedal_params(params: &GuitarAmpParams, kind: EffectKind) -> (ParamPtr, Vec<Pa
             (p.reverb_on.as_ptr(), vec![p.reverb_decay.as_ptr(), p.reverb_mix.as_ptr()])
         }
         // No parameters of their own, so no block of theirs is at home (`Chain::is_home`)
-        EffectKind::Distortion | EffectKind::Buzzsaw | EffectKind::Freeze => {
+        EffectKind::Distortion | EffectKind::Buzzsaw | EffectKind::Swell | EffectKind::Freeze => {
             unreachable!("{kind:?} only plays from a slot")
         }
     }
@@ -1677,6 +1679,7 @@ mod tests {
             BlockSettings::Reverb(s) => vec![s.decay_s, s.mix],
             BlockSettings::Distortion(s) => vec![s.dist, s.tone, s.level],
             BlockSettings::Buzzsaw(s) => vec![s.dist, s.low, s.high, s.level],
+            BlockSettings::Swell(s) => vec![s.rise, s.sens, s.level],
             BlockSettings::Freeze(s) => vec![s.fade, s.tone, s.motion, s.level],
         }
     }
@@ -1714,8 +1717,8 @@ mod tests {
         }
     }
 
-    /// A pedal made since the twelve has no parameters of its own: its knobs and its Tight are
-    /// the slot's positions, in the order of the table
+    /// A pedal made since the twelve has no parameters of its own: its knobs and its More
+    /// side are the slot's positions, in the order of the table
     #[test]
     fn test_a_pedal_that_only_plays_from_a_slot_is_told_the_slots_own_positions() {
         let params = GuitarAmpParams::default();
@@ -1726,19 +1729,19 @@ mod tests {
             let told = params.block_settings_from(kind, true, knobs, more, None);
             assert!(told.is_on());
             assert_eq!(numbers(told), knobs[..kind.knob_count()], "{kind:?}");
-            let tight = match told {
-                BlockSettings::Distortion(s) => Some(s.tight),
-                BlockSettings::Buzzsaw(s) => Some(s.tight),
+            let heard = match told {
+                BlockSettings::Distortion(s) => vec![s.tight],
+                BlockSettings::Buzzsaw(s) => vec![s.tight],
                 // No More side
-                BlockSettings::Freeze(_) => None,
+                BlockSettings::Swell(_) | BlockSettings::Freeze(_) => vec![],
                 other => panic!("{other:?}"),
             };
-            assert_eq!(tight, (kind.more_count() > 0).then_some(more[0]), "{kind:?}");
+            assert_eq!(heard, more[..kind.more_count()], "{kind:?}");
             assert_eq!(kind.home(), None);
             assert!(kind.can_be_in(Zone::Front) && kind.can_be_in(Zone::Back), "{kind:?}");
             kinds += 1;
         }
-        assert_eq!(kinds, 3);
+        assert_eq!(kinds, 4);
     }
 
     /// It stands on no slot of its own, so the line as it always was does not hold it, and put in

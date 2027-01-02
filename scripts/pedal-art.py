@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Freeze in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw, Swell and Freeze in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py swell      [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py freeze     [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` each writes its picture, `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -70,6 +71,16 @@ class Print:
                 inside ^= ((s.y < y0) != (s.y < y1)) & (s.x < x0 + (s.y - y0) * dx / dy)
         return np.where(inside, -d, d)
 
+    def along(s, points, half):
+        """How far each place is from a brush that was led over close `points` and was `half` as wide at each. Right
+        up to 6 pixels off"""
+        d = np.full_like(s.x, 1e9)
+        for (x, y), r in zip(points, half):
+            (left, right), (top, foot) = [[int((c - r - 6) * s.FINE), int((c + r + 6) * s.FINE)] for c in (x, y)]
+            here = np.s_[max(top, 0) : foot, max(left, 0) : right]
+            d[here] = np.minimum(d[here], np.hypot(s.x[here] - x, s.y[here] - y) - r)
+        return d
+
     def line(s, away, ink, width, within=None):
         """A line where `away`, a distance in pixels, is 0, in the places where `within` is under 0"""
         a = np.clip((width / 2 - np.abs(away)) * 1.6 + 0.5, 0, 1)
@@ -119,6 +130,35 @@ def sawblade():
     return p
 
 
+def fiddlehead():
+    """A young fern on its way out of its coil, as the head of a violin is cut: the outline of the stem, which thins
+    towards the heart of the coil, and the small curled leaves on its back"""
+    p, (cx, cy) = Print(), MIDDLE
+    # From the heart outwards: 2.3 turns, then the stem from the left side of the coil, leaning right at its foot
+    t = np.linspace(0, 1, 800)
+    turn, r = math.pi + 2 * math.pi * 2.3 * (1 - t), 5 + 49 * t**1.15
+    coil = np.stack([cx + 10 + r * np.cos(turn), cy - 33 + r * np.sin(turn)], axis=1)
+    f = np.linspace(0, 1, 300)[1:]
+    stem = coil[-1] + np.stack([39 * f**2.2 - 3 * np.sin(math.pi * f), 115 * f], axis=1)
+    line = np.concatenate([coil, stem])
+    half = np.concatenate([1.5 + 4.5 * t**1.2, np.linspace(6, 8.5, len(stem))])
+    p.line(p.along(line, half), *LIGHT)
+    # The leaves: hooks that open away from the heart, smaller the nearer to it
+    gone = np.cumsum(np.hypot(*np.diff(line, axis=0, prepend=line[:1]).T))
+    at = gone[-1] * 0.34
+    while at < gone[-1] - 14:
+        i = int(np.searchsorted(gone, at))
+        ahead = line[min(i + 6, len(line) - 1)] - line[i - 6]
+        ahead /= np.hypot(*ahead)
+        out = np.array([-ahead[1], ahead[0]])
+        size = 4 + 12 * max(0, (at / gone[-1] - 0.3) / 0.7) ** 0.8
+        k = np.linspace(0, 2.5, 120)[:, None]
+        hook = line[i] + out * (half[i] + 4 + 0.95 * size * np.sin(0.95 * k)) - ahead * 0.62 * size * (1 - np.cos(k))
+        p.line(p.along(hook, np.zeros(len(hook))), *DARK)
+        at += 0.72 * size + 2.5
+    return p
+
+
 def crystal():
     """A snow crystal, and the frost that has grown line after line from it over the pane"""
     p, (cx, cy) = Print(), MIDDLE
@@ -150,6 +190,7 @@ def crystal():
 
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
+    "swell": dict(paint="#8a4450", dark="#3b141c", light=CREAM, grain=0.22, rough=0.36, draw=fiddlehead),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
     "freeze": dict(paint="#37637d", dark="#153243", light="#e2dfcc", grain=0.20, rough=0.30, draw=crystal),
 }

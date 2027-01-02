@@ -48,6 +48,7 @@ mod slots;
 pub mod standalone;
 mod stomp;
 mod strike;
+mod swell;
 #[cfg(test)]
 mod test_util;
 mod tuner;
