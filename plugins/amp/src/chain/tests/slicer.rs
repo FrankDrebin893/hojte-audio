@@ -40,7 +40,12 @@ fn in_song(
 fn quarters_db(signal: &[f32]) -> Vec<[f32; 4]> {
     let quarter = STEP / 4;
     let level = |step: &[f32], nth: usize| to_db(rms(&step[nth * quarter..(nth + 1) * quarter]));
-    signal.chunks_exact(STEP).map(|step| std::array::from_fn(|nth| level(step, nth))).collect()
+    signal
+        .as_chunks::<STEP>()
+        .0
+        .iter()
+        .map(|step| std::array::from_fn(|nth| level(step, nth)))
+        .collect()
 }
 
 /// On either side of a clean amp a held note is chopped on the steps of the song, as loud in the

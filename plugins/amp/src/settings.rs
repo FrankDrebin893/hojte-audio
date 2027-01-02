@@ -109,7 +109,7 @@ pub struct AmpSettings {
     pub slots: [BlockSettings; MAX_SLOTS],
 
     /// The song at the block's first sample, for a pedal that keeps time with its bar
-    /// (`GuitarAmpPlugin::song`). Only read from the host while one does
+    /// (`Song::followed`). Only worked out while one does
     pub song: Song,
 }
 

@@ -1,5 +1,5 @@
 //! Where the song is: its tempo and, where something keeps it, the place in the bar. The plugin
-//! reads it once per block (`GuitarAmpParams::song`), from the host while its song plays and from
+//! works it out once per block (`Song::followed`), from the host while its song plays and from
 //! the click otherwise, and the chain moves it along and passes it on with every piece, so a
 //! pedal that keeps time with the bar (the Slicer) is on it to the sample.
 

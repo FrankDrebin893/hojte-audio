@@ -83,8 +83,8 @@ fn written(row: &Row) -> String {
             let note = row.notes[step as usize];
             match note.level {
                 _ if note.start != step => '-',
-                level if level == 1.0 => 'X',
-                level if level == 0.0 => '.',
+                1.0 => 'X',
+                0.0 => '.',
                 _ => 'o',
             }
         })
