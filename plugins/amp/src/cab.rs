@@ -1580,17 +1580,34 @@ pub mod tests {
     fn test_a_body_rings_at_its_own_notes_long_after_the_impulse_response() {
         let body = &Amp::Folk.model().cab;
         for sample_rate in [44100.0, 48000.0, 96000.0, 192000.0] {
-            let (ringing, still) = (design(body, sample_rate), design(&still(body), sample_rate));
-            assert_eq!(still.modes, STILL);
+            let (ringing, still_ir) =
+                (design(body, sample_rate), design(&still(body), sample_rate));
+            assert_eq!(still_ir.modes, STILL);
             // At its own note each lifts the same box without them by what the model says, and the
             // foot of the one next to it a little more. At 6 kHz they do nothing
             let lift = |freq_hz: f32| {
                 to_db(ringing.magnitude(freq_hz, sample_rate))
-                    - to_db(still.magnitude(freq_hz, sample_rate))
+                    - to_db(still_ir.magnitude(freq_hz, sample_rate))
             };
             for [freq_hz, _, gain_db] in &body.modes {
                 let more = lift(*freq_hz) - lift(6000.0) - gain_db;
                 assert!((0.0..1.0).contains(&more), "{freq_hz} Hz at {sample_rate}: {more:.2}");
+            }
+            // Each by itself is as narrow as the model says, half as high at the edges that its Q
+            // gives: how narrow a note is and how long it rings are the same thing
+            for (at, [freq_hz, q, gain_db]) in body.modes.iter().enumerate() {
+                let mut alone = still(body);
+                alone.modes[at][2] = *gain_db;
+                let alone = design(&alone, sample_rate);
+                let lift = |freq_hz: f32| {
+                    to_db(alone.magnitude(freq_hz, sample_rate))
+                        - to_db(still_ir.magnitude(freq_hz, sample_rate))
+                };
+                let (middle, half) = ((1.0 + 0.25 / (q * q)).sqrt(), 0.5 / q);
+                for edge_hz in [freq_hz * (middle - half), freq_hz * (middle + half)] {
+                    let off = lift(edge_hz) - lift(20.0) - 0.5 * gain_db;
+                    assert!(off.abs() < 0.1, "{edge_hz:.0} Hz at {sample_rate}: {off:.2} dB off");
+                }
             }
             // What is left of a knock on it 30 to 60 ms later, when every other cabinet is done
             let (from, to) = ((0.03 * sample_rate) as usize, (0.06 * sample_rate) as usize);
@@ -1598,8 +1615,9 @@ pub mod tests {
                 let knock = impulse_response(ir, sample_rate, to);
                 to_db(rms(&knock[from..]) / rms(&knock[..from]))
             };
-            let (rings, stops) = (left(&ringing), left(&still));
-            assert!(rings > stops + 12.0, "{sample_rate}: {rings:.1} dB, without {stops:.1} dB");
+            let (rings, stops) = (left(&ringing), left(&still_ir));
+            assert!((rings + 39.7).abs() < 1.0, "{sample_rate}: {rings:.1} dB left");
+            assert!(stops < -100.0, "{sample_rate}: without its notes {stops:.1} dB left");
         }
         // No cabinet but a guitar's body has any
         for (name, cab) in every_cab().filter(|(name, _)| *name != "Folk") {

@@ -2179,7 +2179,7 @@ fn test_gate_opens_on_a_note_and_closes_after_it() {
             amp,
             difference
         );
-        // Folk's body still rings a quarter of a second after the note, this far down
+        // Folk's body still rings a quarter of a second after the note, this far down: 1.5e-6
         let silence = if amp == Amp::Folk { 1e-5 } else { 1e-6 };
         assert!(
             peak(&gated[60_000..]) < silence,
@@ -4161,7 +4161,8 @@ fn test_changing_cabinets_does_not_click() {
                     ratio
                 );
                 // Ends up as if it had been that cabinet all along. The notes of Folk's body start
-                // from rest and take twice as long as a speaker to be as loud as they were
+                // from rest and take twice as long as a speaker to be as loud as they were: 2.3e-4
+                // off where the others are there
                 let reference =
                     run_blocks(&mut chain_with_cab(after, SAMPLE_RATE), &settings, input, BLOCK);
                 let settled = at + if amp == Amp::Folk { 9600 } else { 4800 };
