@@ -286,13 +286,38 @@ fn test_every_note_of_a_line_gets_its_harmony() {
     });
 }
 
-/// The second guitar starts soon after the first, on every string: two periods of the note and
-/// a few ms
+/// A run of 12 notes a second: before each note ends, its harmony is there and in tune
+#[test]
+fn test_a_fast_run_gets_its_harmony() {
+    let run = [69, 72, 76, 74, 72, 71, 69, 67, 69, 64, 62, 60, 57, 59, 60, 64, 69, 81, 79, 77, 76];
+    let seconds = 1.0 / 12.0;
+    let played = line(&run, HOST_RATE, seconds);
+    let settings = third_up();
+    let harmonies = Harmonies::new(settings.key, settings.scale, settings.interval);
+    let said = heard(&harmony_of(&settings, &played, HOST_RATE), HOST_RATE);
+    for (place, note) in run.into_iter().enumerate() {
+        // The last answer but one or two, in front of the next note's start
+        let at = ((place + 1) as f32 * seconds * 1000.0 / HOP_MS) as usize - 2;
+        let wanted = (note + harmonies.away(note)) as f32;
+        let off = said[at].map(|said| (said - wanted).abs());
+        assert!(off.is_some_and(|off| off < 0.25), "note {place}, {note}: {:?}", said[at]);
+    }
+}
+
+/// The second guitar starts soon after the first, on every string, and the sooner the higher the
+/// note: two periods of it and a few ms
 #[test]
 fn test_the_harmony_starts_soon_after_the_guitar() {
-    for (note, latest_ms) in
-        [(45, 30.0), (52, 22.0), (57, 18.0), (64, 14.0), (69, 12.0), (76, 10.0)]
-    {
+    for (note, latest_ms) in [
+        (40, 30.0),
+        (45, 24.0),
+        (52, 18.0),
+        (57, 15.0),
+        (64, 12.0),
+        (69, 10.5),
+        (76, 9.0),
+        (84, 9.0),
+    ] {
         let mut played = vec![0.0; 4800];
         played.extend(string(note as f32, HOST_RATE, 0.5));
         let second = harmony_of(&third_up(), &played, HOST_RATE);
@@ -303,17 +328,27 @@ fn test_the_harmony_starts_soon_after_the_guitar() {
     }
 }
 
-/// At Level 5 the harmony of a guitar that goes into the amp is as loud as the guitar within 2 LU,
-/// whatever the interval. At 0 it is gone and at 10 twice as large as at 5
+/// At Level 5 the harmony is about as loud as the guitar: in front of the amp within 2 LU, and behind
+/// the cabinet, where its tone is set for what comes out of one, a third within 1.5 LU and every
+/// other interval within 4.5. At 0 it is gone and at 10 twice as large as at 5
 #[test]
 fn test_level() {
-    let rate = 192_000.0;
-    let played = line(&MELODY, rate, 0.25);
-    let own = loudness_lufs(&[&played], rate);
-    on_all_cores(every::<Interval>(), |interval| {
-        let output = front(&HarmonySettings { interval, ..third_up() }, &played, rate, 128);
-        let apart = loudness_lufs(&[&added(&output, &played)], rate) - own;
-        assert!(apart.abs() < 2.0, "{interval:?}: {apart:+.1} LU");
+    let places = every::<Interval>().flat_map(|interval| {
+        let third = matches!(interval, Interval::ThirdUp | Interval::ThirdDown);
+        let behind = if third { 1.5 } else { 4.5 };
+        let front = if third { 1.5 } else { 2.0 };
+        [(interval, Zone::Front, 192_000.0, front), (interval, Zone::Back, HOST_RATE, behind)]
+    });
+    on_all_cores(places.collect::<Vec<_>>(), |(interval, zone, rate, most)| {
+        let settings = HarmonySettings { interval, ..third_up() };
+        let played = line(&MELODY, rate, 0.25);
+        let output = match zone {
+            Zone::Front => front(&settings, &played, rate, 128),
+            Zone::Back => back(&settings, &played, rate, 64)[0].clone(),
+        };
+        let apart =
+            loudness_lufs(&[&added(&output, &played)], rate) - loudness_lufs(&[&played], rate);
+        assert!(apart.abs() < most, "{zone:?} {interval:?}: {apart:+.1} LU");
     });
     let quiet = line(&[69], HOST_RATE, 0.3);
     let at = |level| harmony_of(&HarmonySettings { level, ..third_up() }, &quiet, HOST_RATE);
