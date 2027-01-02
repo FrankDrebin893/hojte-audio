@@ -14,7 +14,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   of the console, in one row under the amps. Each mini pedal has a paint of its own. On mini
   pedals the switches are `small_footswitch` and the LEDs `rig_led` (an unlit `led` disappears
   on dark paint), above the switch. A mini pedal holds two knobs of radius 24 side by
-  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
+  side or two of radius 17 on a diagonal, three of radius 17 in a triangle, (the EQ and the Buzzsaw) four of radius 15 in two rows, or (the Wah) the rocker with two knobs of radius 12 (`WAH_KNOB_RADIUS`) beside it. Everything else in this guide applies
 - **What stands where on the strip**, in four dark glass capsules: at the left what comes in (the
   input meter, Input), then what is picked (the preset display, which is the tuner's display while
   tuning), in the middle the icons (metronome, looper, tuner, settings), and right of them what goes
@@ -136,7 +136,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   value holds a width, so a project from before opens as that line) and is never stretched. A block draws from its own parameters where it
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
-  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the EQ's four, the
+  kind with its own paint, art and size (a pair, a trio, a diagonal pair, the four of the EQ and the Buzzsaw, the
   wah's rocker, the delay's Sync); a duplicate looks as the original. A pedal with two knobs is
   either a pair side by side (radius 24) or on a diagonal (`SLIM_LED`, `SLIM_KNOBS`,
   `SLIM_SWITCH`): the LED where a trio's upper left knob is, the two radius-17 knobs upper right

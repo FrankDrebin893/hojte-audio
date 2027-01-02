@@ -83,6 +83,11 @@ fn test_they_do_not_alias_in_front_of_the_amp() {
                     "Buzzsaw 10",
                     front_in::<BuzzsawVoice>(buzzsaw(1.0, 0.5, 1.0, 0.5), &note, rate, 128),
                 ),
+                // With High up, the middle of Dist folds back no less than the top
+                (
+                    "Buzzsaw 5, High 10",
+                    front_in::<BuzzsawVoice>(buzzsaw(0.5, 0.5, 1.0, 0.5), &note, rate, 128),
+                ),
             ];
             for (name, output) in heard {
                 let partials = harmonics_of(freq_hz, rate);
@@ -127,13 +132,13 @@ fn test_they_are_about_as_loud_as_switched_off() {
     let mut settings = Vec::new();
     for dist in ends {
         for tone in ends {
-            for tight in [0.0, 1.0] {
+            for tight in ends {
                 let played = DistortionSettings { tight, ..distortion(dist, tone, 0.5) };
                 settings.push((Some(played), None));
             }
         }
         for low in ends {
-            for (high, tight) in ends.map(|high| [(high, 0.0), (high, 1.0)]).concat() {
+            for (high, tight) in ends.map(|high| ends.map(|tight| (high, tight))).concat() {
                 let played = BuzzsawSettings { tight, ..buzzsaw(dist, low, high, 0.5) };
                 settings.push((None, Some(played)));
             }
@@ -152,7 +157,7 @@ fn test_they_are_about_as_loud_as_switched_off() {
     }
     let off_by_more = heard.iter().filter(|(played, apart)| {
         let tight = played.0.map_or_else(|| played.1.unwrap().tight, |played| played.tight);
-        let quietest = if tight > 0.0 { -3.0 } else { -1.0 };
+        let quietest = if tight == 1.0 { -3.0 } else { -1.0 };
         !(quietest..1.0).contains(apart)
     });
     assert_eq!(off_by_more.count(), 0, "the settings above");
