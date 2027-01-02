@@ -230,7 +230,7 @@ pub struct CabModel {
     /// Fixes where the peaks and notches fall
     pub breakup_seed: u32,
     /// Length in milliseconds of the impulse response that holds all of this but the
-    /// resonance: long enough for the narrowest of the peaks to ring out
+    /// resonance and `modes`: long enough for the narrowest of the peaks to ring out
     pub ir_ms: f32,
     /// The notes a hollow body rings with, as a guitar's air and top do: frequency, Q, dB. They
     /// ring far longer than `ir_ms`, so each is a filter of its own behind it. 0 dB is none

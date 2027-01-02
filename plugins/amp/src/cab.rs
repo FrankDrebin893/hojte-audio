@@ -194,7 +194,7 @@ fn gain_to_db(gain: f32) -> f32 {
 /// body's as filters behind it
 #[derive(Clone, Debug, PartialEq)]
 pub struct CabIr {
-    /// Everything but the resonance, first sample first
+    /// Everything but the resonance and the body's own notes, first sample first
     pub taps: Vec<f32>,
     /// The resonance: a high-pass with a bump at its corner. `BiquadCoeffs::IDENTITY`
     /// leaves the impulse response by itself
@@ -509,8 +509,8 @@ impl Slot {
 }
 
 /// The cabinet: convolution with an impulse response, computed directly so it adds no
-/// latency, and the speaker's resonance as a filter behind it. Holds two cabinets so one
-/// can be swapped for another without a click.
+/// latency, and the speaker's resonance and a body's own notes as filters behind it. Holds
+/// two cabinets so one can be swapped for another without a click.
 ///
 /// A long response of the player's own is computed directly only for its first samples.
 /// The rest goes through the `Tail`, which is given its part of the response already

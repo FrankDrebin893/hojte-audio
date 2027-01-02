@@ -1771,7 +1771,8 @@ fn test_switching_amps_with_the_pedals_on_does_not_click() {
                 (_, Amp::Velvet) => 2.2,
                 // The same the other way: the step into Snap from Clear is as large as from
                 // Roar or Thunder (0.023), held against two smooth amps it reads 3.5; from Wood,
-                // the other smooth one, 2.5 (with its open cabinet's allowance on top)
+                // the other smooth one, 2.5 (with its open cabinet's allowance on top), and from
+                // Folk 2.4
                 (Amp::Clear, Amp::Snap) => 3.8,
                 (Amp::Wood | Amp::Flat | Amp::Velvet | Amp::Folk, Amp::Snap) => 2.0,
                 _ => from_rest(to),
