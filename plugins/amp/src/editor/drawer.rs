@@ -2,8 +2,8 @@
 //! window, as the effects bank does, with a compact card for each thing that can be picked for a
 //! lane, in columns, and a large panel beside them. The panel reads about the card under the
 //! pointer, and about the one playing when the pointer is on none: pointing changes the panel
-//! and never the sound. A click on a card picks it. The amps' drawer stands its cards by how
-//! much they distort, the cabinets' (#448) by their size, with the player's own cabinet files in
+//! and never the sound. A click on a card picks it. The amps' drawer groups its cards by how
+//! each amp is described and played, the cabinets' (#448) by size, with the player's own files in
 //! a last column that the wheel moves a row at a time. What is said about each is in `guide.rs`.
 //!
 //! What the drawer keeps from frame to frame is a `Drawer`, held by the editor's `View`: `None`
@@ -15,8 +15,8 @@
 //! on the head or cabinet it opened for.
 
 use nih_plug_egui::egui::{
-    vec2, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Pos2, Rect, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2,
+    vec2, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Sense, Shape,
+    Stroke, StrokeKind, Ui, Vec2,
 };
 use suite_common::ui::{self, theme};
 
@@ -48,10 +48,10 @@ const AXIS_SIZE: f32 = 18.0;
 // The amps' columns: where each starts, how many cards one holds before it goes on beside itself
 const AMP_COLUMN_X: [f32; 3] = [PAD, 380.0, 1060.0];
 const AMP_COLUMN_ROWS: [usize; 3] = [6, 4, 6];
-const AMP_CARD: Vec2 = vec2(324.0, 72.0);
-const AMP_CARDS_TOP: f32 = 96.0;
+const AMP_CARD: Vec2 = vec2(324.0, 70.0);
+const AMP_CARDS_TOP: f32 = 92.0;
 const AMP_ROW_PITCH: f32 = 80.0;
-const AMP_MINIATURE_WIDTH: f32 = 100.0;
+const AMP_MINIATURE_WIDTH: f32 = 96.0;
 /// Where the amps' cards end, from the sheet's left edge
 const AMP_LIST_RIGHT: f32 = 1384.0;
 
@@ -228,6 +228,8 @@ pub(crate) struct Card {
     pub marks: Vec<String>,
     /// It is what plays on the lane the drawer is for: outlined in brass
     pub lit: bool,
+    /// It does something and picks nothing: drawn as a button (`Open folder`)
+    pub button: bool,
     /// Said when the pointer rests on it
     pub hint: Option<String>,
 }
@@ -432,6 +434,10 @@ fn paint_scroll_bar(ui: &Ui, sheet: Rect, row: usize, last_row: usize) {
 /// two amps a brass disc at the top right for each that plays it
 fn paint_card(ui: &Ui, rect: Rect, card: &Card, face: Option<Rect>, hovered: bool, marks: bool) {
     let painter = ui.painter();
+    if card.button {
+        paint_button(painter, rect.shrink2(vec2(0.0, 12.0)), &card.name, hovered);
+        return;
+    }
     let radius = CornerRadius::same(12);
     let lift = if hovered { 0.12 } else { 0.07 };
     painter.rect_filled(rect, radius, theme::blend(theme::PANEL, theme::SILK, lift));
@@ -444,8 +450,10 @@ fn paint_card(ui: &Ui, rect: Rect, card: &Card, face: Option<Rect>, hovered: boo
     };
     painter.rect_stroke(rect, radius, Stroke::new(width, color), StrokeKind::Inside);
     let left = face.map_or(rect.left() + 16.0, |face| {
-        // Under the miniature, which is drawn in a layer above this one
-        painter.rect_filled(face.translate(vec2(0.0, 4.0)).expand(2.0), 6.0, theme::SHADOW);
+        // A light backing under the miniature, which is drawn in a layer above this one: a black
+        // cabinet would not show on the dark card
+        let backing = theme::blend(theme::PANEL, theme::SILK, 0.35);
+        painter.rect_filled(face.expand(3.0), 6.0, backing);
         face.right() + 12.0
     });
     let name = card.name.to_uppercase();
@@ -469,6 +477,17 @@ fn paint_card(ui: &Ui, rect: Rect, card: &Card, face: Option<Rect>, hovered: boo
         painter.text(at, Align2::CENTER_CENTER, lane, theme::mono(WORDS_SIZE), theme::PANEL);
         at.x -= 26.0;
     }
+}
+
+/// A chrome button with its label, as the sheet's Close is
+fn paint_button(painter: &Painter, rect: Rect, label: &str, hovered: bool) {
+    let fill = if hovered { theme::CHROME_SHINE } else { theme::CHROME_LIGHT };
+    painter.rect_filled(rect, 5.0, fill);
+    let edge = Stroke::new(2.0_f32, Color32::from_black_alpha(120));
+    painter.rect_stroke(rect, 5.0, edge, StrokeKind::Inside);
+    let label = label.to_uppercase();
+    let font = theme::display(HEADING_SIZE);
+    painter.text(rect.center(), Align2::CENTER_CENTER, label, font, theme::INK);
 }
 
 /// The name and the sentence at the top of a panel, from `left` on, and where they start
@@ -647,11 +666,9 @@ fn cab_panel(
     let Some(model) = sentence.and(cab_model(choice, amp)) else {
         return;
     };
-    print_heading(
-        ui,
-        Pos2::new(panel.left() + 244.0, panel.top() + 220.0),
-        "Tone, against your cabinet now (grey)",
-    );
+    // No curve of the one playing while it is a file
+    let heading = if playing.is_some() { "Tone, against your cabinet now (grey)" } else { "Tone" };
+    print_heading(ui, Pos2::new(panel.left() + 244.0, panel.top() + 220.0), heading);
     let area = Rect::from_min_max(
         Pos2::new(panel.left() + 28.0, panel.top() + 260.0),
         Pos2::new(panel.right() - 28.0, panel.top() + 460.0),
@@ -682,6 +699,7 @@ pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Car
                 .map(|each| format!("On Amp {}", each + 1))
                 .collect(),
             lit: playing[lane] == amp,
+            button: false,
             hint: None,
         })
         .collect()
@@ -692,13 +710,22 @@ pub(super) fn amp_face(index: usize) -> &'static suite_common::ui::HeadStyle {
     &crate::looks::look(crate::Amp::ALL[index]).head
 }
 
-/// The miniature on card `index`: the head as it stands in its lane. A picture has the knobs and
-/// the nameplate in it; a head drawn by code gets them here
+/// The miniature of the head of amp `index` as it stands in its lane. A picture has the nameplate
+/// and the panel's print in it and gets its knobs here, where its layout has them; a head drawn by
+/// code gets both
 pub(super) fn paint_amp(ui: &Ui, index: usize, face: Rect) {
     let style = amp_face(index);
     let faces = ui::amp_head(ui, face, style, true);
-    if style.artwork.is_none() {
-        let amp = crate::Amp::ALL[index];
+    if let Some(layout) = style.baked_layout {
+        let cap = looks::look(Amp::ALL[index]).knobs;
+        let scale = vec2(face.width() / 420.0, face.height() / 236.0);
+        for x in layout.knob_x {
+            let at = face.min + vec2(x, layout.knob_y) * scale;
+            let radius = layout.knob_radius * scale.x;
+            ui::widgets::knob_cap_and_pointer(ui.painter(), at, radius, 0.5, cap);
+        }
+    } else if style.artwork.is_none() {
+        let amp = Amp::ALL[index];
         let painter = ui.painter();
         for at in super::lane_dials(faces.panel) {
             let cap = looks::look(amp).knobs;
@@ -881,6 +908,8 @@ pub(crate) fn cab_cards(
             let stored = choice.stored();
             let is_folder = *choice == CabChoice::Folder;
             let plays = |each: usize| !is_folder && playing[each] == stored;
+            // Each lane's own cabinet is another: the card of the amp's own marks its lane alone
+            let marked = |each: usize| plays(each) && (*choice != CabChoice::Own || each == lane);
             let name = match choice {
                 CabChoice::Own => "Own cabinet".to_owned(),
                 CabChoice::Speaker(speaker) => SPEAKERS[*speaker].name.to_owned(),
@@ -910,16 +939,17 @@ pub(crate) fn cab_cards(
                     .map_or_else(String::new, |told| told.words.to_owned()),
                 CabChoice::File(_) => "your file".to_owned(),
                 CabChoice::Lost(_) => "not there".to_owned(),
-                CabChoice::Folder => "your cabinets".to_owned(),
+                CabChoice::Folder => String::new(),
             };
             Card {
                 name,
                 words,
                 marks: (0..2)
-                    .filter(|&each| plays(each))
+                    .filter(|&each| marked(each))
                     .map(|each| format!("On Amp {}", each + 1))
                     .collect(),
                 lit: plays(lane),
+                button: is_folder,
                 hint,
             }
         })

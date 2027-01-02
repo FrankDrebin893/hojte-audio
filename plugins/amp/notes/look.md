@@ -272,12 +272,14 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   about the card under the pointer, and about the one playing when the pointer is on none; pointing changes the panel and
   never the sound. Every word in it is in `guide.rs`. A click on a card picks and the drawer stays open; it closes on Close,
   Escape, a click outside (a click on a head or cabinet is not outside) or the second double-click. With two amps a brass
-  disc with `1` or `2` stands on the card of what each plays; the drawer's lane has the brass outline
+  disc with `1` or `2` stands on the card of what each plays (the card of the amp's own cabinet marks the drawer's lane
+  alone, as the other lane's own is another cabinet); the drawer's lane has the brass outline. A miniature has a light
+  backing, so a black cabinet shows on the dark card, and a pictured head gets its knobs (`drawer::paint_amp`)
 - **Amps**: columns `Clean`, `Crunch` (four down, then beside) and `High gain`, in the order of `guide::AMPS`
   (`amp_card_rect`); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
   and two or three words. A column holds six: a seventh wraps beside it and the layout test says when that runs into the next.
-  The panel: a large miniature, the name, a sentence, three meters (`Dirt`, `Low end`, `Bright`, ten boxes, measured and held
-  by `chain/tests/guide_meters.rs`), the tone curve of the amp's own cabinet and three cabinets under `Also try`, each a
+  The panel: a large miniature, the name, a sentence, three meters (`Dirt`, `Low end`, `Bright`, ten boxes; Dirt set by hand in
+  its group's band, the other two measured, all held by `chain/tests/guide_meters.rs`), the tone curve of the amp's own cabinet and three cabinets under `Also try`, each a
   button that plays it on the drawer's lane (the one playing is outlined). Opened by a double-click on a head (a hit area
   under the dials, jack and switch) or the nameplate's button; `View.drawer` is one more surface beside `plate` and `effects`
 - **Cabinets**: columns `Small`, `One 12"`, `Two 12"`, `Big` (`cab_card_rect`, by `guide::CABS`), then `Full range` and the

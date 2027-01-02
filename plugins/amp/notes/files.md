@@ -96,8 +96,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      `test_the_line_under_the_dials_holds_the_name_and_stays_on_the_panel` and
      `test_the_nameplate_and_its_button_sit_on_the_grille_clear_of_the_handle` (`editor/tests.rs`) fail (seen), and each reads the new head
   4. `guide.rs`: its entry in `AMPS` (the group, two or three words, a sentence, three meters, three cabinets to try; seen:
-     `test_every_amp_and_every_built_in_cabinet_has_one_entry`). The meters are measured:
-     `test_the_meters_of_the_drawer_are_what_each_amp_measures` (`chain/tests/guide_meters.rs`) prints the numbers to write.
+     `test_every_amp_and_every_built_in_cabinet_has_one_entry`). Dirt is a hand-set number in its group's band
+     (`test_the_dirt_meter_is_in_the_band_of_the_amps_group`); Low end and Bright are measured:
+     `test_the_low_end_and_bright_meters_are_what_each_amp_measures` (`chain/tests/guide_meters.rs`) prints the numbers to write.
      An amp in the Clean column bends nothing at Gain 5. The amps' drawer has its place from the table
      (`test_every_amp_card_and_the_panel_lie_on_the_sheet_apart_and_clear_of_close`). The editor's `match` on an amp's
      id (`editor.rs`, where the drawer's card sets the amp) takes the id too

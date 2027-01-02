@@ -4052,7 +4052,7 @@ fn assert_drawer_layout(sheet: Rect, rects: &[Rect]) {
     }
 }
 
-// The columns are by how much an amp distorts, in the order of the guide's table
+// The columns are the groups of the guide's table: how each amp is described and played
 #[test]
 fn test_the_amps_stand_in_the_columns_of_their_groups() {
     use crate::guide::Gain;
@@ -4259,6 +4259,55 @@ fn test_a_click_on_a_cabinet_to_try_plays_it_on_that_lane_alone() {
     }
 }
 
+// With a file playing there is no grey curve, and the heading does not speak of one
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_tone_heading_names_the_grey_curve_only_when_there_is_one() {
+    with_cabinet_files("drawer_grey", &["alpha.wav"], || {
+        let params = GuitarAmpParams::default();
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = bank_harness(&params, &setter);
+        let choices = drawer::cab_choices("", &["alpha.wav".to_owned()], false);
+        for (chosen, heading) in
+            [("", "TONE, AGAINST YOUR CABINET NOW (GREY)"), ("alpha.wav", "TONE")]
+        {
+            *params.cabinet.lock().unwrap() = chosen.to_owned();
+            open_cabinet_drawer(&view, &mut harness, 0);
+            hover(&mut harness, card_of(&choices, 1, 0));
+            assert!(paints(&harness, heading), "{chosen:?}");
+        }
+    });
+}
+
+// A miniature of a pictured head has a knob at each place its picture has one for
+#[test]
+fn test_a_miniature_of_a_pictured_head_has_its_knobs() {
+    use nih_plug_egui::egui::{CentralPanel, Context, RawInput};
+    let ctx = Context::default();
+    suite_common::ui::install(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    for (index, amp) in Amp::ALL.into_iter().enumerate() {
+        let Some(layout) = drawer::amp_face(index).baked_layout else {
+            continue;
+        };
+        let face = Rect::from_min_size(Pos2::ZERO, vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
+        let drawn = ctx.run(RawInput::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| drawer::paint_amp(ui, index, face));
+        });
+        for x in layout.knob_x {
+            let scale = vec2(LANE_HEAD_WIDTH / 420.0, LANE_HEIGHT / 236.0);
+            let at = face.min + vec2(x, layout.knob_y) * scale;
+            let room = Rect::from_center_size(at, Vec2::splat(6.0 * layout.knob_radius * scale.x));
+            let knob = drawn.shapes.iter().any(|shape| {
+                let rect = shape.shape.visual_bounding_rect();
+                room.contains_rect(rect) && rect.contains(at)
+            });
+            assert!(knob, "{amp:?} has no knob at {at:?}");
+        }
+    }
+}
+
 // The head says how to open the drawer when the pointer rests on it
 #[test]
 #[cfg(target_os = "linux")]
@@ -4462,7 +4511,8 @@ fn test_the_cabinet_card_marks_follow_the_lanes_and_outline_the_one_that_plays()
     assert!(card(drawer::CabChoice::Speaker(1)).lit);
     assert_eq!(card(drawer::CabChoice::Speaker(1)).marks, ["On Amp 1"]);
     assert!(!card(drawer::CabChoice::Own).lit);
-    assert_eq!(card(drawer::CabChoice::Own).marks, ["On Amp 2"]);
+    // The second amp plays its own, which is not the one this lane's card pictures
+    assert!(card(drawer::CabChoice::Own).marks.is_empty());
     assert!(card(drawer::CabChoice::Folder).marks.is_empty());
     assert!(!card(drawer::CabChoice::Folder).lit);
     // The second lane outlines its own

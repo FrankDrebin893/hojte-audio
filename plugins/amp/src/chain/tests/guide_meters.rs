@@ -1,8 +1,10 @@
-//! The meters of the amps' drawer (#778, `guide.rs`) are measured here, on the whole amp with its
-//! own cabinet and the dials at 5, and each number in the table has to match
+//! The meters of the amps' drawer (#778, `guide.rs`). Low end and Bright are measured here, on the
+//! whole amp with its own cabinet and the dials at 5, and each number in the table has to match.
+//! Dirt is set by hand: distortion at Gain 5 puts Roar, a crunch amp, over most high gain ones, so
+//! the test holds each group's band instead
 
 use super::*;
-use crate::guide::{self, Gain, Meters};
+use crate::guide::{self, Gain};
 
 /// The level of the note the dirt is measured with, in dBFS RMS
 const NOTE_DB: f32 = -30.0;
@@ -31,30 +33,40 @@ fn gain_db(amp: Amp, freqs: [f32; 3]) -> f32 {
     each.iter().sum::<f32>() / each.len() as f32
 }
 
-/// `value` from `at_zero` on, a box for every 3 dB
-fn boxes(value: f32, at_zero: f32, least: f32) -> u8 {
-    ((value - at_zero) / 3.0).round().clamp(least, 10.0) as u8
+/// `value` from `at_zero` on, a box for every 3 dB, one at the least
+fn boxes(value: f32, at_zero: f32) -> u8 {
+    ((value - at_zero) / 3.0).round().clamp(1.0, 10.0) as u8
 }
 
-fn measured(amp: Amp) -> Meters {
+/// Low end and Bright
+fn measured(amp: Amp) -> [u8; 2] {
     let middle = gain_db(amp, MID_HZ);
-    Meters {
-        dirt: boxes(distortion_db(amp), -40.0, 0.0),
-        low_end: boxes(gain_db(amp, LOW_HZ) - middle, -25.0, 1.0),
-        bright: boxes(gain_db(amp, HIGH_HZ) - middle, -12.5, 1.0),
-    }
+    [boxes(gain_db(amp, LOW_HZ) - middle, -25.0), boxes(gain_db(amp, HIGH_HZ) - middle, -12.5)]
 }
 
 #[test]
-fn test_the_meters_of_the_drawer_are_what_each_amp_measures() {
+fn test_the_low_end_and_bright_meters_are_what_each_amp_measures() {
     let off: Vec<String> = Amp::ALL
         .into_iter()
         .filter_map(|amp| {
-            let (said, is) = (guide::amp(amp).meters, measured(amp));
+            let told = guide::amp(amp).meters;
+            let (said, is) = ([told.low_end, told.bright], measured(amp));
             (said != is).then(|| format!("{amp:?}: guide.rs says {said:?}, measured {is:?}"))
         })
         .collect();
     assert!(off.is_empty(), "{off:#?}");
+}
+
+#[test]
+fn test_the_dirt_meter_is_in_the_band_of_the_amps_group() {
+    for each in &guide::AMPS {
+        let band = match each.gain {
+            Gain::Clean => 1..=2,
+            Gain::Crunch => 3..=6,
+            Gain::High => 7..=10,
+        };
+        assert!(band.contains(&each.meters.dirt), "{:?}: {}", each.amp, each.meters.dirt);
+    }
 }
 
 #[test]
