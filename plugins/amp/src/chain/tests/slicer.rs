@@ -128,7 +128,13 @@ fn slicer_report() {
     let chords = power_chords(SAMPLE_RATE, 4.0);
     println!("Even at 1/16 and 120 bpm, Length 5: the gaps against the notes, and the loudness");
     println!("against the amp without the pedal. Chords held");
-    for (amp, gain) in [(Amp::Clear, 0.3), (Amp::Roar, 0.3), (Amp::Roar, 0.8)] {
+    for (amp, gain) in [
+        (Amp::Clear, 0.3),
+        (Amp::Roar, 0.3),
+        (Amp::Roar, 0.8),
+        (Amp::Thunder, 0.5),
+        (Amp::Sharp, 0.8),
+    ] {
         for zone in [Zone::Front, Zone::Back] {
             let with = |slicer| AmpSettings { gain, ..settings(amp, zone, slicer) };
             let play = |slicer| {
@@ -137,7 +143,7 @@ fn slicer_report() {
             let without = play(SlicerSettings::default());
             let loudness = |signal: &[f32]| loudness_lufs(&[signal], SAMPLE_RATE);
             let mut line = format!("{amp:?} gain {gain} {zone:?}:");
-            for depth in [0.25, 0.5, 0.75, 1.0] {
+            for depth in [0.1, 0.25, 0.5, 0.75, 1.0] {
                 let heard = play(SlicerSettings { depth, ..on() });
                 let steps = quarters_db(&heard);
                 let gap = steps[2..].iter().map(|step| step[3] - step[1]).sum::<f32>()

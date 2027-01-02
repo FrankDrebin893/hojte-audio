@@ -28,8 +28,10 @@ const EDGE_S: f32 = 0.003;
 /// How much faster than the fastest edge the gain may ever move: room for rounding only
 const SLOPE_ROOM: f32 = 1.02;
 
-/// Depth: how far down a gap goes for the whole dial, in dB. At 10 it is silence
-const DEPTH_DB: f32 = 60.0;
+/// Depth: how far down a gap goes for the whole dial, in dB. At 10 it is silence. This far because
+/// an amp with its Gain up lifts a gap in front of it back up: with 60 dB, Depth 5 was 2 dB of gap
+/// through Roar at Gain 8, and is 23 dB now (`slicer_report`)
+const DEPTH_DB: f32 = 120.0;
 
 /// Running by itself: what is under `QUIET` for `QUIET_S` is the end of a phrase, and what is
 /// over `STRUCK` after it is the next chord (-54 and -48 dBFS)

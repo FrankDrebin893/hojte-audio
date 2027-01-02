@@ -194,7 +194,7 @@ fn test_length_and_depth_are_what_the_dials_say() {
         if tenth == 10 {
             assert_eq!(gap, 0.0);
         } else {
-            assert!((to_db(gap) + 6.0 * tenth as f32).abs() < 0.05, "Depth {tenth}: {gap}");
+            assert!((to_db(gap) + 12.0 * tenth as f32).abs() < 0.05, "Depth {tenth}: {gap}");
         }
     }
 }
