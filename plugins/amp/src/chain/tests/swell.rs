@@ -120,29 +120,54 @@ fn lag_of(settings: &PitchSettings) -> usize {
 }
 
 /// Writes the Swell in front of a clean, a singing and a high gain amp and behind them, beside
-/// the amp without it, as WAV files in `target/renders` (`amp_swell_*.wav`).
-/// `AMP_INPUT_WAV=<recording>` plays a recording through them
+/// the amp without it, and behind them with a long delay and a big hall after it, as WAV files in
+/// `target/renders` (`amp_swell_*.wav`). `AMP_INPUT_WAV=<recording>` plays a recording through them
 ///   cargo test -p amp --profile optimised render_swell -- --ignored
 #[test]
 #[ignore]
 fn render_swell() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/renders");
     std::fs::create_dir_all(&dir).unwrap();
-    let (input, sample_rate) = match std::env::var("AMP_INPUT_WAV") {
+    let (mut input, sample_rate) = match std::env::var("AMP_INPUT_WAV") {
         Ok(path) => read_wav_mono(&path),
         Err(_) => (guitar_di(SAMPLE_RATE), SAMPLE_RATE as u32),
     };
-    let rows =
-        [("off", OFF, Zone::Front), ("front", SWELL, Zone::Front), ("behind", SWELL, Zone::Back)];
-    let jobs: Vec<_> = [(Amp::Clear, 0.3f32), (Amp::Bloom, 0.5), (Amp::Thunder, 0.7)]
-        .iter()
-        .flat_map(|&place| rows.iter().map(move |&row| (place, row)))
-        .collect();
-    let played = on_all_cores(jobs.clone(), |((amp, gain), (_, block, zone))| {
-        run(&swelling(block, zone, amp, gain), &input, sample_rate as f32)
+    // Room for the hall to ring out
+    input.resize(input.len() + 4 * sample_rate as usize, 0.0);
+    let in_a_hall = |settings: AmpSettings| {
+        let slot = |kind: EffectKind| format!("{}@{}", kind.id(), kind.home().unwrap() + 1);
+        let swell = format!("swell@{}", SPARE_SLOT + 1);
+        let (delay, reverb) = (slot(EffectKind::Delay), slot(EffectKind::Reverb));
+        let ids = ["amps=1", "amp", &swell, &delay, &reverb];
+        AmpSettings {
+            layout: Layout::of(&Chain::from_ids(ids)),
+            delay: DelaySettings {
+                on: true,
+                time_ms: 480.0,
+                feedback: 0.4,
+                mix: 0.35,
+                ..Default::default()
+            },
+            reverb: ReverbSettings { on: true, decay_s: 4.5, mix: 0.45, ..Default::default() },
+            ..settings
+        }
+    };
+    let mut jobs = Vec::new();
+    for (amp, gain) in [(Amp::Clear, 0.3f32), (Amp::Bloom, 0.5), (Amp::Thunder, 0.7)] {
+        let behind = swelling(SWELL, Zone::Back, amp, gain);
+        for (name, settings) in [
+            ("off", swelling(OFF, Zone::Front, amp, gain)),
+            ("front", swelling(SWELL, Zone::Front, amp, gain)),
+            ("hall", in_a_hall(behind)),
+            ("behind", behind),
+        ] {
+            jobs.push((format!("amp_swell_{amp:?}_{name}.wav").to_lowercase(), settings));
+        }
+    }
+    let played = on_all_cores(jobs.clone(), |(_, settings)| {
+        run_stereo(&settings, &input, sample_rate as f32)
     });
-    for (((amp, _), (name, ..)), output) in jobs.iter().zip(&played) {
-        let name = format!("amp_swell_{amp:?}_{name}.wav").to_lowercase();
-        write_wav(&dir.join(name), &[output, output], sample_rate);
+    for ((name, _), (left, right)) in jobs.iter().zip(&played) {
+        write_wav(&dir.join(name), &[left, right], sample_rate);
     }
 }
