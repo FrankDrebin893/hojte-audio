@@ -275,8 +275,8 @@ fn test_the_drum_turns_against_the_horn() {
     assert!((-0.3..-0.1).contains(&drum), "The drum is {drum:.2} turns ahead on the left");
 }
 
-/// Wherever its dials stand it is as loud as switched off within 1 LU, for playing and at either
-/// speed
+/// Wherever one of its dials stands, the others as they come, it is as loud as switched off within
+/// 1 LU at either speed, and within 2 LU with Depth, Horn and Drive at any of their ends at once
 #[test]
 fn test_it_is_about_as_loud_as_switched_off() {
     let recordings = [
@@ -285,17 +285,25 @@ fn test_it_is_about_as_loud_as_switched_off() {
     ];
     let mut played = vec![("its defaults", SLOW)];
     for position in [0.0, 0.25, 0.5, 0.75, 1.0] {
-        played.extend([
-            ("Depth", RotarySettings { depth: position, ..FAST }),
-            ("Horn", RotarySettings { horn: position, ..FAST }),
-            ("Drive", RotarySettings { drive: position.max(0.01), ..FAST }),
-            ("Speed", RotarySettings { speed: position, ..FAST }),
-        ]);
+        for speed in [SLOW, FAST] {
+            played.extend([
+                ("Depth", RotarySettings { depth: position, ..speed }),
+                ("Horn", RotarySettings { horn: position, ..speed }),
+                ("Drive", RotarySettings { drive: position.max(0.01), ..speed }),
+                ("Speed", RotarySettings { speed: position, ..speed }),
+            ]);
+        }
     }
-    on_all_cores(played, |(dial, settings)| {
+    let mut limits: Vec<_> = played.into_iter().map(|each| (each, 1.0)).collect();
+    for corner in 0..8 {
+        let end = |bit: u32| (corner >> bit & 1) as f32;
+        let settings = RotarySettings { depth: end(0), horn: end(1), drive: end(2), ..FAST };
+        limits.push((("the ends", settings), 2.0));
+    }
+    on_all_cores(limits, |((dial, settings), limit)| {
         for recording in &recordings {
             let louder = louder(&settings, recording);
-            assert!(louder.abs() < 1.0, "{louder:+.2} LU, {dial} of {settings:?}");
+            assert!(louder.abs() < limit, "{louder:+.2} LU, {dial} of {settings:?}");
         }
     });
 }
@@ -527,6 +535,22 @@ fn rotary_report() {
     dial("Horn", |horn| RotarySettings { horn, ..FAST });
     dial("Drive", |drive| RotarySettings { drive, ..FAST });
     dial("Speed", |speed| RotarySettings { speed, ..FAST });
+    println!(
+        "\nloudness against off (LU) with more than one dial away from 5: a riff, clean playing"
+    );
+    for (depth, horn, drive) in (0..18).map(|n| (n / 9, n / 3 % 3, n % 3)) {
+        let at = |step: i32| 0.5 * step as f32;
+        let (depth, horn, drive) = (at(2 * depth), at(horn), at(drive));
+        let settings = RotarySettings { depth, horn, drive, ..FAST };
+        println!(
+            "Depth {:>4.1}  Horn {:>4.1}  Drive {:>4.1}{:>7.2}{:>7.2}",
+            10.0 * depth,
+            10.0 * horn,
+            10.0 * drive,
+            louder(&settings, &riff),
+            louder(&settings, &clean),
+        );
+    }
     println!("\noctave bands 62 Hz to 8 kHz against off, a riff (dB)");
     for (name, settings) in [
         ("Fast", FAST),

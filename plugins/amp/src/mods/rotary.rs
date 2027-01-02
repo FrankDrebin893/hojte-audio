@@ -73,7 +73,7 @@ const RUMBLE_HZ: f32 = 30.0;
 // Added across Depth, Horn and Drive (evenly spaced points), so that the pedal is about as loud
 // as switched off wherever they stand, for a guitar at `PEDAL_DI_DB`
 const DEPTH_TRIM_DB: &[f32] = &[-0.8, 0.2, 1.3, 2.4, 3.3];
-const HORN_TRIM_DB: &[f32] = &[4.7, 2.8, 0.0, 1.7, 2.7];
+const HORN_TRIM_DB: &[f32] = &[5.0, 2.8, 0.0, 1.7, 2.7];
 const DRIVE_TRIM_DB: &[f32] = &[9.0, -0.3, -8.4, -13.8, -16.7];
 
 // How fast Depth is followed: the pitch bends while the horn's swing changes

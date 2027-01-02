@@ -6024,12 +6024,16 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     harness.render_check("more_comp_off");
 }
 
-// Tight of the Distortion and of the Buzzsaw, which have no slot of their own: Off all the way down
-// as the Comp's Blend is, and a dial over it
+// Tight of the Distortion and of the Buzzsaw and Drive of the Rotary, which have no slot of their
+// own: Off all the way down as the Comp's Blend is, and a dial over it
 #[test]
 #[cfg(target_os = "linux")]
-fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
-    for kind in [EffectKind::Distortion, EffectKind::Buzzsaw] {
+fn test_a_slot_only_pedals_more_knob_is_told_as_off() {
+    for (kind, caption) in [
+        (EffectKind::Distortion, "TIGHT"),
+        (EffectKind::Buzzsaw, "TIGHT"),
+        (EffectKind::Rotary, "DRIVE"),
+    ] {
         let params = GuitarAmpParams::default();
         let chain = chain_of(&[kind], &[]);
         let slot = chain.front()[0].slot;
@@ -6040,7 +6044,7 @@ fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
         let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
         view.borrow_mut().views = more::Views::default().turned(slot);
         harness.run_ok();
-        assert!(paints(&harness, "TIGHT"), "{kind:?}: no Tight");
+        assert!(paints(&harness, caption), "{kind:?}: no {caption}");
         assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
         assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
     }
