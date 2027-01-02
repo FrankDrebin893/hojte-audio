@@ -45,10 +45,8 @@ pub(crate) const SHEET_HEIGHT: f32 = 576.0;
 const PAD: f32 = 24.0;
 const HEADING_Y: f32 = 73.0;
 
-// The amps' columns, one a group (`guide::Group`): how many cards it has beside each other, and
-// how many under each other before it goes on beside itself
+/// The amps' columns, one a group (`guide::Group`): how many cards each has beside each other
 const AMP_COLUMN_CARDS: [usize; 4] = [1, 1, 1, 2];
-const AMP_COLUMN_ROWS: [usize; 4] = [6, 6, 6, 3];
 /// The space between two cards of a column, and between two columns
 const AMP_CARD_GAP: f32 = 12.0;
 const AMP_COLUMN_GAP: f32 = 24.0;
@@ -57,6 +55,13 @@ const AMP_CARDS_TOP: f32 = 92.0;
 const AMP_ROW_PITCH: f32 = 80.0;
 /// Where the amps' cards end, from the sheet's left edge
 const AMP_LIST_RIGHT: f32 = amp_column(AMP_COLUMN_CARDS.len() - 1)[1];
+
+/// How many cards a column has under each other before it goes on beside itself: as few as the
+/// amps of its group leave room for
+fn amp_column_rows(column: usize) -> usize {
+    let amps = guide::AMPS.iter().filter(|each| each.group == Group::ALL[column]).count();
+    amps.div_ceil(AMP_COLUMN_CARDS[column])
+}
 
 /// Where a column of the amps' drawer starts and ends, from the sheet's left edge
 const fn amp_column(column: usize) -> [f32; 2] {
@@ -133,7 +138,7 @@ pub(crate) fn amp_card_rect(sheet: Rect, amp: Amp) -> Rect {
         .filter(|each| each.group == group)
         .position(|each| each.amp == amp)
         .unwrap_or_default();
-    let (across, down) = (place / AMP_COLUMN_ROWS[column], place % AMP_COLUMN_ROWS[column]);
+    let (across, down) = (place / amp_column_rows(column), place % amp_column_rows(column));
     Rect::from_min_size(
         sheet.min
             + vec2(

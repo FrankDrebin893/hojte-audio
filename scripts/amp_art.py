@@ -14,7 +14,6 @@ import math, os, re, sys, urllib.request
 import bpy
 import numpy as np
 from mathutils import Quaternion, Vector
-from mathutils.geometry import delaunay_2d_cdt
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates/suite_common/assets")
 ART = os.path.join(ASSETS, "art/amps")
@@ -262,18 +261,6 @@ def signed(p):
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1]))
 
 
-def spilled(m, rect, lights, strength):
-    """Light that falls on the metal: `lights` are (x, y, reach across, reach down, colour)"""
-    x0, y0, x1, y1 = rect
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    col = np.zeros((y1 - y0, x1 - x0, 3), np.float32)
-    for cx, cy, rx, ry, c in lights:
-        f = np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2))
-        col += f[..., None] * np.array(srgb(c), np.float32)
-    m.l(m.picture(image("spill", col, True), *rect), m.b.inputs["Emission Color"])
-    m.set("Emission Strength", strength)
-
-
 def sheet(loops, y, depth, bevel, m, res=3):
     """A flat piece, the first loop its outline and the rest holes, its front at `y`"""
     cu = bpy.data.curves.new("sheet", "CURVE")
@@ -302,45 +289,6 @@ def mesh(v, f, m, smooth=True):
     for p in me.polygons:
         p.use_smooth = smooth
     return add("mesh", me, m), me
-
-
-def pierced(outline, petals, y, depth, m, rim):
-    """A flat sheet with petals cut through it, each a loop at the face and one a little inside it, down the cut, which
-    is of the material `rim`"""
-    v, e = [], []
-    for loop in [outline] + [a for a, _ in petals]:
-        k = len(v)
-        v += [Vector(p) for p in loop]
-        e += [(k + i, k + (i + 1) % len(loop)) for i in range(len(loop))]
-    at, _, faces, *_ = delaunay_2d_cdt(v, e, [], 1, 1e-7)
-    # It fills the holes too: the triangles inside a petal go
-    mid = np.array([np.mean([at[i][:] for i in q], 0) for q in faces])
-    hole = np.zeros(len(faces), bool)
-    for loop, _ in petals:
-        q = np.array(loop if signed(loop) > 0 else loop[::-1])
-        near = np.where(((mid >= q.min(0)) & (mid <= q.max(0))).all(1))[0]
-        if len(near):
-            edge = np.roll(q, -1, 0) - q
-            d = mid[near][:, None] - q[None]
-            hole[near] |= (edge[None, :, 0] * d[..., 1] - edge[None, :, 1] * d[..., 0] > -1e-9).all(1)
-    f = [tuple(q) for q, h in zip(faces, hole) if not h]
-    flat = len(f)
-    v = [(p[0], y, p[1]) for p in at]
-    for face, cut in petals:
-        n, k = len(face), len(v)
-        v += [(p[0], y, p[1]) for p in face]
-        v += [(p[0], y + d, p[1]) for d in (0.011, depth) for p in cut]
-        for i in range(n):
-            j = (i + 1) % n
-            f += [(k + i, k + j, k + n + j, k + n + i), (k + n + i, k + n + j, k + 2 * n + j, k + 2 * n + i)]
-    _, me = mesh(v, f, m, False)
-    me.update()
-    for p in me.polygons[:flat]:
-        if p.normal.y > 0:
-            p.flip()
-    me.materials.append(rim.m)
-    for p in me.polygons[flat:]:
-        p.material_index = 1
 
 
 def cord(points, y, r, m, closed=True):
@@ -475,17 +423,6 @@ class Parts:
 
 
 # ---- the render ------------------------------------------------------------------------------------------------------
-def only_the_light():
-    """Leaves nothing but the lit sheet, where the holes show it"""
-    for o in [o for o in bpy.context.scene.objects if o.type == "LIGHT"]:
-        bpy.data.objects.remove(o)
-    bpy.context.scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0
-    for m in bpy.data.materials:
-        if not m.name.startswith("lit"):
-            t = m.node_tree
-            t.links.new(t.nodes.new("ShaderNodeHoldout").outputs[0], t.nodes["Material Output"].inputs[0])
-
-
 def render(out, percent, samples):
     """Renders, and scales down to the picture's own size when it was rendered larger"""
     s = bpy.context.scene
@@ -517,17 +454,14 @@ def render(out, percent, samples):
 
 
 def main(script, parts, name):
-    """Runs `<script> head|cab|head-lit|cab-lit [out.png] [percent] [samples]`: `parts` puts the head and the cabinet
-    together, `name` is the amp's in the pictures' file names"""
-    part, _, lit_only = (sys.argv[1] if len(sys.argv) > 1 else "").partition("-")
+    """Runs `<script> head|cab [out.png] [percent] [samples]`: `parts` puts the head and the cabinet together, `name` is
+    the amp's in the pictures' file names"""
+    part = sys.argv[1] if len(sys.argv) > 1 else ""
     if part not in parts:
         sys.exit(script)
     canvas(*SIZES[part])
     reset()
     parts[part]()
     studio()
-    if lit_only:
-        only_the_light()
-    own = f"{part}_{name}_lit.png" if lit_only else f"{part}_{name}.png"
-    picture = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ART, own))
+    picture = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ART, f"{part}_{name}.png"))
     render(picture, int(sys.argv[3]) if len(sys.argv) > 3 else 200, int(sys.argv[4]) if len(sys.argv) > 4 else 16)

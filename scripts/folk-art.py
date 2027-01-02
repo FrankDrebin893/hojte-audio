@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Folk's head and cabinet, rendered in 3D (`amp_art.py` has the studio and the parts every amp shares). The names on
+"""Folk's head and cabinet, rendered in 3D by `folk-art.py head|cab [out.png] [percent] [samples]` (`amp_art.py` has the studio and the parts every amp shares). The names on
 the labels are IM Fell English SC (SIL OFL), fetched from Google Fonts"""
 
 import os, sys

@@ -81,8 +81,9 @@ The reasons behind choices that the code alone does not explain. What it does is
   can have up to three (`CabModel.modes`), each a biquad behind the IR as the speaker's resonance
   is. A cabinet without them skips them and is the same to the bit. Folk has them 5.5 and 9 dB high,
   not 17: an electric guitar already has far more of its level down there, and at full height two
-  notes of the neck drown the rest. They were moved to 101 and 190.5 Hz, between two
-  semitones each, as a maker tunes a body, so neither howls on a note. The result, on eight
+  notes of the neck drown the rest. At that height and their
+  Q no note of the neck is 3 dB over the next. They were moved to 101 and 190.5 Hz, between two
+  semitones each, as a maker tunes a body, which takes up to 0.5 dB more off the loudest note. The result, on eight
   six-second pieces of the same recordings with the pickup's top taken down to an electric
   guitar's: 7.2 to 9.5 dB from the microphone dry, 5.8 to 7.5 through Wood, 4.0 to 5.9 through
   Folk (third octaves, 100 Hz to 8 kHz, each piece's level fitted). Clear, bright and scooped, is

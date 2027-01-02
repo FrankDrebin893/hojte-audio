@@ -68,10 +68,9 @@ fn test_folk_rings_on_after_the_pick_as_no_other_clean_amp_does() {
 }
 
 #[test]
-fn test_the_body_lifts_its_own_notes_and_none_of_them_howls() {
-    // The level of each note of the neck's fundamental against its neighbours an octave round it:
-    // those at the body's two notes stand out, as they do on the guitar it is, and the loudest
-    // is never further over the next semitone than this
+fn test_no_note_of_the_neck_howls_for_the_body() {
+    // The fundamental of each note against the next semitone's: the body lifts some of them, and
+    // none so much that it jumps out of a run
     let levels: Vec<f32> =
         on_all_cores(E2..=E5, |note| response_db(Amp::Folk, 0.5, hz(note))).into_iter().collect();
     for (step, pair) in levels.windows(2).enumerate() {

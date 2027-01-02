@@ -939,8 +939,8 @@ const BLOOM_AMP_CAB: CabModel = CabModel {
 /// Folk's own: no speaker but the body of a small steel-string guitar. Its three modes are what was
 /// measured between the strings and a microphone in front of one (`DESIGN.md`, Cabinet): the air in
 /// the body, the top, and the top moving across. The first two stand between two notes of the neck,
-/// as a maker tunes them, so none of them howls: 101 Hz is between G and G#, 190.5 between F# and
-/// G. A real body lifts those two by 17 dB, here they are 5.5 and 9 dB high: an electric guitar
+/// as a maker tunes them: 101 Hz is between G and G#, 190.5 between F# and G. A real body lifts
+/// those two by 17 dB, here they are 5.5 and 9 dB high, so that no note howls: an electric guitar
 /// has far more of its level down there already, and two notes of the neck would drown the rest.
 /// The dip under 1 kHz is as wide as it is in the wood, and there is no cone, so the top stays open
 /// to 8 kHz

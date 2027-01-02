@@ -1227,6 +1227,8 @@ mod tests {
             // A built-in cabinet of another build plays the amp's own
             assert_eq!(cab_look(amp, "speaker:8x10-huge", CabStatus::Missing), own);
             assert_eq!(cab_look(amp, "speaker:8x10-huge", CabStatus::Fine), own);
+            // Every one has a cloth that moves with the sound, but for the guitar top
+            assert_eq!(own.still, amp == Amp::Folk, "{amp:?}");
         }
     }
 

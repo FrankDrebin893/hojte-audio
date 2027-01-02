@@ -296,8 +296,8 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   (`drawer::paint_amp`). The panel has the picture in a niche, the group, a lamp when it plays, the name and a sentence, and
   under them one glass (`drawer/tone.rs`) whose meters and curve go to the next card's in 0.16 s
 - **Amps**: columns `Acoustic`, `Clean`, `Crunch` and `High gain` (two cards wide, three down and then beside), in the order of `guide::AMPS`
-  (`amp_card_rect`; how wide and deep each column is: `AMP_COLUMN_CARDS`, `AMP_COLUMN_ROWS`); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
-  and two or three words. Six cards fit under each other: a column with more wraps beside itself and the layout test says when that runs into the next. An amp's words
+  (`amp_card_rect`; how wide each column is: `AMP_COLUMN_CARDS`; it is as deep as its amps need); a card is a miniature head (`ui::amp_head` in `ui::miniature`, in the look of `looks::look`), the name
+  and two or three words. Six cards fit under each other (High gain, two wide, has room for twelve): the layout test says when a column grows past that, and it then needs a card more in `AMP_COLUMN_CARDS`. An amp's words
   have to fit beside the lamp of the card that plays, about 125 points, or they are printed smaller than the others' (a test measures them).
   The panel: three cabinets under `Cabinets to try`, each a card that plays it on the drawer's lane (the one playing is
   lit), and on the glass three meters (`Dirt`, `Low end`, `Bright`, ten segments and the number; Dirt set by hand in
