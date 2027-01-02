@@ -131,7 +131,7 @@ pub struct StageModel {
     /// Antialiases the clipping to the second order instead of the first: for the stages
     /// that clip hardest in an amp with a lot of gain. Costs about four times as much
     pub second_order: bool,
-    /// Clips at twice the rate while the drive pedal is on (`FineClipper`): for the stage
+    /// Clips at twice the rate while a pedal that pushes the amp is on (`FineClipper`): for the stage
     /// that is handed square waves once the pedal pushes the stage before it into clipping.
     /// Costs twice the second order, and only while the pedal is on
     pub finer_when_driven: bool,
@@ -181,7 +181,7 @@ pub struct PowerModel {
     pub sag: f32,
     pub sag_attack_ms: f32,
     pub sag_release_ms: f32,
-    /// With the drive pedal on: how far the stage turns down what it is given, per unit of
+    /// With a pedal that pushes the amp on: how far the stage turns down what it is given, per unit of
     /// load above `driven_sag_from` (what it is given is divided by one plus this times the
     /// load above). For a clean amp, which passes the pedal's Level on to its power stage
     /// as square waves: under that load the stage gives way in front of its clipping, so

@@ -7,8 +7,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   output into the safety clip
 - While a pedal that pushes the amp is on in front of it (the Drive, the Distortion or the Buzzsaw),
   the second stage of Roar and of Thunder clips at twice the rate (`StageModel.finer_when_driven`) and
-  Clear's power stage turns itself down under a heavy load (`PowerModel.driven_sag`), so the three
-  do not alias above -70 dB with the pedal flat out, at Gain 3 or 10. With the Drive flat out Flat, Velvet
+  Clear's power stage turns itself down under a heavy load (`PowerModel.driven_sag`), so Roar,
+  Thunder and Clear do not alias above -70 dB with the pedal flat out, at Gain 3 or 10. With the Drive flat out Flat, Velvet
   and Wood do at Gain 10, and Glow and Solid at Gain 3 (-50 to -69 dB), and there the two
   distortions fold back less than it does. With them off the output is the same to the bit
 - The amps are matched by loudness (BS.1770, `test_util::loudness_lufs`), not RMS, for a guitar

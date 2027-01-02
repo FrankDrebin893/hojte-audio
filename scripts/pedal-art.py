@@ -53,9 +53,12 @@ class Print:
 
     FINE = 4
 
-    def __init__(s):
+    def __init__(s, words_y):
         k = s.FINE
         s.y, s.x = np.mgrid[0 : H * k, 0 : W * k].astype(np.float32) / k + 0.5 / k
+        # The words under the two upper knobs, whose middle is `words_y` down: no line runs behind them
+        dx, dy = np.abs(np.abs(s.x - W / 2) - 90) - 32, np.abs(s.y - words_y) - 13
+        s.words = np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) - 6
         s.ink = {"light": np.zeros_like(s.x), "dark": np.zeros_like(s.x)}
 
     def around(s, outline):
@@ -71,21 +74,22 @@ class Print:
 
     def line(s, away, ink, width, within=None):
         """A line where `away`, a distance in pixels, is 0, in the places where `within` is under 0"""
-        a = np.clip((width / 2 - np.abs(away)) * 1.6 + 0.5, 0, 1)
+        a = np.clip((width / 2 - np.abs(away)) * 1.6 + 0.5, 0, 1) * np.clip(0.5 + s.words * 1.6, 0, 1)
         if within is not None:
             a *= np.clip(0.5 - within * 1.6, 0, 1)
         s.ink[ink] = np.maximum(s.ink[ink], a)
 
 
-# The light ink stands in the clear paint between the controls alone, the dark one may run under them (`notes/look.md`,
-# "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle of 55 pixels about here
+# The light ink stands in the clear paint between the controls alone, the dark one may run under them but not behind a
+# word (`notes/look.md`, "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle
+# of 55 pixels about here
 LIGHT, DARK = ("light", 3.4), ("dark", 3.0)
 MIDDLE = (W / 2, 228)
 
 
 def lightning():
     """A bolt, and the air that shakes round it, line after line in a round field"""
-    p, (cx, cy) = Print(), MIDDLE
+    p, (cx, cy) = Print(228), MIDDLE
     bolt = [(13, -54), (-25, 7), (-5, 7), (-18, 52), (24, -9), (4, -9), (27, -54)]
     away = p.around([(cx + x, cy + y) for x, y in bolt])
     field = np.hypot(p.x - cx, p.y - cy - 40) - 128
@@ -97,7 +101,7 @@ def lightning():
 
 def sawblade():
     """A saw blade with raked teeth, in the rings of the spruce it is felling"""
-    p, (cx, cy), teeth = Print(), MIDDLE, 14
+    p, (cx, cy), teeth = Print(218), MIDDLE, 14
     outline = []
     for i in range(teeth):
         for turn, r in ((0.0, 39), (0.10, 52), (0.62, 42)):
