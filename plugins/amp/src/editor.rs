@@ -273,7 +273,7 @@ const PAIR_KNOBS: [Vec2; 2] = [vec2(-45.0, 144.0), vec2(45.0, 144.0)];
 const TRIO_RADIUS: f32 = 17.0;
 // Four, the LED between the upper two as on a trio. The EQ's: Low and High, the shelves, in the
 // left column, and Mid with its Freq under it in the right one. The Buzzsaw's: Dist over Level, and
-// Low over High
+// Low over High. The Rotary's: Speed over Ramp, and Depth over Horn
 const QUAD_KNOBS: [Vec2; 4] =
     [vec2(-45.0, 68.0), vec2(45.0, 68.0), vec2(45.0, 174.0), vec2(-45.0, 174.0)];
 // Smaller than a trio's, so the two rows' ticks and tapes leave room between them and for the switch

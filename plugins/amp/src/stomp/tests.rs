@@ -83,7 +83,7 @@ fn test_they_do_not_alias_in_front_of_the_amp() {
                     "Buzzsaw 10",
                     front_in::<BuzzsawVoice>(buzzsaw(1.0, 0.5, 1.0, 0.5), &note, rate, 128),
                 ),
-                // With High up, the middle of Dist folds back no less than the top
+                // With High up, the middle of Dist can fold back more than the top
                 (
                     "Buzzsaw 5, High 10",
                     front_in::<BuzzsawVoice>(buzzsaw(0.5, 0.5, 1.0, 0.5), &note, rate, 128),
@@ -110,7 +110,14 @@ fn test_they_do_not_alias_behind_the_cabinet() {
                     "Distortion",
                     back_in::<DistortionVoice>(distortion(1.0, 1.0, 0.5), &note, rate, 64),
                 ),
-                ("Buzzsaw", back_in::<BuzzsawVoice>(buzzsaw(1.0, 0.5, 1.0, 0.5), &note, rate, 64)),
+                (
+                    "Buzzsaw 5",
+                    back_in::<BuzzsawVoice>(buzzsaw(0.5, 0.5, 1.0, 0.5), &note, rate, 64),
+                ),
+                (
+                    "Buzzsaw 10",
+                    back_in::<BuzzsawVoice>(buzzsaw(1.0, 0.5, 1.0, 0.5), &note, rate, 64),
+                ),
             ];
             for (name, output) in heard {
                 let partials = harmonics_of(freq_hz, rate);
