@@ -13,20 +13,28 @@
 //! The drawer stays open after a click, so one can be tried after another. It closes on its Close
 //! button, on Escape, on a click outside it, or when the double-click that opens it is made again
 //! on the head or cabinet it opened for.
+//!
+//! This file is where things stand, what a click does and what each card says. `drawer/card.rs`
+//! draws the cards and the niches their pictures stand in, `drawer/panel.rs` the panel, and
+//! `drawer/tone.rs` the meters and the tone curve on it.
 
-use nih_plug_egui::egui::{
-    vec2, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Painter, Pos2, Rect, Sense, Shape,
-    Stroke, StrokeKind, Ui, Vec2,
-};
-use suite_common::ui::{self, theme};
+use nih_plug_egui::egui::{vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui, Vec2};
+use suite_common::ui;
 
-use crate::amp::model::{CabModel, FULL_RANGE_ID, SPEAKERS};
-use crate::bank::{close_rect, sheet_button};
+use crate::amp::model::{CabModel, SPEAKERS};
+use crate::bank::close_rect;
 use crate::cab_stage::{CabLoader, CabStatus};
 use crate::guide::{self, Gain, Size};
 use crate::looks;
 use crate::user_cab;
 use crate::Amp;
+
+mod card;
+mod panel;
+mod tone;
+
+#[cfg(test)]
+pub(crate) use tone::curve;
 
 /// How long it takes to rise, in seconds
 const RISE_S: f64 = 0.2;
@@ -35,43 +43,38 @@ const INSET: f32 = 20.0;
 /// How tall the sheet stands once it has risen: the first lane's head stays in view above it
 pub(crate) const SHEET_HEIGHT: f32 = 576.0;
 const PAD: f32 = 24.0;
-const HEADING_Y: f32 = 68.0;
-const TITLE_SIZE: f32 = 32.0;
-const NOTE_SIZE: f32 = 19.0;
-const HEADING_SIZE: f32 = 26.0;
-const NAME_SIZE: f32 = 30.0;
-const WORDS_SIZE: f32 = 18.0;
-const SENTENCE_SIZE: f32 = 22.0;
-const PANEL_NAME_SIZE: f32 = 48.0;
-const AXIS_SIZE: f32 = 18.0;
+const HEADING_Y: f32 = 73.0;
 
 // The amps' columns: where each starts, how many cards one holds before it goes on beside itself
 const AMP_COLUMN_X: [f32; 3] = [PAD, 380.0, 1060.0];
+/// Where each ends: the second is two cards wide
+const AMP_COLUMN_RIGHT: [f32; 3] =
+    [PAD + AMP_CARD.x, 380.0 + 2.0 * AMP_CARD.x + 12.0, AMP_LIST_RIGHT];
 const AMP_COLUMN_ROWS: [usize; 3] = [6, 4, 6];
 const AMP_CARD: Vec2 = vec2(324.0, 70.0);
 const AMP_CARDS_TOP: f32 = 92.0;
 const AMP_ROW_PITCH: f32 = 80.0;
-const AMP_MINIATURE_WIDTH: f32 = 96.0;
 /// Where the amps' cards end, from the sheet's left edge
 const AMP_LIST_RIGHT: f32 = 1384.0;
 
 // The cabinets' columns: one a size, then full range with the amp's own, then the player's files
-const CAB_COLUMN_PITCH: f32 = 292.0;
-const CAB_CARD: Vec2 = vec2(280.0, 74.0);
-const CAB_CARDS_TOP: f32 = 100.0;
-const CAB_ROW_PITCH: f32 = 84.0;
-const CAB_MINIATURE_WIDTH: f32 = 52.0;
-const EXTRA_X: f32 = 1192.0;
-const EXTRA_WIDTH: f32 = 216.0;
-const FILES_X: f32 = 1424.0;
-const FILES_WIDTH: f32 = 232.0;
+const CAB_COLUMN_PITCH: f32 = 270.0;
+const CAB_CARD: Vec2 = vec2(258.0, 86.0);
+const CAB_CARDS_TOP: f32 = 92.0;
+const CAB_ROW_PITCH: f32 = 96.0;
+const EXTRA_X: f32 = PAD + 4.0 * CAB_COLUMN_PITCH;
+const EXTRA_WIDTH: f32 = 272.0;
+const FILES_X: f32 = EXTRA_X + EXTRA_WIDTH + 12.0;
+const FILES_WIDTH: f32 = 252.0;
 /// How many of the player's files show under the card that opens their folder
 pub(crate) const FILE_ROWS: usize = 4;
-/// Where the cabinets' cards and their scroll bar end, from the sheet's left edge
-const CAB_LIST_RIGHT: f32 = FILES_X + FILES_WIDTH + 12.0;
+/// Where the cabinets' cards end, from the sheet's left edge: with the files and their scroll bar,
+/// and for the second lane, which has none
+const CAB_LIST_RIGHT: [f32; 2] = [FILES_X + FILES_WIDTH + 12.0, EXTRA_X + EXTRA_WIDTH];
 
-/// The panel's width where there is room for it
-const PANEL_WIDTH: f32 = 996.0;
+/// The space between the cards and the panel, which has the rest of the sheet up to `PANEL_MAX`
+const PANEL_GAP: f32 = 32.0;
+const PANEL_MAX: f32 = 1700.0;
 
 /// What a drawer picks
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,16 +90,23 @@ pub(crate) fn risen_rect(width: f32, height: f32) -> Rect {
     Rect::from_min_max(Pos2::new(INSET, height - SHEET_HEIGHT), Pos2::new(width - INSET, height))
 }
 
-/// The panel of a drawer on a sheet filling `sheet`: at its right edge, clear of the cards
-pub(crate) fn panel_rect(sheet: Rect, what: What) -> Rect {
+/// What a sheet filling `sheet` has its cards and its panel on: in a window so wide that the panel
+/// is at its widest, the middle of it
+pub(crate) fn contents_rect(sheet: Rect) -> Rect {
+    let width = sheet.width().min(AMP_LIST_RIGHT + PANEL_GAP + PANEL_MAX + PAD);
+    Rect::from_center_size(sheet.center(), vec2(width, sheet.height()))
+}
+
+/// The panel of the drawer of `lane` on a sheet filling `sheet`: beside the cards
+pub(crate) fn panel_rect(sheet: Rect, what: What, lane: usize) -> Rect {
     let list_right = match what {
         What::Amp => AMP_LIST_RIGHT,
-        What::Cabinet => CAB_LIST_RIGHT,
+        What::Cabinet => CAB_LIST_RIGHT[lane.min(1)],
     };
-    let left = (sheet.right() - PAD - PANEL_WIDTH).max(sheet.left() + list_right + 20.0);
+    let left = sheet.left() + list_right + PANEL_GAP;
     Rect::from_min_max(
-        Pos2::new(left, sheet.top() + 56.0),
-        Pos2::new(sheet.right() - PAD, sheet.bottom() - 12.0),
+        Pos2::new(left, sheet.top() + 62.0),
+        Pos2::new((sheet.right() - PAD).min(left + PANEL_MAX), sheet.bottom() - 14.0),
     )
 }
 
@@ -144,7 +154,7 @@ pub(crate) fn cab_card_rect(
     let at = |x: f32, y: f32, size: Vec2| Rect::from_min_size(sheet.min + vec2(x, y), size);
     let extra = vec2(EXTRA_WIDTH, CAB_CARD.y);
     Some(match &choices[index] {
-        CabChoice::Own => at(EXTRA_X, CAB_CARDS_TOP + 92.0, vec2(EXTRA_WIDTH, 120.0)),
+        CabChoice::Own => at(EXTRA_X, CAB_CARDS_TOP + CAB_ROW_PITCH, extra),
         CabChoice::Speaker(speaker) => {
             let id = SPEAKERS[*speaker].id;
             let size = guide::cab(id)?.size;
@@ -174,9 +184,18 @@ pub(crate) fn cab_card_rect(
     })
 }
 
-/// Where the button of the `index`th cabinet to try stands on the amps' panel
+/// Where the card of the `index`th cabinet to try stands on the amps' panel: three in a row beside
+/// the amp's picture, level with its foot
 pub(crate) fn also_try_rect(panel: Rect, index: usize) -> Rect {
-    Rect::from_min_size(panel.min + vec2(188.0 + index as f32 * 212.0, 444.0), vec2(200.0, 48.0))
+    const GAP: f32 = 12.0;
+    const HEIGHT: f32 = 70.0;
+    let left = panel::text_left(What::Amp, panel.width());
+    let width = (panel.width() - left - 2.0 * GAP) / 3.0;
+    let top = panel::niche_size(What::Amp, panel.width()).y - HEIGHT;
+    Rect::from_min_size(
+        panel.min + vec2(left + index as f32 * (width + GAP), top),
+        vec2(width, HEIGHT),
+    )
 }
 
 /// The drawer while it is open
@@ -205,6 +224,11 @@ impl Drawer {
         Drawer { lane, what, since: -10.0, fresh: false, row: 0 }
     }
 
+    /// What tells this opening of the drawer from another
+    fn opening(&self) -> Id {
+        Id::new(("drawer-opening", self.lane, self.what as u8, self.since.to_bits()))
+    }
+
     /// Where the sheet's top edge is, from the window's top, in a window `height` points high,
     /// `now` seconds in: it rises from below the window
     pub(crate) fn top(&self, height: f32, now: f64) -> f32 {
@@ -226,12 +250,32 @@ pub(crate) struct Card {
     pub words: String,
     /// One line for each lane it plays on (`On Amp 1`)
     pub marks: Vec<String>,
-    /// It is what plays on the lane the drawer is for: outlined in brass
+    /// It is what plays on the lane the drawer is for: lit in brass
     pub lit: bool,
+    /// It is chosen and is not there, so the amp's own cabinet plays
+    pub missing: bool,
     /// It does something and picks nothing: drawn as a button (`Open folder`)
     pub button: bool,
     /// Said when the pointer rests on it
     pub hint: Option<String>,
+}
+
+/// A picture of a head or a cabinet, as it stands in the rig
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pictured {
+    /// Its size in the rig
+    pub full: Vec2,
+    /// What of that is seen, from its left and top edges, 0 to 1: a picture has air round it
+    pub bounds: [f32; 4],
+    /// Its picture, unless it is drawn by code
+    pub art: Option<&'static [u8]>,
+}
+
+impl Pictured {
+    fn of(art: Option<&'static [u8]>, pictured: Vec2, drawn: Vec2) -> Pictured {
+        let bounds = art.map_or([0.0, 0.0, 1.0, 1.0], ui::artwork::sprite_opaque_bounds);
+        Pictured { full: if art.is_some() { pictured } else { drawn }, bounds, art }
+    }
 }
 
 /// One drawer's contents: what `show` draws
@@ -241,14 +285,14 @@ pub(crate) struct Listing<'a> {
     pub cards: &'a [Card],
     /// Where each card stands on the sheet with the files moved `row` rows, if it is in view
     pub place: &'a dyn Fn(Rect, usize, usize) -> Option<Rect>,
-    /// The columns' headings, each with where it starts from the sheet's left edge
-    pub headings: &'a [(&'a str, f32)],
+    /// The columns' headings, each with where its column starts and ends from the sheet's left edge
+    pub headings: &'a [(&'a str, [f32; 2])],
     /// The last row the wheel can bring to the top
     pub last_row: usize,
     /// With two amps a card says which of them plays it
     pub marks: bool,
-    /// The miniature of card `index`: its size at full size, if the card has one
-    pub face: &'a dyn Fn(usize) -> Option<Vec2>,
+    /// The picture on card `index`
+    pub picture: &'a dyn Fn(usize) -> Pictured,
     pub paint_face: &'a dyn Fn(&Ui, usize, Rect),
     /// Draws the panel about card `index`, and says which built-in cabinet was clicked on it
     pub panel: &'a dyn Fn(&mut Ui, Rect, usize) -> Option<usize>,
@@ -304,26 +348,14 @@ pub(crate) fn show(
 
     let mut closed = false;
     let close = ui::sheet(ui, rect, "drawer", fresh, |ui, rect| {
-        let title_row = rect.top() + 32.0;
-        let title = print(
-            ui,
-            Pos2::new(rect.left() + PAD, title_row),
-            listing.title,
-            theme::display(TITLE_SIZE),
-            theme::SILK,
-        );
-        print(
-            ui,
-            Pos2::new(title.right() + 34.0, title_row + 1.0),
-            listing.note,
-            theme::mono(NOTE_SIZE),
-            theme::SILK,
-        );
-        if sheet_button(ui, close_rect(rect), "drawer-close", "Close") {
-            closed = true;
-        }
-        for (heading, x) in listing.headings {
-            print_heading(ui, rect.min + vec2(*x, HEADING_Y), heading);
+        let mark = ui::Mark::Cross;
+        closed = ui::key_button(ui, close_rect(rect), "drawer-close", "Close", mark).clicked();
+        let rect = contents_rect(rect);
+        let at = rect.min + vec2(PAD, 32.0);
+        ui::sheet_title(ui.painter(), at, listing.title, listing.note, 36.0);
+        for (heading, [left, right]) in listing.headings {
+            let at = rect.min + vec2(*left, HEADING_Y);
+            card::print_column_heading(ui.painter(), at, heading, rect.left() + right);
         }
         if listing.last_row > 0 {
             paint_scroll_bar(ui, rect, row, listing.last_row);
@@ -334,7 +366,7 @@ pub(crate) fn show(
             let Some(at) = (listing.place)(rect, index, row) else {
                 continue;
             };
-            let mut response =
+            let response =
                 ui.interact(at, Id::new(("drawer-card", what as u8, index)), Sense::click());
             if response.hovered() {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -343,44 +375,29 @@ pub(crate) fn show(
             if response.clicked() {
                 clicked.card = Some(index);
             }
-            if let Some(hint) = &card.hint {
-                response = response.on_hover_text(hint);
+            if card.button {
+                let key = at.shrink2(vec2(0.0, 18.0));
+                let state = ui::KeyState::of(&response);
+                ui::paint_key(ui.painter(), key, &card.name, ui::Mark::Folder, state);
+            } else {
+                let picture = (listing.picture)(index);
+                let on = card::pointed(ui, &response);
+                let lanes = listing.marks.then_some(lane);
+                let face = card::paint_card(ui, at, card, what, picture, on, lanes);
+                if !card.missing {
+                    let id = ("drawer-face", what as u8, lane, index);
+                    ui::miniature(ui, face, picture.full, id, |ui, face| {
+                        (listing.paint_face)(ui, index, face)
+                    });
+                }
             }
-            let face = (listing.face)(index).map(|full| {
-                let width = match what {
-                    What::Amp => AMP_MINIATURE_WIDTH,
-                    What::Cabinet => CAB_MINIATURE_WIDTH,
-                };
-                let size = vec2(width, width * full.y / full.x);
-                let face = Rect::from_min_size(
-                    Pos2::new(at.left() + 8.0, at.center().y - size.y / 2.0),
-                    size,
-                );
-                (full, face)
-            });
-            paint_card(ui, at, card, face.map(|face| face.1), response.hovered(), listing.marks);
-            if let Some((full, face)) = face {
-                ui::miniature(
-                    ui,
-                    face,
-                    full,
-                    ("drawer-face", what as u8, lane, index),
-                    |ui, face| (listing.paint_face)(ui, index, face),
-                );
+            if let Some(hint) = &card.hint {
+                response.on_hover_text(hint);
             }
         }
-        let about = pointed.or_else(|| listing.cards.iter().position(|card| card.lit));
-        let panel = panel_rect(rect, what);
-        let painter = ui.painter();
-        painter.rect_filled(panel, 12.0, theme::blend(theme::PANEL, theme::SILK, 0.07));
-        painter.rect_stroke(
-            panel,
-            12.0,
-            Stroke::new(2.0_f32, theme::CHROME_DARK),
-            StrokeKind::Inside,
-        );
+        let about = pointed.or_else(|| rests_on(listing.cards));
         if let Some(about) = about {
-            clicked.speaker = (listing.panel)(ui, panel, about);
+            clicked.speaker = (listing.panel)(ui, panel_rect(rect, what, lane), about);
         }
     });
     // A click on the head the drawer opened from is the double-click that closes it, or the
@@ -398,14 +415,10 @@ pub(crate) fn show(
     clicked
 }
 
-/// Print from `left_center`, in one line
-fn print(ui: &Ui, left_center: Pos2, text: &str, font: FontId, color: Color32) -> Rect {
-    ui.painter().text(left_center, Align2::LEFT_CENTER, text, font, color)
-}
-
-/// A heading: brass capitals
-fn print_heading(ui: &Ui, left_center: Pos2, text: &str) {
-    print(ui, left_center, &text.to_uppercase(), theme::display(HEADING_SIZE), ui::BRASS);
+/// The card the panel reads about when the pointer is on none: the one that plays, or what is
+/// chosen and not there, which there is something to say about
+fn rests_on(cards: &[Card]) -> Option<usize> {
+    cards.iter().position(|card| card.missing).or_else(|| cards.iter().position(|card| card.lit))
 }
 
 /// A thin bar beside the files when there are more than show: where those on view stand
@@ -414,7 +427,7 @@ fn paint_scroll_bar(ui: &Ui, sheet: Rect, row: usize, last_row: usize) {
     let track = Rect::from_min_max(
         Pos2::new(x, sheet.top() + CAB_CARDS_TOP + CAB_ROW_PITCH),
         Pos2::new(
-            x + 6.0,
+            x + 4.0,
             sheet.top() + CAB_CARDS_TOP + FILE_ROWS as f32 * CAB_ROW_PITCH + CAB_CARD.y,
         ),
     );
@@ -422,201 +435,16 @@ fn paint_scroll_bar(ui: &Ui, sheet: Rect, row: usize, last_row: usize) {
     let thumb_height = track.height() * FILE_ROWS as f32 / rows;
     let top = track.top() + (track.height() - thumb_height) * row as f32 / last_row as f32;
     let painter = ui.painter();
-    painter.rect_filled(track, 3.0, theme::SHADOW);
+    painter.rect_filled(track, 2.0, card::hairline());
     painter.rect_filled(
         Rect::from_min_size(Pos2::new(track.left(), top), vec2(track.width(), thumb_height)),
-        3.0,
-        ui::BRASS.gamma_multiply(0.7),
+        2.0,
+        card::quiet(),
     );
 }
 
-/// A card: a plate with the miniature, if it has one, and beside it the name and its words. With
-/// two amps a brass disc at the top right for each that plays it
-fn paint_card(ui: &Ui, rect: Rect, card: &Card, face: Option<Rect>, hovered: bool, marks: bool) {
-    let painter = ui.painter();
-    if card.button {
-        paint_button(painter, rect.shrink2(vec2(0.0, 12.0)), &card.name, hovered);
-        return;
-    }
-    let radius = CornerRadius::same(12);
-    let lift = if hovered { 0.12 } else { 0.07 };
-    painter.rect_filled(rect, radius, theme::blend(theme::PANEL, theme::SILK, lift));
-    let (width, color) = if card.lit {
-        (5.0_f32, ui::BRASS)
-    } else if hovered {
-        (4.0, ui::BRASS.gamma_multiply(0.6))
-    } else {
-        (3.0, theme::CHROME_DARK)
-    };
-    painter.rect_stroke(rect, radius, Stroke::new(width, color), StrokeKind::Inside);
-    let left = face.map_or(rect.left() + 16.0, |face| {
-        // A light backing under the miniature, which is drawn in a layer above this one: a black
-        // cabinet would not show on the dark card
-        let backing = theme::blend(theme::PANEL, theme::SILK, 0.35);
-        painter.rect_filled(face.expand(3.0), 6.0, backing);
-        face.right() + 12.0
-    });
-    let name = card.name.to_uppercase();
-    let (name_y, words_y) = (rect.center().y - 11.0, rect.center().y + 18.0);
-    // The one tall card, the amp's own cabinet, has its print in its middle
-    let (x, align) = if rect.height() > CAB_CARD.y {
-        (rect.center().x, Align2::CENTER_CENTER)
-    } else {
-        (left, Align2::LEFT_CENTER)
-    };
-    let (name_font, words_font) = (theme::display(NAME_SIZE), theme::mono(WORDS_SIZE));
-    painter.text(Pos2::new(x, name_y), align, name, name_font, theme::SILK);
-    painter.text(Pos2::new(x, words_y), align, &card.words, words_font, ui::BRASS);
-    if !marks {
-        return;
-    }
-    let mut at = Pos2::new(rect.right() - 20.0, rect.top() + 20.0);
-    for mark in card.marks.iter().rev() {
-        painter.circle_filled(at, 11.0, ui::BRASS);
-        let lane = mark.trim_start_matches("On Amp ");
-        painter.text(at, Align2::CENTER_CENTER, lane, theme::mono(WORDS_SIZE), theme::PANEL);
-        at.x -= 26.0;
-    }
-}
-
-/// A chrome button with its label, as the sheet's Close is
-fn paint_button(painter: &Painter, rect: Rect, label: &str, hovered: bool) {
-    let fill = if hovered { theme::CHROME_SHINE } else { theme::CHROME_LIGHT };
-    painter.rect_filled(rect, 5.0, fill);
-    let edge = Stroke::new(2.0_f32, Color32::from_black_alpha(120));
-    painter.rect_stroke(rect, 5.0, edge, StrokeKind::Inside);
-    let label = label.to_uppercase();
-    let font = theme::display(HEADING_SIZE);
-    painter.text(rect.center(), Align2::CENTER_CENTER, label, font, theme::INK);
-}
-
-/// The name and the sentence at the top of a panel, from `left` on, and where they start
-fn paint_about(ui: &Ui, panel: Rect, left: f32, name: &str, sentence: &str) {
-    let name = name.to_uppercase();
-    let at = Pos2::new(left, panel.top() + 44.0);
-    print(ui, at, &name, theme::display(PANEL_NAME_SIZE), theme::SILK);
-    let galley = ui.painter().layout(
-        sentence.to_owned(),
-        theme::mono(SENTENCE_SIZE),
-        theme::SILK,
-        panel.right() - left - PAD,
-    );
-    ui.painter().galley(Pos2::new(left, panel.top() + 84.0), galley, theme::SILK);
-}
-
-/// The lowest and highest frequency of a tone curve
-const CURVE_HZ: [f32; 2] = [60.0, 10_000.0];
-/// The level at a curve's top and at its foot
-const CURVE_DB: [f32; 2] = [8.0, -30.0];
-const CURVE_POINTS: usize = 64;
-
-/// How far along a tone curve `freq_hz` stands, 0 to 1
-fn curve_x(freq_hz: f32) -> f32 {
-    (freq_hz / CURVE_HZ[0]).ln() / (CURVE_HZ[1] / CURVE_HZ[0]).ln()
-}
-
-/// The width of a tone curve's line
-const CURVE_STROKE: f32 = 4.0;
-
-/// The tone curve of a cabinet as it is designed, across `area`, far enough inside it that the
-/// line drawn through the points stays in it
-pub(crate) fn curve(model: &CabModel, area: Rect) -> Vec<Pos2> {
-    let area = area.shrink(CURVE_STROKE);
-    const RATE: f32 = 48_000.0;
-    let ir = crate::cab::design_ir(model, RATE);
-    (0..CURVE_POINTS)
-        .map(|point| {
-            let along = point as f32 / (CURVE_POINTS - 1) as f32;
-            let freq_hz = CURVE_HZ[0] * (CURVE_HZ[1] / CURVE_HZ[0]).powf(along);
-            let db = 20.0 * ir.magnitude(freq_hz, RATE).max(1e-6).log10();
-            let down =
-                (CURVE_DB[0] - db.clamp(CURVE_DB[1], CURVE_DB[0])) / (CURVE_DB[0] - CURVE_DB[1]);
-            Pos2::new(area.left() + along * area.width(), area.top() + down * area.height())
-        })
-        .collect()
-}
-
-/// A dark window with the curve of `model` in brass, and of `behind` in grey behind it
-fn paint_curve(ui: &Ui, area: Rect, model: &CabModel, behind: Option<&CabModel>) {
-    let painter = ui.painter();
-    painter.rect_filled(area, 4.0, theme::blend(theme::PANEL, Color32::BLACK, 0.4));
-    if let Some(behind) = behind {
-        let grey = Stroke::new(CURVE_STROKE, theme::CHROME_DARK);
-        painter.add(Shape::line(curve(behind, area), grey));
-    }
-    painter.add(Shape::line(curve(model, area), Stroke::new(CURVE_STROKE, ui::BRASS)));
-}
-
-/// The amps' panel: a large miniature, the name, a sentence, the three meters, the tone curve of
-/// the amp's own cabinet and other cabinets to try, the one that plays on the lane outlined.
-/// Returns the cabinet to try that was clicked
-fn amp_panel(ui: &mut Ui, panel: Rect, amp: Amp, lane: usize, playing: &str) -> Option<usize> {
-    let told = guide::amp(amp);
-    let full = vec2(super::LANE_HEAD_WIDTH, super::LANE_HEIGHT);
-    let face = Rect::from_min_size(panel.min + vec2(20.0, 20.0), full * (380.0 / full.x));
-    ui::miniature(ui, face, full, ("drawer-panel-amp", lane), |ui, face| {
-        paint_amp(ui, amp.index(), face)
-    });
-    paint_about(ui, panel, panel.left() + 424.0, amp.model().name, told.sentence);
-    for (row, (label, value)) in told.meters.named().into_iter().enumerate() {
-        let y = panel.top() + 276.0 + row as f32 * 40.0;
-        print_heading(ui, Pos2::new(panel.left() + 28.0, y), label);
-        for step in 0..10 {
-            let at = Rect::from_min_size(
-                Pos2::new(panel.left() + 152.0 + step as f32 * 30.0, y - 10.0),
-                vec2(24.0, 20.0),
-            );
-            let color = if step < value {
-                ui::BRASS
-            } else {
-                theme::blend(theme::PANEL, theme::SILK, 0.22)
-            };
-            ui.painter().rect_filled(at, 4.0, color);
-        }
-    }
-    let curve_left = panel.left() + 524.0;
-    print_heading(ui, Pos2::new(curve_left, panel.top() + 262.0), "Its cabinet: tone");
-    let area = Rect::from_min_size(Pos2::new(curve_left, panel.top() + 286.0), vec2(428.0, 108.0));
-    paint_curve(ui, area, &amp.model().cab, None);
-    for (label, freq_hz) in [("low", 150.0), ("mid", 800.0), ("high", 4000.0)] {
-        let at = Pos2::new(area.left() + curve_x(freq_hz) * area.width(), area.bottom() + 16.0);
-        ui.painter().text(at, Align2::CENTER_CENTER, label, theme::mono(AXIS_SIZE), ui::BRASS);
-    }
-    print_heading(ui, Pos2::new(panel.left() + 28.0, panel.top() + 468.0), "Also try");
-    let mut tried = None;
-    for (index, id) in told.also_try.into_iter().enumerate() {
-        let Some(speaker) = crate::amp::model::speaker_index(id) else {
-            continue;
-        };
-        let at = also_try_rect(panel, index);
-        let response = ui.interact(at, Id::new(("drawer-also", index)), Sense::click());
-        if response.hovered() {
-            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        }
-        let (width, color) = if playing == user_cab::speaker_choice(speaker) {
-            (5.0_f32, ui::BRASS)
-        } else if response.hovered() {
-            (4.0, ui::BRASS.gamma_multiply(0.6))
-        } else {
-            (3.0, theme::CHROME_DARK)
-        };
-        ui.painter().rect_stroke(at, 12.0, Stroke::new(width, color), StrokeKind::Inside);
-        ui.painter().text(
-            at.center(),
-            Align2::CENTER_CENTER,
-            SPEAKERS[speaker].name,
-            theme::display(HEADING_SIZE),
-            theme::SILK,
-        );
-        if response.clicked() {
-            tried = Some(speaker);
-        }
-    }
-    tried
-}
-
-/// The cabinet a choice stands for, as it is designed: `None` for a file, which has no curve and
-/// no sentence. `amp` is the lane's, whose own cabinet plays for a choice that is not there
+/// The cabinet a choice stands for, as it is designed: `None` for a file, which has no curve.
+/// `amp` is the lane's, whose own cabinet plays for a choice that is not there
 fn cab_model(choice: &CabChoice, amp: Amp) -> Option<&'static CabModel> {
     match choice {
         CabChoice::Own | CabChoice::Lost(_) => Some(&amp.model().cab),
@@ -634,66 +462,22 @@ fn playing_model(chosen: &str, amp: Amp, status: CabStatus) -> Option<&'static C
     (!file || status != CabStatus::Fine).then_some(&amp.model().cab)
 }
 
-/// What a sentence says about a built-in cabinet or the amp's own
-fn cab_sentence(choice: &CabChoice, amp: Amp) -> Option<String> {
+/// What a sentence says about a cabinet
+fn cab_sentence(choice: &CabChoice, amp: Amp) -> String {
     match choice {
-        CabChoice::Own => Some(format!("The one made for {}. Start here.", amp.model().name)),
-        CabChoice::Speaker(speaker) => {
-            guide::cab(SPEAKERS[*speaker].id).map(|told| told.sentence.to_owned())
+        CabChoice::Own => format!("The one made for {}. Start here.", amp.model().name),
+        CabChoice::Speaker(speaker) => guide::cab(SPEAKERS[*speaker].id)
+            .map_or_else(String::new, |told| told.sentence.to_owned()),
+        CabChoice::File(_) => "A cabinet file from your own folder.".to_owned(),
+        CabChoice::Lost(_) => {
+            format!("This file is not in your folder. {}'s own cabinet plays.", amp.model().name)
         }
-        _ => None,
-    }
-}
-
-/// The cabinets' panel: a large miniature, the name and, unless it is a file of the player's, a
-/// sentence and its tone curve with the cabinet playing now in grey behind it
-#[allow(clippy::too_many_arguments)]
-fn cab_panel(
-    ui: &mut Ui,
-    panel: Rect,
-    choice: &CabChoice,
-    name: &str,
-    amp: Amp,
-    lane: usize,
-    status: CabStatus,
-    playing: Option<&CabModel>,
-) {
-    let full = vec2(super::LANE_CAB_WIDTH, super::LANE_HEIGHT);
-    let face = Rect::from_min_size(panel.min + vec2(20.0, 20.0), full * (190.0 / full.x));
-    ui::miniature(ui, face, full, ("drawer-panel-cab", lane), |ui, face| {
-        let mut style = *cab_face(choice, amp, status);
-        style.plate_height = 0.0;
-        ui::cabinet(ui, face, &style);
-    });
-    let sentence = cab_sentence(choice, amp);
-    let text = sentence.as_deref().unwrap_or_default();
-    paint_about(ui, panel, panel.left() + 244.0, name, text);
-    let Some(model) = sentence.and(cab_model(choice, amp)) else {
-        return;
-    };
-    // No grey curve of a file that plays, nor behind the card of the cabinet that plays itself
-    // (which the lit card is not, when the chosen file is not there and the amp's own plays)
-    let playing = playing.filter(|playing| *playing != model);
-    let heading = if playing.is_some() { "Tone, against your cabinet now (grey)" } else { "Tone" };
-    print_heading(ui, Pos2::new(panel.left() + 244.0, panel.top() + 220.0), heading);
-    let area = Rect::from_min_max(
-        Pos2::new(panel.left() + 28.0, panel.top() + 260.0),
-        Pos2::new(panel.right() - 28.0, panel.top() + 460.0),
-    );
-    paint_curve(ui, area, model, playing);
-    for (label, freq_hz, align) in [
-        ("60 Hz", 60.0, Align2::LEFT_CENTER),
-        ("500 Hz", 500.0, Align2::CENTER_CENTER),
-        ("2 kHz", 2000.0, Align2::CENTER_CENTER),
-        ("10 kHz", 10_000.0, Align2::RIGHT_CENTER),
-    ] {
-        let at = Pos2::new(area.left() + curve_x(freq_hz) * area.width(), area.bottom() + 18.0);
-        ui.painter().text(at, align, label, theme::mono(AXIS_SIZE), ui::BRASS);
+        CabChoice::Folder => String::new(),
     }
 }
 
 /// The cards of the amps' drawer for `lane`: one for each amp, in the order of `Amp::ALL`, the
-/// one that plays on the lane outlined and a mark for each lane an amp plays on
+/// one that plays on the lane lit and a mark for each lane an amp plays on
 pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Card> {
     let playing = [params.amp.value(), params.amp2.value()];
     Amp::ALL
@@ -706,6 +490,7 @@ pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Car
                 .map(|each| format!("On Amp {}", each + 1))
                 .collect(),
             lit: playing[lane] == amp,
+            missing: false,
             button: false,
             hint: None,
         })
@@ -715,6 +500,12 @@ pub(super) fn amp_cards(params: &crate::GuitarAmpParams, lane: usize) -> Vec<Car
 /// The look of the head the miniature on card `index` of the amps' drawer is drawn in
 pub(super) fn amp_face(index: usize) -> &'static suite_common::ui::HeadStyle {
     &crate::looks::look(crate::Amp::ALL[index]).head
+}
+
+/// The picture of amp `index`
+fn amp_picture(index: usize) -> Pictured {
+    let size = vec2(super::LANE_HEAD_WIDTH, super::LANE_HEIGHT);
+    Pictured::of(amp_face(index).artwork, size, size)
 }
 
 /// The miniature of the head of amp `index` as it stands in its lane. A picture has the nameplate
@@ -805,11 +596,14 @@ pub(super) fn show_amps(
     let (params, setter) = (pedals.params, pedals.setter);
     let cards = amp_cards(params, open.lane);
     let note =
-        format!("For Amp {} · point at one to read about it, click to play it", open.lane + 1);
+        format!("For Amp {}. Point at one to read about it, click to play it.", open.lane + 1);
     let heads = pedals.heads.get();
     let playing = chosen_of(pedals, open.lane);
-    let headings: Vec<(&str, f32)> =
-        Gain::ALL.iter().map(|gain| gain.title()).zip(AMP_COLUMN_X).collect();
+    let headings: Vec<(&str, [f32; 2])> = Gain::ALL
+        .iter()
+        .enumerate()
+        .map(|(column, gain)| (gain.title(), [AMP_COLUMN_X[column], AMP_COLUMN_RIGHT[column]]))
+        .collect();
     let listing = Listing {
         title: "AMPS",
         note: &note,
@@ -818,9 +612,12 @@ pub(super) fn show_amps(
         headings: &headings,
         last_row: 0,
         marks: params.amp2_on.value(),
-        face: &|_| Some(vec2(super::LANE_HEAD_WIDTH, super::LANE_HEIGHT)),
+        picture: &amp_picture,
         paint_face: &paint_amp,
-        panel: &|ui, panel, index| amp_panel(ui, panel, Amp::ALL[index], open.lane, &playing),
+        panel: &|ui, panel, index| {
+            let (amp, plays) = (Amp::ALL[index], cards[index].lit);
+            panel::amp_panel(ui, panel, amp, open.lane, plays, &playing, open.opening())
+        },
     };
     let clicked = show(ui, window, visible, slot, &listing, &heads, now);
     if let Some(amp) = clicked.card.map(|index| Amp::ALL[index]) {
@@ -900,8 +697,9 @@ fn folder() -> Option<std::path::PathBuf> {
 const CARD_NAME_CHARS: usize = 12;
 
 /// The cards of the cabinets' drawer for `lane`, one for each of `choices`: `playing` is what
-/// each lane's cabinet is chosen as. The one that plays on the lane is outlined, and a card says
-/// which lanes play it. A name is as the cabinet's nameplate shows it
+/// each lane's cabinet is chosen as. The one that plays on the lane is lit, and a card says
+/// which lanes play it. What is chosen and not there does not play: the amp's own does. A name is
+/// as the cabinet's nameplate shows it
 pub(crate) fn cab_cards(
     choices: &[CabChoice],
     playing: &[String; 2],
@@ -909,12 +707,18 @@ pub(crate) fn cab_cards(
     amp: Amp,
     loader: &CabLoader,
 ) -> Vec<Card> {
+    let lost = choices.iter().any(|choice| matches!(choice, CabChoice::Lost(_)));
     choices
         .iter()
         .map(|choice| {
             let stored = choice.stored();
             let is_folder = *choice == CabChoice::Folder;
-            let plays = |each: usize| !is_folder && playing[each] == stored;
+            let missing = matches!(choice, CabChoice::Lost(_));
+            // The amp's own cabinet plays for a file that is not there
+            let replaces = *choice == CabChoice::Own && lost;
+            let plays = |each: usize| {
+                !is_folder && !missing && (playing[each] == stored || replaces && each == lane)
+            };
             // Each lane's own cabinet is another: the card of the amp's own marks its lane alone
             let marked = |each: usize| plays(each) && (*choice != CabChoice::Own || each == lane);
             let name = match choice {
@@ -956,6 +760,7 @@ pub(crate) fn cab_cards(
                     .map(|each| format!("On Amp {}", each + 1))
                     .collect(),
                 lit: plays(lane),
+                missing,
                 button: is_folder,
                 hint,
             }
@@ -978,6 +783,22 @@ pub(crate) fn cab_face(
         CabChoice::File(name) => looks::cab_look(amp, name, status),
         CabChoice::Lost(name) => looks::cab_look(amp, name, CabStatus::Missing),
     }
+}
+
+/// The picture of the cabinet of `choice`
+fn cab_picture(choice: &CabChoice, amp: Amp, status: CabStatus) -> Pictured {
+    Pictured::of(
+        cab_face(choice, amp, status).artwork,
+        vec2(super::LANE_CAB_WIDTH, super::LANE_CAB_HEIGHT),
+        vec2(super::LANE_CAB_WIDTH, super::LANE_HEIGHT),
+    )
+}
+
+/// The miniature of the cabinet of `choice`, with no plate on it: the card has its name
+fn paint_cab(ui: &Ui, choice: &CabChoice, amp: Amp, status: CabStatus, face: Rect) {
+    let mut style = *cab_face(choice, amp, status);
+    style.plate_height = 0.0;
+    ui::cabinet(ui, face, &style);
 }
 
 /// The cabinets' drawer, if it is open. A click on a card picks the cabinet for the drawer's
@@ -1005,16 +826,19 @@ pub(super) fn show_cabs(
     };
     let choices = cab_choices(&playing[open.lane], &files, second);
     let cards = cab_cards(&choices, &playing, open.lane, amp, loader);
-    let note =
-        format!("Cabinet for Amp {} · point at one to compare, click to play it", open.lane + 1);
+    let note = format!("For Amp {}. Point at one to compare it, click to play it.", open.lane + 1);
     let status = if second { CabStatus::Fine } else { loader.status() };
-    let mut headings: Vec<(&str, f32)> = Size::COLUMNS
+    let mut headings: Vec<(&str, [f32; 2])> = Size::COLUMNS
         .iter()
         .enumerate()
-        .map(|(column, size)| (size.title(), PAD + column as f32 * CAB_COLUMN_PITCH))
+        .map(|(column, size)| {
+            let left = PAD + column as f32 * CAB_COLUMN_PITCH;
+            (size.title(), [left, left + CAB_CARD.x])
+        })
         .collect();
+    headings.push(("Other", [EXTRA_X, EXTRA_X + EXTRA_WIDTH]));
     if !second {
-        headings.push(("Your files", FILES_X));
+        headings.push(("Your files", [FILES_X, FILES_X + FILES_WIDTH]));
     }
     let now_playing = playing_model(&playing[open.lane], amp, status);
     let listing = Listing {
@@ -1025,34 +849,23 @@ pub(super) fn show_cabs(
         headings: &headings,
         last_row: last_file_row(&choices),
         marks: params.amp2_on.value(),
-        // The built-in guitar cabinets are pictured; the rest of the cards are print
-        face: &|index| match &choices[index] {
-            CabChoice::Speaker(speaker) if SPEAKERS[*speaker].id != FULL_RANGE_ID => {
-                Some(vec2(super::LANE_CAB_WIDTH, super::LANE_CAB_WIDTH))
-            }
-            _ => None,
-        },
-        paint_face: &|ui, index, face| {
-            let mut style = *cab_face(&choices[index], amp, status);
-            style.plate_height = 0.0;
-            ui::cabinet(ui, face, &style);
-        },
+        picture: &|index| cab_picture(&choices[index], amp, status),
+        paint_face: &|ui, index, face| paint_cab(ui, &choices[index], amp, status, face),
         panel: &|ui, panel, index| {
             // The folder's card is a button: the panel stays on what plays
             let index = match choices[index] {
-                CabChoice::Folder => cards.iter().position(|card| card.lit)?,
+                CabChoice::Folder => rests_on(&cards)?,
                 _ => index,
             };
-            cab_panel(
-                ui,
-                panel,
-                &choices[index],
-                &cards[index].name,
+            let about = panel::CabAbout {
+                choice: &choices[index],
+                card: &cards[index],
                 amp,
-                open.lane,
+                lane: open.lane,
                 status,
-                now_playing,
-            );
+                playing: now_playing,
+            };
+            panel::cab_panel(ui, panel, &about, open.opening());
             None
         },
     };
