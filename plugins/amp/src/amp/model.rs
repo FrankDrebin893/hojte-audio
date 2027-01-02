@@ -57,10 +57,13 @@ pub enum Amp {
     #[id = "blomst"]
     #[name = "Bloom"]
     Bloom,
+    #[id = "folk"]
+    #[name = "Folk"]
+    Folk,
 }
 
 impl Amp {
-    pub const ALL: [Amp; 17] = [
+    pub const ALL: [Amp; 18] = [
         Amp::Clear,
         Amp::Roar,
         Amp::Thunder,
@@ -78,6 +81,7 @@ impl Amp {
         Amp::Pocket,
         Amp::Solid,
         Amp::Bloom,
+        Amp::Folk,
     ];
 
     pub fn model(self) -> &'static AmpModel {
@@ -99,6 +103,7 @@ impl Amp {
             Amp::Pocket => &POCKET,
             Amp::Solid => &SOLID,
             Amp::Bloom => &BLOOM,
+            Amp::Folk => &FOLK,
         }
     }
 
@@ -225,9 +230,17 @@ pub struct CabModel {
     /// Fixes where the peaks and notches fall
     pub breakup_seed: u32,
     /// Length in milliseconds of the impulse response that holds all of this but the
-    /// resonance: long enough for the narrowest of the peaks to ring out
+    /// resonance and `modes`: long enough for the narrowest of the peaks to ring out
     pub ir_ms: f32,
+    /// The notes a hollow body rings with, as a guitar's air and top do: frequency, Q, dB. They
+    /// ring far longer than `ir_ms`, so each is a filter of its own behind it. 0 dB is none
+    pub modes: [[f32; 3]; CAB_MODES],
 }
+
+/// How many `CabModel.modes` a cabinet can have
+pub const CAB_MODES: usize = 3;
+/// Those of a cabinet whose box does not sing
+const NO_MODES: [[f32; 3]; CAB_MODES] = [[100.0, 1.0, 0.0]; CAB_MODES];
 
 /// What the Mic and Resonance dials work on while the player's own cabinet is picked: a
 /// file has its own mic position and resonance, so the dials shape the sound with the same
@@ -248,6 +261,7 @@ pub static NEUTRAL_CAB: CabModel = CabModel {
     breakup_db: 0.0,
     breakup_seed: 0,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// A cabinet that can be picked on the Cab pedal, whichever amp plays through it
@@ -307,6 +321,7 @@ const SMALL_CAB: CabModel = CabModel {
     breakup_db: 2.5,
     breakup_seed: 110,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// One 12" speaker in an open back: a soft low end that does not thump, thin low mids
@@ -324,6 +339,7 @@ const OPEN_ONE_CAB: CabModel = CabModel {
     breakup_db: 1.8,
     breakup_seed: 120,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Two 12" speakers in an open back: a round bump in the lows, warm low mids and a
@@ -341,6 +357,7 @@ const OPEN_TWO_CAB: CabModel = CabModel {
     breakup_db: 2.2,
     breakup_seed: 140,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Four 10" speakers: tight lows, the mids scooped deep and a bright, hard top.
@@ -358,6 +375,7 @@ const CRISP_CAB: CabModel = CabModel {
     breakup_db: 2.0,
     breakup_seed: 130,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Four 12" speakers in a closed box, old style: a thumping low end, thick low mids and
@@ -375,6 +393,7 @@ const MID_CAB: CabModel = CabModel {
     breakup_db: 3.0,
     breakup_seed: 160,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Four 12" speakers in a closed box, modern: a strong, tight thump, the mids scooped
@@ -392,6 +411,7 @@ const TIGHT_CAB: CabModel = CabModel {
     breakup_db: 3.0,
     breakup_seed: 170,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// One 15" speaker: deep and round, the upper mids held back and a soft, early top.
@@ -409,6 +429,7 @@ const DEEP_CAB: CabModel = CabModel {
     breakup_db: 2.2,
     breakup_seed: 150,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// One 8" speaker in a small open box: no low end at all, a nasal honk around 900 Hz and a
@@ -426,6 +447,7 @@ const TINY_CAB: CabModel = CabModel {
     breakup_db: 2.5,
     breakup_seed: 180,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Two 12" speakers in a closed box: a firm, short low end, a thick low-mid box, the upper
@@ -443,6 +465,7 @@ const PUNCH_CAB: CabModel = CabModel {
     breakup_db: 2.6,
     breakup_seed: 190,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Four 12" speakers in a big closed box: a huge, deep low end, a thick honk at 1.3 kHz and a
@@ -460,6 +483,7 @@ const HEAVY_CAB: CabModel = CabModel {
     breakup_db: 2.2,
     breakup_seed: 200,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// One 12" speaker in an open back, voiced for clear notes: a lean low end (7.5 dB down at
@@ -479,6 +503,7 @@ const CLEAR_CAB: CabModel = CabModel {
     breakup_db: 1.2,
     breakup_seed: 210,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// One 10" speaker in a small, stiff box: hardly any low end, lean low mids and the mids
@@ -497,6 +522,7 @@ const SNAP_CAB: CabModel = CabModel {
     breakup_db: 1.5,
     breakup_seed: 220,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Two 12" speakers with light cones in an open back: a full, round low end, the low
@@ -515,6 +541,7 @@ const CHIME_CAB: CabModel = CabModel {
     breakup_db: 1.5,
     breakup_seed: 230,
     ir_ms: 6.0,
+    modes: NO_MODES,
 };
 
 /// A woofer and a tweeter, as in an amp for an acoustic guitar or a monitor: all of the
@@ -536,6 +563,7 @@ const FULL_RANGE_CAB: CabModel = CabModel {
     breakup_db: 0.0,
     breakup_seed: 0,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// One 12" speaker in a sealed box: a tight thump at 95 Hz, the honk forward at 1.5 kHz, a
@@ -554,6 +582,7 @@ const SEALED_CAB: CabModel = CabModel {
     breakup_db: 2.0,
     breakup_seed: 240,
     ir_ms: 6.0,
+    modes: NO_MODES,
 };
 
 /// Two 12" speakers in a closed box, old and soft: a loose low end (85 Hz, no sharp
@@ -572,6 +601,7 @@ const VINTAGE_CAB: CabModel = CabModel {
     breakup_db: 3.5,
     breakup_seed: 250,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// One 12" speaker voiced to tame fizz: a speaker's low end, nothing that honks and a
@@ -590,6 +620,7 @@ const HUSH_CAB: CabModel = CabModel {
     breakup_db: 0.8,
     breakup_seed: 260,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Clear's own: one 12" speaker in an open back. Light low end, a clear top
@@ -606,6 +637,7 @@ const CLEAR_AMP_CAB: CabModel = CabModel {
     breakup_db: 0.08,
     breakup_seed: 30,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Glow's own: two 12" speakers in an open back. Fuller than one, still open
@@ -622,6 +654,7 @@ const GLOW_CAB: CabModel = CabModel {
     breakup_db: 2.6,
     breakup_seed: 70,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Roar's own: four 12" speakers in a closed box. Mids forward, a strong bite
@@ -638,6 +671,7 @@ const ROAR_CAB: CabModel = CabModel {
     breakup_db: 3.41,
     breakup_seed: 50,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Thunder's own: four 12" speakers in a closed box, tight and heavy in the lows, a
@@ -655,6 +689,7 @@ const THUNDER_CAB: CabModel = CabModel {
     breakup_db: 3.13,
     breakup_seed: 100,
     ir_ms: 6.0,
+    modes: NO_MODES,
 };
 
 /// Song's own: two 12" speakers in a closed box, a firm low end, the upper mids pushed
@@ -672,6 +707,7 @@ const SONG_CAB: CabModel = CabModel {
     breakup_db: 2.4,
     breakup_seed: 220,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Rumble's own: four 12" speakers in a big box with a loose, deep low end, a dark top and
@@ -689,6 +725,7 @@ const RUMBLE_CAB: CabModel = CabModel {
     breakup_db: 2.8,
     breakup_seed: 230,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Crack's own: four 12" speakers in a closed box, old and thick: fat low mids, a soft low
@@ -706,6 +743,7 @@ const CRACK_CAB: CabModel = CabModel {
     breakup_db: 2.8,
     breakup_seed: 240,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Spark's own: two 12" speakers in a lightly closed box: a quick low end, the honk up at
@@ -723,6 +761,7 @@ const SPARK_CAB: CabModel = CabModel {
     breakup_db: 2.6,
     breakup_seed: 250,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Sharp's own: four 12" speakers in a closed box, tight and firm in the lows, a dip around
@@ -740,6 +779,7 @@ const SHARP_CAB: CabModel = CabModel {
     breakup_db: 3.0,
     breakup_seed: 260,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Edge's own: two 12" speakers in a closed box, a looser low end than Sharp's, the mids
@@ -757,6 +797,7 @@ const EDGE_CAB: CabModel = CabModel {
     breakup_db: 2.8,
     breakup_seed: 270,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Wood's own, and not a speaker: the body of an acoustic guitar as a microphone in front of
@@ -776,6 +817,7 @@ const WOOD_CAB: CabModel = CabModel {
     breakup_db: 2.0,
     breakup_seed: 280,
     ir_ms: 10.0,
+    modes: NO_MODES,
 };
 
 /// Snap's own: one 12" speaker in an open back, voiced for a clear picture of the string: a
@@ -795,6 +837,7 @@ const SNAP_AMP_CAB: CabModel = CabModel {
     breakup_db: 1.2,
     breakup_seed: 290,
     ir_ms: 5.0,
+    modes: NO_MODES,
 };
 
 /// Flat's own: one 12" speaker in an open back, as even as a speaker gets. A lean low end
@@ -814,6 +857,7 @@ const FLAT_AMP_CAB: CabModel = CabModel {
     breakup_db: 0.8,
     breakup_seed: 300,
     ir_ms: 6.0,
+    modes: NO_MODES,
 };
 
 /// Velvet's own: one 15" speaker in a closed box, warm and round. The low end reaches down
@@ -832,6 +876,7 @@ const VELVET_AMP_CAB: CabModel = CabModel {
     breakup_db: 1.0,
     breakup_seed: 310,
     ir_ms: 8.0,
+    modes: NO_MODES,
 };
 
 /// Pocket's own: one 8" speaker in a small box, set high. Hardly any low end, a hump of
@@ -850,6 +895,7 @@ const POCKET_AMP_CAB: CabModel = CabModel {
     breakup_db: 2.4,
     breakup_seed: 320,
     ir_ms: 6.0,
+    modes: NO_MODES,
 };
 
 /// Solid's own: two 10" speakers in a closed box, firm and quick in the lows, little in the
@@ -867,6 +913,7 @@ const SOLID_AMP_CAB: CabModel = CabModel {
     breakup_db: 2.2,
     breakup_seed: 330,
     ir_ms: 7.0,
+    modes: NO_MODES,
 };
 
 /// Bloom's own: two 12" speakers in a closed box, voiced for one note at a time. A firm low end
@@ -886,6 +933,31 @@ const BLOOM_AMP_CAB: CabModel = CabModel {
     breakup_db: 1.0,
     breakup_seed: 340,
     ir_ms: 8.0,
+    modes: NO_MODES,
+};
+
+/// Folk's own: no speaker but the body of a small steel-string guitar. Its three modes are what was
+/// measured between the strings and a microphone in front of one (`DESIGN.md`, Cabinet): the air in
+/// the body, the top, and the top moving across. The first two stand between two notes of the neck,
+/// as a maker tunes them: 101 Hz is between G and G#, 190.5 between F# and G. A real body lifts
+/// those two by 17 dB, here they are 5.5 and 9 dB high, so that no note howls: an electric guitar
+/// has far more of its level down there already, and two notes of the neck would drown the rest.
+/// The dip under 1 kHz is as wide as it is in the wood, and there is no cone, so the top stays open
+/// to 8 kHz
+const FOLK_CAB: CabModel = CabModel {
+    resonance_hz: 98.0,
+    resonance_q: 0.75,
+    body: [260.0, 1.0, 0.0],
+    dip: [650.0, 0.75, -9.0],
+    bite: [2600.0, 0.55, 5.0],
+    rolloff_hz: 8200.0,
+    air_ratio: 1.3,
+    breakup_hz: [900.0, 6000.0],
+    breakup_count: 24,
+    breakup_db: 2.5,
+    breakup_seed: 350,
+    ir_ms: 10.0,
+    modes: [[101.0, 5.0, 5.5], [190.5, 4.0, 9.0], [1080.0, 3.0, 3.5]],
 };
 
 /// The circuit archetype an amp runs (`amp/mod.rs` and `preamp.rs` dispatch on this)
@@ -963,9 +1035,9 @@ const UNUSED_STAGE: StageModel = StageModel {
 /// a note, so the amp follows the guitar, and it is as loud as the other two for a guitar
 /// recorded at -24 dBFS RMS. Its power stage is what holds the peaks: straight up to its
 /// knee, so a held note stays clean, and rounding off the attacks that go over, so they do
-/// not reach the output's safety clip, which runs at the host's rate and aliases. With the
-/// drive pedal on, the stage is handed square waves at the pedal's Level: under that load
-/// it turns itself down and does not clip them again
+/// not reach the output's safety clip, which runs at the host's rate and aliases. With a
+/// pedal that pushes the amp on, the stage is handed square waves at the pedal's Level: under
+/// that load it turns itself down and does not clip them again
 static CLEAR: AmpModel = AmpModel {
     name: "Clear",
     model_number: "KL-30",
@@ -1042,9 +1114,9 @@ static CLEAR: AmpModel = AmpModel {
 /// Crunch: a mid-forward stack. Little low end goes into the clipping, so chords stay
 /// defined; the first stage has headroom to spare, so picking softly cleans it up. At the
 /// bottom of the Gain dial every stage is turned down and the level is made up after the
-/// power stage, so that hard pick attacks stay clean there. With the drive pedal's Level
-/// or Drive up the first stage hands the second one square waves, as in Thunder: that one
-/// then clips at twice the rate
+/// power stage, so that hard pick attacks stay clean there. With the Level
+/// or Drive (Dist) of a pedal that pushes the amp up, the first stage hands the second one
+/// square waves, as in Thunder: that one then clips at twice the rate
 static ROAR: AmpModel = AmpModel {
     name: "Roar",
     model_number: "BR-50",
@@ -1207,8 +1279,8 @@ static GLOW: AmpModel = AmpModel {
 /// it, four stages clip a signal with its upper mids pushed forward, and the fizz is
 /// filtered off after every stage. A stiff power stage with a strong resonance and presence.
 /// The second and third stages do most of the clipping, and are antialiased to match. With
-/// the drive pedal's Level up the first stage clips as well and hands the second one square
-/// waves: that one then clips at twice the rate
+/// the Level of a pedal that pushes the amp up, the first stage clips as well and hands the
+/// second one square waves: that one then clips at twice the rate
 static THUNDER: AmpModel = AmpModel {
     name: "Thunder",
     model_number: "TD-100",
@@ -1915,7 +1987,7 @@ static WOOD: AmpModel = AmpModel {
 /// forward and the bright lift starts lower. The power stage holds its peaks as Clear's does,
 /// from a lower knee: straight up to it, so a chord at the reference level is left alone, and
 /// rounding off the pick attacks that go over. Its sag is small and fast, so an attack is not
-/// squeezed. Under the drive pedal it gives way as Clear's does
+/// squeezed. Under a pedal that pushes the amp it gives way as Clear's does
 static SNAP: AmpModel = AmpModel {
     name: "Snap",
     model_number: "SM-20",
@@ -2401,6 +2473,81 @@ static BLOOM: AmpModel = AmpModel {
     cab: BLOOM_AMP_CAB,
 };
 
+/// Folk: an electric guitar heard as a small acoustic one, played with the fingers. Wood's clean
+/// stages and its power stage, so it is as clear as Wood; the mud between 200 and 400 Hz is taken
+/// out before them and the pick's top is not pushed as far, and the body does the rest
+static FOLK: AmpModel = AmpModel {
+    name: "Folk",
+    model_number: "FK-20",
+    topology: AmpTopology::CleanAcoustic,
+    tight_hz: 82.5,
+    focus: [776.8, 0.5, 0.34],
+    bright_hz: 2500.0,
+    bright_db: 4.36,
+    stage_count: 2,
+    stages: [
+        StageModel {
+            coupling_hz: 20.1,
+            gain_db: [-4.0, 1.0, 12.0],
+            headroom: [5.0, 6.0],
+            bias: 0.0,
+            bias_shift: 0.2,
+            lowpass_hz: 13000.0,
+            second_order: false,
+            finer_when_driven: false,
+        },
+        StageModel {
+            coupling_hz: 34.6,
+            gain_db: [-6.0, 1.0, 14.0],
+            headroom: [3.5, 4.3],
+            bias: 0.03,
+            bias_shift: 0.2,
+            lowpass_hz: 13000.0,
+            second_order: true,
+            finer_when_driven: false,
+        },
+        UNUSED_STAGE,
+        UNUSED_STAGE,
+    ],
+    fizz_hz: None,
+    lowcut_hz: None,
+    mud_cut: [300.0, 0.8, -3.5],
+    air_shelf: [5000.0, 0.5],
+    level_db: [35.5, 29.5, 25.0, 12.0, -1.5],
+    makeup_db: [-1.4, -1.0, -1.3, 0.0, 13.4],
+    gain_lift_db: 25.3,
+    tone: ToneModel {
+        bass_hz: 110.8,
+        bass_db: 10.0,
+        bass_reach: 1.0,
+        mid_hz: 690.8,
+        mid_q: 0.6,
+        mid_db: 8.0,
+        mid_centre_db: 0.3,
+        scoop_db: 3.0,
+        mid_shift_octaves: 0.3,
+        treble_hz: 4412.0,
+        treble_db: 10.0,
+        treble_reach: 2.5,
+        mid_level_db: 2.0,
+    },
+    power: PowerModel {
+        drive_db: [-24.0, -4.0, 6.5],
+        volume_db: [-7.5, -7.5, -8.5],
+        clean_to: 0.9,
+        sag: 0.05,
+        sag_attack_ms: 10.0,
+        sag_release_ms: 100.0,
+        driven_sag: 40.0,
+        driven_sag_from: 0.45,
+        resonance_hz: 100.5,
+        resonance_db: 0.88,
+        presence_hz: 5000.0,
+        presence_db: 12.97,
+    },
+    cab: FOLK_CAB,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2451,7 +2598,7 @@ mod tests {
             ids,
             [
                 "klar", "brol", "torden", "glod", "sang", "dron", "knald", "gnist", "skarp",
-                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv", "blomst"
+                "hvas", "trae", "smaeld", "flad", "floejl", "lomme", "massiv", "blomst", "folk"
             ]
         );
         assert_eq!(Amp::ALL.len(), ids.len());

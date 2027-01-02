@@ -34,6 +34,11 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the optimiser added low mids and lows and pulled the cabinets towards each other, so its results were not
   applied: the cabinets' tightening of #521 is a small hand-set cut (resonance Q, and the filters between 150
   and 650 Hz). Check a change with `speaker_report`: no pair of cabinets should come 1 dB closer on average
+- A cabinet can be a body and not a speaker: up to three notes of its own (`CabModel.modes`, each Hz, Q and dB), which ring longer than the
+  impulse response can. They are bells behind it, on with the cabinet they belong to, and `magnitude` counts them, so the curves and levels
+  are right; a cabinet with `NO_MODES` skips them and is the same to the bit. Folk's own is the one that has them (#802); why they are 5.5 and
+  9 dB high, and between two semitones, is in `DESIGN.md`, Cabinet. A higher or a narrower one howls on the note nearest to it
+  (`test_no_note_of_the_neck_howls_for_the_body` holds each note of the neck to within 3 dB of the next). The bench changes them as `cab.mode0` to `cab.mode2`
 - A built-in guitar speaker stops at about 5 kHz or lower, and one that reaches 4.6 kHz or more does it with `air_ratio` 1.0,
   the steepest: one that reaches further lets an amp's fizz through and sounds gritty. Brightness comes from the bite, not the
   roll-off. `test_a_built_in_guitar_speaker_hides_the_fizz` holds each to more than 23 dB down at 8 kHz; `FULL RANGE` is the
