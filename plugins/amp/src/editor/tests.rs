@@ -355,8 +355,20 @@ fn look_shots() {
     use EffectKind::*;
     params.chain.put(chain_of(&[Wah, Pitch, Fuzz, Comp, Drive, Eq, Phaser, Chorus, Delay], &[]));
     save_look("all-in-front", harness_of(&params, &setter, None, |_| {}));
+    // The two that play from a slot only, beside the other ones that distort
+    params.chain.put(chain_of(&[Drive, Distortion, Fuzz, Buzzsaw], &[]));
+    save_look("distortions", harness_of(&params, &setter, None, |_| {}));
     params.chain.put(Chain::empty());
     save_look("no-pedals", harness_of(&params, &setter, None, |_| {}));
+    // The ones that move the sound, a spinning cabinet at its slow speed and one at its fast, and
+    // the second with its More side open
+    let mut params = rig(Amp::Clear, None);
+    params.slot1.on = BoolParam::new("Slot 1 On", true);
+    params.slot2.k5 = crate::dial_param("Slot 2 Knob 5", 1.0);
+    params.chain.put(chain_of(&[Phaser, Rotary, Rotary, Tremolo], &[]));
+    save_look("rotary", harness_of(&params, &setter, None, |_| {}));
+    let turned = more::Views::default().turned(1);
+    save_look("rotary-more", harness_of(&params, &setter, None, |view| view.views = turned));
 }
 
 /// Pictures of the sheets that rise over the rig, the drawers and the effects bank, for somebody
@@ -2667,6 +2679,45 @@ fn test_the_delays_tap_leaves_the_metronomes_tempo_alone() {
     assert_eq!(format!("{:?}", view.borrow().beat.taps), format!("{:?}", TapTempo::default()));
 }
 
+/// The Rotary's Fast is where the Delay has its Tap: it takes its slot's fifth knob from one end to
+/// the other, with the More side open too, and its lamp stands clear of the caption and the edge
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_rotarys_button_takes_it_from_slow_to_fast_and_back() {
+    use crate::user_presets::tests::Host;
+    let chain = chain_of(&[EffectKind::Rotary], &[]);
+    let slot = chain.blocks().iter().find(|block| block.kind == EffectKind::Rotary).unwrap().slot;
+    assert_eq!(slot, 0, "it stands on the first slot");
+    // Where a new one has the knob, which is slow, where a click leaves it, and where a preset may
+    for (stands, expected) in [(0.5, 1.0), (1.0, 0.0), (0.0, 1.0), (0.7, 0.0)] {
+        for turned in [false, true] {
+            let mut params = GuitarAmpParams::default();
+            params.slot1.k5 = crate::dial_param("Slot 1 Knob 5", stands);
+            params.chain.put(chain);
+            let host = Host::default();
+            let setter = ParamSetter::new(&host);
+            let (mut harness, view) =
+                line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+            if turned {
+                view.borrow_mut().views = more::Views::default().turned(slot);
+                harness.run_ok();
+            }
+            let top = pedal_top(&harness, slot).unwrap();
+            click(&mut harness, top + TAP_BUTTON);
+            let set = host.set.lock().unwrap();
+            let want = vec![(params.slot1.k5.as_ptr(), expected)];
+            assert!(*set == want, "From {stands}, More side {turned}: {} set", set.len());
+        }
+    }
+    // Across, over the button: "Fast" is 27 points wide, a lamp with its ring 16
+    in_a_row(&[
+        ("the On switch", -SWITCH, SWITCH),
+        ("the Fast caption", FAST_CAPTION.x - 14.0, FAST_CAPTION.x + 14.0),
+        ("the Fast lamp", FAST_LED.x - 8.0, FAST_LED.x + 8.0),
+        ("the face's edge", PEDAL_WIDTH / 2.0, PEDAL_WIDTH),
+    ]);
+}
+
 /// The faces of every amp's head in the lane it stands in (the first or the second)
 fn heads() -> impl Iterator<Item = (Amp, Rect, ui::HeadFaces)> {
     let head = Rect::from_min_size(Pos2::new(0.0, STACK_TOP), vec2(LANE_HEAD_WIDTH, LANE_HEIGHT));
@@ -3065,8 +3116,8 @@ fn risen(view: &Rc<RefCell<View>>, from: (crate::order::Zone, usize)) {
     view.borrow_mut().effects = Some(sheet);
 }
 
-/// The effects most of the bank's frames are made with: seven of the twelve, the rest not in
-/// the chain
+/// The effects most of the bank's frames are made with: seven of them, the rest not in the
+/// chain
 fn half_chain() -> Chain {
     use EffectKind::*;
     chain_of(&[Fuzz, Comp, Drive, Phaser], &[Chorus, Delay, Reverb])
@@ -3285,8 +3336,8 @@ fn test_a_card_dragged_into_a_gap_opens_a_place_and_lands_there() {
     risen(&view, (Zone::Front, 3));
     harness.run_ok();
     let sheet = crate::bank::risen_rect(WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32);
-    // The flanger: the ninth card
-    let flanger = crate::bank::card_rect(sheet, 8).center();
+    let card = crate::bank::CARDS.iter().position(|&kind| kind == EffectKind::Flanger).unwrap();
+    let flanger = crate::bank::card_rect(sheet, card).center();
     let target = Pos2::new(gap_plus(&params.chain.get(), Zone::Front, 2).x, PEDAL_TOP + 40.0);
     carry(&mut harness, flanger, target);
     harness.render_check("bank_dragging");
@@ -4245,11 +4296,15 @@ fn test_the_amp_drawer_for_the_second_lane_looks_as_it_did() {
 /// Whether the window has `text` painted on it
 #[cfg(target_os = "linux")]
 fn paints(harness: &Harness, text: &str) -> bool {
+    painted(harness, text) > 0
+}
+
+/// How many times the window has `text` painted on it
+#[cfg(target_os = "linux")]
+fn painted(harness: &Harness, text: &str) -> usize {
     use nih_plug_egui::egui::Shape;
-    harness.output().shapes.iter().any(|shape| match &shape.shape {
-        Shape::Text(painted) => painted.galley.text() == text,
-        _ => false,
-    })
+    let is_text = |shape: &Shape| matches!(shape, Shape::Text(it) if it.galley.text() == text);
+    harness.output().shapes.iter().filter(|clipped| is_text(&clipped.shape)).count()
 }
 
 // The panel reads about the card under the pointer, and about the one playing when the pointer is
@@ -5978,6 +6033,32 @@ fn test_the_comps_more_view_looks_as_it_did_with_blend_off() {
     view.borrow_mut().views = more::Views::default().turned(home).turned(duplicate);
     harness.run_ok();
     harness.render_check("more_comp_off");
+}
+
+// Tight of the Distortion and of the Buzzsaw and Drive of the Rotary, which have no slot of their
+// own: Off all the way down as the Comp's Blend is, and a dial over it
+#[test]
+#[cfg(target_os = "linux")]
+fn test_a_slot_only_pedals_more_knob_is_told_as_off() {
+    for (kind, caption) in [
+        (EffectKind::Distortion, "TIGHT"),
+        (EffectKind::Buzzsaw, "TIGHT"),
+        (EffectKind::Rotary, "DRIVE"),
+    ] {
+        let params = GuitarAmpParams::default();
+        let chain = chain_of(&[kind], &[]);
+        let slot = chain.front()[0].slot;
+        params.chain.put(chain);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        assert!(paints(&harness, caption), "{kind:?}: no {caption}");
+        assert_eq!(painted(&harness, "OFF"), off + 1, "{kind:?}");
+        assert_eq!(painted(&harness, "0.0"), zero, "{kind:?}");
+    }
 }
 
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,

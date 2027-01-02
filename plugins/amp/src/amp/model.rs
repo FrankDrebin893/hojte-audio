@@ -136,8 +136,8 @@ pub struct StageModel {
     /// Antialiases the clipping to the second order instead of the first: for the stages
     /// that clip hardest in an amp with a lot of gain. Costs about four times as much
     pub second_order: bool,
-    /// Clips at twice the rate while the drive pedal is on (`FineClipper`): for the stage
-    /// that is handed square waves once the pedal pushes the stage before it into clipping.
+    /// Clips at twice the rate while a pedal that pushes the amp is on (`FineClipper`): for the
+    /// stage that is handed square waves once the pedal pushes the one before it into clipping.
     /// Costs twice the second order, and only while the pedal is on
     pub finer_when_driven: bool,
 }
@@ -186,8 +186,8 @@ pub struct PowerModel {
     pub sag: f32,
     pub sag_attack_ms: f32,
     pub sag_release_ms: f32,
-    /// With the drive pedal on: how far the stage turns down what it is given, per unit of
-    /// load above `driven_sag_from` (what it is given is divided by one plus this times the
+    /// With a pedal that pushes the amp on: how far the stage turns down what it is given, per unit
+    /// of load above `driven_sag_from` (what it is given is divided by one plus this times the
     /// load above). For a clean amp, which passes the pedal's Level on to its power stage
     /// as square waves: under that load the stage gives way in front of its clipping, so
     /// it rounds them off and does not clip them again. 0.0 leaves the stage as it is
@@ -1035,9 +1035,9 @@ const UNUSED_STAGE: StageModel = StageModel {
 /// a note, so the amp follows the guitar, and it is as loud as the other two for a guitar
 /// recorded at -24 dBFS RMS. Its power stage is what holds the peaks: straight up to its
 /// knee, so a held note stays clean, and rounding off the attacks that go over, so they do
-/// not reach the output's safety clip, which runs at the host's rate and aliases. With the
-/// drive pedal on, the stage is handed square waves at the pedal's Level: under that load
-/// it turns itself down and does not clip them again
+/// not reach the output's safety clip, which runs at the host's rate and aliases. With a
+/// pedal that pushes the amp on, the stage is handed square waves at the pedal's Level: under
+/// that load it turns itself down and does not clip them again
 static CLEAR: AmpModel = AmpModel {
     name: "Clear",
     model_number: "KL-30",
@@ -1114,9 +1114,9 @@ static CLEAR: AmpModel = AmpModel {
 /// Crunch: a mid-forward stack. Little low end goes into the clipping, so chords stay
 /// defined; the first stage has headroom to spare, so picking softly cleans it up. At the
 /// bottom of the Gain dial every stage is turned down and the level is made up after the
-/// power stage, so that hard pick attacks stay clean there. With the drive pedal's Level
-/// or Drive up the first stage hands the second one square waves, as in Thunder: that one
-/// then clips at twice the rate
+/// power stage, so that hard pick attacks stay clean there. With the Level or Drive
+/// (Dist) of a pedal that pushes the amp up, the first stage hands the second one square waves,
+/// as in Thunder: that one then clips at twice the rate
 static ROAR: AmpModel = AmpModel {
     name: "Roar",
     model_number: "BR-50",
@@ -1279,8 +1279,8 @@ static GLOW: AmpModel = AmpModel {
 /// it, four stages clip a signal with its upper mids pushed forward, and the fizz is
 /// filtered off after every stage. A stiff power stage with a strong resonance and presence.
 /// The second and third stages do most of the clipping, and are antialiased to match. With
-/// the drive pedal's Level up the first stage clips as well and hands the second one square
-/// waves: that one then clips at twice the rate
+/// the Level of a pedal that pushes the amp up, the first stage clips as well and hands the
+/// second one square waves: that one then clips at twice the rate
 static THUNDER: AmpModel = AmpModel {
     name: "Thunder",
     model_number: "TD-100",
@@ -1987,7 +1987,7 @@ static WOOD: AmpModel = AmpModel {
 /// forward and the bright lift starts lower. The power stage holds its peaks as Clear's does,
 /// from a lower knee: straight up to it, so a chord at the reference level is left alone, and
 /// rounding off the pick attacks that go over. Its sag is small and fast, so an attack is not
-/// squeezed. Under the drive pedal it gives way as Clear's does
+/// squeezed. Under a pedal that pushes the amp it gives way as Clear's does
 static SNAP: AmpModel = AmpModel {
     name: "Snap",
     model_number: "SM-20",

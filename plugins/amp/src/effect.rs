@@ -50,6 +50,13 @@ impl Rates {
 pub trait EffectSettings: Copy + Default {
     /// Whether the pedal is switched on
     fn is_on(&self) -> bool;
+
+    /// Whether the pedal, standing in front of the amp, pushes it harder than it ever is without
+    /// (the drive, the distortion, the buzzsaw): the amp's stages that ask for it then clip at
+    /// twice the rate, and its power stage holds back
+    fn pushes_the_amp(&self) -> bool {
+        false
+    }
 }
 
 /// One pedal as the chain plays it

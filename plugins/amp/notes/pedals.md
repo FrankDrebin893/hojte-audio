@@ -1,12 +1,12 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, compressor and cost
+# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
-  rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
-  the oversampler's fraction of a millisecond while it is on
+  Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
+  cabinet: the drive, the fuzz, the two distortions and the Rotary's Drive raise the rate themselves for it (as the amp does: 4x, 2x from
+  88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
@@ -199,6 +199,48 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
+  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+  blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
+  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
+    top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
+  - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    side at 960 and 1300 Hz (-4 to 9 dB each)
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+    rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
+    what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
+    of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
+- The Rotary (#807, `mods/rotary.rs`) has no dry signal beside it: all that is heard comes out of the cabinet
+  - The way through: the middle of the channels, the optional amplifier (`Growl`), `Split` at 800 Hz (two one-poles in a row
+    each way, whose difference has every frequency at its level, so at Depth 0 the cabinet is only the horn's ring and top),
+    then a delay line each for the horn and the drum, read at a distance that turns. Turning moves the delay (the pitch),
+    the level and the highs (`HORN_LOSS`, `DRUM_LOSS`: more is lost over `BEAM_HZ` and `THROB_HZ`) together
+  - The horn is also heard off three walls (`WALL_MS`, `WALL_LEVEL`), each facing it at its own moment of the turn. Their sum is
+    kept under what the horn has left when it points away. Louder walls cancel it there: with 0.36, 0.46 and 0.32 and more
+    loss the highs fell 28 to 46 dB at Depth 7.5, which is no swirl but holes
+  - Two microphones a quarter of a turn apart behind the cabinet (`TWO_MICS`), one in front of the amp. Left and right are about
+    0.58 alike at Depth 5 and 0.33 at 10, and the mono sum is 1.5 and 2.2 LU quieter than switched off (slow 1.6 and 2.5)
+  - It hears the middle of the two channels, as one cabinet does. What comes to it wide (a ping-pong delay, a chorus behind the
+    cabinet) is one sound to it, and what is opposite left and right is gone
+  - Switched on, it hears the input for 6 ms (`FILL_MS`) before it is faded in, and so does its Drive, turned up from Off
+    (`Entrance`). Its delays and filters start empty, and a fade that begins at once lets the horn, the walls and the drum jump
+    in one after the other: a tick at -61 to -54 dB on a low note, now under -109. The fade has no corners, for the drum's low
+    notes come later than the input's
+  - The rotors' speeds (`HORN_HZ`, `DRUM_HZ`) glide with a time constant each way each (`HORN_RAMP_S`, `DRUM_RAMP_S`): the horn is
+    95 % there in 1 s up and 1.7 s down, the drum in 4.8 and 3.9 s. They are in f64, as the slow oscillator is
+  - Fast is the slot's fifth knob, over the middle or not: a new slot has it in the middle, which is slow. It is drawn as a
+    button with a lamp in the Delay's Tap place (`rotary_pedal` in `editor.rs`), and a host can automate it
+  - Its trims (`DEPTH_TRIM_DB`, `HORN_TRIM_DB`, `DRIVE_TRIM_DB`) come from `rotary_report`, behind the cabinet at 48 kHz and
+    `PEDAL_DI_DB`. Drive's gain starts at -9 dB, where the clipper is clean, so that turning it up from Off is no step. In front
+    of an amp it does not push it, so at 10 what folds back is under -75 dB with every amp at Gain 3 and 10
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: 1.6 and 0.8 % of a core, with Drive 1.9 and 1.1 %
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

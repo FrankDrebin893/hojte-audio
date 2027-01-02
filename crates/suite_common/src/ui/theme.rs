@@ -42,8 +42,11 @@ pub const PAINT_PETROL: Color32 = Color32::from_rgb(14, 100, 108);
 pub const PAINT_FJORD: Color32 = Color32::from_rgb(40, 56, 84);
 pub const PAINT_EMBER: Color32 = Color32::from_rgb(178, 50, 22);
 pub const PAINT_BRASS: Color32 = Color32::from_rgb(148, 126, 58);
+pub const PAINT_TAR: Color32 = Color32::from_rgb(32, 33, 36);
+pub const PAINT_SPRUCE: Color32 = Color32::from_rgb(26, 84, 18);
+pub const PAINT_CHESTNUT: Color32 = Color32::from_rgb(88, 46, 10);
 /// Every mini pedal paint. A new one must pass the tests below
-pub const PEDAL_PAINTS: [Color32; 13] = [
+pub const PEDAL_PAINTS: [Color32; 16] = [
     PAINT_GRANITE,
     PAINT_MOSS,
     PAINT_OCHRE,
@@ -58,6 +61,9 @@ pub const PEDAL_PAINTS: [Color32; 13] = [
     PAINT_BRASS,
     // The Pitch Shifter's own orange, on the amp's pitch pedal
     PAINT_ORANGE,
+    PAINT_TAR,
+    PAINT_SPRUCE,
+    PAINT_CHESTNUT,
 ];
 
 pub const KNOB_SKIRT: Color32 = Color32::from_rgb(21, 19, 17);

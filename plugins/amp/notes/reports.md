@@ -94,6 +94,19 @@ cargo test -p amp --release drive_report -- --ignored --nocapture
 # crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
 cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 
+# The Distortion and the Buzzsaw (#803) at the ends of their dials beside the Drive and the Fuzz, in front of three
+# amps and behind a cabinet: loudness, crest, distortion, octave bands, and how far each is from the Drive and the
+# Fuzz. render_distortions writes them as WAV files in target/renders (amp_dist_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_distortions -- --ignored
+
+# The Rotary (#807) by itself: how far level and pitch of seven tones move at five Depths, slow and fast; loudness, left
+# against right and the mono sum across each dial; octave bands; Drive's distortion; cost. render_rotary writes it
+# behind a clean amp, going from slow to fast and back, in target/renders (amp_rotary_*.wav); with AMP_INPUT_WAV too
+cargo test -p amp --profile optimised rotary_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_rotary -- --ignored
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 

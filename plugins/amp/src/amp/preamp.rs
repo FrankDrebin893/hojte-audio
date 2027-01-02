@@ -22,7 +22,7 @@ struct Stage {
     coupling: OnePoleHp,
     gain: Ramp,
     clipper: AsymClipper,
-    // Takes the clipper's place while the drive pedal is on, in the stages whose model
+    // Takes the clipper's place while a pedal that pushes the amp is on, in the stages whose model
     // asks for it. Share of it in the stage's clipping: 0.0 the clipper, 1.0 this one
     fine: FineClipper,
     fine_share: Ramp,
@@ -215,7 +215,7 @@ pub struct Preamp {
     mud_cut: Biquad,
     air_shelf: Biquad,
     level: Ramp,
-    // Whether the drive pedal is on in front of the amp
+    // Whether a pedal that pushes the amp is on in front of it (the Drive, a distortion)
     driven: bool,
 }
 
@@ -280,13 +280,13 @@ impl Preamp {
         }
     }
 
-    /// Whether the amp has been told the drive pedal is on in front of it
+    /// Whether the amp has been told a pedal that pushes it is on in front of it
     #[cfg(test)]
     pub fn is_driven(&self) -> bool {
         self.driven
     }
 
-    /// Tells the amp whether the drive pedal is on in front of it: the stages whose model
+    /// Tells the amp whether a pedal that pushes it is on in front of it: the stages whose model
     /// asks for it clip at twice the rate while it is. They get there over `steps` samples
     /// (the pedal fades in as slowly), or at once from `snap`
     pub fn set_driven(&mut self, driven: bool, steps: u32) {

@@ -54,19 +54,23 @@ impl Lfo {
     /// The sine, -1.0 to 1.0, `turns_ahead` of where the oscillator is (0.0 to 1.0)
     pub fn sine(&self, turns_ahead: f32) -> f32 {
         let turn = self.phase as f32 + turns_ahead;
-        let turn = if turn >= 1.0 { turn - 1.0 } else { turn };
-        // Half a turn back, which turns the sine upside down, then folded into the quarter
-        // turn either side of zero, where a short polynomial is the sine to within 0.0002
-        let mut x = turn - 0.5;
-        if x > 0.25 {
-            x = 0.5 - x;
-        } else if x < -0.25 {
-            x = -0.5 - x;
-        }
-        let t = -4.0 * x;
-        let square = t * t;
-        t * (1.570_796_3 + square * (-0.645_964_1 + square * (0.079_692_6 - 0.004_681_8 * square)))
+        sine_of(if turn >= 1.0 { turn - 1.0 } else { turn })
     }
+}
+
+/// The sine of `turn`, a place in a turn from 0.0 to 1.0, to within 0.0002
+pub fn sine_of(turn: f32) -> f32 {
+    // Half a turn back, which turns the sine upside down, then folded into the quarter
+    // turn either side of zero, where a short polynomial does
+    let mut x = turn - 0.5;
+    if x > 0.25 {
+        x = 0.5 - x;
+    } else if x < -0.25 {
+        x = -0.5 - x;
+    }
+    let t = -4.0 * x;
+    let square = t * t;
+    t * (1.570_796_3 + square * (-0.645_964_1 + square * (0.079_692_6 - 0.004_681_8 * square)))
 }
 
 #[cfg(test)]
