@@ -697,6 +697,8 @@ fn test_a_part_of_pull_request_names_what_is_left_to_build() {
             "never listed as a Departure or left to a later one",
         ),
         ("reviewer", &text[reviewer..], "names no change of the spec left to build is a finding"),
+        // `/track` scores with this rubric, and its pull requests always say `Part of`
+        ("reviewer", &text[reviewer..], "A track pull request is exempt"),
     ] {
         assert!(flat(section).contains(phrase), "/next's {who} lost \"{phrase}\"");
     }

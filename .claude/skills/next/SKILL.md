@@ -616,7 +616,8 @@ thinks of its work, nor why it did what it did. Its brief:
 >    value (a finding, not a fifth score). A line a sibling issue owns that the builder changed is a finding; a
 >    stale doc is not, if the spec's "Left to others" gives it to a sibling. A constant has one doc comment, and no two doc
 >    comments stack on one item (a finding too)
->    A `Part of` pull request that names no change of the spec left to build is a finding
+>    A `Part of` pull request that names no change of the spec left to build is a finding. A track pull request is exempt:
+>    it says `Part of` its track issue, which stays open and has no spec
 >
 > When the diff holds a new or changed render (`tests/snapshots/*.png`), also open `.claude/skills/design/REVIEW.md` and
 > the surface's source of truth, and list what the renders show against its rule breaks and its Function row as findings
