@@ -212,8 +212,9 @@ fn freeze_report() {
 }
 
 /// Writes the Freeze in front of a clean, a singing and a high gain amp and behind them, with all
-/// dials in the middle, as WAV files in `target/renders` (`amp_freeze_*.wav`). `AMP_INPUT_WAV=<recording>` plays a recording through them, and
-/// `AMP_STEPS=<seconds,seconds>` is when the pedal is stepped on, a second in if left out
+/// dials in the middle, as WAV files in `target/renders` (`amp_freeze_*.wav`).
+/// `AMP_INPUT_WAV=<recording>` plays a recording through them, and `AMP_STEPS=<seconds,seconds>` is
+/// when the pedal is stepped on, a second in if left out
 ///   cargo test -p amp --profile optimised render_freeze -- --ignored
 #[test]
 #[ignore]
