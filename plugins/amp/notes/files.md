@@ -165,7 +165,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the bank and preset plate, or the tuner display in its place, the metronome, looper, tuner and
   settings icons in the middle, and the output (the Width and Output knobs, meter, Clip) with the logo and ♥ SUPPORT at
   its right; the plates that open under it (`View.plate`: presets, metronome, looper, settings); the stack (two lanes, one per amp: its head
-  with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each of the thirteen pedals in its own paint with its own art
+  with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each pedal in its own paint with its own art
 - `src/looks.rs` - What each amp's head looks like: a `Look` (its `HeadStyle` and knob cap) per
   amp, in the order of `Amp::ALL`. The sound stays in `amp/model.rs`
 - `src/board.rs` - The signal line under the strip, from the chain model (`Line`): the gate, the
