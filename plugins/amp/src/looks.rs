@@ -35,6 +35,9 @@ const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
 const PILOT_GREEN: Color32 = rgb(60, 214, 92);
 const PILOT_ROSE: Color32 = rgb(232, 92, 150);
+// Bloom's metal and its cloth
+const ROSE_GOLD: Color32 = rgb(222, 160, 134);
+const PURPLE_CLOTH: Color32 = rgb(112, 62, 150);
 
 /// The looks, in the order of `Amp::ALL`
 const LOOKS: [Look; 18] = [
@@ -583,31 +586,39 @@ const LOOKS: [Look; 18] = [
         },
         knobs: KnobCap::Fluted,
     },
-    // Bloom: dusky plum levant piped in pale silver, a silver cloth, a chrome panel, the black
-    // machined knobs and a rose lamp. Drawn by code until its picture is made
+    // Bloom: deep purple levant with rose gold corners, a purple cloth with a rose gold thread in
+    // it, a brushed rose gold panel with dark print, the black machined knobs and a rose lamp
+    // (rendered by `scripts/bloom-art.py`)
     Look {
         head: HeadStyle {
             tolex: Tolex::Levant,
-            covering: rgb(68, 42, 82),
-            piping: Some(rgb(206, 198, 210)),
+            covering: rgb(62, 34, 92),
+            piping: Some(ROSE_GOLD),
             grille: Grille::Silver,
-            cloth: rgb(172, 172, 168),
+            cloth: PURPLE_CLOTH,
             cloth_stripe: None,
             grille_height: GRILLE_HEIGHT,
-            panel: Plate::BrushedChrome,
+            panel: Plate::BrushedBrass,
             print: INK,
             panel_stripe: None,
             jewel: PILOT_ROSE,
             corners: Some(Corners::Chrome),
             tube_glow: Some(TubeGlow {
-                color: rgb(255, 140, 60),
+                color: rgb(255, 150, 170),
                 tubes_x: &[],
-                tube_y: 0.47,
-                intensity: 0.45,
-                plaque_mask: None,
+                tube_y: 0.39,
+                intensity: 0.9,
+                plaque_mask: Some([210.0, 92.0, 110.0, 32.0]),
             }),
-            artwork: None,
-            baked_layout: None,
+            artwork: Some(artwork::HEAD_BLOOM),
+            baked_layout: Some(BakedLayout {
+                knob_x: [102.5, 146.0, 189.5, 233.0, 276.5, 320.0],
+                knob_y: 175.5,
+                knob_radius: 12.5,
+                jack: [61.0, 175.5],
+                jewel: [362.0, 175.5],
+                plaque_center: [210.0, 92.0],
+            }),
         },
         knobs: KnobCap::MachinedDark,
     },
@@ -831,12 +842,14 @@ const OWN_CABS: [CabStyle; 18] = [
         baked_own: true,
         ..cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10)
     },
-    // Bloom: two 12" in a closed box, dusky plum piped in pale silver with a silver cloth and
-    // chrome corners like its head's. Drawn by code until its picture is made
+    // Bloom: two 12" in a closed box, deep purple with rose gold corners and a purple cloth like
+    // its head's
     CabStyle {
-        piping: Some(rgb(206, 198, 210)),
+        piping: Some(ROSE_GOLD),
         corners: Some(Corners::Chrome),
-        ..cab(Tolex::Levant, rgb(68, 42, 82), Grille::Silver, SILVER_CLOTH, Speakers::Two12)
+        artwork: Some(artwork::CAB_BLOOM),
+        baked_own: true,
+        ..cab(Tolex::Levant, rgb(62, 34, 92), Grille::Silver, PURPLE_CLOTH, Speakers::Two12)
     },
     // Folk: no speaker but a guitar's sound hole, its strings running down to the bridge. The
     // fallback is the nearest there is: one 8" behind felt
@@ -1067,7 +1080,7 @@ mod tests {
             (Amp::Velvet, Tolex::Levant, Plate::DarkWood, KnobCap::CreamChickenHead),
             (Amp::Pocket, Tolex::Smooth, Plate::BrushedChrome, KnobCap::GoldTop),
             (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
-            (Amp::Bloom, Tolex::Levant, Plate::BrushedChrome, KnobCap::MachinedDark),
+            (Amp::Bloom, Tolex::Levant, Plate::BrushedBrass, KnobCap::MachinedDark),
             (Amp::Folk, Tolex::Smooth, Plate::DarkWood, KnobCap::CreamChickenHead),
         ];
         for (amp, tolex, panel, knobs) in expected {
