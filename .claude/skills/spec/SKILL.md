@@ -85,6 +85,14 @@ in CLAUDE.md.
      A spec for a tuning (a sound change measured against references) names, in **Proof**, the reference renders that
      exist per Gain setting (`bench/cases/*.json` lists them) and says which Gain positions have none; it does not
      ask for tuning, or a claim, at a setting without a reference
+     A timing criterion on the audio thread compares two measurements of the same run, never a bound in microseconds and
+     never the worst block: a shared machine cannot show either. A steady cost is the median block against the median
+     without the feature, within a stated ratio. A one-off spike (a copy when a button is pressed) is the median, over many
+     presses, of the block that takes the press, against the median ordinary block: a median of all blocks would hide it.
+     Where the spike happens only on some presses that median misses it, so the spec also asks for a test of the work done
+     per block. The precedent for a ratio is `test_closed_gate_and_silence_are_not_slower`, with `SLOWED_DOWN` in `test_util.rs`.
+     A ratio can still fail on a busy runner, so the new test takes a failed measurement again, three takes in all, as
+     `test_silence_is_not_slower_than_playing` in `comp.rs` does
    - **Done when**: acceptance criteria somebody can check, including a listen for a sound change. A line that proves a **rule** ("no statement of position", "no stale doc") tests the rule as the owner approved it under **Questions**, not only the pattern the spec proposes; where only a pattern can be checked mechanically, Done when also names the wider hand search (the other wordings, the places), so the pattern is never the whole of the acceptance
    - **Left to others**: for a rename (a brand word, a path, a title), per sibling or parent issue, what that issue
      owns (its title and link) and what is frozen (tags, ids, the vendor string). "Brand words only" is never the whole
