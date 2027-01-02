@@ -688,6 +688,7 @@ const fn cab(
         print: SILK,
         artwork: None,
         baked_own: false,
+        still: false,
     }
 }
 
@@ -857,6 +858,7 @@ const OWN_CABS: [CabStyle; 18] = [
         piping: Some(rgb(243, 230, 198)),
         artwork: Some(artwork::CAB_FOLK),
         baked_own: true,
+        still: true,
         ..cab(Tolex::Smooth, rgb(226, 182, 116), Grille::Felt, rgb(58, 28, 18), Speakers::One8)
     },
 ];
