@@ -37,6 +37,7 @@ mod midi_map;
 mod mods;
 #[cfg(test)]
 mod no_alloc;
+mod octaver;
 mod order;
 mod pitch;
 mod presets;

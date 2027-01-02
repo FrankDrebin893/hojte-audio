@@ -60,6 +60,8 @@ pub enum Motif {
     Lightning,
     /// The rings of a felled spruce in the raked teeth of a saw (wide, four knobs)
     Sawblade,
+    /// A cairn of three stones, each getting on for twice the one on it (wide, four knobs)
+    Cairn,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -89,6 +91,7 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Foss => foss(&print),
         Motif::Lightning => lightning(&print),
         Motif::Sawblade => sawblade(&print),
+        Motif::Cairn => cairn(&print),
     }
 }
 
@@ -532,5 +535,23 @@ fn sawblade(print: &Print) {
     print.path(&teeth, LINE, SILK);
     for radius in [22.5, 9.0] {
         print.ring(ROUND_CENTER, radius, LINE, SILK);
+    }
+}
+
+fn cairn(print: &Print) {
+    let (x, y) = ROUND_CENTER;
+    for ((dx, dy), (half, tall)) in
+        [((-1.0, 26.5), (46.0, 18.5)), ((3.5, -7.0), (28.0, 13.5)), ((-1.5, -32.5), (16.0, 10.5))]
+    {
+        let stone: Vec<(f32, f32)> = (0..=32)
+            .map(|step| {
+                let (sin, cos) = (step as f32 / 32.0 * std::f32::consts::TAU).sin_cos();
+                // Squarer than an egg
+                let reach = (cos.abs().powf(3.2) + sin.abs().powf(3.2)).powf(-1.0 / 3.2);
+                (x + dx + half * reach * cos, y + dy + tall * reach * sin)
+            })
+            .collect();
+        print.fill(&stone, print.coat());
+        print.path(&stone, LINE, SILK);
     }
 }

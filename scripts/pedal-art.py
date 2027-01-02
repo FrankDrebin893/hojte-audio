@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the blank boxes of the amp's Distortion and Buzzsaw in 3D (Blender's Cycles): paint, print and screws,
+"""Renders the blank boxes of the amp's Distortion, Buzzsaw and Octaver in 3D (Blender's Cycles): paint, print and screws,
 without knobs, switch or words, which the editor draws on them.
 
     python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy pillow     (5.3.1, about 430 MB)
     /tmp/blender/bin/python scripts/pedal-art.py distortion [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/pedal-art.py buzzsaw    [out.png] [percent] [samples]
+    /tmp/blender/bin/python scripts/pedal-art.py octaver    [out.png] [percent] [samples]
 
-Without `out.png` they write `pedal_distortion.png` and `pedal_buzzsaw.png` of `crates/suite_common/assets/art/pedals/`.
+Without `out.png` they write `pedal_<name>.png` of `crates/suite_common/assets/art/pedals/`.
 Each takes under a minute on four cores; `distortion /tmp/try.png 100 12` is a look at it in seconds. They are rendered
 at twice their size (`percent` 200) and scaled down.
 
@@ -116,9 +117,37 @@ def sawblade():
     return p
 
 
+def cairn():
+    """Three stones on each other, each nearly twice the one on top of it, with the layers they are made of"""
+    p, (cx, cy) = Print(), MIDDLE
+    # The middle of each, half its width and height, and how it leans
+    stones = [((-2, 53), (92, 37), 0.02), ((7, -14), (56, 27), -0.05), ((-3, -65), (32, 21), 0.09)]
+    for n, ((x, y), (half, tall), lean) in enumerate(stones):
+        outline = []
+        for i in range(72):
+            a = 2 * math.pi * i / 72
+            c, v = math.cos(a), math.sin(a)
+            # Rounder than a box and squarer than an egg, and no two sides the same
+            r = (abs(c) ** 3.2 + abs(v) ** 3.2) ** (-1 / 3.2)
+            r *= 0.97 + 0.045 * math.sin(2 * a + 1.1 + 2 * n) + 0.040 * math.sin(3 * a + 0.4 - n)
+            u, w = half * r * c, tall * r * v
+            outline.append((cx + x + u - lean * w, cy + y + w + lean * u))
+        away = p.around(outline)
+        p.line(away, *LIGHT)
+        # The layers run along the stone, bent a little as it was pressed
+        along, across = p.x - cx - x, p.y - cy - y - lean * (p.x - cx - x)
+        bend = across + 0.10 * tall * np.cos(along / half * 2.4 + n) + 0.04 * tall * np.cos(along / half * 5.2)
+        count = (3, 2, 1)[n]
+        for k in range(-count, count + 1):
+            ink = LIGHT if k == (-1, 1, 0)[n] else DARK
+            p.line(bend - 0.72 * tall * k / (count + 0.35), *ink, within=away + 8)
+    return p
+
+
 PEDALS = {
     "distortion": dict(paint="#26272b", dark="#0b0c0e", light=CREAM, grain=0.55, rough=0.42, draw=lightning),
     "buzzsaw": dict(paint="#133f17", dark="#061a08", light=CREAM, grain=0.16, rough=0.36, draw=sawblade),
+    "octaver": dict(paint="#56163f", dark="#24071a", light=CREAM, grain=0.22, rough=0.36, draw=cairn),
 }
 
 

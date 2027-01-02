@@ -598,6 +598,7 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
     use crate::mods::flanger::FlangerSettings;
     use crate::mods::phaser::PhaserSettings;
     use crate::mods::tremolo::TremoloSettings;
+    use crate::octaver::OctaverSettings;
     use crate::pitch::PitchSettings;
     use crate::reverb::{ReverbSettings, ReverbVoicing};
     use crate::slots::EffectKind;
@@ -697,6 +698,13 @@ fn block_at(kind: crate::slots::EffectKind, dial: f32, on: bool) -> crate::extra
             high: dial,
             level: 1.0 - dial,
             tight: dial,
+        }),
+        EffectKind::Octaver => BlockSettings::Octaver(OctaverSettings {
+            on,
+            down: dial,
+            up: 1.0 - dial,
+            dry: dial,
+            tone: 1.0 - dial,
         }),
     }
 }

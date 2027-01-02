@@ -304,6 +304,7 @@ const PEDAL_TYPES: &[&str] = &[
     "Reverb",
     "Distortion",
     "Buzzsaw",
+    "Octaver",
 ];
 
 /// The pedal types a line names, and the variants of `Pedal` and `EffectKind` that name one:

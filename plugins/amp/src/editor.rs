@@ -410,6 +410,9 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         EffectKind::Buzzsaw => {
             look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
         }
+        EffectKind::Octaver => {
+            look("Octaver", theme::PAINT_CURRANT, Motif::Cairn, ui::artwork::PEDAL_OCTAVER)
+        }
     }
 }
 
@@ -449,7 +452,7 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq | EffectKind::Buzzsaw => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Octaver => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
         EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => (TRIO_RADIUS, PEDAL_LED),
@@ -459,7 +462,7 @@ pub(crate) fn paint_miniature_listed(
         EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion => {
             &TRIO_KNOBS
         }
-        EffectKind::Eq | EffectKind::Buzzsaw => &QUAD_KNOBS,
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Octaver => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -779,6 +782,11 @@ impl Pedals<'_> {
             EffectKind::Buzzsaw => {
                 let [dist, low, high, level] = QUAD_KNOBS;
                 let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::Octaver => {
+                let [down, up, tone, dry] = QUAD_KNOBS;
+                let knobs = [(down, "Down"), (up, "Up"), (dry, "Dry"), (tone, "Tone")];
                 return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
             }
         };

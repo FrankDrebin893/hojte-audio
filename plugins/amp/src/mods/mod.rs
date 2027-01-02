@@ -16,7 +16,7 @@ use crate::dsp::smoothing_coeff;
 pub const MAX_RATE_HZ: f32 = 384_000.0;
 
 // Fade when a pedal is switched
-const FADE_MS: f32 = 10.0;
+pub(crate) const FADE_MS: f32 = 10.0;
 // How fast a level follows its dial
 const DIAL_SMOOTH_MS: f32 = 30.0;
 const DIAL_SETTLED: f64 = 1e-5;
@@ -25,7 +25,7 @@ const DIAL_SETTLED: f64 = 1e-5;
 const TURNS_APART: [f32; 2] = [0.0, 0.25];
 
 /// What is in the middle of the channels at one sample
-fn middle<const N: usize>(channels: &[&mut [f32]; N], index: usize) -> f32 {
+pub(crate) fn middle<const N: usize>(channels: &[&mut [f32]; N], index: usize) -> f32 {
     channels.iter().map(|channel| channel[index]).sum::<f32>() / N as f32
 }
 

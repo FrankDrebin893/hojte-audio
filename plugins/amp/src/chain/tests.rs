@@ -19,6 +19,7 @@ use crate::mods::chorus::ChorusSettings;
 use crate::mods::flanger::FlangerSettings;
 use crate::mods::phaser::PhaserSettings;
 use crate::mods::tremolo::TremoloSettings;
+use crate::octaver::OctaverSettings;
 use crate::order::{ChainOrder, Pedal};
 use crate::pitch::PitchSettings;
 use crate::reverb::ReverbSettings;
@@ -40,6 +41,7 @@ mod drive_reach;
 mod flat_and_velvet;
 mod guide_meters;
 mod late_gate;
+mod octaver;
 mod pocket_and_solid;
 mod squeal;
 mod width;
@@ -7221,6 +7223,13 @@ fn block_on(kind: EffectKind) -> BlockSettings {
             level: 0.6,
             tight: 0.3,
         }),
+        EffectKind::Octaver => BlockSettings::Octaver(OctaverSettings {
+            on: true,
+            down: 0.7,
+            up: 0.4,
+            dry: 0.6,
+            tone: 0.8,
+        }),
     }
 }
 
@@ -7243,6 +7252,7 @@ fn block_off(kind: EffectKind) -> BlockSettings {
             BlockSettings::Distortion(DistortionSettings { on: false, ..s })
         }
         BlockSettings::Buzzsaw(s) => BlockSettings::Buzzsaw(BuzzsawSettings { on: false, ..s }),
+        BlockSettings::Octaver(s) => BlockSettings::Octaver(OctaverSettings { on: false, ..s }),
         BlockSettings::None => BlockSettings::None,
     }
 }
@@ -7271,7 +7281,7 @@ fn on_its_own(base: AmpSettings, block: BlockSettings) -> AmpSettings {
         BlockSettings::Delay(s) => settings.delay = s,
         BlockSettings::Reverb(s) => settings.reverb = s,
         // Only ever on a slot
-        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) => {}
+        BlockSettings::Distortion(_) | BlockSettings::Buzzsaw(_) | BlockSettings::Octaver(_) => {}
     }
     settings
 }

@@ -37,6 +37,7 @@ use crate::mods::chorus::{Chorus, ChorusSettings};
 use crate::mods::flanger::{Flanger, FlangerSettings};
 use crate::mods::phaser::{Phaser, PhaserSettings};
 use crate::mods::tremolo::{Tremolo, TremoloSettings};
+use crate::octaver::{OctaverEffect, OctaverSettings};
 use crate::order::{Pedal, Zone};
 use crate::pitch::{PitchEffect, PitchSettings};
 use crate::reverb::{ReverbEffect, ReverbSettings};
@@ -374,6 +375,14 @@ effects! {
         pedal: Some(Pedal::Pitch), effect: PitchEffect, settings: PitchSettings,
         home: |s, _| s.pitch
     },
+    // Came after the twelve, as the distortions below: it only plays from a slot, whose values are
+    // the dials' positions
+    Octaver {
+        id: "octaver", knobs: 4, more: 0,
+        slot: |_, on, [down, up, dry, tone, _], _, _| OctaverSettings { on, down, up, dry, tone },
+        pedal: None, effect: OctaverEffect, settings: OctaverSettings,
+        home: |_, _| OctaverSettings::default()
+    },
     Wah {
         id: "wah", knobs: 4, more: 0,
         slot: |p, on, [k1, k2, k3, k4, _], _, _| WahSettings {
@@ -580,6 +589,7 @@ mod tests {
                 (Body::Reverb(_), BlockSettings::Reverb(_)) => EffectKind::Reverb,
                 (Body::Distortion(_), BlockSettings::Distortion(_)) => EffectKind::Distortion,
                 (Body::Buzzsaw(_), BlockSettings::Buzzsaw(_)) => EffectKind::Buzzsaw,
+                (Body::Octaver(_), BlockSettings::Octaver(_)) => EffectKind::Octaver,
                 _ => panic!("{kind:?}: the row's effect and settings are of another kind"),
             };
             assert_eq!(named, kind);
@@ -616,6 +626,7 @@ mod tests {
             (Reverb, "reverb", 2),
             (Distortion, "distortion", 3),
             (Buzzsaw, "buzzsaw", 4),
+            (Octaver, "octaver", 4),
         ];
         assert_eq!(ids.map(|(kind, ..)| kind), EffectKind::ALL);
         for (kind, id, knobs) in ids {
@@ -643,8 +654,8 @@ mod tests {
         assert_eq!(
             CARDS,
             [
-                Pitch, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus, Flanger,
-                Tremolo, Delay, Reverb
+                Pitch, Octaver, Wah, Comp, Fuzz, Drive, Distortion, Buzzsaw, Eq, Phaser, Chorus,
+                Flanger, Tremolo, Delay, Reverb
             ]
         );
     }

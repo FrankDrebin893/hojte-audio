@@ -1,4 +1,4 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, distortions, compressor and cost
+# The pedals: pitch shifter, octaver, EQ, wah, fuzz, distortions, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
@@ -199,6 +199,22 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Octaver (#812, `octaver.rs`, `octaver/bank.rs`) does not use the pitch engine. `Bank` is 80 complex two-pole band-passes,
+  three to each of the ear's bands from 52 Hz to about 4.4 kHz, at 22 to 25 kHz whatever rate the pedal runs at. Twice the angle of a
+  band's output is its partial an octave up, half the angle an octave down
+  - Half an angle has two answers, half a turn apart. Bands that hear the same partial must take the same one or they cancel:
+    `agree` compares neighbours over 15 ms and turns the quieter one over. Without it the octave down was 3 dB louder on some frets
+    than on others. A turn-over flips the phase of a partial once in a while as a
+    chord rings: measure a partial over a quarter of a second at a time (`level_of` in the tests), not over a whole chord, or it
+    looks as if it were missing
+  - `WIDTH` and `LEAST_WIDTH_HZ` trade speed for clean chords. 0.35 and 20 Hz, 0.30 and 17 (what it is), 0.25 and 15: the octave down of
+    an E major chord has -12.8, -13.6 and -13.9 dB of other things in it on made-up strings, the octave up -10.1, -11.5 and -12.8, and the
+    octave up of a low E is 14, 19 and 22 ms behind the string
+  - The levels are gains on the octaves after Tone, so 0 is silence; with Dry at 5 and both octaves at 0 the guitar passes to the bit.
+    `DOWN_TRIM` and `UP_TRIM` put the octaves 4 and 7 LU under the guitar at 5 (`guitar_di`, `clean_di`, `PEDAL_DI_DB`)
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: 1.6 and 1.3 % of a core, nearly all of it the bank. Its sums and the
+    resampling filters (`sum`, `History::through`) are written over `as_chunks`: over `chunks_exact` they came out one sample at a
+    time in this profile and the pedal cost 5.6 and 2.9 %
 - The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
   distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
   blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the

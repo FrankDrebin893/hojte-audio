@@ -97,6 +97,13 @@ cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocaptur
 cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
 cargo test -p amp --profile optimised render_distortions -- --ignored
 
+# The Octaver (#812) by itself: what is in each octave besides the octave for notes and chords, level from fret to fret, ms to
+# come and to go, loudness per dial, cost per rate. render_octaver writes it in front of three amps and behind a cabinet, beside no
+# pedal and the Pitch pedal an octave down, as WAV files in target/renders (amp_oct_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised octaver_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_octaver -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 
