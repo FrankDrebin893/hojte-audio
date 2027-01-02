@@ -49,21 +49,18 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
 
   | Pocket (#564) | sage green, ivory corners | oatmeal cloth, ivory nameplate | cream lacquer, dark | gold top | none |
   | Solid (#564) | graphite hammertone | black perforated metal, steel nameplate | black, orange | black fluted | none |
-  | Bloom | dark violet levant | a flower cut through purple metal, lit from behind | the same sheet of metal, cream | chrome skirt | none |
+  | Bloom | deep purple levant, rose gold corners | purple cloth with a rose gold thread | brushed rose gold, dark plum | machined dark | rose gold |
 
   (Flat, Velvet, Pocket and Solid have pictures and baked layouts since #565. The pictures are the look: Flat is light grey powder-coated steel with a slotted silver grille, a black panel, a white-on-black nameplate and a green lamp; Velvet deep teal with a dark chocolate cloth, a brass nameplate, a rosewood panel and an amber lamp; Pocket sage green with ivory corners, an oatmeal cloth, a cream panel and a red lamp; Solid graphite with a black perforated grille, a steel nameplate, a black panel with orange print and an orange lamp. The covering, cloth and panel colours in `looks.rs` (burgundy, warm red, slate and the rest) are not what the pictures show: they are the values the code-drawn fallback and the tests that keep looks apart use, and the table rows above say what the pictures show.)
 
-  (Bloom's front is one sheet of brushed purple metal, grille and panel in one: a round flower whose petals grow ring by
-  ring is cut through it, its heart behind the steel nameplate, flat at the top and bottom of the window it is seen through
-  and ending in a whole petal at each side. The light behind it goes from warm cream at the heart over rose to violet at the
-  ends, and falls a little on the metal and the cut edges round it. The captions are the suite's Bebas Neue in cream. Its
-  cabinet has a whole flower before each speaker and its plate at the foot. Purple is the front and not only the edges: a
-  grey cloth and a chrome panel in a purple box were turned down as "a big grey box with purple edges". The pictures are
-  rendered in 3D by `scripts/bloom-art.py`, which names the places that `baked_layout` has too; change the script and render
-  them again, never paint on the PNGs. The cabinet's picture is square, as the lane shows it, so its flowers are round.
-  As the amp is played the light in the petals swells, on head and cabinet: `lit` is a picture of that light alone, which
-  `paint_light` adds to the front, so none of it lands on the metal (that is why Bloom has no `tube_glow`). A front with
-  `lit` stands still; the other cabinets' cloth moves with the speakers.)
+  (Bloom is purple with one metal: a purple cloth with a rose gold thread in every eighth row, and brushed rose gold for the
+  panel, the nameplate, the piping, the corners and the handle's ends. Purple is the front and not only the edges: a grey
+  cloth and a chrome panel in a purple box were turned down as "a big grey box with purple edges". The captions are the
+  suite's Bebas Neue in dark plum, the names Marcellus; the cabinet has its plate at the foot, under two speakers seen
+  through the cloth. Both pictures are rendered in 3D by `scripts/bloom-art.py`, which names the places that `baked_layout`
+  has too; change the script and render them again, never paint on the PNGs. The cabinet's picture is square, as the lane
+  shows it, so its speakers are round. A rose light comes up behind the cloth of the head as it is played, and the
+  cabinet's cloth moves a little: of any cabinet's picture only the cloth (`pictured_grille`), since a bright rim is seen to jump.)
 
   (No amp is drawn by code today. A head without a picture still can be: it has the pictures' proportions, `GRILLE_HEIGHT`
   of it grille and the rest panel, its dials in an even row from the jack to the lamp (`editor::lane_dials`), and the
@@ -96,7 +93,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   | `OWN`, Velvet | deep teal smooth | dark chocolate cloth | one 15" | none |
   | `OWN`, Pocket | sage green, ivory corners | oatmeal cloth | one 8", set high (the picture shows one large speaker, centred) | none |
   | `OWN`, Solid | graphite hammertone | black perforated metal | two 10" (`Speakers::Two10`, #564; the picture shows no speaker shapes) | none |
-  | `OWN`, Bloom | dark violet levant | purple metal, a lit flower cut before each speaker | two 12" | none |
+  | `OWN`, Bloom | deep purple levant | purple cloth with a rose gold thread | two 12" | rose gold piping and corners |
   | `1X10 SMALL` | tan, smooth | wheat cloth | one 10", set high | none |
   | `1X12 OPEN` | cream levant | silver cloth | one 12" | none |
   | `2X12 OPEN` | grey levant | silver cloth | two 12" | none |

@@ -5,19 +5,15 @@
     /tmp/blender/bin/python scripts/bloom-art.py head [out.png] [percent] [samples]
     /tmp/blender/bin/python scripts/bloom-art.py cab  [out.png] [percent] [samples]
 
-    /tmp/blender/bin/python scripts/bloom-art.py head-lit|cab-lit [out.png] [percent] [samples]
-
 Without `out.png` they write `head_bloom.png` and `cab_bloom.png` of `crates/suite_common/assets/art/amps/`. Each takes
 under a minute on four cores; `head /tmp/try.png 100 12` is a look at it in ten seconds. They are rendered at twice
-their size (`percent` 200) and scaled down. The two `lit` ones (`head_bloom_lit.png`, `cab_bloom_lit.png`) are only the
-light in the petals, on nothing, which the editor lays over the picture as the amp is played (`lit` of `HeadStyle` and
-`CabStyle`): render them again whenever their picture is. The names on the plates are Josefin Sans (SIL OFL), fetched
-from Google Fonts once into `/tmp/bloom-fonts`; the captions are the suite's Bebas Neue, which is in the repository.
+their size (`percent` 200) and scaled down. The names on the plates are Marcellus (SIL OFL), fetched from Google Fonts
+once into `/tmp/bloom-fonts`; the captions are the suite's Bebas Neue, which is in the repository.
 
 The editor draws the knobs, the cable's plug and the lamp's glow over the head, so the places of KNOBS, JACK, LAMP and
 NAME here and the `BakedLayout` of Bloom in `plugins/amp/src/looks.rs` (which counts in half of these pixels) are the
 same places: move one, move the other. The cabinet is as high as it is wide because the lane shows it so
-(`LANE_CAB_WIDTH` by `LANE_CAB_HEIGHT`): its flowers are round on the screen.
+(`LANE_CAB_WIDTH` by `LANE_CAB_HEIGHT`): its speakers are round on the screen.
 
 All places are in the picture's own pixels, rows from the top; 100 of them are one unit, the front of the box is the
 plane y = 0 and the camera looks straight at it without perspective.
@@ -28,7 +24,6 @@ import math, os, re, sys, urllib.request
 import bpy
 import numpy as np
 from mathutils import Quaternion, Vector
-from mathutils.geometry import delaunay_2d_cdt
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates/suite_common/assets")
 ART = os.path.join(ASSETS, "art/amps")
@@ -41,11 +36,8 @@ S = 100.0
 ROW = 351
 KNOBS = {"GAIN": 205, "BASS": 292, "MID": 379, "TREBLE": 466, "PRESENCE": 553, "MASTER": 640}
 JACK, LAMP = 122, 724
-NAME = (420, 186)
-CAPTIONS = 390
-
-# The light behind the petals, from their dark ends to the heart of the flower
-DUSK, ROSE, WARM = "#4a1478", "#d8489c", "#ffd0a0"
+NAME = (420, 184)
+CAPTIONS = 391
 
 
 def X(px):
@@ -139,7 +131,7 @@ def studio():
     light((-7, -10, 8), (0, 0, 0.5), 5, 5, 1500, "#fff6ec")
     light((9, -12, 2), (0, 0, 0), 8, 8, 500, "#ece9ff")
     light((0, -1.0, 9), (0, 0.5, 2), 12, 2.5, 420, "#ffffff", glossy=True)
-    softbox((-1.4, -8.5, 1.3), (-0.7, 0, 0.1), 6.5, 4.0, 6.0)
+    softbox((-0.9, -8.5, 0.5), (-0.4, 0, 0.1), 11.5, 7.5, 5.2)
 
 
 # ---- materials -----------------------------------------------------------------------------------------------------
@@ -240,7 +232,7 @@ def levant(name, high, low, rough=0.42):
     m = Material(name, high, rough)
     v = m.place()
     grain = m.math("ADD", m.math("MULTIPLY", m.cells(v, 48), 0.5), m.math("MULTIPLY", m.noise(v, 60, 4, 0.6), 0.35))
-    grain = m.math("ADD", m.cells(v, 21), grain)
+    grain = m.math("ADD", m.cells(v, 30), grain)
     r = m.n("ShaderNodeValToRGB")
     for e, (at, c) in zip(r.color_ramp.elements, ((0.35, high), (1.0, low))):
         e.position = at
@@ -280,16 +272,13 @@ def signed(p):
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1]))
 
 
-def spilled(m, rect, lights, strength):
-    """Light that falls on the metal: `lights` are (x, y, reach across, reach down, colour)"""
+def halo(m, rect, x, y, reach, col, strength):
+    """The light of a lamp at x, y on the metal round it"""
     x0, y0, x1, y1 = rect
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    col = np.zeros((y1 - y0, x1 - x0, 3), np.float32)
-    for cx, cy, rx, ry, c in lights:
-        f = np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2))
-        col += f[..., None] * np.array(srgb(c), np.float32)
-    m.l(m.picture(image("spill", col, True), *rect), m.b.inputs["Emission Color"])
-    m.set("Emission Strength", strength)
+    near = np.exp(-(((xx - x) / reach) ** 2 + ((yy - y) / reach) ** 2))
+    m.l(m.picture(image("halo", near, True), *rect), m.b.inputs["Emission Strength"])
+    m.set("Emission Color", (*(strength * c for c in srgb(col)), 1))
 
 
 def sheet(loops, y, depth, bevel, m, res=3):
@@ -320,45 +309,6 @@ def mesh(v, f, m, smooth=True):
     for p in me.polygons:
         p.use_smooth = smooth
     return add("mesh", me, m), me
-
-
-def pierced(outline, petals, y, depth, m, rim):
-    """A flat sheet with petals cut through it, each a loop at the face and one a little inside it, down the cut, which
-    is of the material `rim`"""
-    v, e = [], []
-    for loop in [outline] + [a for a, _ in petals]:
-        k = len(v)
-        v += [Vector(p) for p in loop]
-        e += [(k + i, k + (i + 1) % len(loop)) for i in range(len(loop))]
-    at, _, faces, *_ = delaunay_2d_cdt(v, e, [], 1, 1e-7)
-    # It fills the holes too: the triangles inside a petal go
-    mid = np.array([np.mean([at[i][:] for i in q], 0) for q in faces])
-    hole = np.zeros(len(faces), bool)
-    for loop, _ in petals:
-        q = np.array(loop if signed(loop) > 0 else loop[::-1])
-        near = np.where(((mid >= q.min(0)) & (mid <= q.max(0))).all(1))[0]
-        if len(near):
-            edge = np.roll(q, -1, 0) - q
-            d = mid[near][:, None] - q[None]
-            hole[near] |= (edge[None, :, 0] * d[..., 1] - edge[None, :, 1] * d[..., 0] > -1e-9).all(1)
-    f = [tuple(q) for q, h in zip(faces, hole) if not h]
-    flat = len(f)
-    v = [(p[0], y, p[1]) for p in at]
-    for face, cut in petals:
-        n, k = len(face), len(v)
-        v += [(p[0], y, p[1]) for p in face]
-        v += [(p[0], y + d, p[1]) for d in (0.011, depth) for p in cut]
-        for i in range(n):
-            j = (i + 1) % n
-            f += [(k + i, k + j, k + n + j, k + n + i), (k + n + i, k + n + j, k + 2 * n + j, k + 2 * n + i)]
-    _, me = mesh(v, f, m, False)
-    me.update()
-    for p in me.polygons[:flat]:
-        if p.normal.y > 0:
-            p.flip()
-    me.materials.append(rim.m)
-    for p in me.polygons[flat:]:
-        p.material_index = 1
 
 
 def cord(points, y, r, m, closed=True):
@@ -397,11 +347,12 @@ def font(family, weight):
     return bpy.data.fonts.get(os.path.basename(path)) or bpy.data.fonts.load(path)
 
 
-def text(s, cx, cy, height, face, m, y, spacing):
+def text(s, cx, cy, height, face, m, y, spacing, heavier=0.0):
     cu = bpy.data.curves.new("text", "FONT")
     cu.body = s
     cu.font = face
     cu.space_character = spacing
+    cu.offset = heavier
     cu.align_x = "CENTER"
     cu.resolution_u = 6
     o = add("text", cu, m)
@@ -413,107 +364,62 @@ def text(s, cx, cy, height, face, m, y, spacing):
     o.location = (X(cx) - (max(xs) + min(xs)) / 2 * k, y, Z(cy) - (max(ys) + min(ys)) / 2 * k)
 
 
-# ---- the flower ----------------------------------------------------------------------------------------------------
-def petal(p0, p1, wide, fat=0.0, cut=0.9, seg=14):
-    """From p0 to p1, `wide` to each side at its widest, which `fat` moves outwards: the loop at the face and the one in
-    the cut"""
-    (ax, ay), (bx, by) = p0, p1
-    long = math.dist(p0, p1)
-    ux, uy = (bx - ax) / long, (by - ay) / long
-    both = []
-    for d in (0.0, cut):
-        h, w = long / 2 - 1.5 * d, max(wide - d, 0.35)
-        side = [(-h, 0.0)]
-        for k in range(1, seg):
-            side.append(((-1 + 2 * k / seg) * h, w * math.sin(math.pi * (k / seg) ** (1 + fat)) ** 0.92))
-        side.append((h, 0.0))
-        both.append(side + [(u, -v) for u, v in side[-2:0:-1]])
-    mx, my = (ax + bx) / 2, (ay + by) / 2
-    return [[(mx + u * ux - v * uy, my + u * uy + v * ux) for u, v in loop] for loop in both]
+# ---- the cloth -----------------------------------------------------------------------------------------------------
+def blurred(a, sigma):
+    fy, fx = np.fft.fftfreq(a.shape[0])[:, None], np.fft.rfftfreq(a.shape[1])[None]
+    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (math.pi * sigma) ** 2 * (fx**2 + fy**2)), a.shape)
 
 
-def clipped(loop, window):
-    x0, y0, x1, y1 = window
-    for axis, edge, sign in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
-        out = []
-        for a, b in zip(loop, loop[1:] + loop[:1]):
-            da, db = (a[axis] - edge) * sign, (b[axis] - edge) * sign
-            if da >= 0:
-                out.append(a)
-            if da * db < 0:
-                t = da / (da - db)
-                out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
-        loop = out
-        if len(loop) < 3:
-            return []
-    return loop
+def colour(h):
+    return np.array([int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)])
 
 
-def shrunk(loop, by):
-    """The loop `by` smaller all round, less at its sharp points"""
-    v = np.array([p for p, q in zip(loop, loop[1:] + loop[:1]) if math.dist(p, q) > 1e-3] or loop)
-    if len(v) != len(loop):  # the two loops of a petal have the same points
-        v = np.array(loop)
-    along = np.roll(v, -1, 0) - v
-    along /= np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
-    inward = np.stack([-along[:, 1], along[:, 0]], 1) * (1 if signed(loop) > 0 else -1)
-    both = inward + np.roll(inward, 1, 0)
-    both /= np.maximum((both**2).sum(1, keepdims=True) / 2, 0.5)
-    to_middle = np.linalg.norm(v - v.mean(0), axis=1, keepdims=True)
-    return (v + both * np.minimum(by, to_middle * 0.3)).tolist()
+def weave(w, h, pitch, warp, weft, fleck, every, seed, cones=()):
+    """A plain weave of w by h pixels with threads `pitch` apart, every `every`th across of the colour `fleck`, darker
+    where the `cones` (x, y, radius) of the speakers are behind it: its colours and how high its threads stand"""
+    rng, res = np.random.default_rng(seed), 3
+    y, x = np.mgrid[0 : h * res, 0 : w * res] / res
+    for axis in (x, y):  # no thread is quite straight
+        axis += blurred(rng.standard_normal(x.shape), 30 * res) * 30 * res * 0.35
+    i, j = np.floor(x / pitch).astype(int), np.floor(y / pitch).astype(int)
+    u, v = x / pitch - i - 0.5, y / pitch - j - 0.5
+    up = (i + j) % 2 == 0
+    across, along = np.where(up, u, v), np.where(up, v, u)
+    height = np.sqrt(np.clip(1 - (across * 2.1) ** 2, 0, 1)) * (0.55 + 0.45 * np.cos(along * np.pi))
+    ply = 0.5 + 0.5 * np.sin((across + along * 2.2) * 2 * np.pi * 1.2)
+    tones = rng.uniform(0.82, 1.14, (2, 4000))
+    tone = np.where(up, tones[0][i % 4000], tones[1][j % 4000])
+    col = np.where(up[..., None], colour(warp), colour(weft))
+    col = np.where((~up & (j % every == 0))[..., None], colour(fleck), col)
+    light = tone * (0.42 + 0.58 * height) * (0.88 + 0.12 * ply)
+    shade = seen_through(x, y, cones)[..., None] ** np.array([1.0, 1.5, 0.9])  # plum and not grey
+    return np.clip(col * light[..., None] * shade, 0, 1).astype(np.float32), height.astype(np.float32)
 
 
-def flower(cx, cy, first, last, count, step, long, window, least, cut, hidden=None):
-    """One round flower seen through a window: rings of `count` petals from the radius `first` to `last`, each ring
-    `step` times the one inside it and turned half a petal from it. One that the window leaves less than `least`
-    of, or that is all in `hidden`, is not cut; the edge of each is `cut` wide"""
-    out, r, ring = [], first, 0
-    while r < last:
-        wide = math.pi * r * (1 + long) / 2 / count * 0.60
-        for i in range(count):
-            a = 2 * math.pi * (i + 0.5 * (ring % 2)) / count
-            c, s = math.cos(a), math.sin(a)
-            face, _ = petal((cx + r * c, cy + r * s), (cx + r * long * c, cy + r * long * s), wide, 0.25)
-            whole = abs(signed(face))
-            face = clipped(face, window)
-            if len(face) < 3 or abs(signed(face)) < least * whole or hidden and all(hidden(p) for p in face):
-                continue
-            out.append((units(face), units(shrunk(face, cut))))
-        r *= step
-        ring += 1
-    return out
-
-
-def lit(rect, hearts):
-    """The lit sheet behind the petals, warm and bright at each heart (x, y, reach across, reach down, how bright)"""
-    x0, y0, x1, y1 = rect
-    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    t = np.full_like(xx, 0.05)
-    for cx, cy, rx, ry, w in hearts:
-        t += w * np.exp(-(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2))
-    t = np.clip(t, 0, 1)
-    stops = [[int(c[i : i + 2], 16) / 255 for i in (1, 3, 5)] for c in (DUSK, ROSE, WARM)]
-    col = np.stack([np.interp(t, [0, 0.5, 1], [c[i] for c in stops]) for i in range(3)], -1)
-    m = Material("lit", "#000000", 0.9)
-    m.l(m.picture(image("lit", col), *rect), m.b.inputs["Emission Color"])
-    k = m.picture(image("bright", 0.12 + 1.5 * t**1.6, True), *rect)
-    m.l(m.math("MULTIPLY", k, 1.6), m.b.inputs["Emission Strength"])
-    sheet([rounded(*rect, 2)], 0.34, 0.02, 0.0, m)
+def seen_through(x, y, cones, depth=0.5):
+    """How light the cloth is over the speakers behind it, lit from the upper left: 1 beside them"""
+    s = np.ones_like(x)
+    for cx, cy, r in cones:
+        d = np.hypot(x - cx, y - cy) / r
+        away = ((x - cx) + (y - cy)) * 0.7 / (r * np.maximum(d, 0.05))  # 1 at the lower right, -1 at the upper left
+        cone = np.where((d > 0.32) & (d < 0.84), 0.11 * away, 0)  # hollow: lit where it turns to the light
+        cap = np.where(d < 0.32, 0.04 - 0.16 * away * d / 0.32, 0)
+        rim = np.where(d > 0.84, 0.16 * np.sin(np.clip((d - 0.84) / 0.16, 0, 1) * 2 * np.pi - 1.6), 0)
+        s *= 1 - np.clip((1 - d) * 14, 0, 1) * depth * (0.42 - cone - cap - rim)
+    return blurred(s, 2)
 
 
 # ---- the parts of an amp -------------------------------------------------------------------------------------------
 class Parts:
     def __init__(s):
-        s.cover = levant("cover", "#462a63", "#201032")
-        s.strap = levant("strap", "#241a2b", "#0d0812", 0.45)
-        s.front = brushed("front", "#74409f", 0.30)
-        s.edge = Material("edge", "#a06cc8", 0.3, 1.0)
-        s.plate = brushed("plate", "#c6c2d0", 0.33)
-        s.bracket = brushed("bracket", "#8d8996", 0.4)
-        s.chrome = Material("chrome", "#e6e6ea", 0.12, 1.0)
-        s.ink = Material("ink", "#1b0c26", 0.6)
-        s.print = Material("print", "#fff0d2", 0.6)
-        s.dark = Material("dark", "#050307", 0.8)
+        s.cover = levant("cover", "#4e2c70", "#2c1346")
+        s.strap = levant("strap", "#2c1238", "#12061a", 0.45)
+        s.panel = brushed("panel", "#dd9c80", 0.30)
+        s.plate = brushed("plate", "#d2977e", 0.34)
+        s.guard = brushed("guard", "#d6987e", 0.29)
+        s.trim = Material("trim", "#f0b79b", 0.18, 1.0)
+        s.ink = Material("ink", "#190820", 0.7)
+        s.dark = Material("dark", "#070308", 0.7)
         s.rubber = Material("rubber", "#121013", 0.55)
 
     def box(s, x0, y0, x1, y1, border, r, feet, foot, wide):
@@ -523,20 +429,37 @@ class Parts:
         for x in feet:
             sheet([rounded(x - wide / 2, y1 - 8, x + wide / 2, foot, 9)], 0.25, 0.6, 0.08, s.rubber)
 
-    def panel(s, rect, petals, r, bead, hearts, lamps=()):
-        """`hearts` are where the light behind the petals is warmest: (x, y, reach across, reach down)"""
+    def grille(s, rect, r, bead, seed, cones=()):
+        """Purple cloth with a rose gold thread in it, and the bead round it"""
         x0, y0, x1, y1 = rect
-        pierced(rounded(*rect, r), petals, 0.05, 0.05, s.front, s.edge)
-        spilled(s.front, rect, [(*h, "#a03a8c") for h in hearts] + list(lamps), 0.16)
-        spilled(s.edge, rect, [(*h, "#ffb4b0") for h in hearts], 0.9)
-        cord(rounded(x0 - 1, y0 - 1, x1 + 1, y1 + 1, r), 0.03, bead, s.chrome)
+        inside = [(cx - x0, cy - y0, radius) for cx, cy, radius in cones]
+        col, height = weave(x1 - x0, y1 - y0, 3.3, "#b47ad6", "#8a4bb4", "#dba7a8", 8, seed, inside)
+        m = Material("cloth", "#ffffff", 0.75)
+        m.l(m.picture(image("threads", col), *rect), m.b.inputs["Base Color"])
+        m.bump(m.picture(image("height", height, True), *rect), 0.5, 0.02)
+        m.set("Sheen Weight", 0.25)
+        sheet([rounded(x0 - 5, y0 - 5, x1 + 5, y1 + 5, 4)], 0.14, 0.05, 0.005, m)
+        cord(rounded(x0 + 2, y0 + 2, x1 - 2, y1 - 2, r), 0.03, bead, s.trim)
 
-    def name(s, word, cx, cy, w, h, height, y, r):
+    def guards(s, box, reach):
+        """The metal on the corners, each with a hollow inner edge and a screw"""
+        x0, y0, x1, y1 = box
+        for cx, cy, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+            turn = [math.pi / 2 * i / 10 for i in range(11)]
+            edge = [(20 - 22 * math.cos(a), 20 - 22 * math.sin(a)) for a in turn]
+            edge += [(reach, -2)]
+            hollow, deep = reach + 2, reach - 20
+            edge += [(hollow - deep * math.sin(a), hollow - deep * math.cos(a)) for a in turn[1:-1]]
+            edge += [(-2, reach)]
+            sheet([units([(cx + sx * x, cy + sy * y) for x, y in edge])], -0.035, 1.2, 0.045, s.guard, 4)
+            s.screw(cx + sx * 15, cy + sy * 15, 3.0, -0.035, 0.7)
+
+    def name(s, word, cx, cy, w, h, height, y, r, heavier=0.0):
         sheet([rounded(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, r)], y, 0.10, 0.022, s.plate)
-        text(word, cx, cy, height, font("Josefin Sans", 600), s.ink, y - 0.004, 1.2)
+        text(word, cx, cy, height, font("Marcellus", 400), s.ink, y - 0.004, 1.12, heavier)
 
     def screw(s, cx, cy, r, y, slot):
-        turned(cx, cy, y, [(0, -2.4), (r * 0.6, -2.1), (r * 0.9, -1.1), (r, 0.5)], s.chrome, 32)
+        turned(cx, cy, y, [(0, -2.4), (r * 0.6, -2.1), (r * 0.9, -1.1), (r, 0.5)], s.trim, 32)
         dx, dy = r * 0.62 * math.cos(slot), r * 0.62 * math.sin(slot)
         cord(units([(cx - dx, cy - dy), (cx + dx, cy + dy)]), y - 0.021, 0.006, s.dark, False)
 
@@ -550,19 +473,19 @@ class Parts:
         o.scale = (1, 2.2, 1)
         o.location = (0, -0.95 * 1.2, 0)
         for x in (x0, x1):
-            sheet([rounded(x - 12, foot - 15, x + 12, foot + 3, 5)], 0.72, 0.5, 0.03, s.bracket)
-            turned(x, foot - 7, 0.72, [(0, -3), (3, -2.6), (4.4, -0.5)], s.chrome, 24)
+            sheet([rounded(x - 12, foot - 15, x + 12, foot + 3, 5)], 0.72, 0.5, 0.03, s.guard)
+            turned(x, foot - 7, 0.72, [(0, -3), (3, -2.6), (4.4, -0.5)], s.trim, 24)
 
     def jack(s, cx, cy, y):
-        turned(cx, cy, y, [(0, -2), (15.5, -2), (17, -1), (17, 2)], s.chrome)
+        turned(cx, cy, y, [(0, -2), (15.5, -2), (17, -1), (17, 2)], s.trim)
         corners = [0.2 + math.pi / 3 * i for i in range(6)]
         nut = [(cx + 13.5 * math.cos(a), cy - 13.5 * math.sin(a)) for a in corners]
-        sheet([units(nut)], y - 0.07, 0.08, 0.012, s.chrome)
-        turned(cx, cy, y - 0.07, [(6, -2), (7, -3.4), (9, -3.4), (10.3, -2), (10.3, 2)], s.chrome)
+        sheet([units(nut)], y - 0.07, 0.08, 0.012, s.trim)
+        turned(cx, cy, y - 0.07, [(6, -2), (7, -3.4), (9, -3.4), (10.3, -2), (10.3, 2)], s.trim)
         turned(cx, cy, y - 0.085, [(0, 0), (6.5, 0)], s.dark)
 
     def lamp(s, cx, cy, y, col, r=14):
-        turned(cx, cy, y, [(r - 0.5, -3), (r + 1, -5), (r + 3.5, -5), (r + 5.5, -3), (r + 6, 1)], s.chrome)
+        turned(cx, cy, y, [(r - 0.5, -3), (r + 1, -5), (r + 3.5, -5), (r + 5.5, -3), (r + 6, 1)], s.trim)
         m = Material("lamp", col, 0.06)
         # Lit from inside, each facet by the way it turns: the ones to the upper left are the brightest
         g, dot = m.n("ShaderNodeNewGeometry"), m.n("ShaderNodeVectorMath", operation="DOT_PRODUCT")
@@ -585,62 +508,33 @@ class Parts:
 
 def head():
     p = Parts()
-    p.box(6, 46, 834, 440, 24, 20, (92, 748), 464, 54)
+    box, panel, (cx, cy) = (6, 46, 834, 440), (37, 307, 803, 409), NAME
+    p.box(*box, 28, 20, (92, 748), 464, 54)
     p.handle(292, 548, 46, 27)
-    front, (cx, cy) = (32, 72, 808, 414), NAME
-
-    def hidden(q):
-        """Behind the name, or in a corner, where the window would leave half a petal"""
-        x, y = abs(q[0] - cx), abs(q[1] - cy)
-        return x < 108 and y < 30 or x > 215 and y > 62
-
-    petals = flower(cx, cy, 28.7, 250, 20, 1.235, 1.50, (58, 92, 782, 280), 0.2, 1.7, hidden)
-    p.panel(front, petals, 8, 0.018, [(cx, cy, 190, 90)], [(LAMP, ROW, 30, 30, "#ff5a9a")])
-    lit((32, 72, 808, 304), [(cx, cy, 250, 150, 0.95)])
+    p.grille((36, 76, 804, 292), 8, 0.030, 3)
+    sheet([rounded(30, 290, 810, 304, 2)], 0.02, 0.3, 0.03, p.cover)
+    sheet([rounded(*panel, 7)], 0.05, 0.06, 0.012, p.panel)
+    halo(p.panel, panel, LAMP, ROW, 26, "#ff5a9a", 0.35)
     captions = bpy.data.fonts.load(CAPTION_FACE)
     for word, x in {"IN": JACK, **KNOBS}.items():
-        text(word, x, CAPTIONS, 13.0, captions, p.print, 0.046, 1.1)
+        text(word, x, CAPTIONS, 13.0, captions, p.ink, 0.046, 1.14, 0.006)
     p.jack(JACK, ROW, 0.05)
-    p.lamp(LAMP, ROW, 0.05, "#ff5a9a")
-    p.name("BLOOM", cx, cy, 218, 62, 29, -0.04, 5)
+    p.lamp(LAMP, ROW, 0.05, "#ff4a92")
+    p.name("BLOOM", cx, cy, 218, 62, 30, 0.0, 5)
     for side in (-1, 1):
-        p.screw(cx + side * 98, cy, 3.4, -0.04, 0.5 * side + 0.3)
-    for x in (46, 794):
-        for y in (86, 400):
-            p.screw(x, y, 4.6, 0.05, 0.4 + x * 0.01)
+        p.screw(cx + side * 98, cy, 3.4, 0.0, 0.5 * side + 0.3)
+    p.guards(box, 46)
 
 
 def cab():
     p = Parts()
-    p.plate = brushed("plate", "#f4f0fa", 0.4)  # lower down than the head's, where less light falls
-    p.box(4, 50, 416, 398, 15, 12, (50, 370), 416, 30)
-    front, speakers = (19, 65, 401, 383), [(118, 206), (302, 206)]
-    petals = []
-    for cx, cy in speakers:
-        petals += flower(cx, cy, 14.8, 56, 14, 1.30, 1.55, (0, 0, W, H), 1, 1.1)
-        for i in range(7):
-            c, s = math.cos(2 * math.pi * i / 7), math.sin(2 * math.pi * i / 7)
-            heart = petal((cx + 3.2 * c, cy + 3.2 * s), (cx + 12.2 * c, cy + 12.2 * s), 2.1)
-            petals.append([units(loop) for loop in heart])
-    p.panel(front, petals, 6, 0.014, [(cx, cy, 50, 50) for cx, cy in speakers])
-    lit(front, [(cx, cy, 65, 65, 0.95) for cx, cy in speakers])
-    p.name("OWN", 210, 356, 84, 27, 13, -0.005, 3)
-    for x in (174, 246):
-        p.screw(x, 356, 2.2, -0.005, x * 0.02)
-    for x in (30, 390):
-        for y in (76, 372):
-            p.screw(x, y, 3.0, 0.05, x * 0.02 + y)
-
-
-def only_the_light():
-    """Leaves nothing but the lit sheet, where the holes show it"""
-    for o in [o for o in bpy.context.scene.objects if o.type == "LIGHT"]:
-        bpy.data.objects.remove(o)
-    bpy.context.scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0
-    for m in bpy.data.materials:
-        if not m.name.startswith("lit"):
-            t = m.node_tree
-            t.links.new(t.nodes.new("ShaderNodeHoldout").outputs[0], t.nodes["Material Output"].inputs[0])
+    box = (4, 50, 416, 398)
+    p.box(*box, 17, 12, (50, 370), 416, 30)
+    p.grille((21, 67, 399, 381), 6, 0.024, 4, [(117, 224, 86), (303, 224, 86)])
+    p.name("OWN", 210, 353, 84, 28, 14, 0.0, 3, 0.018)
+    for side in (-1, 1):
+        p.screw(210 + side * 36, 353, 2.2, 0.0, 0.5 * side + 0.3)
+    p.guards(box, 34)
 
 
 def render(out, percent, samples):
@@ -674,15 +568,12 @@ def render(out, percent, samples):
 
 
 if __name__ == "__main__":
-    part, _, lit_only = (sys.argv[1] if len(sys.argv) > 1 else "").partition("-")
+    part = sys.argv[1] if len(sys.argv) > 1 else ""
     if part not in SIZES:
         sys.exit(__doc__)
     W, H = SIZES[part]
     reset()
     {"head": head, "cab": cab}[part]()
     studio()
-    if lit_only:
-        only_the_light()
-    name = f"{part}_bloom_lit.png" if lit_only else f"{part}_bloom.png"
-    picture = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ART, name))
+    picture = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(ART, f"{part}_bloom.png"))
     render(picture, int(sys.argv[3]) if len(sys.argv) > 3 else 200, int(sys.argv[4]) if len(sys.argv) > 4 else 16)

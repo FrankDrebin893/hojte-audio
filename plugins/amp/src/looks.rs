@@ -35,6 +35,9 @@ const PILOT_RED: Color32 = rgb(214, 36, 28);
 const PILOT_AMBER: Color32 = rgb(236, 150, 40);
 const PILOT_GREEN: Color32 = rgb(60, 214, 92);
 const PILOT_ROSE: Color32 = rgb(232, 92, 150);
+// Bloom's metal and its cloth
+const ROSE_GOLD: Color32 = rgb(222, 160, 134);
+const PURPLE_CLOTH: Color32 = rgb(112, 62, 150);
 
 /// The looks, in the order of `Amp::ALL`
 const LOOKS: [Look; 17] = [
@@ -61,7 +64,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 114.0, 31.0]),
             }),
             artwork: Some(artwork::HEAD_CLEAR),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [106.0, 148.0, 190.0, 231.0, 272.0, 315.0],
                 knob_y: 179.0,
@@ -96,7 +98,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 114.0, 31.0]),
             }),
             artwork: Some(artwork::HEAD_ROAR),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [107.0, 148.0, 191.0, 232.0, 274.5, 316.5],
                 knob_y: 181.0,
@@ -132,7 +133,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 104.0, 147.0, 33.0]),
             }),
             artwork: Some(artwork::HEAD_THUNDER),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [96.0, 142.25, 188.25, 234.5, 280.5, 326.5],
                 knob_y: 192.0,
@@ -168,7 +168,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 98.0, 26.0]),
             }),
             artwork: Some(artwork::HEAD_GLOW),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [99.0, 143.0, 186.5, 230.5, 274.5, 318.0],
                 knob_y: 176.5,
@@ -204,7 +203,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 88.0, 31.0]),
             }),
             artwork: Some(artwork::HEAD_SONG),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [102.0, 146.5, 189.5, 234.0, 278.0, 322.0],
                 knob_y: 172.0,
@@ -239,7 +237,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 117.0, 32.0]),
             }),
             artwork: Some(artwork::HEAD_RUMBLE),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [105.0, 146.5, 188.0, 230.0, 272.0, 314.5],
                 knob_y: 168.0,
@@ -274,7 +271,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 102.0, 32.0]),
             }),
             artwork: Some(artwork::HEAD_CRACK),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [107.5, 149.0, 190.5, 232.0, 274.0, 315.5],
                 knob_y: 168.0,
@@ -309,7 +305,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 106.0, 31.0]),
             }),
             artwork: Some(artwork::HEAD_SPARK),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [99.0, 143.5, 187.0, 231.5, 276.0, 320.5],
                 knob_y: 169.0,
@@ -345,7 +340,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 108.0, 30.0]),
             }),
             artwork: Some(artwork::HEAD_SHARP),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [96.5, 141.0, 185.5, 230.0, 274.5, 319.0],
                 knob_y: 169.0,
@@ -380,7 +374,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 91.0, 28.0]),
             }),
             artwork: Some(artwork::HEAD_EDGE),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [107.0, 148.0, 188.5, 229.0, 270.0, 311.0],
                 knob_y: 169.0,
@@ -409,7 +402,6 @@ const LOOKS: [Look; 17] = [
             corners: None,
             tube_glow: None,
             artwork: Some(artwork::HEAD_WOOD),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [104.5, 147.5, 190.0, 232.5, 275.0, 317.5],
                 knob_y: 169.5,
@@ -445,7 +437,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 92.0, 114.0, 33.0]),
             }),
             artwork: Some(artwork::HEAD_SNAP),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [98.0, 141.5, 185.0, 228.5, 272.0, 315.5],
                 knob_y: 154.5,
@@ -482,7 +473,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 96.0, 91.0, 29.0]),
             }),
             artwork: Some(artwork::HEAD_FLAT),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [103.5, 146.0, 189.0, 232.0, 275.0, 318.0],
                 knob_y: 175.5,
@@ -519,7 +509,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.5, 104.0, 101.0, 31.0]),
             }),
             artwork: Some(artwork::HEAD_VELVET),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [103.0, 146.5, 190.0, 233.5, 277.0, 320.5],
                 knob_y: 186.5,
@@ -556,7 +545,6 @@ const LOOKS: [Look; 17] = [
                 plaque_mask: Some([210.0, 104.5, 78.0, 23.0]),
             }),
             artwork: Some(artwork::HEAD_POCKET),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [111.0, 150.5, 190.0, 229.0, 268.5, 308.0],
                 knob_y: 184.5,
@@ -587,7 +575,6 @@ const LOOKS: [Look; 17] = [
             corners: None,
             tube_glow: None,
             artwork: Some(artwork::HEAD_SOLID),
-            lit: None,
             baked_layout: Some(BakedLayout {
                 knob_x: [105.5, 148.5, 191.0, 233.0, 275.5, 318.0],
                 knob_y: 184.0,
@@ -599,36 +586,41 @@ const LOOKS: [Look; 17] = [
         },
         knobs: KnobCap::Fluted,
     },
-    // Bloom: dark violet levant round one sheet of purple metal, a large flower cut through it and
-    // lit from behind, cream print, chrome skirted knobs and a rose lamp (rendered by
-    // `scripts/bloom-art.py`). The light in the petals swells with the playing
+    // Bloom: deep purple levant with rose gold corners, a purple cloth with a rose gold thread in
+    // it, a brushed rose gold panel with dark print, the black machined knobs and a rose lamp
+    // (rendered by `scripts/bloom-art.py`)
     Look {
         head: HeadStyle {
             tolex: Tolex::Levant,
-            covering: rgb(46, 32, 60),
-            piping: None,
-            grille: Grille::Mesh,
-            cloth: rgb(116, 64, 159),
+            covering: rgb(62, 34, 92),
+            piping: Some(ROSE_GOLD),
+            grille: Grille::Silver,
+            cloth: PURPLE_CLOTH,
             cloth_stripe: None,
             grille_height: GRILLE_HEIGHT,
-            panel: Plate::BlackAnodised,
-            print: SILK,
+            panel: Plate::BrushedBrass,
+            print: INK,
             panel_stripe: None,
             jewel: PILOT_ROSE,
-            corners: None,
-            tube_glow: None,
+            corners: Some(Corners::Chrome),
+            tube_glow: Some(TubeGlow {
+                color: rgb(255, 150, 170),
+                tubes_x: &[],
+                tube_y: 0.39,
+                intensity: 0.9,
+                plaque_mask: Some([210.0, 92.0, 110.0, 32.0]),
+            }),
             artwork: Some(artwork::HEAD_BLOOM),
-            lit: Some(artwork::HEAD_BLOOM_LIT),
             baked_layout: Some(BakedLayout {
                 knob_x: [102.5, 146.0, 189.5, 233.0, 276.5, 320.0],
                 knob_y: 175.5,
                 knob_radius: 12.5,
                 jack: [61.0, 175.5],
                 jewel: [362.0, 175.5],
-                plaque_center: [210.0, 93.0],
+                plaque_center: [210.0, 92.0],
             }),
         },
-        knobs: KnobCap::ChromeSkirt,
+        knobs: KnobCap::MachinedDark,
     },
 ];
 
@@ -665,7 +657,6 @@ const fn cab(
         plate_height: CAB_PLATE_HEIGHT,
         print: SILK,
         artwork: None,
-        lit: None,
         baked_own: false,
     }
 }
@@ -821,13 +812,14 @@ const OWN_CABS: [CabStyle; 17] = [
         baked_own: true,
         ..cab(Tolex::Smooth, rgb(52, 58, 66), Grille::Silver, rgb(172, 172, 168), Speakers::Two10)
     },
-    // Bloom: two 12" in a closed box, dark violet round a front of purple metal like its head's,
-    // with a lit flower cut through it before each speaker
+    // Bloom: two 12" in a closed box, deep purple with rose gold corners and a purple cloth like
+    // its head's
     CabStyle {
+        piping: Some(ROSE_GOLD),
+        corners: Some(Corners::Chrome),
         artwork: Some(artwork::CAB_BLOOM),
-        lit: Some(artwork::CAB_BLOOM_LIT),
         baked_own: true,
-        ..cab(Tolex::Levant, rgb(46, 32, 60), Grille::Mesh, rgb(116, 64, 159), Speakers::Two12)
+        ..cab(Tolex::Levant, rgb(62, 34, 92), Grille::Silver, PURPLE_CLOTH, Speakers::Two12)
     },
 ];
 
@@ -1050,7 +1042,7 @@ mod tests {
             (Amp::Velvet, Tolex::Levant, Plate::DarkWood, KnobCap::CreamChickenHead),
             (Amp::Pocket, Tolex::Smooth, Plate::BrushedChrome, KnobCap::GoldTop),
             (Amp::Solid, Tolex::Smooth, Plate::BlackAnodised, KnobCap::Fluted),
-            (Amp::Bloom, Tolex::Levant, Plate::BlackAnodised, KnobCap::ChromeSkirt),
+            (Amp::Bloom, Tolex::Levant, Plate::BrushedBrass, KnobCap::MachinedDark),
         ];
         for (amp, tolex, panel, knobs) in expected {
             let look = look(amp);
@@ -1162,7 +1154,7 @@ mod tests {
             (Amp::Velvet, Tolex::Levant, Grille::SaltPepper, Speakers::One15, None),
             (Amp::Pocket, Tolex::Smooth, Grille::Basketweave, Speakers::One8, None),
             (Amp::Solid, Tolex::Smooth, Grille::Silver, Speakers::Two10, None),
-            (Amp::Bloom, Tolex::Levant, Grille::Mesh, Speakers::Two12, None),
+            (Amp::Bloom, Tolex::Levant, Grille::Silver, Speakers::Two12, Some(Corners::Chrome)),
         ];
         for (amp, tolex, grille, speakers, corners) in expected {
             let look = cab_look(amp, "", CabStatus::Fine);

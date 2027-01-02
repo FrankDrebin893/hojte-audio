@@ -12,7 +12,7 @@ use nih_plug_egui::egui::{
     Vec2,
 };
 
-use super::artwork::{paint_light, paint_sprite, paint_sprite_region_shifted};
+use super::artwork::{paint_sprite, paint_sprite_region_shifted, sprite_opaque_bounds};
 use super::raster::{
     blit, cached, device, diffuse, hash, image, paint_grille, paint_grille_shifted, paint_plate,
     paint_screw, paint_tolex, rgb, rounded_box, shaded, smoothstep, specular, tilted, Cone, Grille,
@@ -34,6 +34,10 @@ const COVER_RADIUS: f32 = 10.0;
 // Covering between the edge of the box and the faces
 const HEAD_BORDER: f32 = 12.0;
 const CAB_BORDER: f32 = 16.0;
+/// How high the box of a cabinet with a picture stands on its feet
+const CAB_PICTURE_FEET: f32 = 13.0;
+/// How far its piping and its corners reach in over the cloth
+const CAB_TRIM: f32 = 6.0;
 // Covering between two faces
 const FACE_GAP: f32 = 8.0;
 const GRILLE_RADIUS: f32 = 4.0;
@@ -118,9 +122,6 @@ pub struct HeadStyle {
     pub tube_glow: Option<TubeGlow>,
     /// Optional pre-rendered photorealistic blank chassis PNG sprite
     pub artwork: Option<&'static [u8]>,
-    /// The light behind holes cut in `artwork`'s front, a PNG of its size with nothing but that
-    /// light in it: it is laid over `artwork`, the louder the amp is played the brighter
-    pub lit: Option<&'static [u8]>,
     /// Coordinates for baked faceplate controls when `artwork` includes labels, jack, jewel, and plaque
     pub baked_layout: Option<BakedLayout>,
 }
@@ -229,9 +230,6 @@ pub struct CabStyle {
     pub print: Color32,
     /// Optional pre-rendered photorealistic blank cabinet PNG sprite
     pub artwork: Option<&'static [u8]>,
-    /// The light behind holes cut in `artwork`'s front, as `HeadStyle::lit`. That front is a
-    /// sheet of metal and stands still, where a cloth moves with its speakers
-    pub lit: Option<&'static [u8]>,
     /// True when `artwork` carries its own baked `OWN` badge
     pub baked_own: bool,
 }
@@ -313,9 +311,6 @@ pub fn amp_head_live(
             if lit {
                 let warmth = tube_warmth(activity);
                 if warmth > 0.0 {
-                    if let Some(light) = style.lit {
-                        paint_light(painter, rect, light, warmth * LIT_SWELL);
-                    }
                     if let Some(glow) = style.tube_glow {
                         let grille_area = baked_grille_rect(rect, &layout);
                         paint_tube_glow(painter, rect, grille_area, glow, warmth, activity.phase);
@@ -574,9 +569,6 @@ fn baked_grille_rect(rect: Rect, layout: &BakedLayout) -> Rect {
     )
 }
 
-/// How much of its own light a front lit from behind (`HeadStyle::lit`) gains at its loudest
-const LIT_SWELL: f32 = 0.3;
-
 /// Smooth, continuous thermal warmth ramp (`0.0` at `AmpActivity::IDLE`, `1.0` at peak)
 fn tube_warmth(activity: AmpActivity) -> f32 {
     let raw = (activity.thermal * 0.72 + activity.level * 0.28).clamp(0.0, 1.0);
@@ -744,6 +736,15 @@ fn box_corners(rect: Rect) -> [(Pos2, [bool; 2]); 4] {
     ]
 }
 
+/// What of a cabinet's picture in `rect` moves with its speakers: the cloth, and neither the box
+/// with its feet nor the piping and the corners that reach in over the cloth
+fn pictured_grille(rect: Rect, art: &'static [u8]) -> Rect {
+    let [left, top, right, bottom] = sprite_opaque_bounds(art);
+    let at = |x: f32, y: f32| rect.min + vec2(x * rect.width(), y * rect.height());
+    let foot = vec2(0.0, CAB_PICTURE_FEET);
+    Rect::from_min_max(at(left, top), at(right, bottom) - foot).shrink(CAB_BORDER + CAB_TRIM)
+}
+
 /// A speaker cabinet filling `rect`: the box covered in tolex with a metal corner on each
 /// corner if it has them, the control plate across its top, the grille under it with the
 /// speakers behind it and piping round it if it has it. Returns the faces, for the caller's
@@ -758,14 +759,13 @@ pub fn cabinet_live(ui: &Ui, rect: Rect, style: &CabStyle, activity: AmpActivity
     let faces = cab_faces(rect, style);
     if let Some(art) = style.artwork {
         paint_sprite(painter, rect, art);
-        if let Some(light) = style.lit {
-            paint_light(painter, rect, light, tube_warmth(activity) * LIT_SWELL);
-        } else if activity.level > 0.005 || activity.punch > 0.005 {
+        if activity.level > 0.005 || activity.punch > 0.005 {
             let amp = ((activity.level * 0.6 + activity.punch * 0.8) * 0.9).min(1.2);
             let offset =
                 vec2((activity.phase * 1.9).sin() * amp, (activity.phase * 2.3).cos() * amp);
             let scale = 1.0 + (activity.punch * 0.014 + activity.level * 0.005).min(0.02);
-            paint_sprite_region_shifted(painter, rect, faces.grille, art, offset, scale);
+            let cloth = pictured_grille(rect, art);
+            paint_sprite_region_shifted(painter, rect, cloth, art, offset, scale);
         }
         return faces;
     }
@@ -1202,7 +1202,6 @@ mod tests {
             corners: None,
             tube_glow: None,
             artwork: None,
-            lit: None,
             baked_layout: None,
         }
     }
@@ -1221,7 +1220,6 @@ mod tests {
             plate_height,
             print: SILK,
             artwork: None,
-            lit: None,
             baked_own: false,
         }
     }
@@ -1265,6 +1263,18 @@ mod tests {
                 assert!(faces.grille.top() <= faces.grille.bottom(), "{faces:?}");
             }
         }
+    }
+
+    // Under loud sound the cloth in a cabinet's picture moves. Bloom's has bright piping and
+    // corners, which would be seen to jump: where its cloth is, in the picture's 420 by 420 pixels,
+    // is from `scripts/bloom-art.py`, and the amp shows it 294 points wide and high
+    #[test]
+    fn test_only_the_cloth_moves_in_the_picture_of_a_cabinet() {
+        let shown = Rect::from_min_size(Pos2::ZERO, Vec2::splat(294.0));
+        let moves = pictured_grille(shown, crate::ui::artwork::CAB_BLOOM);
+        let cloth = Rect::from_min_max(pos2(26.0, 72.0) * 0.7, pos2(394.0, 376.0) * 0.7);
+        assert!(cloth.contains_rect(moves), "{moves:?} is not inside the piping, {cloth:?}");
+        assert!(moves.area() > 0.75 * cloth.area(), "only {moves:?} of the cloth moves");
     }
 
     #[test]
