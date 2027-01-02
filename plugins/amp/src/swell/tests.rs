@@ -279,7 +279,8 @@ fn test_a_held_note_is_left_to_ring() {
 }
 
 /// Neither do two strings that are picked together, a little apart, and beat 1 to 8 times a
-/// second, with Sens up to 7. (With Sens at 8 and 9 about one pair in a hundred does, seconds later)
+/// second, with Sens up to 7. (With Sens at 8 and 9 about one pair in a hundred does, seconds
+/// after the pick)
 #[test]
 fn test_strings_that_beat_are_left_to_ring() {
     for freq in [82.4, 98.0, 110.0, 146.8, 196.0, 246.9, 329.6, 440.0] {
