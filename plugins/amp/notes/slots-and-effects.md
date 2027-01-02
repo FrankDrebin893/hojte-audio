@@ -28,6 +28,9 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   tempo only when `wants_tempo` says a Delay or Tremolo that plays follows it: the pedal's own Sync (the Delay's whether
   it is on or not, as its tail keeps its time; the Tremolo's with its switch on) or a block on a slot with its Sync knob
   up (and, for the Tremolo, its switch on). Before #604 a duplicated Delay with Sync on a slot was told no tempo
+- **The song's bar** (#808): an effect that keeps time with the bar, not only the tempo, is told where the song is with
+  `Effect::follow_song` before each piece it plays, and says what the editor lights with `Effect::lit_step`. Both do nothing by default.
+  Where it comes from is in `notes/pedals.md`, the Slicer. The Delay's and the Tremolo's Sync read only the host's tempo, as before
 - **Slot parameters** (#268, `layout.rs`, `extras.rs`, `slots.rs`): a block on a slot that is
   not its pedal's own (`Chain::is_home`), a second Delay, a Gate block, plays from
   `slot<n>_on` and `slot<n>_k<m>`. `GuitarAmpParams::slot_settings` turns the slot's 0..1 values

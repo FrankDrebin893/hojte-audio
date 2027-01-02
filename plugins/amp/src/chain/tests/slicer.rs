@@ -54,7 +54,7 @@ fn test_a_held_note_is_chopped_in_time_on_both_sides_of_the_amp() {
         let plain = settings(Amp::Clear, zone, SlicerSettings { on: false, ..on() });
         let (without, _) = in_song(&mut new_chain(SAMPLE_RATE), &plain, song, &input, BLOCK);
         // Halves: eight steps held, of which four are heard, and eight of rest
-        let halves = SlicerSettings { pattern: 0.0, depth: 0.5, ..on() };
+        let halves = SlicerSettings { pattern: 0.0, depth: 0.25, ..on() };
         let chopped = settings(Amp::Clear, zone, halves);
         let mut chain = new_chain(SAMPLE_RATE);
         let (heard, _) = in_song(&mut chain, &chopped, song, &input, BLOCK);
@@ -170,5 +170,73 @@ fn slicer_report() {
         };
         let (off, on) = (cost(SlicerSettings::default()), cost(on()));
         println!("{zone:?}: {:.2} % of a core on top of {off:.2} %", on - off);
+    }
+}
+
+/// Writes held chords through the Slicer as WAV files in `target/renders` (`amp_slicer_*.wav`),
+/// for listening. The made-up ones are locked to a song at 100 bpm. `AMP_INPUT_WAV=<recording>`
+/// plays a recording instead, which has no song: every chord struck after a rest starts the
+/// rhythm
+///   cargo test -p amp --profile optimised render_slicer -- --ignored
+#[test]
+#[ignore]
+fn render_slicer() {
+    const BPM: f32 = 100.0;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/renders");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, rate, place) = match std::env::var("AMP_INPUT_WAV") {
+        Ok(path) => {
+            let (input, rate) = read_wav_mono(&path);
+            (input, rate, None)
+        }
+        Err(_) => {
+            let place = Place { into_bar: 0.0, bar: 4.0, number: 0 };
+            (held_chords(SAMPLE_RATE, 240.0 / BPM), SAMPLE_RATE as u32, Some(place))
+        }
+    };
+    let song = Song { bpm: f64::from(BPM), place };
+    let off = SlicerSettings::default();
+    for (name, amp, gain, zone, slicer) in [
+        ("clear_off", Amp::Clear, 0.4, Zone::Back, off),
+        ("clear_even", Amp::Clear, 0.4, Zone::Back, on()),
+        (
+            "clear_clave",
+            Amp::Clear,
+            0.4,
+            Zone::Back,
+            SlicerSettings { pattern: 0.1, length: 0.8, ..on() },
+        ),
+        (
+            "clear_wide",
+            Amp::Clear,
+            0.4,
+            Zone::Back,
+            SlicerSettings { speed: 0.75, soft: 0.5, sides: 1.0, length: 0.9, ..on() },
+        ),
+        ("roar_off", Amp::Roar, 0.6, Zone::Back, off),
+        ("roar_gallop", Amp::Roar, 0.6, Zone::Back, SlicerSettings { pattern: 0.7, ..on() }),
+        (
+            "roar_build",
+            Amp::Roar,
+            0.6,
+            Zone::Back,
+            SlicerSettings { pattern: 1.0, length: 0.7, ..on() },
+        ),
+        (
+            "roar_front_stutter",
+            Amp::Roar,
+            0.6,
+            Zone::Front,
+            SlicerSettings { pattern: 0.9, depth: 0.9, ..on() },
+        ),
+    ] {
+        let mut chain = new_chain(rate as f32);
+        let settings = AmpSettings { gain, ..settings(amp, zone, slicer) };
+        let (mut left, mut right) = (input.clone(), input.clone());
+        for (nth, (l, r)) in left.chunks_mut(BLOCK).zip(right.chunks_mut(BLOCK)).enumerate() {
+            let song = song.after(nth * BLOCK, rate as f32);
+            chain.process(&AmpSettings { song, ..settings }, l, Some(r));
+        }
+        write_wav(&dir.join(format!("amp_slicer_{name}.wav")), &[&left, &right], rate);
     }
 }

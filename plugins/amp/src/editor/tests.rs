@@ -6056,6 +6056,38 @@ fn test_tight_on_the_distortions_more_plate_is_told_as_off() {
     }
 }
 
+// The Slicer's tapes say the rhythm and the step by name, and Soft and Sides are told as Off all
+// the way down
+#[test]
+#[cfg(target_os = "linux")]
+fn test_the_slicers_dials_are_told_by_name() {
+    for (pattern, speed, told) in [
+        (0.5, 0.5, ["EVEN", "1/16"]),
+        (0.0, 0.25, ["HALVES", "1/8 T"]),
+        (1.0, 1.0, ["BUILD", "1/32"]),
+    ] {
+        let mut params = GuitarAmpParams::default();
+        let chain = chain_of(&[EffectKind::Slicer], &[]);
+        let slot = chain.front()[0].slot;
+        assert_eq!(slot, 0);
+        params.chain.put(chain);
+        params.slot1.k1 = crate::dial_param("pattern", pattern);
+        params.slot1.k2 = crate::dial_param("speed", speed);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let (mut harness, view) = line_harness(WINDOW_WIDTH, WINDOW_HEIGHT, &params, &setter, 0.0);
+        for name in told {
+            assert!(paints(&harness, name), "{name}");
+        }
+        let (off, zero) = (painted(&harness, "OFF"), painted(&harness, "0.0"));
+        view.borrow_mut().views = more::Views::default().turned(slot);
+        harness.run_ok();
+        assert!(paints(&harness, "SOFT") && paints(&harness, "SIDES"));
+        assert_eq!(painted(&harness, "OFF"), off + 2);
+        assert_eq!(painted(&harness, "0.0"), zero);
+    }
+}
+
 // The gate that is always first has a More side too: the icon opens a plate of three knobs (Hum,
 // Listen, Floor) that turn the gate's own parameters, and the plate comes down again with the icon.
 // The window opens on the face, and a gate on a slot of its own keeps its own view

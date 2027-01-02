@@ -17,3 +17,5 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the input gain, `OUTPUT` by the clip lamp the output in front of the safety clip. They take a
   peak at once and fall 60 dB a second; the window is redrawn for them only while they move,
   30 times a second at most
+- The Slicer's glass lights the note that plays (`lamps.rs`, `LitSteps`: for each slot the step its note starts on, or none), told
+  with the lamps after every block, and the window is redrawn when it changes

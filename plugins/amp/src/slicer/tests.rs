@@ -172,7 +172,7 @@ fn test_every_pattern_plays_its_notes_on_the_steps_of_the_bar() {
 }
 
 /// Length is the share of a note that is heard, however long the note, and Depth what is left in
-/// the gap: 6 dB a number down to nothing at 10. An open note is as loud as without the pedal
+/// the gap: 12 dB a number down to nothing at 10. An open note is as loud as without the pedal
 #[test]
 fn test_length_and_depth_are_what_the_dials_say() {
     for length in [0.0, 0.25, 0.5, 0.75, 1.0] {
