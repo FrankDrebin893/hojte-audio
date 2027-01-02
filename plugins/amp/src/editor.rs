@@ -258,9 +258,10 @@ fn lane_dials(panel: Rect) -> [Pos2; 6] {
     })
 }
 
-// The blocks of the line, all as wide as each other: the gate, drive, delay and reverb with a trio
-// or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the pitch shifter
-// is a trio, the EQ has four knobs in two rows and the wah the rocker
+// The blocks of the line, all as wide as each other: the gate, drive, distortion, swell, delay and
+// reverb with a trio or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`);
+// the pitch shifter is a trio, the EQ and the Buzzsaw have four knobs in two rows and the wah the
+// rocker
 
 // On every pedal, from its top centre: the LED under the title, the knobs, the switch at the bottom.
 // Two knobs sit side by side. Three do not fit in a row, so they are smaller and in a triangle,
@@ -270,8 +271,9 @@ const PEDAL_SWITCH: Vec2 = vec2(0.0, 273.0);
 const PAIR_RADIUS: f32 = 24.0;
 const PAIR_KNOBS: [Vec2; 2] = [vec2(-45.0, 144.0), vec2(45.0, 144.0)];
 const TRIO_RADIUS: f32 = 17.0;
-// The EQ's four: Low and High, the shelves, in the left column, and Mid with its Freq under it
-// in the right one, the LED between the upper two as on a trio
+// Four, the LED between the upper two as on a trio. The EQ's: Low and High, the shelves, in the
+// left column, and Mid with its Freq under it in the right one. The Buzzsaw's: Dist over Level, and
+// Low over High
 const QUAD_KNOBS: [Vec2; 4] =
     [vec2(-45.0, 68.0), vec2(45.0, 68.0), vec2(45.0, 174.0), vec2(-45.0, 174.0)];
 // Smaller than a trio's, so the two rows' ticks and tapes leave room between them and for the switch
@@ -404,6 +406,18 @@ pub(crate) fn kind_look(kind: EffectKind) -> MiniStyle {
         }
         EffectKind::Eq => look("EQ", theme::PAINT_BARK, Motif::Columns, ui::artwork::PEDAL_EQ),
         EffectKind::Wah => look("Wah", theme::PAINT_BRASS, Motif::Foss, ui::artwork::PEDAL_WAH),
+        EffectKind::Distortion => {
+            look("Distortion", theme::PAINT_TAR, Motif::Lightning, ui::artwork::PEDAL_DISTORTION)
+        }
+        EffectKind::Buzzsaw => {
+            look("Buzzsaw", theme::PAINT_SPRUCE, Motif::Sawblade, ui::artwork::PEDAL_BUZZSAW)
+        }
+        EffectKind::Swell => {
+            look("Swell", theme::PAINT_ROSE, Motif::Fiddlehead, ui::artwork::PEDAL_SWELL)
+        }
+        EffectKind::Freeze => {
+            look("Freeze", theme::PAINT_ICE, Motif::Snowflake, ui::artwork::PEDAL_FREEZE)
+        }
     }
 }
 
@@ -443,15 +457,21 @@ pub(crate) fn paint_miniature_listed(
     let (painter, top) = (ui.painter(), face.center_top());
     let (radius, led) = match kind {
         EffectKind::Pitch => (TRIO_RADIUS, PEDAL_LED),
-        EffectKind::Eq => (QUAD_RADIUS, PEDAL_LED),
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => (QUAD_RADIUS, PEDAL_LED),
         EffectKind::Wah => (WAH_KNOB_RADIUS, WAH_LED),
         _ if is_slim(kind) => (SLIM_KNOB_RADIUS, SLIM_LED),
-        EffectKind::Drive | EffectKind::Delay => (TRIO_RADIUS, PEDAL_LED),
+        EffectKind::Drive | EffectKind::Delay | EffectKind::Distortion | EffectKind::Swell => {
+            (TRIO_RADIUS, PEDAL_LED)
+        }
         _ => (PAIR_RADIUS, PEDAL_LED),
     };
     let knobs: &[Vec2] = match kind {
-        EffectKind::Pitch | EffectKind::Drive | EffectKind::Delay => &TRIO_KNOBS,
-        EffectKind::Eq => &QUAD_KNOBS,
+        EffectKind::Pitch
+        | EffectKind::Drive
+        | EffectKind::Delay
+        | EffectKind::Distortion
+        | EffectKind::Swell => &TRIO_KNOBS,
+        EffectKind::Eq | EffectKind::Buzzsaw | EffectKind::Freeze => &QUAD_KNOBS,
         EffectKind::Wah => &WAH_KNOBS,
         _ if is_slim(kind) => &SLIM_KNOBS,
         _ => &PAIR_KNOBS,
@@ -579,6 +599,29 @@ impl Pedals<'_> {
         self.knob(ui, src, 2, &params.eq_freq, top + freq, radius, "Freq");
         self.knob(ui, src, 3, &params.eq_high, top + high, radius, "High");
         self.on_switch(ui, src, &params.eq_on, top + PEDAL_SWITCH, top + PEDAL_LED);
+        face
+    }
+
+    /// A pedal made since the twelve, which has no parameters of its own: its knobs are the
+    /// first of the slot it stands on, at `knobs`, each with its caption. Returns its top face
+    fn slot_pedal(
+        &self,
+        ui: &mut Ui,
+        src: Src,
+        kind: EffectKind,
+        rect: Rect,
+        knobs: &[(Vec2, &str)],
+        radius: f32,
+    ) -> Rect {
+        let face = ui::mini_pedal(ui, rect, &kind_look(kind));
+        let top = face.center_top();
+        if let Src::Slot(slot, _) = src {
+            for (index, &(offset, caption)) in knobs.iter().enumerate() {
+                let own = slot.knobs()[index];
+                self.knob(ui, src, index, own, top + offset, radius, caption);
+            }
+            self.on_switch(ui, src, &slot.on, top + PEDAL_SWITCH, top + PEDAL_LED);
+        }
         face
     }
 
@@ -740,6 +783,26 @@ impl Pedals<'_> {
             EffectKind::Pitch => return self.pitch_pedal(ui, src, rect),
             EffectKind::Eq => return self.eq_pedal(ui, src, rect),
             EffectKind::Wah => return self.wah_pedal(ui, src, rect),
+            EffectKind::Distortion => {
+                let knobs =
+                    [(TRIO_KNOBS[0], "Dist"), (TRIO_KNOBS[1], "Tone"), (TRIO_KNOBS[2], "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
+            }
+            EffectKind::Freeze => {
+                let [fade, tone, motion, level] = QUAD_KNOBS;
+                let knobs = [(fade, "Fade"), (tone, "Tone"), (motion, "Motion"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::Buzzsaw => {
+                let [dist, low, high, level] = QUAD_KNOBS;
+                let knobs = [(dist, "Dist"), (low, "Low"), (high, "High"), (level, "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, QUAD_RADIUS);
+            }
+            EffectKind::Swell => {
+                let knobs =
+                    [(TRIO_KNOBS[0], "Rise"), (TRIO_KNOBS[1], "Sens"), (TRIO_KNOBS[2], "Level")];
+                return self.slot_pedal(ui, src, kind, rect, &knobs, TRIO_RADIUS);
+            }
         };
         let face = ui::mini_pedal(ui, rect, &kind_look(kind));
         let top = face.center_top();

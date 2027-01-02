@@ -56,6 +56,14 @@ pub enum Motif {
     Columns,
     /// A waterfall falling in tiers over a ledge, with spray (wide, a rocker and two knobs)
     Foss,
+    /// A bolt of lightning in a round field (wide, three knobs)
+    Lightning,
+    /// A saw blade in the rings of the spruce it is felling (wide, four knobs)
+    Sawblade,
+    /// A young fern uncoiling, like the head of a violin (wide, three knobs)
+    Fiddlehead,
+    /// A snow crystal in a round field (wide, four knobs)
+    Snowflake,
 }
 
 /// Paints `motif` on the top face `face` of a pedal painted `paint`. Call it over the paint
@@ -83,6 +91,10 @@ pub(super) fn motif(painter: &Painter, face: Rect, paint: Color32, motif: Motif)
         Motif::Horizon => horizon(&print),
         Motif::Columns => columns(&print),
         Motif::Foss => foss(&print),
+        Motif::Lightning => lightning(&print),
+        Motif::Sawblade => sawblade(&print),
+        Motif::Fiddlehead => fiddlehead(&print),
+        Motif::Snowflake => snowflake(&print),
     }
 }
 
@@ -490,4 +502,75 @@ fn foss(print: &Print) {
     for (x, y) in [(18.0, 277.0), (44.0, 276.0)] {
         print.disc((x, y), 1.8, SILK);
     }
+}
+
+/// Where the round motifs of `scripts/pedal-art.py` have their middle
+const ROUND_CENTER: (f32, f32) = (90.0, 114.0);
+
+fn lightning(print: &Print) {
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 20.0), 64.0, print.coat());
+    let bolt = [
+        (6.5, -27.0),
+        (-12.5, 3.5),
+        (-2.5, 3.5),
+        (-9.0, 26.0),
+        (12.0, -4.5),
+        (2.0, -4.5),
+        (13.5, -27.0),
+        (6.5, -27.0),
+    ];
+    print.path(&bolt.map(|(dx, dy)| (x + dx, y + dy)), LINE, SILK);
+}
+
+fn snowflake(print: &Print) {
+    // How far out of an arm each pair of twigs leaves it, and how long it is
+    const TWIGS: [(f32, f32); 3] = [(11.0, 8.5), (23.0, 15.0), (34.0, 9.0)];
+    let (x, y) = ROUND_CENTER;
+    print.disc(ROUND_CENTER, 49.0, print.coat());
+    for arm in 0..6 {
+        let sixth = std::f32::consts::TAU / 6.0;
+        let (sin, cos) = (arm as f32 * sixth).sin_cos();
+        let at =
+            |across: f32, out: f32| (x + across * cos + out * sin, y + across * sin - out * cos);
+        print.line(ROUND_CENTER, at(0.0, 45.0));
+        for (out, len) in TWIGS {
+            for side in [-1.0, 1.0] {
+                print.line(at(0.0, out), at(side * len * sixth.sin(), out + len * sixth.cos()));
+            }
+        }
+    }
+}
+
+fn sawblade(print: &Print) {
+    const TEETH: usize = 14;
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 15.0), 66.0, print.coat());
+    let mut teeth = Vec::with_capacity(3 * TEETH + 1);
+    for tooth in 0..TEETH {
+        for (turn, radius) in [(0.0, 19.5), (0.1, 26.0), (0.62, 21.0)] {
+            let angle = (tooth as f32 + turn) / TEETH as f32 * std::f32::consts::TAU;
+            teeth.push((x + radius * angle.sin(), y - radius * angle.cos()));
+        }
+    }
+    teeth.push(teeth[0]);
+    print.path(&teeth, LINE, SILK);
+    print.ring(ROUND_CENTER, 5.0, LINE, SILK);
+}
+
+fn fiddlehead(print: &Print) {
+    const TURNS: f32 = 1.75;
+    let (x, y) = ROUND_CENTER;
+    print.disc((x, y + 15.0), 66.0, print.coat());
+    // From the heart of the coil outwards, to where it runs out into the stem on the left
+    let mut line: Vec<_> = (0..=72)
+        .map(|step| {
+            let out = step as f32 / 72.0;
+            let angle = std::f32::consts::PI + (1.0 - out) * TURNS * std::f32::consts::TAU;
+            let radius = 2.0 + 16.0 * out;
+            (x + 3.0 + radius * angle.cos(), y - 7.5 + radius * angle.sin())
+        })
+        .collect();
+    line.extend([(x - 14.0, y + 4.0), (x - 10.5, y + 13.0), (x - 2.0, y + 23.0)]);
+    print.path(&line, LINE, SILK);
 }

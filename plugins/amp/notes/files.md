@@ -7,6 +7,12 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
 - `src/gate.rs`, `src/drive.rs` - Noise gate; overdrive pedal
 - `src/fuzz.rs` - Fuzz pedal: clipper with a bias that moves with the playing, Tone, its level
   matched inside, three voicings (`fuzz/tests.rs` holds its tests)
+- `src/stomp.rs`, `src/distortion.rs`, `src/buzzsaw.rs` - The Distortion and the Buzzsaw (#803): `Stomp`, all of a distortion
+  pedal but its sound, and the two sounds (`Voice`); the tests of both are in `src/stomp/tests.rs` and `chain/tests/distortions.rs`
+- `src/swell.rs`, `src/strike.rs` - The Swell (#810), which fades notes in, and `Strikes`, which hears in the guitar when a
+  string is struck (for any pedal that has to know). Tests: `src/swell/tests.rs`, `chain/tests/swell.rs`, and in `strike.rs`
+- `src/freeze.rs`, `src/freeze/` - The Freeze (#816), which holds a chord: when to take which (`freeze.rs`), which tones are in
+  it (`chord.rs`) and the sines that play it on (`pad.rs`). Tests: `src/freeze/tests.rs`, `chain/tests/freeze.rs`
 - `src/amp/` - `model.rs` (`Amp` and one `AmpModel` of constants per amp; `SPEAKERS`, the
   built-in cabinets), `preamp.rs`,
   `tonestack.rs`, `poweramp.rs`
@@ -40,7 +46,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   a block on the slot of its own pedal (`Chain::is_home`: slot n of `Pedal::ALL`) keeps its values
   in that pedal's parameters, which hosts and old projects know, so automation of them keeps
   working; any other block (a duplicate, anything on slots 13 to 16) keeps them in its slot's
-  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
+  parameters, which the audio reads (`layout.rs`, `extras.rs`, #268). A kind made since the twelve (#803, #810, #816: the Distortion, the
+  Buzzsaw, the Swell, the Freeze) has no pedal (`EffectKind::only_on_a_slot`) and always plays from a slot's parameters, on either side. At most `MAX_PER_KIND` = 2 blocks of a kind (`AddError::TooMany`). A
   state with no `chain` (every project and preset from before) opens as the twelve pedals in the
   order of its `chain-order`; with both, `chain` wins (keys are read in alphabetical order, so
   `LegacyOrder` skips the `chain-order` that follows a `chain`). Slot ids are frozen
@@ -49,7 +56,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   own parameters, as it always did) and `Voice::Slot { kind, slot, rank }` for any other. A pedal
   the chain does not hold is not in it, so it is not played, whatever its switch says
 - `src/effect.rs`, `src/effects.rs` - One seam for a pedal (#371, milestone 1): `Effect` (the trait: `new`,
-  `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`, `process_front`, `process_back`, and its
+  `set_sample_rate`, `set_up`, `reset`, `is_idle`, `tell`, `hear`, `process_front`, `process_back`, and its
   `Settings`), implemented next to each pedal's own code (a pedal with an instance a side keeps both inside
   its `Effect` type: `DriveEffect`, `PitchEffect`, `WahEffect`, `DelayEffect`, `ReverbEffect`), and the
   `effects!` table of `effects.rs`, one line a pedal, from which `BlockSettings`, `Body` and the dispatch
@@ -63,6 +70,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   and its picture); and its tests, where the helpers of `no_alloc.rs` and `chain/tests.rs` that name every
   kind need one arm each (by design: exhaustive matches, a forgotten pedal fails to compile). `chain.rs`,
   `extras.rs`, `layout.rs` and `bank.rs` stay untouched.
+  **The short way, for a pedal that is not to be in the default chain** (#803, what the Distortion, the Buzzsaw, the Swell and the Freeze are): no
+  `Pedal`, no parameters in `lib.rs`, no field in `settings.rs` and nothing in `order.rs`. It is its module with its `Effect`
+  impl (for one that distorts a `Voice` in `stomp.rs` is enough), its line in the table with `pedal: None`, its `EffectKind`
+  at the end of `ALL` in `slots.rs`, its look in `editor.rs` (`kind_look`, the miniature's knobs, its captions; `more.rs` for a
+  More side), its paint in `theme.rs`, its motif in `art.rs` and its picture (`artwork.rs`; `scripts/pedal-art.py` renders one),
+  its name in `PEDAL_TYPES` of `tests/rules.rs`, and the same arms in the test helpers. Its card in the bank comes by itself, a slot
+  that never held one starts with every knob in the middle, and old projects cannot hold it, so they do not change.
   The table also gives `slots.rs` an effect kind's id, knob count, pedal and settings from a slot
   (`effects::id_of`, `knobs_of`, `pedal_of`, `slot_settings`), `order.rs` a pedal's id and `bank.rs` its
   `CARDS`. From milestone 2 `AmpChain`
@@ -117,7 +131,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
      fails until the images are regenerated (step 4), and that is not a guard. The full `scripts/check.sh` still runs once at the end
 - `src/settings.rs` - `AmpSettings`, what the plugin tells the chain once per block (it was in `chain.rs`)
 - `src/extras.rs` - The effects that play from a slot's parameters (#268): `Unit` (one effect of the table,
-  made for either side as the pedals are, with where it stands) and `Pool` (`MAX_PER_KIND` units of each of the 13 kinds, made with the chain by
+  made for either side as the pedals are, with where it stands) and `Pool` (`MAX_PER_KIND` units of each kind, made with the chain by
   `AmpChain::set_sample_rate`, so putting a block in the chain allocates nothing). Units are
   assigned by the layout (`Pool::follow`): one that is put in or moves to the other side starts
   from rest
@@ -153,7 +167,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the bank and preset plate, or the tuner display in its place, the metronome, looper, tuner and
   settings icons in the middle, and the output (the Width and Output knobs, meter, Clip) with the logo and ♥ SUPPORT at
   its right; the plates that open under it (`View.plate`: presets, metronome, looper, settings); the stack (two lanes, one per amp: its head
-  with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each of the thirteen pedals in its own paint with its own art
+  with nameplate and dials, and the cabinet it plays through beside it, on the console of the room's picture; the mixer's controls on its panel); each pedal in its own paint with its own art
 - `src/looks.rs` - What each amp's head looks like: a `Look` (its `HeadStyle` and knob cap) per
   amp, in the order of `Amp::ALL`. The sound stays in `amp/model.rs`
 - `src/board.rs` - The signal line under the strip, from the chain model (`Line`): the gate, the
@@ -167,7 +181,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   try. Words only, no sound; read `notes/look.md` before editing it
 - `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line
   (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
-  a plate and the other way round). A card for each of twelve effects (the Gate is the line's first piece and
+  a plate and the other way round). A card for each effect but one, sixteen (the Gate is the line's first piece and
   has none), one row, each a miniature pedal at half size (`editor::paint_miniature` drawn through
   `ui::miniature`, a scaled layer that takes no clicks; captions, value tapes, Sync and the Wah's
   Auto button are left off it) with how many of it are in the chain under it, any number of times. A click on a card adds it in the gap the

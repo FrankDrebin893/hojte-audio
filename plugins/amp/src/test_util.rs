@@ -726,6 +726,25 @@ pub fn stiff_string(
     recording.iter().map(|&sample| (0.5 * sample / top) as f32).collect()
 }
 
+/// Strings struck one after the other from `at_s`, 6 ms apart, and let ring as on a real guitar
+/// (12 s to fade by 60 dB, the top much sooner), each with the noise the pick makes on it, which
+/// `stiff_string` has none of. Added to what is in `into`
+pub fn strum(into: &mut [f32], sample_rate: f32, at_s: f32, hz: &[f32]) {
+    let how = Pluck { decay_s: 12.0, damping: 2.0, ..Pluck::OPEN };
+    for (index, &hz) in hz.iter().enumerate() {
+        let start = ((at_s + 0.006 * index as f32) * sample_rate) as usize;
+        if start >= into.len() {
+            break;
+        }
+        let ringing = stiff_string(hz, 6e-5, how, sample_rate, into.len() - start);
+        let (mut noise, mut pick) = (Noise::new(index as u32 + 1), 0.12);
+        for (sample, string) in into[start..].iter_mut().zip(ringing) {
+            *sample += 0.2 * string + pick * noise.next();
+            pick *= 1.0 - 1.0 / (0.002 * sample_rate);
+        }
+    }
+}
+
 /// The level of a direct recording the amps are matched at, in dBFS RMS: a guitar recorded
 /// with room to spare, as most are, its peaks around -12 dBFS. `guitar_di` and the other
 /// made-up recordings are 6 dB hotter (`MADE_UP_DB`), a guitar recorded hot

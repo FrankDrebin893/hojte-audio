@@ -38,13 +38,15 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   `AmpChain` and read their own parameters: their sound did not change (`fingerprint_report`
   before and after, identical). The others are `extras::Pool`: `MAX_PER_KIND` (2) units of each
   kind, each with an instance for either side where the sides need one (as the pedals do; about
-  11 to 12 MB in all, mostly the delays and reverbs: `pool_memory`), made in `set_sample_rate`. A unit is
+  6 to 15 MB in all, mostly the delays and reverbs: `pool_memory`), made in `set_sample_rate`. A unit is
   assigned to a block by kind and `rank` (the block's place among the blocks of its kind that
   are on slots of their own, by slot number), moves when the layout changes (the output fades
   as for any change of order, `follow_order`) and starts from rest on the side it comes in
   on. Told at the same reads as the dials (`tell_pool`), so a switch falls on the same sample
-  whatever the block size. A drive on a slot that is on in front of the amp pushes it as the
-  pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
+  whatever the block size. A pedal on a slot that is on in front of the amp and says so (`EffectSettings::pushes_the_amp`: the Drive, the
+  Distortion, the Buzzsaw) pushes it as the Drive's own pedal does (`AmpChain::driven`). A pedal absent from the chain is put to rest and not run.
+  Before each piece is played every pedal in the chain is given the guitar as it arrived (`Effect::hear`, #810: before the input gain and the
+  gate, at the host's rate) and how much later the piece reaches it, so a pedal can follow the playing wherever it stands.
   `slot_report` prints, for each kind and side, whether it is the pedal's sound, its level,
   latency and cost
 - **The More side** (#480 plumbing, #481 the first list): a slot has `MORE_KNOBS` (4) More values after its

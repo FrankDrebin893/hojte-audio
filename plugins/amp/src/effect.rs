@@ -50,6 +50,13 @@ impl Rates {
 pub trait EffectSettings: Copy + Default {
     /// Whether the pedal is switched on
     fn is_on(&self) -> bool;
+
+    /// Whether the pedal, standing in front of the amp, pushes it harder than it ever is without
+    /// (the drive, the distortion, the buzzsaw): the amp's stages that ask for it then clip at
+    /// twice the rate, and its power stage holds back
+    fn pushes_the_amp(&self) -> bool {
+        false
+    }
 }
 
 /// One pedal as the chain plays it
@@ -132,10 +139,22 @@ pub trait Effect {
         0
     }
 
+    /// The same behind the cabinet, in samples of the host's rate
+    fn back_lag(&self, _settings: &Self::Settings) -> usize {
+        0
+    }
+
     /// Passes on what is not read at every call (the drive's dials and switch over the next
     /// `steps` samples of the oversampled rate, the gate's), `None` where the block is not
     /// there: everything off. `snap` where nothing is heard of the pedal yet
     fn tell(&mut self, _settings: Option<&Self::Settings>, _zone: Zone, _steps: u32, _snap: bool) {}
+
+    /// The guitar as it arrives at the plugin, before the input gain and the gate, at the host's
+    /// rate: for a pedal that follows the playing (the swell, the freeze), wherever it stands and
+    /// whatever stands in front of it. Called with each piece before `process_front` or
+    /// `process_back` plays it. `lag` is how many samples of the host's rate later the piece
+    /// reaches the pedal, which the pitch pedals in front of it hold back. Does not allocate
+    fn hear(&mut self, _guitar: &[f32], _lag: usize) {}
 
     /// In front of the amp: one channel, at the oversampled rate. Does not allocate
     fn process_front(&mut self, settings: &Self::Settings, block: &mut [f32]);
