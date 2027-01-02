@@ -27,21 +27,24 @@ const STRUMMED_DB: f32 = -24.0;
 const PICKED: f32 = 0.25;
 /// The held note. Its period is a whole number of samples
 const HELD_HZ: f32 = 200.0;
-/// How many periods of the held note a picture shows
+/// How many periods of the held note a picture shows: few enough to see what becomes of the shape
+/// of one, and for a pedal that makes them longer enough to count them
+const DIRT_PERIODS: usize = 2;
 const HELD_PERIODS: usize = 4;
 /// The string that is plucked for the pictures of a level
 const STRING_HZ: f32 = 110.0;
 /// How long the short note sounds whose echoes are looked at, in seconds
 const SHORT_S: f32 = 0.16;
-/// What of a sound one point of its level is the level of, in seconds
-const LEVEL_WINDOW_S: f32 = 0.02;
+/// What of a sound one point of its level is the level of, in seconds: a few of the string's own
+/// swings, so that they do not show in it
+const LEVEL_WINDOW_S: f32 = 0.06;
 /// The click that is put in a note to read the tone at that moment: small, so that nothing clips
 const CLICK: f32 = 0.01;
 /// How long after the click is listened, in seconds
 const CLICK_S: f32 = 0.05;
 
 /// How many points a line has
-pub(crate) const POINTS: usize = 192;
+pub(crate) const POINTS: usize = 384;
 /// The lowest and highest frequency of a tone curve
 pub(crate) const TONE_HZ: [f32; 2] = [60.0, 10_000.0];
 
@@ -72,6 +75,17 @@ pub(crate) struct Trace {
     pub meters: Option<Meters>,
 }
 
+impl Trace {
+    /// Whether the first line shows anywhere but under the second: a pedal that only adds
+    /// something after a note leaves the note as it is
+    pub(crate) fn is_two_lines(&self) -> bool {
+        let [top, foot] = self.range;
+        let near = (top - foot).abs() / 50.0;
+        let shows = |level: f32| (level - foot) * (top - foot) > 0.0;
+        self.lines[0].iter().zip(&self.lines[1]).any(|(a, b)| shows(*a) && (a - b).abs() > near)
+    }
+}
+
 /// The picture of `kind`, which is found out the first time it is asked for
 pub(crate) fn of(kind: EffectKind) -> &'static Trace {
     static KEPT: [OnceLock<Trace>; EffectKind::ALL.len()] =
@@ -86,14 +100,14 @@ fn look(kind: EffectKind) -> Trace {
     match guide.shows {
         Shows::Dirt => {
             let mut player = Player::new(&params, kind, [0.5; KNOBS]);
-            let mut trace = held(&mut player, "dials at noon");
+            let mut trace = held(&mut player, DIRT_PERIODS, "driven");
             trace.meters = Some(meters(&params, kind));
             trace
         }
         Shows::Held(first, name) => {
             let mut knobs = comes;
             knobs[0] = first;
-            held(&mut Player::new(&params, kind, knobs), name)
+            held(&mut Player::new(&params, kind, knobs), HELD_PERIODS, name)
         }
         Shows::Ringing(seconds) => {
             let note = pluck(STRING_HZ, seconds);
@@ -183,15 +197,27 @@ fn pluck(freq_hz: f32, seconds: f32) -> Vec<f32> {
     note
 }
 
+/// The say of what is `away` from the middle of a stretch that is evened out, which ends at -1
+/// and 1
+fn fade(away: f32) -> f32 {
+    (1.0 + (PI * away).cos()) / 2.0
+}
+
 /// The level of `note` and of what the pedal makes of it, as the time goes, against where the note
 /// begins
 fn level(player: &mut Player, note: &[f32], heading: &str) -> Trace {
-    let window = samples(LEVEL_WINDOW_S);
+    let window: Vec<f32> = {
+        let count = samples(LEVEL_WINDOW_S);
+        (0..count).map(|at| fade((2 * at + 1) as f32 / count as f32 - 1.0)).collect()
+    };
+    let shares: f32 = window.iter().sum();
     let levels = |sound: &[f32]| -> Vec<f32> {
         (0..POINTS)
             .map(|point| {
-                let at = point * (sound.len() - window) / (POINTS - 1);
-                to_db(rms(&sound[at..at + window]))
+                let at = point * (sound.len() - window.len()) / (POINTS - 1);
+                let near = sound[at..].iter().zip(&window);
+                let power: f32 = near.map(|(sample, share)| share * sample * sample).sum();
+                to_db((power / shares).sqrt())
             })
             .collect()
     };
@@ -210,24 +236,24 @@ fn level(player: &mut Player, note: &[f32], heading: &str) -> Trace {
     }
 }
 
-/// A few periods of a held note, clean and as the pedal makes it, each as high as the picture and
+/// So many periods of a held note, clean and as the pedal makes it, each as high as the picture and
 /// starting on its way up through the middle
-fn held(player: &mut Player, name: &str) -> Trace {
+fn held(player: &mut Player, periods: usize, name: &str) -> Trace {
     let note = held_note();
     let shape = |sound: &[f32]| -> Vec<f32> {
         let period = (RATE / HELD_HZ) as usize;
         // Twice as long as what shows, so that a note an octave down has its start in it
-        let end = &sound[sound.len() - 2 * HELD_PERIODS * period - 1..];
+        let end = &sound[sound.len() - 2 * periods * period - 1..];
         let peak = end.iter().fold(1e-6_f32, |peak, sample| peak.max(sample.abs()));
         let middle = end.iter().sum::<f32>() / end.len() as f32;
         let start = end
             .windows(2)
             .position(|pair| pair[0] <= middle && pair[1] > middle)
             .unwrap_or_default()
-            .min(HELD_PERIODS * period);
+            .min(periods * period);
         (0..POINTS)
             .map(|point| {
-                let along = point as f32 / (POINTS - 1) as f32 * (HELD_PERIODS * period) as f32;
+                let along = point as f32 / (POINTS - 1) as f32 * (periods * period) as f32;
                 let (at, share) = (start + along as usize, along.fract());
                 let next = end[(at + 1).min(end.len() - 1)];
                 (end[at] + (next - end[at]) * share) / peak
@@ -237,7 +263,7 @@ fn held(player: &mut Player, name: &str) -> Trace {
     Trace {
         heading: "A held note".to_owned(),
         lines: [shape(&note), shape(&player.play(&note))],
-        names: ["clean note".to_owned(), name.to_owned()],
+        names: ["clean".to_owned(), name.to_owned()],
         range: [1.25, -1.25],
         axis: Axis::Wave,
         meters: None,
@@ -331,7 +357,7 @@ fn sweep(params: &GuitarAmpParams, kind: EffectKind, knobs: [f32; KNOBS]) -> Tra
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .unwrap_or((0.0, 0, 0));
     let lines = [std::mem::take(&mut tones[first]), std::mem::take(&mut tones[second])];
-    let mut trace = tone(lines, ["one moment", "a moment later"]);
+    let mut trace = tone(lines, ["a moment later", "one moment"]);
     trace.range = [9.0, -21.0];
     trace
 }
@@ -376,8 +402,8 @@ fn tones(
 fn tone_of(ir: &[f32]) -> Vec<f32> {
     /// How many frequencies are looked at for each point of the curve, and how many of them on
     /// either side of one have a say in it
-    const FINER: usize = 3;
-    const REACH: usize = 7;
+    const FINER: usize = 2;
+    const REACH: usize = 17;
     let octaves = (TONE_HZ[1] / TONE_HZ[0]).log2();
     let step = octaves / ((POINTS - 1) * FINER) as f32;
     let power: Vec<f32> = (0..(POINTS - 1) * FINER + 1 + 2 * REACH)
@@ -398,8 +424,7 @@ fn tone_of(ir: &[f32]) -> Vec<f32> {
             let (mut sum, mut shares) = (0.0, 0.0);
             let near = &power[point * FINER..=point * FINER + 2 * REACH];
             for (place, power) in near.iter().enumerate() {
-                let away = (place as f32 - REACH as f32) / (REACH as f32 + 1.0);
-                let share = (1.0 + (PI * away).cos()) / 2.0;
+                let share = fade((place as f32 - REACH as f32) / (REACH as f32 + 1.0));
                 sum += share * power;
                 shares += share;
             }
@@ -447,6 +472,8 @@ mod tests {
             let share = apart / (top - foot);
             assert!(share > 0.04, "{kind:?}: the lines are {share} of the height apart");
             assert!(!trace.heading.is_empty() && trace.names.iter().all(|name| !name.is_empty()));
+            // A delay adds its repeats and leaves the note under its own line
+            assert_eq!(trace.is_two_lines(), kind != EffectKind::Delay, "{kind:?}");
         }
     }
 

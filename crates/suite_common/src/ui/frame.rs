@@ -316,16 +316,24 @@ fn titled_box(painter: &Painter, rect: Rect, style: &MiniStyle) -> Rect {
         screws(painter, top, MINI_SCREW_INSET, MINI_SCREW_SCALE);
         top
     };
+    if !style.title.is_empty() {
+        mini_title(painter, top, style.title, 1.0);
+    }
+    top
+}
+
+/// The title of a mini pedal whose top face is `top`, which `mini_pedal` prints. For a picture of
+/// a pedal at `scale` that is drawn without one: print is sharp only at the size it is laid out at
+pub fn mini_title(painter: &Painter, top: Rect, title: &str, scale: f32) {
     spaced_text(
         painter,
-        Pos2::new(top.center().x, top.top() + MINI_TITLE_Y),
+        Pos2::new(top.center().x, top.top() + MINI_TITLE_Y * scale),
         Align2::CENTER_CENTER,
-        &style.title.to_uppercase(),
-        display(MINI_TITLE_SIZE),
+        &title.to_uppercase(),
+        display(MINI_TITLE_SIZE * scale),
         SILK,
         0.16,
     );
-    top
 }
 
 /// The title of a mini pedal as the handle it is moved by. `top` is the pedal's top face.

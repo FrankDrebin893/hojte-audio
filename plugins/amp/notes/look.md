@@ -272,9 +272,10 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   thing can be on or off a lamp and a chrome switch; the tuner's is its switch
 - **The pedals' drawer** (`bank.rs`, drawn by `editor/drawer/pedals.rs`; the effects bank of #272 and #445 until it got
   the amps' and cabinets' layout): the same sheet, cards and panel as the drawers below, titled `PEDALS`. Columns
-  `Dirt`, `Shape`, `Movement`, `Space` (`guide::Use`), four cards to a column: a group with more goes on in a column
-  beside it, and with more than four columns the cards get narrower, never the panel (seven columns, 28 pedals, still
-  fit). A card is a miniature pedal on the floor (`editor::paint_miniature` in `ui::miniature`: paint, art, title, LED,
+  `Dirt`, `Shape`, `Movement`, `Space` (`guide::Use`), four cards to a column; a group with more goes on in a column
+  beside it, and two groups stand further apart than two columns of one. As pedals come the cards get narrower, and when that would leave them under 230 points they get lower
+  instead, up to seven to a column (`bank::Grid`; the panel keeps its room, and the 28 pedals planned fit in five
+  columns: `pedals-planned.png` of `look_drawers` shows them). A card is a miniature pedal on the floor (`editor::paint_miniature` in `ui::miniature`: paint, art, LED,
   knobs at mid travel and footswitch), the name and two or three words, and a lamp for each one of the kind in the
   chain, lit when it is switched on. The panel has the pedal large with its dials named (`editor::paint_portrait`), how
   it stands in the chain, a sentence, what each dial and the More side does, and on the glass what it does to a sound

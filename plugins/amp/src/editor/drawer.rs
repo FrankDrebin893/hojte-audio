@@ -385,7 +385,7 @@ pub(crate) fn show(
                 ui::paint_key(ui.painter(), key, &card.name, ui::Mark::Folder, state);
             } else {
                 let picture = (listing.picture)(index);
-                let on = card::pointed(ui, &response);
+                let on = card::pointed(ui, response.id, response.hovered());
                 let lanes = listing.marks.then_some(lane);
                 let face = card::paint_card(ui, at, card, what, picture, on, lanes);
                 if !card.missing {

@@ -568,7 +568,7 @@ pub fn board(
                 ui.painter(),
                 Pos2::new(caption_x, board_window.y + PEDAL_TOP - 20.0),
                 caption,
-                12.0,
+                16.0,
             );
             let button = ui::plus_button(
                 ui,
@@ -640,7 +640,7 @@ fn slot(ui: &mut Ui, rect: Rect, zone: Zone, empty: bool, full: bool) -> bool {
     ui::dashed_frame(painter, rect.shrink(2.0), ink);
     if !empty {
         painter.rect_filled(rect.shrink(2.0), 6.0, ui::BRASS.gamma_multiply(0.07));
-        ui::aside(painter, rect.center_bottom() + vec2(0.0, -16.0), "Drop here", 12.0);
+        ui::aside(painter, rect.center_bottom() + vec2(0.0, -18.0), "Drop here", 16.0);
         return false;
     }
     let plus = rect.center() + vec2(0.0, -40.0);

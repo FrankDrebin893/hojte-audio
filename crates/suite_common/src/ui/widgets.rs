@@ -585,10 +585,6 @@ pub fn rocker<P: Param>(
     let normalized = param.unmodulated_normalized_value();
     // Where the cap is along the slot: 0 at the top, 1 at the bottom
     let at = |position: f32| top.y + length * position;
-    let slot = Rect::from_min_size(
-        Pos2::new(top.x - ROCKER_SLOT_WIDTH / 2.0, top.y),
-        vec2(ROCKER_SLOT_WIDTH, length),
-    );
     let touch = Rect::from_min_max(
         Pos2::new(top.x - ROCKER_CAP_SIZE.x / 2.0, top.y - ROCKER_CAP_SIZE.y / 2.0),
         Pos2::new(top.x + ROCKER_CAP_SIZE.x / 2.0, top.y + length + ROCKER_CAP_SIZE.y / 2.0),
@@ -625,7 +621,23 @@ pub fn rocker<P: Param>(
         setter.end_set_parameter(param);
     }
 
-    let painter = ui.painter();
+    paint_rocker(ui.painter(), top, length, normalized, print)
+}
+
+/// The slot and the treadle of a `rocker` whose parameter is at `normalized`, as a picture: it
+/// answers nothing. Returns the cap's rect
+pub fn paint_rocker(
+    painter: &Painter,
+    top: Pos2,
+    length: f32,
+    normalized: f32,
+    print: Color32,
+) -> Rect {
+    let at = |position: f32| top.y + length * position;
+    let slot = Rect::from_min_size(
+        Pos2::new(top.x - ROCKER_SLOT_WIDTH / 2.0, top.y),
+        vec2(ROCKER_SLOT_WIDTH, length),
+    );
     for tick in 0..=ROCKER_TICKS {
         let y = at(tick as f32 / ROCKER_TICKS as f32);
         let long = tick % (ROCKER_TICKS / 2) == 0;
@@ -832,26 +844,27 @@ fn knob_caption(
     value: &str,
     print: Color32,
 ) {
-    let name = knob_name(painter, center, radius, label, print);
+    let name = knob_name(painter, center, radius, label, print, 1.0);
     let at = Pos2::new(center.x, caption_tape_top(name.bottom()));
     label_tape(painter, at, value, caption_sizes(radius).1);
 }
 
-/// A knob's name alone, where `param_knob` prints it, for a picture of a pedal. Returns what it
-/// covers
+/// A knob's name alone, where `param_knob` prints it, for a picture of a pedal at `scale`, where
+/// the knob has its middle at `center`. Returns what it covers
 pub fn knob_name(
     painter: &Painter,
     center: Pos2,
     radius: f32,
     label: &str,
     print: Color32,
+    scale: f32,
 ) -> Rect {
     spaced_text(
         painter,
-        Pos2::new(center.x, center.y + caption_name_top(radius)),
+        Pos2::new(center.x, center.y + caption_name_top(radius) * scale),
         Align2::CENTER_TOP,
         &label.to_uppercase(),
-        display(caption_sizes(radius).0),
+        display(caption_sizes(radius).0 * scale),
         print,
         LABEL_SPACING,
     )

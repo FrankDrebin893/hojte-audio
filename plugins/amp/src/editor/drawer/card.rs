@@ -1,10 +1,11 @@
-//! What a drawer's sheet is fitted and printed with: its cards (those of the pedals are put together
-//! in `pedals.rs`), the niche a card or the panel has its picture standing in, its headings and its lamps. Only the drawing: where things stand and
-//! what a click does is `drawer.rs`.
+//! What a drawer's sheet is fitted and printed with: its cards (those of the pedals are put
+//! together in `pedals.rs`), the niche a card or the panel has its picture standing in, its
+//! headings and its lamps. Only the drawing: where things stand and what a click does is
+//! `drawer.rs`.
 
 use nih_plug_egui::egui::{
-    vec2, Align2, Color32, CornerRadius, FontId, Galley, Painter, Pos2, Rect, Response, Shadow,
-    Stroke, StrokeKind, Ui, Vec2,
+    vec2, Align2, Color32, CornerRadius, FontId, Galley, Id, Painter, Pos2, Rect, Shadow, Stroke,
+    StrokeKind, Ui, Vec2,
 };
 use std::sync::Arc;
 use suite_common::ui::{self, artwork, theme};
@@ -52,18 +53,11 @@ fn fitted(painter: &Painter, text: &str, font: FontId, color: Color32, room: f32
     painter.layout_no_wrap(text.to_owned(), FontId::new(size, font.family), color)
 }
 
-/// A heading, laid out: tracked capitals in quiet silk
-pub(super) fn heading(painter: &Painter, text: &str) -> Arc<Galley> {
-    let font = theme::display(HEADING_SIZE);
-    theme::layout(painter, &text.to_uppercase(), font, quiet(), HEADING_TRACKING)
-}
-
-/// Print a heading with its middle left at `left_center`. Returns what it covers
+/// A heading: tracked capitals in quiet silk. Returns what it covers
 pub(super) fn print_heading(painter: &Painter, left_center: Pos2, text: &str) -> Rect {
-    let galley = heading(painter, text);
-    let rect = Align2::LEFT_CENTER.anchor_size(left_center, galley.size());
-    painter.galley(rect.min, galley, quiet());
-    rect
+    let (font, text) = (theme::display(HEADING_SIZE), text.to_uppercase());
+    let anchor = Align2::LEFT_CENTER;
+    theme::spaced_text(painter, left_center, anchor, &text, font, quiet(), HEADING_TRACKING)
 }
 
 /// A heading with a hairline from its end to `right`: a column's
@@ -80,9 +74,11 @@ pub(super) fn hairline() -> Color32 {
 
 const LAMP_RADIUS: f32 = 5.0;
 
-/// The jewel of a lamp that is not lit: it is there, and does not play
+/// The jewel of a lamp that is not lit, in a rim that shows on the sheet: it is there, and does not
+/// play
 pub(super) fn paint_dark_lamp(painter: &Painter, center: Pos2) {
-    painter.circle_filled(center, LAMP_RADIUS + 1.5, Color32::from_black_alpha(150));
+    painter.circle_filled(center, LAMP_RADIUS + 2.5, quiet());
+    painter.circle_filled(center, LAMP_RADIUS + 1.0, theme::PANEL);
     painter.circle_filled(center, LAMP_RADIUS, theme::blend(theme::PANEL, LAMP, 0.28));
     painter.circle_filled(center - vec2(1.4, 1.6), 1.4, theme::SILK.gamma_multiply(0.35));
 }
@@ -97,9 +93,10 @@ pub(super) fn paint_lamp(painter: &Painter, center: Pos2) {
     painter.circle_filled(center - vec2(1.4, 1.6), 1.7, Color32::from_rgb(255, 244, 216));
 }
 
-/// How much the pointer is on a card: 0 to 1, on its way from one to the other
-pub(crate) fn pointed(ui: &Ui, response: &Response) -> f32 {
-    ui.ctx().animate_bool_with_time(response.id.with("lit"), response.hovered(), LIGHT_S)
+/// How much a card is marked as the one that is pointed at, or not (`on`): 0 to 1, on its way from
+/// one to the other. `id` is the card's
+pub(crate) fn pointed(ui: &Ui, id: Id, on: bool) -> f32 {
+    ui.ctx().animate_bool_with_time(id.with("lit"), on, LIGHT_S)
 }
 
 /// How wide the niche of a card is
@@ -218,7 +215,8 @@ pub(super) fn paint_ground(painter: &Painter, rect: Rect, stands: Standing, poin
     painter.rect_filled(rect, RADIUS, fill);
 }
 
-/// The line round a card, over its ground and its niche
+/// The line round a card, over its ground and its niche: the silk one of a card that is pointed at
+/// stands outside the brass one of what plays
 pub(super) fn paint_edge(painter: &Painter, rect: Rect, stands: Standing, pointed: f32) {
     let (width, line) = match stands {
         Standing::Lit => (2.0_f32, ui::BRASS),
@@ -226,6 +224,10 @@ pub(super) fn paint_edge(painter: &Painter, rect: Rect, stands: Standing, pointe
         Standing::Plain => (1.0, theme::SILK.gamma_multiply(0.12 + 0.36 * pointed)),
     };
     painter.rect_stroke(rect, RADIUS, Stroke::new(width, line), StrokeKind::Inside);
+    if stands != Standing::Plain && pointed > 0.0 {
+        let line = Stroke::new(1.5_f32, theme::SILK.gamma_multiply(0.48 * pointed));
+        painter.rect_stroke(rect.expand(3.0), RADIUS + 3.0, line, StrokeKind::Inside);
+    }
 }
 
 /// The name of a card and the words under it, between `left` and `right`

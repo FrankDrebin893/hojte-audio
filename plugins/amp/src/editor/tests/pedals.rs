@@ -111,7 +111,7 @@ fn test_a_full_chain_takes_a_swap_and_no_more() {
     // A window that shows all sixteen at full size
     let width = Line::of_chain(&params.chain.get()).width();
     let (mut harness, view) = line_harness(width as u32, WINDOW_HEIGHT, &params, &setter, 0.0);
-    let on = drawer::contents_rect(bank::risen_rect(width, WINDOW_HEIGHT as f32));
+    let on = bank::contents_rect(bank::risen_rect(width, WINDOW_HEIGHT as f32));
     let index = bank::CARDS.iter().position(|kind| *kind == Fuzz).unwrap();
     let fuzz = bank::card_rect(on, index).center();
     risen(&view, (Zone::Front, 1));
@@ -211,7 +211,7 @@ fn test_the_drawers_print_is_whole_and_readable() {
         let (params, setter) = (&params, &setter);
         let zoom = height as f32 / WINDOW_HEIGHT as f32;
         let sheet = bank::risen_rect(width as f32 / zoom, height as f32 / zoom);
-        let on = drawer::contents_rect(sheet);
+        let on = bank::contents_rect(sheet);
         let large = bank::panel_rect(on);
         let pictures: Vec<Rect> = (0..bank::CARDS.len())
             .map(|index| bank::card_rect(on, index))
@@ -223,7 +223,24 @@ fn test_the_drawers_print_is_whole_and_readable() {
             risen(&view, (Zone::Front, 1));
             view.borrow_mut().effects.as_mut().unwrap().about = Some(kind);
             rest(&mut harness);
-            let faults: Vec<_> = audit::capture(&mut harness)
+            let drawn = audit::capture(&mut harness);
+            // The sheet's own print stands apart, the heading on the glass from the legend too
+            let print: Vec<_> = drawn
+                .texts
+                .iter()
+                .filter(|run| !run.covered && !run.text.is_empty())
+                .map(|run| (run.rect / zoom, &run.text))
+                .filter(|(at, _)| sheet.contains(at.center()))
+                .filter(|(at, _)| !pictures.iter().any(|picture| picture.contains(at.center())))
+                .collect();
+            assert!(print.iter().any(|(_, text)| *text == "ITS CONTROLS"), "{print:?}");
+            for (index, (at, text)) in print.iter().enumerate() {
+                for (other, beside) in &print[index + 1..] {
+                    let apart = !at.shrink(1.0).intersects(other.shrink(1.0));
+                    assert!(apart, "{kind:?} at {width} wide: {text:?} over {beside:?}");
+                }
+            }
+            let faults: Vec<_> = drawn
                 .faults()
                 .into_iter()
                 .map(|fault| (fault.rect / zoom, fault))
@@ -241,9 +258,14 @@ fn printed(draw: impl Fn(&mut nih_plug_egui::egui::Ui, Rect)) -> Vec<String> {
     suite_common::ui::install(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let face = Rect::from_min_size(Pos2::ZERO, vec2(PEDAL_WIDTH, PEDAL_HEIGHT));
-    let output = ctx.run(RawInput::default(), |ctx| {
-        nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| draw(ui, face));
-    });
+    let drawn = || {
+        ctx.run(RawInput::default(), |ctx| {
+            nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| draw(ui, face));
+        })
+    };
+    // What is drawn in a layer of its own shows from the second frame
+    let _ = drawn();
+    let output = drawn();
     let mut texts = Vec::new();
     let mut shapes: Vec<Shape> = output.shapes.into_iter().map(|shape| shape.shape).collect();
     while let Some(shape) = shapes.pop() {

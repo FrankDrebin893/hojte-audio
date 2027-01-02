@@ -3,7 +3,7 @@
 //! pedal stands on the floor: its niche is cut from the floor in front of the rig's console.
 
 use nih_plug_egui::egui::{
-    vec2, CornerRadius, Id, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, Vec2,
+    vec2, Color32, CornerRadius, Id, Painter, Pos2, Rect, Stroke, StrokeKind, Ui, Vec2,
 };
 use suite_common::ui::{self, artwork, theme};
 
@@ -18,10 +18,13 @@ use crate::guide;
 use crate::slots::EffectKind;
 
 const PEDAL: Vec2 = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
+/// The warm light that falls on the floor round a pedal that plays
+const LIGHT: Color32 = Color32::from_rgb(255, 226, 184);
 
-/// How wide the niche of a card is, and of a card narrower than `NARROW`
-const NICHE_WIDTH: [f32; 2] = [88.0, 68.0];
+/// How wide the niche of a card is against its height, and at most on a card narrower than `NARROW`
+const NICHE_SHAPE: f32 = 0.83;
 const NARROW: f32 = 250.0;
+const NARROW_NICHE: f32 = 68.0;
 /// The niche of the panel's large pedal, as high as the panel
 const LARGE_WIDTH: f32 = 300.0;
 const TEXT_LEFT: f32 = LARGE_WIDTH + 32.0;
@@ -33,6 +36,8 @@ const DIALS_HEADING_Y: f32 = 184.0;
 const DIAL_NAME_Y: f32 = 214.0;
 const DIAL_WORDS_Y: f32 = 238.0;
 const GLASS_TOP: f32 = 263.0;
+/// The mark before the More side's name
+const DOTS_RADIUS: f32 = 10.0;
 /// The widest a dial's place in the row gets
 const DIAL_WIDTH: f32 = 236.0;
 
@@ -57,9 +62,13 @@ pub(crate) fn paint_card(ui: &Ui, rect: Rect, card: &PedalCard) {
     let &PedalCard { kind, stands, ref lamps, dead, carried, pointed } = card;
     let title = kind_look(kind).title;
     paint_ground(painter, rect, stands, pointed);
-    let wide = NICHE_WIDTH[usize::from(rect.width() < NARROW)];
+    let most = if rect.width() < NARROW { NARROW_NICHE } else { f32::MAX };
+    let wide = (rect.height() * NICHE_SHAPE).min(most);
     let niche = Rect::from_min_size(rect.min, vec2(wide, rect.height()));
-    let light = stands.light(pointed) * if dead { 0.7 } else { 1.0 };
+    let light = match stands {
+        Standing::Plain => 0.5 * pointed,
+        _ => 1.0,
+    };
     let share = vec2(0.68, 0.86);
     let face = paint_niche(painter, niche, NICHE_ROUND, share, light, along(title));
     paint_edge(painter, rect, stands, pointed);
@@ -77,19 +86,31 @@ pub(crate) fn paint_card(ui: &Ui, rect: Rect, card: &PedalCard) {
     let span = [niche.right() + 13.0, right];
     print_words(painter, rect, span, [title, guide::pedal(kind).words], stands, pointed);
     if dead {
-        painter.rect_filled(rect, NICHE_ROUND, ui::SHEET[0].gamma_multiply(0.5));
+        painter.rect_filled(rect, NICHE_ROUND, ui::SHEET[0].gamma_multiply(0.3));
     }
 
     let lit = lamps.contains(&true);
     let dim = if dead || carried { 0.6 } else { 0.0 };
-    ui::miniature(ui, face, PEDAL, ("pedal-card", kind.id()), |ui, face| {
-        editor::paint_miniature(ui, face, kind, lit);
+    ui::miniature(ui, face, PEDAL, ui.id().with(kind.id()), |ui, face| {
+        // Without its title, which is beside it and would not read
+        editor::paint_miniature(ui, face, kind, lit, false);
         ui.painter().rect_filled(face, 14.0, theme::PANEL.gamma_multiply(dim));
     });
 }
 
+/// The mark of a pedal's More side, as on its button (`more::paint_icon`)
+fn paint_dots(painter: &Painter, center: Pos2) {
+    painter.circle_filled(center, DOTS_RADIUS, Color32::from_black_alpha(125));
+    painter.circle_stroke(center, DOTS_RADIUS, Stroke::new(1.2_f32, quiet()));
+    for step in [-1.0, 0.0, 1.0] {
+        painter.circle_filled(center + vec2(4.4 * step, 0.0), 1.6, theme::SILK);
+    }
+}
+
 /// A piece of the floor in front of the console filling `niche`, as the rig above shows it, with
-/// the shadows of a pedal in its middle that fills `share` of it. Returns where the pedal stands
+/// the shadows of a pedal in its middle that fills `share` of it. The floor is dark, so it is not
+/// dimmed for what does not play, as the wall behind the amps is: `light` (0 to 1) falls on it for
+/// what does. Returns where the pedal stands
 fn paint_niche(
     painter: &Painter,
     niche: Rect,
@@ -103,13 +124,13 @@ fn paint_niche(
     let middle =
         Pos2::new(ROOM_MIDDLE + (along - 0.5) * 2.0 * ROOM_SPREAD, PEDAL_TOP + PEDAL_HEIGHT / 2.0);
     let source = Rect::from_center_size(middle, niche.size() / scale);
-    let tint = nih_plug_egui::egui::Color32::from_gray((255.0 * light.min(1.0)) as u8);
-    artwork::paint_part(painter, niche, round, artwork::AMP_ROOM, source, tint);
+    artwork::paint_part(painter, niche, round, artwork::AMP_ROOM, source, Color32::WHITE);
+    painter.rect_filled(niche, round, LIGHT.gamma_multiply(0.17 * light));
     let face = Rect::from_center_size(niche.center(), PEDAL * scale);
     let inside = painter.with_clip_rect(niche.intersect(painter.clip_rect()));
     crate::board::stands_on_the_floor(&inside, face, scale);
-    ui::raster::paint_shade(painter, niche, round, 0.42);
-    let edge = Stroke::new(1.0_f32, nih_plug_egui::egui::Color32::from_black_alpha(120));
+    ui::raster::paint_shade(painter, niche, round, 0.25);
+    let edge = Stroke::new(1.0_f32, Color32::from_black_alpha(120));
     painter.rect_stroke(niche, round, edge, StrokeKind::Inside);
     face
 }
@@ -128,11 +149,9 @@ pub(crate) fn paint_panel(ui: &Ui, panel: Rect, about: &About, opening: Id) {
     let (kind, told) = (about.kind, guide::pedal(about.kind));
     let niche = panel.with_max_x(panel.left() + LARGE_WIDTH);
     let share = vec2(0.82, 0.86);
-    let face = paint_niche(painter, niche, CornerRadius::same(8), share, 1.0, 0.5);
+    let face = paint_niche(painter, niche, CornerRadius::same(8), share, 0.5, 0.5);
     let lit = about.status.as_ref().is_some_and(|(_, on)| *on);
-    ui::miniature(ui, face, PEDAL, "pedal-panel", |ui, face| {
-        editor::paint_portrait(ui, face, kind, lit);
-    });
+    editor::paint_portrait(ui, face, kind, lit);
 
     let left = panel.left() + TEXT_LEFT;
     let room = panel.right() - left;
@@ -154,7 +173,7 @@ pub(crate) fn paint_panel(ui: &Ui, panel: Rect, about: &About, opening: Id) {
     let galley = painter.layout(sentence, theme::body(SENTENCE_SIZE), theme::SILK, room);
     painter.galley(at(89.0), galley, theme::SILK);
 
-    print_column_heading(painter, at(DIALS_HEADING_Y), "Its dials", panel.right());
+    print_column_heading(painter, at(DIALS_HEADING_Y), "Its controls", panel.right());
     let more = (!told.more.is_empty()).then_some(("More side", told.more));
     let dials: Vec<_> = told.dials.iter().copied().chain(more).collect();
     let width = (room / dials.len() as f32).min(DIAL_WIDTH);
@@ -162,7 +181,13 @@ pub(crate) fn paint_panel(ui: &Ui, panel: Rect, about: &About, opening: Id) {
         let x = place as f32 * width;
         let (ink, font) = (theme::SILK, theme::display(22.0));
         let (name, room) = (name.to_uppercase(), width - 14.0);
-        print_within(painter, at(DIAL_NAME_Y) + vec2(x, 0.0), &name, font, ink, room);
+        let mut name_at = at(DIAL_NAME_Y) + vec2(x, 0.0);
+        if place == told.dials.len() {
+            // The button that turns the pedal over has three dots on it and no name
+            paint_dots(painter, name_at + vec2(DOTS_RADIUS, 0.0));
+            name_at.x += 2.0 * DOTS_RADIUS + 8.0;
+        }
+        print_within(painter, name_at, &name, font, ink, room);
         let words_at = at(DIAL_WORDS_Y) + vec2(x, 0.0);
         print_within(painter, words_at, words, theme::body(20.0), quiet(), room);
     }

@@ -423,10 +423,16 @@ pub(crate) fn is_slim(kind: EffectKind) -> bool {
 /// The pedal of `kind` as a picture, for a miniature (`ui::miniature`): its paint, art and
 /// title, the LED, its knobs at the middle of their travel and the footswitch, drawn as the
 /// pedal in the line draws them and answering nothing. Left off, as nothing of it reads at half
-/// size: the knobs' captions and value tapes, the Delay's Sync, the Wah's rocker and Auto
-/// button (the rocker's slot is drawn bare). `rect` is the pedal's full size; `lit` is its LED
-pub(crate) fn paint_miniature(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) -> Rect {
-    paint_miniature_listed(ui, rect, kind, lit, kind.more_count())
+/// size: the knobs' captions and value tapes, the Delay's Sync and the Wah's Auto button. `rect`
+/// is the pedal's full size; `lit` is its LED
+pub(crate) fn paint_miniature(
+    ui: &Ui,
+    rect: Rect,
+    kind: EffectKind,
+    lit: bool,
+    titled: bool,
+) -> Rect {
+    paint_miniature_listed(ui, rect, kind, lit, titled, kind.more_count())
 }
 
 /// `paint_miniature` for a pedal whose More list has `more` controls: the face as it is, with
@@ -437,9 +443,12 @@ pub(crate) fn paint_miniature_listed(
     rect: Rect,
     kind: EffectKind,
     lit: bool,
+    titled: bool,
     more: usize,
 ) -> Rect {
-    let face = ui::mini_pedal(ui, rect, &kind_look(kind));
+    let look = kind_look(kind);
+    let title = if titled { look.title } else { "" };
+    let face = ui::mini_pedal(ui, rect, &ui::MiniStyle { title, ..look });
     let (painter, top) = (ui.painter(), face.center_top());
     let led = match kind {
         EffectKind::Wah => WAH_LED,
@@ -448,14 +457,7 @@ pub(crate) fn paint_miniature_listed(
     };
     let (knobs, radius) = knobs_of(kind);
     if kind == EffectKind::Wah {
-        let slot =
-            Rect::from_min_size(top + ROCKER_TOP - vec2(7.0, 0.0), vec2(14.0, ROCKER_LENGTH));
-        painter.rect_filled(slot, 6.0, Color32::from_black_alpha(190));
-        painter.rect_filled(
-            Rect::from_center_size(slot.center(), vec2(34.0, 26.0)),
-            5.0,
-            theme::CHROME_LIGHT,
-        );
+        ui::widgets::paint_rocker(painter, top + ROCKER_TOP, ROCKER_LENGTH, 0.5, theme::SILK);
     }
     for &offset in knobs {
         ui::widgets::knob_with(
@@ -488,40 +490,56 @@ fn knobs_of(kind: EffectKind) -> (&'static [Vec2], f32) {
     }
 }
 
-/// The pedal of `kind` as a large picture, for the panel of the pedals' drawer: the miniature with
-/// what reads at that size, the names of its dials (`guide::PedalGuide`) and its small buttons
+/// The pedal of `kind` as a large picture filling `rect`, for the panel of the pedals' drawer: the
+/// miniature with what reads at that size, its title, the names of its dials (`guide::PedalGuide`)
+/// and its small buttons. The print is laid out at the size it is shown, over the scaled picture
 pub(crate) fn paint_portrait(ui: &Ui, rect: Rect, kind: EffectKind, lit: bool) {
-    let face = paint_miniature(ui, rect, kind, lit);
-    let (painter, top) = (ui.painter(), face.center_top());
-    // The Wah's first dial is its rocker, which is no knob
-    let first = usize::from(kind == EffectKind::Wah);
-    let (knobs, radius) = knobs_of(kind);
-    for ((name, _), &offset) in crate::guide::pedal(kind).dials.iter().skip(first).zip(knobs) {
-        ui::widgets::knob_name(painter, top + offset, radius, name, theme::SILK);
-    }
-    let button = |caption: Vec2, name: &str, led: Option<Vec2>, button: Vec2| {
-        silk_label(painter, top + caption, name, LAMP_CAPTION_SIZE);
-        if let Some(led) = led {
-            rig_led(painter, top + led, false);
-        }
-        ui::widgets::paint_chrome_button(painter, top + button);
-    };
-    match kind {
-        EffectKind::Wah => {
-            silk_label(painter, top + ROCKER_TOE, "Toe", ROCKER_END_SIZE);
-            silk_label(painter, top + ROCKER_HEEL, "Heel", ROCKER_END_SIZE);
-            silk_label(painter, top + ROCKER_CAPTION, "Rocker", ROCKER_END_SIZE);
-            button(AUTO_CAPTION, "Auto", Some(AUTO_LED), AUTO_BUTTON);
-        }
+    /// The small buttons: where the name stands, the name, the lamp if it has one, the button
+    type Button = (Vec2, &'static str, Option<Vec2>, Vec2);
+    let buttons: &[Button] = match kind {
+        EffectKind::Wah => &[(AUTO_CAPTION, "Auto", Some(AUTO_LED), AUTO_BUTTON)],
         EffectKind::Tremolo => {
-            button(TREM_SYNC_CAPTION, "Sync", Some(TREM_SYNC_LED), TREM_SYNC_BUTTON);
+            &[(TREM_SYNC_CAPTION, "Sync", Some(TREM_SYNC_LED), TREM_SYNC_BUTTON)]
         }
-        EffectKind::Delay => {
-            button(SYNC_CAPTION, "Sync", Some(SYNC_LED), SYNC_BUTTON);
-            button(TAP_CAPTION, "Tap", None, TAP_BUTTON);
+        EffectKind::Delay => &[
+            (SYNC_CAPTION, "Sync", Some(SYNC_LED), SYNC_BUTTON),
+            (TAP_CAPTION, "Tap", None, TAP_BUTTON),
+        ],
+        _ => &[],
+    };
+    let full = vec2(PEDAL_WIDTH, PEDAL_HEIGHT);
+    ui::miniature(ui, rect, full, "pedal-portrait", |ui, face| {
+        let face = paint_miniature(ui, face, kind, lit, false);
+        let (painter, top) = (ui.painter(), face.center_top());
+        for &(_, _, led, button) in buttons {
+            if let Some(led) = led {
+                rig_led(painter, top + led, false);
+            }
+            ui::widgets::paint_chrome_button(painter, top + button);
         }
-        _ => {}
-    }
+    });
+    let scale = rect.width() / PEDAL_WIDTH;
+    ui::miniature(ui, rect, rect.size(), "pedal-portrait-print", |ui, face| {
+        let painter = ui.painter();
+        let at = |offset: Vec2| face.center_top() + offset * scale;
+        ui::mini_title(painter, face, kind_look(kind).title, scale);
+        // The Wah's first dial is its rocker, which is no knob
+        let first = usize::from(kind == EffectKind::Wah);
+        let (knobs, radius) = knobs_of(kind);
+        for ((name, _), &knob) in crate::guide::pedal(kind).dials.iter().skip(first).zip(knobs) {
+            ui::widgets::knob_name(painter, at(knob), radius, name, theme::SILK, scale);
+        }
+        for &(caption, name, ..) in buttons {
+            silk_label(painter, at(caption), name, LAMP_CAPTION_SIZE * scale);
+        }
+        if kind == EffectKind::Wah {
+            for (place, name) in
+                [(ROCKER_TOE, "Toe"), (ROCKER_HEEL, "Heel"), (ROCKER_CAPTION, "Rocker")]
+            {
+                silk_label(painter, at(place), name, ROCKER_END_SIZE * scale);
+            }
+        }
+    });
 }
 
 /// What the blocks of the line are drawn from
@@ -2130,8 +2148,8 @@ fn draw(
         );
         view.scroll = ui::scroll_bar(ui, "line", track, fit.visible, fit.layer, view.scroll);
 
-        // The drawers and the plates after everything else, each in a layer above the window; one is
-        // open at most
+        // The drawers and the plates after everything else, each in a layer above the window; one
+        // is open at most
         crate::bank::show(
             ui,
             window,

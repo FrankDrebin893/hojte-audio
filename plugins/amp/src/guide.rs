@@ -511,11 +511,12 @@ pub(crate) const PEDALS: [PedalGuide; 12] = [
         dials: &[
             ("Time", "how far apart"),
             ("Repeat", "how many"),
-            ("Mix", "how loud they are"),
-            ("Sync", "in the song's time"),
+            ("Mix", "how loud"),
+            ("Sync", "to the song"),
+            ("Tap", "tap the beat"),
         ],
-        more: "cuts and a ducker",
-        shows: Shows::After(2.0),
+        more: "cuts, ducker",
+        shows: Shows::After(1.5),
     },
     PedalGuide {
         kind: EffectKind::Reverb,
@@ -524,7 +525,7 @@ pub(crate) const PEDALS: [PedalGuide; 12] = [
         sentence: "Puts a room round the sound. The attack and the low notes stay clear.",
         dials: &[("Decay", "how long it lasts"), ("Mix", "how much room")],
         more: "room, plate, spring",
-        shows: Shows::After(2.0),
+        shows: Shows::After(1.0),
     },
 ];
 
@@ -591,11 +592,13 @@ mod tests {
         for guide in &PEDALS {
             let (kind, cells) =
                 (guide.kind, guide.dials.len() + usize::from(!guide.more.is_empty()));
-            assert!((2..=5).contains(&cells), "{kind:?}: {cells} in the row of dials");
+            assert!((2..=6).contains(&cells), "{kind:?}: {cells} in the row of dials");
             assert!(guide.words.len() <= 17, "{kind:?}: {}", guide.words);
             assert!(guide.sentence.len() <= 110, "{kind:?}: {}", guide.sentence.len());
+            // Six in the row leave each less room
+            let most = if cells > 5 { 13 } else { 19 };
             for (_, words) in guide.dials.iter().chain(&[("More", guide.more)]) {
-                assert!(words.len() <= 19, "{kind:?}: {words}");
+                assert!(words.len() <= most, "{kind:?}: {words}");
             }
         }
     }

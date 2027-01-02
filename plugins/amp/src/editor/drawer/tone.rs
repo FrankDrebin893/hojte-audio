@@ -1,14 +1,15 @@
 //! The instrument at the foot of a drawer's panel: one dark glass with the three meters of an amp
-//! and the tone curve of a cabinet on it, or with what a pedal does to a sound (`trace.rs`). What is lit on it is what is known about the sound,
-//! in brass; the glass's own print is quiet. When the pointer goes to another card the meters and
-//! the curve go to their new places over a moment, and then nothing is painted again.
+//! and the tone curve of a cabinet on it, or with what a pedal does to a sound (`trace.rs`). What is
+//! lit on it is what is known about the sound, in brass; the glass's own print is quiet. When the
+//! pointer goes to another card the meters and the curve go to their new places over a moment, and
+//! then nothing is painted again.
 
 use nih_plug_egui::egui::{
     epaint::Vertex, vec2, Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, Ui,
 };
 use suite_common::ui::{self, theme};
 
-use super::card::{heading, print_heading, quiet};
+use super::card::{print_heading, quiet};
 use crate::amp::model::CabModel;
 use crate::guide::Meters;
 use crate::slots::EffectKind;
@@ -19,8 +20,6 @@ const GLIDE_S: f64 = 0.16;
 const LABEL_SIZE: f32 = 22.0;
 const NUMBER_SIZE: f32 = 20.0;
 const LEGEND_SIZE: f32 = 20.0;
-/// The space between the two lines of a legend
-const LEGEND_GAP: f32 = 28.0;
 
 /// The part of the glass the meters take, from its left edge
 const METERS_WIDTH: f32 = 464.0;
@@ -174,7 +173,7 @@ fn curve_x(freq_hz: f32) -> f32 {
 fn levels(model: &CabModel) -> Vec<f32> {
     const RATE: f32 = 48_000.0;
     /// How many points on either side of one have a say in it
-    const REACH: usize = 9;
+    const REACH: usize = 18;
     let ir = crate::cab::design_ir(model, RATE);
     let power: Vec<f32> = (0..CURVE_POINTS + 2 * REACH)
         .map(|point| {
@@ -256,7 +255,7 @@ fn plot_curve(
         let (of, levels) = kept_levels(ui, behind);
         let shown = glide(ui, id.with("behind"), of, &levels);
         paint_behind(painter, &line(&shown, area, CURVE_DB));
-        paint_legend(painter, plot, ["playing now", "this cabinet"]);
+        paint_legend(painter, plot, Some("playing now"), "this cabinet");
     }
     let (of, levels) = kept_levels(ui, model);
     let shown = line(&glide(ui, id.with("curve"), of, &levels), area, CURVE_DB);
@@ -264,8 +263,8 @@ fn plot_curve(
     paint_line(painter, shown);
 }
 
-/// What a pedal does to a sound, with its print: the sound it is compared with dashed, and a legend
-/// that says which is which. `of` tells one pedal from another
+/// What a pedal does to a sound, with its print: the sound it is compared with dashed behind it,
+/// and a legend that says which is which. `of` tells one pedal from another
 fn plot_trace(ui: &Ui, plot: Rect, trace: &Trace, of: u64, id: Id) {
     let painter = ui.painter();
     let mut area = plot_area(plot);
@@ -274,12 +273,9 @@ fn plot_trace(ui: &Ui, plot: Rect, trace: &Trace, of: u64, id: Id) {
         area.max.y = plot.bottom() - 18.0;
     }
     let [behind, over] = &trace.names;
-    let free = paint_legend(painter, plot, [behind, over]);
-    // Beside the meters in a narrow window there is no room for both, and the legend says it too
-    let wide = heading(painter, &trace.heading).size().x;
-    if plot.left() + MARGIN + wide + LEGEND_GAP < free {
-        print_plot_heading(painter, plot, &trace.heading);
-    }
+    print_plot_heading(painter, plot, &trace.heading);
+    let behind = trace.is_two_lines().then_some(behind.as_str());
+    paint_legend(painter, plot, behind, over);
     match trace.axis {
         Axis::Tone => {
             paint_grid(painter, area, trace.range);
@@ -408,13 +404,14 @@ fn paint_axis(painter: &Painter, area: Rect) {
     }
 }
 
-/// Which line is which at the right end of `plot`'s heading: the dashed one, and the other.
-/// Returns where it begins
-fn paint_legend(painter: &Painter, plot: Rect, [behind, over]: [&str; 2]) -> f32 {
+/// Which line is which at the right end of `plot`'s heading: the dashed one, if it shows, and the
+/// other
+fn paint_legend(painter: &Painter, plot: Rect, behind: Option<&str>, over: &str) {
     const SAMPLE: f32 = 30.0;
     let y = plot.top() + 25.0;
     let mut right = plot.right() - MARGIN;
-    for (text, solid) in [(behind, false), (over, true)] {
+    let behind = behind.map(|text| (text, false));
+    for (text, solid) in behind.into_iter().chain([(over, true)]) {
         let font = theme::body(LEGEND_SIZE);
         let at = Pos2::new(right, y);
         let printed = painter.text(at, Align2::RIGHT_CENTER, text, font, theme::SILK);
@@ -425,9 +422,8 @@ fn paint_legend(painter: &Painter, plot: Rect, [behind, over]: [&str; 2]) -> f32
         } else {
             paint_behind(painter, &sample);
         }
-        right = end.x - SAMPLE - LEGEND_GAP;
+        right = end.x - SAMPLE - 28.0;
     }
-    right + LEGEND_GAP
 }
 
 /// Light between a curve across `area` and the height `foot`, where it is gone

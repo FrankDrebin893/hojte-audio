@@ -18,10 +18,10 @@
 //! The chain it builds is the model's (`slots::Chain`). The Gate is the line's first piece and
 //! always there, so it has no card.
 
-use nih_plug_egui::egui::{vec2, CursorIcon, Id, Pos2, Rect, Sense, Ui, Vec2};
-use suite_common::ui::{self, theme};
+use nih_plug_egui::egui::{vec2, Color32, CursorIcon, Id, Pos2, Rect, Sense, Shadow, Ui};
+use suite_common::ui;
 
-use crate::editor::drawer::{self, contents_rect, pedals as paint, Standing};
+use crate::editor::drawer::{self, pedals as paint, Standing};
 use crate::editor::{kind_look, Pedals, PEDAL_HEIGHT, PEDAL_TOP, PEDAL_WIDTH};
 use crate::guide::{self, Use};
 use crate::order::Zone;
@@ -34,15 +34,24 @@ const RISE_S: f64 = 0.2;
 /// The space between the sheet's edge and the window's
 const INSET: f32 = 20.0;
 const PAD: f32 = 24.0;
-/// The most cards in a column: a group with more goes on in a column beside it
-const ROWS: usize = 4;
-const CARD: Vec2 = vec2(312.0, 106.0);
+/// How many cards there can be in a column: as few as leave every card `CARD_LEAST` wide
+const ROWS: std::ops::RangeInclusive<usize> = 4..=7;
+/// The widest a card gets and the narrowest its words have room on
+const CARD_WIDTH: f32 = 312.0;
+const CARD_LEAST: f32 = 230.0;
 const CARDS_TOP: f32 = 92.0;
-const ROW_PITCH: f32 = 118.0;
-const COLUMN_GAP: f32 = 14.0;
+/// The height the rows share, each with `ROW_GAP` under it
+const ROWS_HEIGHT: f32 = 482.0;
+const ROW_GAP: f32 = 12.0;
+/// The space between two columns of a group, and between two groups
+const COLUMN_GAP: f32 = 12.0;
+const GROUP_GAP: f32 = 28.0;
 const HEADING_Y: f32 = 73.0;
 /// The widest the columns get together: with more of them the cards are narrower
 const COLUMNS_MAX: f32 = 1480.0;
+/// The widest the cards and the panel get together: as wide as the line with every slot taken, so
+/// the sheet is full in the window that shows all of that
+const CONTENTS_MAX: f32 = 3444.0;
 /// The space between the cards and the panel
 const PANEL_GAP: f32 = 32.0;
 const CLOSE_SIZE: (f32, f32) = (108.0, 30.0);
@@ -58,49 +67,105 @@ const FLOOR_SHOWN: f32 = 20.0;
 /// Where each stands is by its group and the order of `guide::PEDALS`
 pub(crate) use crate::effects::CARDS;
 
-/// How many columns of cards there are, and how many of them stand before `group`'s first
-fn columns(group: Use) -> (usize, usize) {
-    let of = |group: Use| {
-        guide::PEDALS.iter().filter(|guide| guide.group == group).count().div_ceil(ROWS)
-    };
-    let before = Use::ALL.iter().take_while(|each| **each != group).map(|each| of(*each)).sum();
-    (Use::ALL.iter().map(|each| of(*each)).sum(), before)
+/// How the cards stand: in columns, one or more for each group of `Use::ALL`, with as many rows as
+/// it takes to keep them wide enough
+#[derive(Clone, Copy, Debug)]
+struct Grid {
+    rows: usize,
+    columns: [usize; Use::ALL.len()],
 }
 
-/// How wide a card is when there are `columns` of them
-fn card_width(columns: usize) -> f32 {
-    let gaps = (columns - 1) as f32 * COLUMN_GAP;
-    ((COLUMNS_MAX - gaps) / columns as f32).min(CARD.x)
+impl Grid {
+    /// For groups of so many cards
+    fn of(counts: [usize; Use::ALL.len()]) -> Grid {
+        let with = |rows: usize| Grid { rows, columns: counts.map(|count| count.div_ceil(rows)) };
+        ROWS.map(with).find(|grid| grid.card_width() >= CARD_LEAST).unwrap_or(with(*ROWS.end()))
+    }
+
+    /// For the pedals there are
+    fn of_pedals() -> Grid {
+        Grid::of(Use::ALL.map(|group| of_group(group).count()))
+    }
+
+    /// How many columns there are
+    fn across(&self) -> usize {
+        self.columns.iter().sum()
+    }
+
+    fn card_width(&self) -> f32 {
+        let gaps = self.column_x(self.across() - 1, 0.0) - PAD;
+        ((COLUMNS_MAX - gaps) / self.across() as f32).min(CARD_WIDTH)
+    }
+
+    /// Where column `index` begins, from the left edge of the sheet's contents, with cards `width`
+    /// wide. Two groups are further apart than two columns of one
+    fn column_x(&self, index: usize, width: f32) -> f32 {
+        let begun = |group: &usize| self.columns[..*group].iter().sum::<usize>() <= index;
+        let groups_before = (1..self.columns.len()).filter(begun).count() as f32;
+        PAD + index as f32 * (width + COLUMN_GAP) + groups_before * (GROUP_GAP - COLUMN_GAP)
+    }
+
+    /// Where the columns of group number `group` begin and end
+    fn group_x(&self, group: usize) -> [f32; 2] {
+        let before = self.columns[..group].iter().sum::<usize>();
+        let last = before + self.columns[group].max(1) - 1;
+        let width = self.card_width();
+        [self.column_x(before, width), self.column_x(last, width) + width]
+    }
+
+    /// Where the cards end
+    fn right(&self) -> f32 {
+        let width = self.card_width();
+        self.column_x(self.across() - 1, width) + width
+    }
+
+    /// Where card number `place` of group number `group` stands on a sheet whose contents fill
+    /// `sheet`
+    fn card(&self, sheet: Rect, group: usize, place: usize) -> Rect {
+        let across = self.columns[..group].iter().sum::<usize>() + place / self.rows;
+        let pitch = ROWS_HEIGHT / self.rows as f32;
+        let down = (place % self.rows) as f32 * pitch;
+        let width = self.card_width();
+        Rect::from_min_size(
+            sheet.min + vec2(self.column_x(across, width), CARDS_TOP + down),
+            vec2(width, pitch - ROW_GAP),
+        )
+    }
 }
 
-/// Where column `index` of `columns` begins, from the left edge of the sheet's contents
-fn column_x(index: usize, columns: usize) -> f32 {
-    PAD + index as f32 * (card_width(columns) + COLUMN_GAP)
+/// The pedals of `group`, in the order of their cards
+fn of_group(group: Use) -> impl Iterator<Item = &'static guide::PedalGuide> {
+    guide::PEDALS.iter().filter(move |guide| guide.group == group)
 }
 
 /// Where card number `index` of `CARDS` stands on a sheet whose contents fill `sheet`: in the
 /// column of its group
 pub(crate) fn card_rect(sheet: Rect, index: usize) -> Rect {
     let told = guide::pedal(CARDS[index]);
-    let (count, before) = columns(told.group);
-    let place = guide::PEDALS
-        .iter()
-        .filter(|each| each.group == told.group)
-        .position(|each| each.kind == told.kind)
-        .unwrap_or_default();
-    let (across, down) = (before + place / ROWS, place % ROWS);
-    Rect::from_min_size(
-        sheet.min + vec2(column_x(across, count), CARDS_TOP + down as f32 * ROW_PITCH),
-        vec2(card_width(count), CARD.y),
-    )
+    let place = of_group(told.group).position(|each| each.kind == told.kind).unwrap_or_default();
+    Grid::of_pedals().card(sheet, told.group as usize, place)
+}
+
+/// Where the cards of groups of `counts` would stand, to look at how more pedals will
+#[cfg(test)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // what draws them runs on Linux alone
+pub(crate) fn planned_rects(sheet: Rect, counts: [usize; Use::ALL.len()]) -> Vec<Rect> {
+    let grid = Grid::of(counts);
+    let of = |group: usize| (0..counts[group]).map(move |place| grid.card(sheet, group, place));
+    (0..counts.len()).flat_map(of).collect()
+}
+
+/// What a sheet filling `sheet` has the cards and the panel on: the middle of it, in a window
+/// wider than any line
+pub(crate) fn contents_rect(sheet: Rect) -> Rect {
+    let width = sheet.width().min(CONTENTS_MAX);
+    Rect::from_center_size(sheet.center(), vec2(width, sheet.height()))
 }
 
 /// The panel beside the cards, on a sheet whose contents fill `sheet`
 pub(crate) fn panel_rect(sheet: Rect) -> Rect {
-    let (count, _) = columns(Use::Dirt);
-    let cards_right = column_x(count, count) - COLUMN_GAP;
     Rect::from_min_max(
-        sheet.min + vec2(cards_right + PANEL_GAP, 62.0),
+        sheet.min + vec2(Grid::of_pedals().right() + PANEL_GAP, 62.0),
         Pos2::new(sheet.right() - PAD, sheet.bottom() - 14.0),
     )
 }
@@ -225,7 +290,7 @@ fn note(chain: &Chain, swapped: Option<Block>, kept: Option<Kept>) -> String {
         let title = kind_look(block.kind).title;
         format!("In place of {title}. Point at one to read about it, click to play it there.")
     } else if in_use >= MAX_SLOTS {
-        format!("All {MAX_SLOTS} slots in use. Take a pedal out to add another.")
+        format!("All {MAX_SLOTS} slots in use. Swap a pedal for another, or take one out.")
     } else {
         format!(
             "Point at one to read about it. Click to add it, or drag it into the chain. {in_use} \
@@ -307,19 +372,16 @@ pub(crate) fn show(
         let rect = contents_rect(rect);
         let title_at = rect.min + vec2(PAD, 32.0);
         ui::sheet_title(ui.painter(), title_at, "Pedals", &note(&chain, swapped, kept), 36.0);
-        for group in Use::ALL {
-            let (count, before) = columns(group);
-            let of_group = guide::PEDALS.iter().filter(|guide| guide.group == group).count();
-            let last = before + of_group.div_ceil(ROWS) - 1;
-            let at = rect.min + vec2(column_x(before, count), HEADING_Y);
-            let right = rect.left() + column_x(last, count) + card_width(count);
+        let grid = Grid::of_pedals();
+        for (number, group) in Use::ALL.into_iter().enumerate() {
+            let [left, right] = grid.group_x(number).map(|x| rect.left() + x);
+            let at = Pos2::new(left, rect.top() + HEADING_Y);
             drawer::print_column_heading(ui.painter(), at, group.title(), right);
         }
 
-        // The cards
-        let mut read = None;
-        for (index, &kind) in CARDS.iter().enumerate() {
-            let at = card_rect(rect, index);
+        // The cards. What is done on each first, so that it is known which one is read about
+        let mut pointed = None;
+        let cards = CARDS.map(|kind| {
             let live = can_pick(&chain, kind, swapped);
             // A card can be dragged into the chain only where there is a slot for it
             let addable = !full && chain.count_of(kind) < MAX_PER_KIND;
@@ -328,31 +390,11 @@ pub(crate) fn show(
                 (true, false) => Sense::click(),
                 (false, false) => Sense::hover(),
             };
+            let index = CARDS.iter().position(|each| *each == kind).unwrap_or_default();
+            let at = card_rect(rect, index);
             let response = ui.interact(at, Id::new(("bank-card", kind.id())), sense);
-            let lamps: Vec<bool> = chain
-                .blocks()
-                .iter()
-                .filter(|block| block.kind == kind)
-                .map(|block| pedals.is_on(*block))
-                .collect();
-            let stands = if swapped.is_some_and(|block| block.kind == kind) {
-                Standing::Lit
-            } else if lamps.contains(&true) {
-                Standing::Plays
-            } else {
-                Standing::Plain
-            };
-            let card = paint::PedalCard {
-                kind,
-                stands,
-                lamps,
-                dead: !live,
-                carried: sheet.drag.is_some_and(|drag| drag.kind == kind),
-                pointed: if live { drawer::pointed(ui, &response) } else { 0.0 },
-            };
-            paint::paint_card(ui, at, &card);
             if response.hovered() {
-                read = Some(kind);
+                pointed = Some(kind);
             }
             if response.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
@@ -371,23 +413,51 @@ pub(crate) fn show(
                 action = Some(Action::Pick(kind));
             }
             if !live && !full {
-                response.on_hover_text("Twice in your chain, the most there can be");
+                response.clone().on_hover_text("Twice in your chain, the most there can be");
             }
-        }
+            (kind, at, live, response)
+        });
 
         // What the panel reads about: the card that is dragged or under the pointer, else the pedal
         // whose place is given to another, else the last one read about, else the first that the
         // chain has not
-        sheet.about = sheet.drag.map(|drag| drag.kind).or(read).or(sheet.about);
-        let about = sheet.drag.map(|drag| drag.kind).or(read);
-        let kind = about
+        let over = sheet.drag.map(|drag| drag.kind).or(pointed);
+        sheet.about = over.or(sheet.about);
+        let kind = over
             .or(swapped.map(|block| block.kind))
             .or(sheet.about)
             .or_else(|| {
-                let guides = guide::PEDALS.iter().map(|guide| guide.kind);
-                guides.into_iter().find(|kind| chain.count_of(*kind) == 0)
+                let mut guides = guide::PEDALS.iter().map(|guide| guide.kind);
+                guides.find(|kind| chain.count_of(*kind) == 0)
             })
             .unwrap_or(guide::PEDALS[0].kind);
+        for (each, at, live, response) in cards {
+            let lamps: Vec<bool> = chain
+                .blocks()
+                .iter()
+                .filter(|block| block.kind == each)
+                .map(|block| pedals.is_on(*block))
+                .collect();
+            let stands = if swapped.is_some_and(|block| block.kind == each) {
+                Standing::Lit
+            } else if lamps.contains(&true) {
+                Standing::Plays
+            } else {
+                Standing::Plain
+            };
+            // The one the panel reads about keeps its mark when the pointer has left it. The brass
+            // line round the one that is swapped is mark enough
+            let marked = each == kind && (response.hovered() || stands != Standing::Lit);
+            let card = paint::PedalCard {
+                kind: each,
+                stands,
+                lamps,
+                dead: !live,
+                carried: sheet.drag.is_some_and(|drag| drag.kind == each),
+                pointed: drawer::pointed(ui, response.id, marked),
+            };
+            paint::paint_card(ui, at, &card);
+        }
         let status = status(&chain, kind, swapped, |block| pedals.is_on(block));
         paint::paint_panel(ui, panel_rect(rect), &paint::About { kind, status }, opening);
     });
@@ -399,9 +469,10 @@ pub(crate) fn show(
         let at = drag.pointer - vec2(0.0, GHOST_LIFT);
         let at = Rect::from_center_size(at, full * GHOST_SCALE);
         ui::miniature(ui, at, full, "bank-ghost", |ui, face| {
-            let shadow = face.translate(vec2(0.0, 14.0)).expand(5.0);
-            ui.painter().rect_filled(shadow, 14.0, theme::SHADOW);
-            crate::editor::paint_miniature(ui, face, drag.kind, true);
+            let color = Color32::from_black_alpha(150);
+            let shadow = Shadow { offset: [0, 18], blur: 34, spread: 2, color };
+            ui.painter().add(shadow.as_shape(face, 14.0));
+            crate::editor::paint_miniature(ui, face, drag.kind, true, true);
         });
     }
 
@@ -520,15 +591,29 @@ mod tests {
         }
     }
 
-    // The columns keep their room whatever there is of them, so there is always as much left for
-    // the panel. Seven are 28 pedals
+    // The cards keep to their room however many there are, apart from each other, each group in
+    // columns of its own, and none so small that its name and words do not stand on it. The last
+    // are 28, the most that are planned
     #[test]
-    fn test_more_columns_make_the_cards_narrower_and_not_the_panel() {
-        for count in 1..=7 {
-            let right = column_x(count - 1, count) + card_width(count);
-            assert!(right <= PAD + COLUMNS_MAX + 0.01, "{count} columns end at {right}");
-            assert!(card_width(count) >= 190.0, "{count} columns of {}", card_width(count));
+    fn test_there_is_room_for_more_pedals_and_the_panel_keeps_its_own() {
+        for counts in [[2, 4, 4, 2], [4, 4, 4, 2], [6, 4, 4, 6], [8, 7, 6, 7]] {
+            let grid = Grid::of(counts);
+            let rects = planned_rects(Rect::ZERO, counts);
+            assert!(grid.right() <= PAD + COLUMNS_MAX + 0.01, "{counts:?}: {grid:?}");
+            assert!(grid.card_width() >= CARD_LEAST, "{counts:?}: {grid:?}");
+            for (index, rect) in rects.iter().enumerate() {
+                assert!(rect.height() >= 54.0, "{counts:?}: {rect:?}");
+                assert!(rect.bottom() <= SHEET_HEIGHT - 14.0, "{counts:?}: {rect:?}");
+                for other in &rects[index + 1..] {
+                    assert!(!rect.intersects(*other), "{counts:?}: {rect:?} over {other:?}");
+                }
+            }
+            for group in 1..counts.len() {
+                assert!(grid.group_x(group - 1)[1] < grid.group_x(group)[0], "{counts:?}");
+            }
         }
+        // As many rows as it takes and no more
+        assert_eq!(Grid::of([2, 4, 4, 2]).rows, *ROWS.start());
     }
 
     #[test]

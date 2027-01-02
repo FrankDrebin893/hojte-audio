@@ -128,17 +128,20 @@ controls, portrait) or `plugins/drums/src/editor.rs` (many controls, landscape) 
   - **A card** is a tint on the metal, never a thick outline: at rest a hairline, lighter under the pointer, and what plays is
     tinted and lined in brass (2 px) with an amber jewel. Where several can play at once, as pedals do, each that plays has
     the thin brass line and its jewel, one that is there and switched off a dark jewel, and the 2 px line is for the one
-    that is being swapped. With two amps a brass disc with `1` or `2` stands for the jewel; the
+    that is being swapped. One with a brass line that is pointed at has a silk line outside it: pointing always shows,
+    and where the panel reads on about the last one pointed at, that one keeps its mark. With two amps a brass disc with `1` or `2` stands for the jewel; the
     other lane's is a ring and its card has a thinner line. What is chosen and not there has a dashed line, an empty niche and no brass
   - **A picture stands in the rig's room**, never on a flat backing: a niche cut from the same wall and walnut
     (`drawer/card.rs`, `paint_niche`) with the shadows of the rig, dim at rest and lit for what plays. Every card has one.
     A pedal stands on the floor in front of them (`drawer/pedals.rs`). The picture is the thing itself, painted at full
     size into `ui::miniature`'s scaled layer, which answers no clicks: small without the print that would not read, large
-    with it
+    with it. The layer scales its print as a picture, which fills small letters in, so the print of a large one goes
+    over it at the size it shows at (`mini_title`, `widgets::knob_name`)
   - **Measured things are on glass** (`led::paint_window`), one glass per panel: ladders of ten lit segments with the number,
     and a tone curve, smooth, lit under its line, with the zones and frequencies under it. Another curve behind it is thin and
-    dashed, and a legend says which is which. What a pedal does is a curve too: a tone, the level of a note as it
-    rings or the shape of one, whichever shows it best, always against the sound without it
+    dashed, and a legend says which is which; one that nowhere shows is left out of it. What a pedal does is a curve too: a tone, the level of a note as it
+    rings or the shape of one, whichever shows it best, against the sound without the pedal, or, for one that does
+    nothing until it is turned or that never stands still, against itself at the other end of its travel
   - **A button is a key** (`key_button`). Motion is short (up to 0.2 s), follows the pointer and then stops
 - **Paint:** each plugin has its own saturated paint colour, a `PAINT_*` constant in `theme.rs`.
   Taken: orange (Pitch Shifter), teal (Drum Synth), oxblood red (Guitar Amp), cobalt (Bass Synth),

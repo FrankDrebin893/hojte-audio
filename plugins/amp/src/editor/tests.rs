@@ -495,6 +495,28 @@ fn look_pedals(params: &GuitarAmpParams, setter: &ParamSetter) {
     risen(&view, (Zone::Front, 1));
     save_look("pedals-full", harness);
     params.chain.put(half_chain());
+    let (harness, view) = bank_harness(params, setter);
+    risen(&view, (Zone::Front, 1));
+    save_look("pedals-half", harness);
+    // The cards as they will stand once there are 28 pedals
+    let planned = crate::bank::planned_rects(pedal_sheet(), [8, 7, 6, 7]);
+    let harness = pedal_harness(WINDOW_WIDTH, WINDOW_HEIGHT, move |ctx| {
+        nih_plug_egui::egui::CentralPanel::default().show(ctx, |ui| {
+            for (index, at) in planned.iter().enumerate() {
+                let card = drawer::pedals::PedalCard {
+                    kind: crate::guide::PEDALS[index % crate::guide::PEDALS.len()].kind,
+                    stands: drawer::Standing::Plain,
+                    lamps: vec![index % 3 == 0; index % 2],
+                    dead: false,
+                    carried: false,
+                    pointed: 0.0,
+                };
+                // A layer each: the pictures of one card are not another's
+                ui.push_id(index, |ui| drawer::pedals::paint_card(ui, *at, &card));
+            }
+        });
+    });
+    save_look("pedals-planned", harness);
     let (mut harness, _) = bank_harness(params, setter);
     let at = gap_plus(&params.chain.get(), Zone::Front, 1) + vec2(PEDAL_WIDTH / 2.0, -20.0);
     hover(&mut harness, at);
@@ -5706,7 +5728,7 @@ fn test_a_miniature_with_a_more_list_looks_as_it_did() {
                     size,
                     ("mini", index),
                     |ui, face| {
-                        paint_miniature_listed(ui, face, kind, index == 0, more);
+                        paint_miniature_listed(ui, face, kind, index == 0, true, more);
                     },
                 );
             }
