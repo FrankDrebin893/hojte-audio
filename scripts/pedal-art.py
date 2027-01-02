@@ -89,8 +89,10 @@ def lightning():
     away = p.around([(cx + x, cy + y) for x, y in bolt])
     field = np.hypot(p.x - cx, p.y - cy) - 98
     p.line(away, *LIGHT)
+    # The light ones stop under the right knob's value: what would show over it is a speck beside the word
+    under = np.maximum(field, np.where(p.x > cx + 50, 285 - p.y, -99))
     for i in range(1, 12):
-        p.line(away - 11 * i, *(LIGHT if i % 4 == 0 else DARK), within=field)
+        p.line(away - 11 * i, *(LIGHT if i % 4 == 0 else DARK), within=under if i % 4 == 0 else field)
     return p
 
 
@@ -99,17 +101,17 @@ def sawblade():
     p, (cx, cy), teeth = Print(), MIDDLE, 16
     outline = []
     for i in range(teeth):
-        for turn, r in ((0.0, 81), (0.10, 101), (0.62, 85)):
+        for turn, r in ((0.0, 67), (0.10, 84), (0.62, 70)):
             a = 2 * math.pi * (i + turn) / teeth
             outline.append((cx + r * math.sin(a), cy - r * math.cos(a)))
     away = p.around(outline)
     p.line(away, *LIGHT)
-    p.line(away + 9, *DARK)
+    p.line(away + 8, *DARK)
     # The wood grew thicker on one side, so its heart is off the middle and the rings lean away from it
     x, y = p.x - cx, p.y - cy
-    for at, ink in ((64, DARK), (55, DARK), (47, LIGHT), (37, DARK), (30, DARK), (20, DARK), (11, LIGHT)):
-        lean = 1 - at / 72
-        u, v = x + 11 * lean, y - 8 * lean
+    for at, ink in ((51, DARK), (42, LIGHT), (33, DARK), (25, DARK), (18, DARK), (10, LIGHT)):
+        lean = 1 - at / 60
+        u, v = x + 9 * lean, y - 7 * lean
         a = np.arctan2(v, u)
         wave = 0.030 * np.sin(2 * a + 0.6) + 0.022 * np.sin(3 * a + 0.03 * at) + 0.012 * np.sin(7 * a + 0.1 * at)
         p.line(np.hypot(u, v) - at * (1 + wave), *ink)
