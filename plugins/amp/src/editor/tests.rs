@@ -4259,7 +4259,8 @@ fn test_a_click_on_a_cabinet_to_try_plays_it_on_that_lane_alone() {
     }
 }
 
-// With a file playing there is no grey curve, and the heading does not speak of one
+// With a file playing, or reading about the cabinet that plays, there is no grey curve and the
+// heading does not speak of one
 #[test]
 #[cfg(target_os = "linux")]
 fn test_the_tone_heading_names_the_grey_curve_only_when_there_is_one() {
@@ -4269,15 +4270,34 @@ fn test_the_tone_heading_names_the_grey_curve_only_when_there_is_one() {
         let setter = ParamSetter::new(&host);
         let (mut harness, view) = bank_harness(&params, &setter);
         let choices = drawer::cab_choices("", &["alpha.wav".to_owned()], false);
-        for (chosen, heading) in
-            [("", "TONE, AGAINST YOUR CABINET NOW (GREY)"), ("alpha.wav", "TONE")]
-        {
+        let grey = "TONE, AGAINST YOUR CABINET NOW (GREY)";
+        // The amp's own is card 0, the first built-in cabinet card 1
+        let first = crate::user_cab::speaker_choice(0);
+        for (chosen, card, heading) in [
+            ("", 1, grey),
+            ("", 0, "TONE"),
+            (first.as_str(), 1, "TONE"),
+            (first.as_str(), 0, grey),
+            ("alpha.wav", 1, "TONE"),
+        ] {
             *params.cabinet.lock().unwrap() = chosen.to_owned();
             open_cabinet_drawer(&view, &mut harness, 0);
-            hover(&mut harness, card_of(&choices, 1, 0));
-            assert!(paints(&harness, heading), "{chosen:?}");
+            hover(&mut harness, card_of(&choices, card, 0));
+            assert!(paints(&harness, heading), "{chosen:?}, card {card}");
         }
     });
+}
+
+// A tone curve's line, its width included, stays in its box, for every cabinet
+#[test]
+fn test_every_tone_curve_stays_in_its_box() {
+    let area = Rect::from_min_size(Pos2::new(10.0, 20.0), vec2(428.0, 108.0));
+    let speakers = crate::amp::model::SPEAKERS.iter().map(|speaker| &speaker.cab);
+    for model in Amp::ALL.into_iter().map(|amp| &amp.model().cab).chain(speakers) {
+        for at in drawer::curve(model, area) {
+            assert!(area.shrink(2.0).contains(at), "{at:?}");
+        }
+    }
 }
 
 // A miniature of a pictured head has a knob at each place its picture has one for

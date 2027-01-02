@@ -162,7 +162,7 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   that reads about one; the amps' (`show_amps`), the cabinets' (`show_cabs`: the player's files, a `?` card, an `Open folder`
   card). `View.drawer` holds the open one
 - `src/guide.rs` - What the drawers say about each amp and built-in cabinet: group, words, sentence, meters, cabinets to
-  try. Words only, no sound
+  try. Words only, no sound; read `notes/look.md` before editing it
 - `src/bank.rs` - The effects bank (#272): the sheet that rises from the bottom of the window over the line
   (`ui::sheet`; `Sheet` is held by the editor's `View` as `effects`: one open at most, and opening it closes
   a plate and the other way round). A card for each of twelve effects (the Gate is the line's first piece and

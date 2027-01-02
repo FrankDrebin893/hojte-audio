@@ -69,6 +69,22 @@ fn test_the_dirt_meter_is_in_the_band_of_the_amps_group() {
     }
 }
 
+// The clean amps measure no distortion at Gain 5, so only the other two columns have an order
+#[test]
+fn test_dirt_follows_the_measured_distortion_within_crunch_and_high_gain() {
+    for gain in [Gain::Crunch, Gain::High] {
+        let mut measured: Vec<(f32, Amp, u8)> = guide::AMPS
+            .iter()
+            .filter(|each| each.gain == gain)
+            .map(|each| (distortion_db(each.amp), each.amp, each.meters.dirt))
+            .collect();
+        measured.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for pair in measured.windows(2) {
+            assert!(pair[0].2 <= pair[1].2, "{pair:?}");
+        }
+    }
+}
+
 #[test]
 fn test_no_amp_in_the_clean_column_bends_a_note_at_gain_5() {
     for each in guide::AMPS.iter().filter(|each| each.gain == Gain::Clean) {

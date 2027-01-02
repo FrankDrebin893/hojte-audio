@@ -515,8 +515,13 @@ fn curve_x(freq_hz: f32) -> f32 {
     (freq_hz / CURVE_HZ[0]).ln() / (CURVE_HZ[1] / CURVE_HZ[0]).ln()
 }
 
-/// The tone curve of a cabinet as it is designed, across `area`
-fn curve(model: &CabModel, area: Rect) -> Vec<Pos2> {
+/// The width of a tone curve's line
+const CURVE_STROKE: f32 = 4.0;
+
+/// The tone curve of a cabinet as it is designed, across `area`, far enough inside it that the
+/// line drawn through the points stays in it
+pub(crate) fn curve(model: &CabModel, area: Rect) -> Vec<Pos2> {
+    let area = area.shrink(CURVE_STROKE);
     const RATE: f32 = 48_000.0;
     let ir = crate::cab::design_ir(model, RATE);
     (0..CURVE_POINTS)
@@ -536,10 +541,10 @@ fn paint_curve(ui: &Ui, area: Rect, model: &CabModel, behind: Option<&CabModel>)
     let painter = ui.painter();
     painter.rect_filled(area, 4.0, theme::blend(theme::PANEL, Color32::BLACK, 0.4));
     if let Some(behind) = behind {
-        let grey = Stroke::new(4.0_f32, theme::CHROME_DARK);
+        let grey = Stroke::new(CURVE_STROKE, theme::CHROME_DARK);
         painter.add(Shape::line(curve(behind, area), grey));
     }
-    painter.add(Shape::line(curve(model, area), Stroke::new(4.0_f32, ui::BRASS)));
+    painter.add(Shape::line(curve(model, area), Stroke::new(CURVE_STROKE, ui::BRASS)));
 }
 
 /// The amps' panel: a large miniature, the name, a sentence, the three meters, the tone curve of
@@ -666,7 +671,7 @@ fn cab_panel(
     let Some(model) = sentence.and(cab_model(choice, amp)) else {
         return;
     };
-    // No curve of the one playing while it is a file
+    // No grey curve of a file that plays, nor of the card's own cabinet while that is what plays
     let heading = if playing.is_some() { "Tone, against your cabinet now (grey)" } else { "Tone" };
     print_heading(ui, Pos2::new(panel.left() + 244.0, panel.top() + 220.0), heading);
     let area = Rect::from_min_max(
@@ -1044,7 +1049,7 @@ pub(super) fn show_cabs(
                 amp,
                 open.lane,
                 status,
-                now_playing,
+                now_playing.filter(|_| !cards[index].lit),
             );
             None
         },
