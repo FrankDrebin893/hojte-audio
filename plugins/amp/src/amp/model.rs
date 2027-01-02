@@ -2494,7 +2494,7 @@ static FOLK: AmpModel = AmpModel {
             bias_shift: 0.2,
             lowpass_hz: 13000.0,
             second_order: false,
-            finer_when_driven: true,
+            finer_when_driven: false,
         },
         StageModel {
             coupling_hz: 34.6,
@@ -2504,7 +2504,7 @@ static FOLK: AmpModel = AmpModel {
             bias_shift: 0.2,
             lowpass_hz: 13000.0,
             second_order: true,
-            finer_when_driven: true,
+            finer_when_driven: false,
         },
         UNUSED_STAGE,
         UNUSED_STAGE,
