@@ -213,32 +213,36 @@ fn test_soft_makes_the_notes_swell() {
     assert!((soft - 30.0).abs() < 2.0, "{soft} ms");
 }
 
-/// Where a round of the pattern stands in the song: on the bar line, in every time
+/// Where a round of the pattern stands in the song: on the bar line, in every time. And how many
+/// notes the song had before it, where every step is one
 #[test]
-fn test_the_pattern_starts_on_the_bar_line() {
-    let at = |into: f64, bar: f64, number: i64, round: f64| {
-        locate(&Place { into_bar: into, bar, number }, round)
+fn test_a_round_starts_on_a_bar_line() {
+    use Speed::{Eighth, Sixteenth, ThirtySecond};
+    let at = |into: f64, bar: f64, number: i64, step: Speed| {
+        let shape = Shape::new(&SlicerSettings { speed: speed(step), ..on() }, BPM);
+        locate(&Place { into_bar: into, bar, number }, &shape)
     };
     // 4/4: sixteenths take a bar, eighths two, and there are two rounds of thirty-seconds in one
-    assert_eq!(at(1.5, 4.0, 7, 4.0), (1.5, 7));
-    assert_eq!(at(1.5, 4.0, 6, 8.0), (1.5, 3));
-    assert_eq!(at(1.5, 4.0, 7, 8.0), (5.5, 3));
-    assert_eq!(at(3.0, 4.0, 7, 2.0), (1.0, 15));
+    assert_eq!(at(1.5, 4.0, 7, Sixteenth), (1.5, 7 * 16));
+    assert_eq!(at(1.5, 4.0, 6, Eighth), (1.5, 3 * 16));
+    assert_eq!(at(1.5, 4.0, 7, Eighth), (5.5, 3 * 16));
+    assert_eq!(at(3.0, 4.0, 7, ThirtySecond), (1.0, 15 * 16));
     // In a count-in the bars are under 0, and the rounds go on through the first
-    assert_eq!(at(1.0, 4.0, -1, 8.0), (5.0, -1));
-    assert_eq!(at(1.0, 4.0, -1, 2.0), (1.0, -2));
-    // 3/4 and 6/8 are three quarter notes: a round of four is cut short by the next bar, one of
-    // two starts a second time and is, and one of eight never gets past the first three
+    assert_eq!(at(1.0, 4.0, -1, Eighth), (5.0, -16));
+    assert_eq!(at(1.0, 4.0, -1, ThirtySecond), (1.0, -2 * 16));
+    // 3/4 and 6/8 are three quarter notes: a round of sixteenths is cut short by the next bar, one
+    // of thirty-seconds starts a second time and is, and one of eighths never gets past the first
+    // three. Only the notes there is room for count
     for number in 0..4 {
-        assert_eq!(at(0.0, 3.0, number, 4.0), (0.0, number));
-        assert_eq!(at(2.5, 3.0, number, 2.0), (0.5, 2 * number + 1));
-        assert_eq!(at(2.5, 3.0, number, 8.0), (2.5, number));
+        assert_eq!(at(0.0, 3.0, number, Sixteenth), (0.0, 12 * number));
+        assert_eq!(at(2.5, 3.0, number, ThirtySecond), (0.5, 24 * number + 16));
+        assert_eq!(at(2.5, 3.0, number, Eighth), (2.5, 6 * number));
     }
-    // 2/4: a round of four takes two bars
-    assert_eq!(at(1.0, 2.0, 3, 4.0), (3.0, 1));
+    // 2/4: a round of sixteenths takes two bars
+    assert_eq!(at(1.0, 2.0, 3, Sixteenth), (3.0, 16));
     // 5/4 and 7/8
-    assert_eq!(at(4.5, 5.0, 2, 4.0), (0.5, 5));
-    assert_eq!(at(3.0, 3.5, 2, 4.0), (3.0, 2));
+    assert_eq!(at(4.5, 5.0, 2, Sixteenth), (0.5, 2 * 20 + 16));
+    assert_eq!(at(3.0, 3.5, 2, Sixteenth), (3.0, 2 * 14));
 }
 
 /// The same played: in 3/4 the first step falls on every bar line, and what the song has played
@@ -291,7 +295,8 @@ fn test_the_size_of_the_pieces_is_not_heard() {
 /// the level faster than the hardest edge
 #[test]
 fn test_nothing_moves_faster_than_the_hardest_edge() {
-    let limit = SLOPE_ROOM * 1.5 / (EDGE_S * RATE) + 1e-4;
+    // The middle of an eased edge is half as steep again as its mean. The rest is rounding
+    let limit = 1.5 / (EDGE_S * RATE) + 1e-6;
     let mut slicer = at_rate(RATE);
     let mut heard = Vec::new();
     let mut settings = SlicerSettings { depth: 1.0, sides: 1.0, ..on() };
@@ -412,6 +417,47 @@ fn test_a_song_that_stops_and_starts_is_followed() {
     assert!(heard[500] > 0.999 && heard[3000] < 0.001 && heard[STEP - 1500 + 500] > 0.999);
 }
 
+/// The side each note is on, in turn, `true` for the left: every one is on one of them only
+fn sides_of(left: &[f32], right: &[f32]) -> Vec<bool> {
+    let (mut turns, mut open) = (Vec::new(), false);
+    for (&l, &r) in left.iter().zip(right).skip(1000) {
+        let loud = l.max(r) > 0.9;
+        if loud && !open {
+            turns.push(l > r);
+            assert!(l.min(r) < 0.01, "{l} and {r}");
+        }
+        open = loud;
+    }
+    turns
+}
+
+/// Also over the bar line of a bar that cuts the round short, at every speed: 3/4, 5/4 and 7/8.
+/// Not asked of Pulse, whose soft notes `sides_of` does not hear
+#[test]
+fn test_sides_goes_on_in_turn_where_the_bar_cuts_the_pattern_short() {
+    for bar in [3.0, 3.5, 5.0] {
+        for name in PATTERN_NAMES.into_iter().filter(|&name| name != "Pulse") {
+            for step in Speed::ALL {
+                let settings = SlicerSettings {
+                    pattern: pattern(name),
+                    speed: speed(step),
+                    depth: 1.0,
+                    sides: 1.0,
+                    ..on()
+                };
+                let song = Song { bpm: 240.0, place: place(0.0, bar, 5) };
+                // Six bars of it
+                let input = vec![1.0; (6.0 * bar * 12_000.0) as usize];
+                let [left, right] = play(&mut at_rate(RATE), &settings, song, &input, 32, true);
+                let turns = sides_of(&left, &right);
+                assert!(turns.len() >= 5, "{name} {step:?} in {bar}: {} notes", turns.len());
+                let in_turn = turns.windows(2).all(|pair| pair[0] != pair[1]);
+                assert!(in_turn, "{name} {step:?} in {bar}: {turns:?}");
+            }
+        }
+    }
+}
+
 /// Sides sends the notes to the left and the right in turn, also where a round has an odd number
 /// of them, and is left out where only one channel is heard. Gaps are the same on both sides
 #[test]
@@ -428,16 +474,7 @@ fn test_sides_sends_every_other_note_to_each_side() {
         let mut slicer = at_rate(RATE);
         let input = vec![1.0; 2 * 96_000];
         let [left, right] = play(&mut slicer, &settings, from_the_top(), &input, 32, true);
-        // The side each note is on, in turn
-        let (mut turns, mut open) = (Vec::new(), false);
-        for (&l, &r) in left.iter().zip(&right).skip(1000) {
-            let loud = l.max(r) > 0.9;
-            if loud && !open {
-                turns.push(l > r);
-                assert!(l.min(r) < 0.01, "{name}: {l} and {r}");
-            }
-            open = loud;
-        }
+        let turns = sides_of(&left, &right);
         // Two bars are four rounds
         assert!(turns.len() >= 4 * notes - 1, "{name}: {} notes", turns.len());
         assert!(turns.windows(2).all(|pair| pair[0] != pair[1]), "{name}: {turns:?}");

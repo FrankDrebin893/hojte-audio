@@ -26,9 +26,6 @@ const LENGTH: [f32; 2] = [0.1, 0.9];
 /// the middle of that, whatever jumps: all the way open from shut is then 2 ms, in a straight line
 const EDGE_S: f32 = 0.003;
 
-/// How much steeper than the fastest edge the gain may ever move: room for rounding only
-const SLOPE_ROOM: f32 = 1.02;
-
 /// Depth: how far down a gap goes for the whole dial, in dB. At 10 it is silence. This far because
 /// an amp with its Gain up lifts a gap in front of it back up: with 60 dB, Depth 5 was 2 dB of gap
 /// through Roar at Gain 8, and is 23 dB now (`slicer_report`)
@@ -260,6 +257,16 @@ impl Shape {
         self.step * f64::from(self.row.steps)
     }
 
+    /// How many notes begin in the first `quarters` quarter notes of a round
+    fn notes_within(&self, quarters: f64) -> i64 {
+        let steps = ((quarters / self.step - 1e-6).ceil().max(0.0) as usize).min(self.steps());
+        let begins = |step: usize| {
+            let note = &self.row.notes[step];
+            note.level > 0.0 && usize::from(note.start) == step
+        };
+        (0..steps).filter(|&step| begins(step)).count() as i64
+    }
+
     fn note(&self, at: f32) -> &Note {
         &self.row.notes[(at as usize).min(self.steps() - 1)]
     }
@@ -301,18 +308,22 @@ pub fn floor_gain(depth: f32) -> f32 {
     }
 }
 
-/// How far into a round of `round` quarter notes the pattern is at `place`, and which round it
-/// is. A round that is a whole number of bars takes that many; any other starts again with every
-/// bar, so the first step is always on a bar line
-fn locate(place: &Place, round: f64) -> (f64, i64) {
+/// How many quarter notes into a round the pattern is at `place`, and how many notes the song had
+/// before that round. A round that is a whole number of bars takes that many; any other starts
+/// again with every bar, so the first step is always on a bar line, and the notes the bar cuts off
+/// are not counted
+fn locate(place: &Place, shape: &Shape) -> (f64, i64) {
+    let (round, sounding) = (shape.round(), i64::from(shape.row.sounding));
     let bars = (round / place.bar).round();
     if bars >= 2.0 && (round / place.bar - bars).abs() < 1e-6 {
-        let bar = place.number.rem_euclid(bars as i64);
-        (bar as f64 * place.bar + place.into_bar, place.number.div_euclid(bars as i64))
+        let (bars, number) = (bars as i64, place.number);
+        let into = number.rem_euclid(bars) as f64 * place.bar + place.into_bar;
+        (into, number.div_euclid(bars) * sounding)
     } else {
+        let whole = (place.bar / round + 1e-6).floor();
+        let in_a_bar = whole as i64 * sounding + shape.notes_within(place.bar - whole * round);
         let earlier = (place.into_bar / round).floor();
-        let in_a_bar = (place.bar / round - 1e-6).ceil().max(1.0);
-        (place.into_bar - earlier * round, place.number * in_a_bar as i64 + earlier as i64)
+        (place.into_bar - earlier * round, place.number * in_a_bar + earlier as i64 * sounding)
     }
 }
 
@@ -325,9 +336,10 @@ pub struct Slicer {
     mix: Fade,
     floor: Dial,
     sides: Dial,
-    /// Where the pattern is, in quarter notes into the round, and which round it is
+    /// Where the pattern is, in quarter notes into the round, and how many notes there were before
+    /// that round
     at: f64,
-    round: i64,
+    before: i64,
     /// Running by itself: it stands on the first step until something is played
     waiting: bool,
     /// The chord that started it is held open from before the first note, and does not open again
@@ -353,7 +365,7 @@ impl Slicer {
             floor: Dial::new(),
             sides: Dial::new(),
             at: 0.0,
-            round: 0,
+            before: 0,
             waiting: true,
             held: false,
             quiet: 0,
@@ -374,7 +386,7 @@ impl Slicer {
         self.sides.set_sample_rate(sample_rate);
         self.quiet_len = (QUIET_S * sample_rate) as u32;
         // The steepest an edge of `eased` is, is one and a half times its mean
-        self.slope = SLOPE_ROOM * 1.5 / (EDGE_S * sample_rate);
+        self.slope = 1.5 / (EDGE_S * sample_rate);
         self.reset();
     }
 
@@ -389,7 +401,7 @@ impl Slicer {
         self.waiting = true;
         self.held = false;
         self.at = 0.0;
-        self.round = 0;
+        self.before = 0;
         self.quiet = 0;
     }
 
@@ -423,7 +435,7 @@ impl Slicer {
         let sides = if N == 2 && self.stereo { settings.sides.clamp(0.0, 1.0) } else { 0.0 };
         let mut place = self.song.place;
         if let Some(place) = &place {
-            (self.at, self.round) = locate(place, round);
+            (self.at, self.before) = locate(place, &shape);
             self.waiting = false;
             self.held = false;
         }
@@ -455,15 +467,16 @@ impl Slicer {
             // A pattern or a speed of fewer steps may have been picked since
             if self.at >= round {
                 self.at %= round;
-                self.round += 1;
+                self.before += i64::from(shape.row.sounding);
+                self.held = false;
             }
             let at = (self.at / shape.step) as f32;
             let note = shape.note(at);
-            self.held &= at < f32::from(shape.row.notes[0].steps) && self.round == 0;
+            self.held &= at < f32::from(shape.row.notes[0].steps);
             let opening =
                 if self.waiting { shape.row.notes[0].level } else { shape.opening(at, self.held) };
-            // Every other note to the left, counted on through the rounds
-            let nth = self.round * i64::from(shape.row.sounding) + i64::from(note.count);
+            // Every other note to the left, counted on through the rounds and the bars
+            let nth = self.before + i64::from(note.count);
             let near = nth.rem_euclid(2) as usize;
             for (side, channel) in channels.iter_mut().enumerate() {
                 let share = if side == near || N == 1 { 1.0 } else { 1.0 - sides };
@@ -482,7 +495,7 @@ impl Slicer {
                 place.into_bar += pace;
                 if place.into_bar >= place.bar {
                     *place = Place::new(place.into_bar, place.bar, place.number);
-                    (self.at, self.round) = locate(place, round);
+                    (self.at, self.before) = locate(place, &shape);
                 }
             } else if !self.waiting {
                 self.at += pace;

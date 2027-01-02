@@ -218,7 +218,8 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
     of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
 - The Slicer (#808, `slicer.rs`; it plays from a slot only) multiplies the signal by a pattern and does nothing else to it: a full
-  note is the signal itself, a soft one 0.35 of it, and nothing is made up for the gaps. No buffers, no latency
+  note is the signal itself, a soft one (Pulse) 0.35 of the way from the gap to it (so 0.35 of it from Depth 5 up, 0.39 at 2), and
+  nothing is made up for the gaps. No buffers, no latency
   - What is heard is a pure function of the place in the song (`Shape::gain` at `locate`), so a jump, a loop or a start in the middle
     needs no state; the glass in the editor draws the same `Shape`. A round of the pattern that is a whole number of bars takes
     that many (1/8 in 4/4 takes two, counted from the start of the song, so a loop of the second bar alone plays the second half),
@@ -233,11 +234,13 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   - **With no place** it runs by itself: it stands on step one, open, while the input is under -54 dBFS for 0.2 s, and the chord that
     goes over -48 dBFS starts it, its first note open from the strike on. Behind an amp whose hiss is louder than that it just runs on
   - **Clicks:** the fastest edge is 3 ms and eased at both ends, and the gain of each channel is never steeper than the middle of that edge,
-    whatever jumps (the song, a pattern, Length): a jump into the middle of a note opens in 2 ms. Depth and Sides glide as the other pedals' dials do
+    whatever jumps (the song, a pattern, Length): a jump into the middle of a note opens in 2 ms. A note is
+    never open for less than two edges, 6 ms, which is over Length's 10 % at 1/32 from 125 bpm up. Depth and Sides glide as the other pedals' dials do
   - **Depth** is 12 dB a number and silence at 10. Behind the cabinet and in front of a clean amp a gap is that deep; an amp with its
     Gain up lifts it back up (Depth 5 in front of Roar at Gain 8: 23 dB, Thunder at 5: 31 dB). At 6 dB a number, as it was first, Roar
     filled the gaps of Depth 5 to within 2 dB
-  - **Sides** needs the two channels behind the cabinet: in front of the amp and in a mono layout it does nothing
+  - **Sides** counts the notes from the start of the song, those a short bar cuts off left out (`locate`), so they take turns over every
+    bar line. It needs the two channels behind the cabinet: in front of the amp and in a mono layout it does nothing
   - Cost at 48 kHz: 0.4 % of a core in front of the amp, 0.2 % behind the cabinet. Even at 1/16, Length 5 and Depth 5 or more is 2.6 to
     3.3 LU quieter than the chord held, in front of and behind the four amps of `slicer_report` at the Gains it prints
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of

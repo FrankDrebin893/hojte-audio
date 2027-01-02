@@ -137,7 +137,7 @@ The style guide (`crates/suite_common/src/ui/STYLE.md`) applies; these are the r
   stands on its pedal's slot and from its slot's `slot<n>_*` parameters otherwise (`editor::Src`:
   a slot's knob is told in the terms of the pedal's own parameter, at the same position), each
   kind with its own paint, art and size (a pair, a trio, a diagonal pair, the four of the EQ and the Buzzsaw, the
-  wah's rocker, the delay's Sync); a duplicate looks as the original. A pedal with two knobs is
+  four of the Slicer with its glass, the wah's rocker, the delay's Sync); a duplicate looks as the original. A pedal with two knobs is
   either a pair side by side (radius 24) or on a diagonal (`SLIM_LED`, `SLIM_KNOBS`,
   `SLIM_SWITCH`): the LED where a trio's upper left knob is, the two radius-17 knobs upper right
   and lower left, as far from the middle as a pair's. The narrow motifs (`art.rs`, `NARROW_ART`)
