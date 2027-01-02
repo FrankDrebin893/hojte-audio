@@ -11,7 +11,7 @@ const HOST_RATE: f32 = 48_000.0;
 /// What the amp makes of it, which the pedal in front of it is called at
 const FRONT_RATE: f32 = 192_000.0;
 
-/// Nothing is heard of this (-240 dBFS): what the filters are kept out of denormals with
+/// Nothing is heard of this (-240 dBFS), and all that keeps the filters out of denormals is under it
 const SILENCE: f32 = 1.0e-12;
 
 /// The pedal as it comes, every dial at 5
@@ -22,13 +22,17 @@ const UP: OctaverSettings = OctaverSettings { down: 0.0, dry: 0.0, tone: 1.0, ..
 const EACH: [(&str, OctaverSettings, f64); 2] = [("down", DOWN, 0.5), ("up", UP, 2.0)];
 
 const E2: f32 = 82.41;
+const G2: f32 = 98.0;
 const A2: f32 = 110.0;
 const B2: f32 = 123.47;
+const D3: f32 = 146.83;
 const E3: f32 = 164.81;
-const A3: f32 = 220.0;
+const G3: f32 = 196.0;
 const GS3: f32 = 207.65;
+const A3: f32 = 220.0;
 const B3: f32 = 246.94;
 const E4: f32 = 329.63;
+const G4: f32 = 392.0;
 const E5: f32 = 659.26;
 
 /// A string that is held and does not die away: its partials can be told from everything else
@@ -38,12 +42,29 @@ const STRING_TOP_HZ: f64 = 6000.0;
 
 /// Strings held together for `seconds`
 fn held(notes: &[f32], rate: f32, seconds: f32) -> Vec<f32> {
+    strummed(notes, rate, seconds, 0)
+}
+
+/// Strings held for `seconds`, each picked `way` ms or a little more after the one below it. Another
+/// way is another chord to the octaver: how the strings stand in their waves to each other decides
+/// what two that are close together do to one another
+fn strummed(notes: &[f32], rate: f32, seconds: f32, way: usize) -> Vec<f32> {
     let mut chord = vec![0.0; (seconds * rate) as usize];
-    for &note in notes {
-        let string = stiff_string(note, 0.0, HELD, rate, chord.len());
-        chord.iter_mut().zip(string).for_each(|(sum, string)| *sum += 0.3 * string);
+    for (number, &note) in notes.iter().enumerate() {
+        let late_ms = (way * number) as f32 + 0.13 * (way * number * number % 29) as f32;
+        let late = (late_ms * 0.001 * rate) as usize;
+        let string = stiff_string(note, 0.0, HELD, rate, chord.len() - late);
+        chord[late..].iter_mut().zip(string).for_each(|(sum, string)| *sum += 0.3 * string);
     }
     chord
+}
+
+/// The strings of a chord written as its frets, from the low E string up, `x` for one not played
+fn fretted(frets: &str) -> Vec<f32> {
+    const OPEN: [f32; 6] = [E2, A2, D3, G3, B3, E4];
+    let strings = frets.chars().zip(OPEN);
+    let played = strings.filter_map(|(fret, open)| Some((fret.to_digit(10)?, open)));
+    played.map(|(fret, open)| open * 2.0f32.powf(fret as f32 / 12.0)).collect()
 }
 
 /// Where the partials of these strings would be if the strings were `times` as high
@@ -98,7 +119,7 @@ fn besides_db(settings: OctaverSettings, notes: &[f32], times: f64) -> f32 {
 /// Notes and chords, and the most that may be in the octave down and up of each besides the
 /// octave. Two partials closer together than a filter is wide beat there, so there is more in a
 /// chord than in a note, and more in the octave up, whose filters have more partials each
-const CHORDS: [(&str, &[f32], f32, f32); 11] = [
+const CHORDS: [(&str, &[f32], f32, f32); 12] = [
     ("E2", &[E2], -34.0, -15.5),
     ("A2", &[A2], -30.0, -18.0),
     ("E3", &[E3], -35.0, -21.0),
@@ -110,6 +131,7 @@ const CHORDS: [(&str, &[f32], f32, f32); 11] = [
     ("minor third", &[GS3, B3], -13.0, -10.0),
     ("E major", &[E2, B2, E3, GS3, B3, E4], -8.0, -7.0),
     ("E major, high", &[E3, GS3, B3, E4], -9.0, -7.0),
+    ("G major", &[G2, B2, D3, G3, B3, G4], -9.0, -7.0),
 ];
 
 /// How long after the string itself an octave is at half its level, and how long after the string
@@ -195,22 +217,82 @@ fn level_of(samples: &[f32], hz: f32) -> f32 {
     rms(&levels)
 }
 
+/// The chords of a beginner's book, barred ones, power chords and low thirds
+const SHAPES: [(&str, &str); 40] = [
+    ("E", "022100"),
+    ("Em", "022000"),
+    ("E7", "020100"),
+    ("Em7", "020000"),
+    ("A", "x02220"),
+    ("Am", "x02210"),
+    ("A7", "x02020"),
+    ("Am7", "x02010"),
+    ("B7", "x21202"),
+    ("C", "x32010"),
+    ("C7", "x32310"),
+    ("Cmaj7", "x32000"),
+    ("Cadd9", "x32030"),
+    ("D", "xx0232"),
+    ("Dm", "xx0231"),
+    ("D7", "xx0212"),
+    ("G", "320003"),
+    ("G with a D", "320033"),
+    ("G7", "320001"),
+    ("F", "133211"),
+    ("Fm", "133111"),
+    ("G barred", "355433"),
+    ("Gm", "355333"),
+    ("B", "x24442"),
+    ("Bm", "x24432"),
+    ("D barred", "x57775"),
+    ("E5", "022xxx"),
+    ("F5", "133xxx"),
+    ("G5", "355xxx"),
+    ("A5", "577xxx"),
+    ("B5", "799xxx"),
+    ("C5", "x355xx"),
+    ("D5", "x577xx"),
+    ("E5 higher", "x799xx"),
+    ("G and B", "32xxxx"),
+    ("C and E", "x32xxx"),
+    ("C# and E", "x42xxx"),
+    ("E and G", "xx20xx"),
+    ("A and C#", "xxx22x"),
+    ("A and C", "xxx21x"),
+];
+
+/// How much louder (dB) each string of a chord is an octave away than the dial asks for, by the
+/// lowest partial of each
+fn strings_db(
+    frets: &str,
+    way: usize,
+    (_, settings, times): (&str, OctaverSettings, f64),
+) -> Vec<f32> {
+    let notes = fretted(frets);
+    let chord = strummed(&notes, HOST_RATE, 2.5, way);
+    let output = back(settings, &chord);
+    let trim = if times < 1.0 { DOWN_TRIM } else { UP_TRIM };
+    let of_one = |&note: &f32| {
+        let played = level_of(&chord[24_000..], note);
+        to_db(level_of(&output[24_000..], note * times as f32) / played / trim)
+    };
+    notes.iter().map(of_one).collect()
+}
+
 /// Every string of a chord comes out an octave away, about as loud against the others as it went
-/// in: the lowest partial of each, against the trim of that octave
+/// in. The D string of an open E7 and Em7 is 18 Hz from the octave that rings in the low E, which
+/// no filter as quick as these tells apart: an octave down it is a little quieter than the others
 #[test]
-fn test_every_note_of_a_chord_gets_its_octave() {
-    for (name, notes, ..) in CHORDS {
-        let chord = held(notes, HOST_RATE, 2.5);
-        for ((octave, settings, times), trim) in EACH.into_iter().zip([DOWN_TRIM, UP_TRIM]) {
-            let output = back(settings, &chord);
-            for &note in notes {
-                let played = level_of(&chord[24_000..], note);
-                let heard = level_of(&output[24_000..], note * times as f32);
-                let apart = to_db(heard / played / trim);
-                assert!((-5.0..4.0).contains(&apart), "{name}, {octave}, {note} Hz: {apart:.1} dB");
+fn test_every_string_of_a_chord_gets_its_octave() {
+    on_all_cores(SHAPES, |(name, frets)| {
+        for octave in EACH {
+            for (string, apart) in strings_db(frets, 0, octave).into_iter().enumerate() {
+                let close = octave.0 == "down" && string == 2 && ["E7", "Em7"].contains(&name);
+                let least = if close { -7.5 } else { -6.0 };
+                assert!(apart > least && apart < 4.0, "{name}, {}, {string}: {apart:.1}", octave.0);
             }
         }
-    }
+    });
 }
 
 /// No fret is much louder than another
@@ -413,6 +495,19 @@ fn test_output_is_bounded_and_finite() {
     }
 }
 
+/// A pedal that is left on in silence costs what it costs while playing: nothing it holds decays
+/// into denormal numbers, nor does the square of it
+#[test]
+fn test_silence_leaves_no_denormals() {
+    let mut pedal = Octaver::new();
+    pedal.set_sample_rate(HOST_RATE);
+    pedal.process_mono(&ON, &mut held(&[E2, B2, E3], HOST_RATE, 0.1));
+    pedal.process_mono(&ON, &mut vec![0.0; 3 * HOST_RATE as usize]);
+    for held in pedal.bank.poles().into_iter().flatten() {
+        assert!((held * held).is_normal(), "{held:e}");
+    }
+}
+
 /// What the pedal does, in numbers: how clean each octave is, how even from fret to fret, how soon
 /// it comes, how loud it is and what it costs
 ///   cargo test -p amp --profile optimised octaver_report -- --ignored --nocapture
@@ -423,6 +518,35 @@ fn octaver_report() {
     for (name, notes, ..) in CHORDS {
         let [down, up] = EACH.map(|(_, settings, times)| besides_db(settings, notes, times));
         println!("{name:<16} down {down:>6.1}  up {up:>6.1}");
+    }
+    println!("\nstrings of a chord against what the dial asks for, struck together");
+    for (name, frets) in SHAPES {
+        let [down, up] = EACH.map(|octave| {
+            let strings = strings_db(frets, 0, octave);
+            strings.iter().map(|apart| format!("{apart:>6.1}")).collect::<String>()
+        });
+        println!("{name:<12} down {down:<36}  up {up}");
+    }
+    println!("\nshare of them more than 5 dB under it, each chord strummed 11 ways");
+    for octave in EACH {
+        let strummed = SHAPES.into_iter().flat_map(|shape| (1..12).map(move |way| (shape, way)));
+        let strings = on_all_cores(strummed, |((name, frets), way)| {
+            let strings = strings_db(frets, way, octave);
+            strings.into_iter().map(|apart| (name, apart)).collect::<Vec<_>>()
+        });
+        let (sevenths, others): (Vec<_>, Vec<_>) =
+            strings.into_iter().flatten().partition(|(name, _)| ["E7", "Em7"].contains(name));
+        for (which, mut strings) in [("E7 and Em7", sevenths), ("the others", others)] {
+            strings.sort_by(|one, other| one.1.total_cmp(&other.1));
+            let under = strings.iter().filter(|(_, apart)| *apart < -5.0).count();
+            let share = 100.0 * under as f32 / strings.len() as f32;
+            println!(
+                "{:<5} {which}: {share:.1} % of {}, {:.1?}",
+                octave.0,
+                strings.len(),
+                &strings[..4]
+            );
+        }
     }
     println!("\nlevel against the string, each fret from E2 to E5");
     for (name, settings, _) in EACH {

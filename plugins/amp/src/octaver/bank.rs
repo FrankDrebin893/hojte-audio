@@ -23,7 +23,7 @@ use crate::dsp::smoothing_coeff;
 use std::f64::consts::TAU;
 
 /// Filters in the bank. Eight at a time are worked out side by side
-pub const BANDS: usize = 80;
+const BANDS: usize = 80;
 const LANES: usize = 8;
 
 /// The centre of the lowest filter: a low string dropped to A is at 55 Hz
@@ -40,8 +40,11 @@ const LEAST_WIDTH_HZ: f64 = 17.0;
 
 /// Bands find out how they stand to their neighbours every this many samples,
 const LOOK: usize = 8;
-/// over about this long,
-const AGREE_MS: f32 = 15.0;
+/// over about this long. Two low strings a third apart beat in the bands between them, 25 times a
+/// second for an open G and B: over much less than that, such a band sides now with the one string
+/// and now with the other, turns their bands over with it, and one of the two is lost. Over much
+/// more, a note right after another waits for its bands to agree,
+const AGREE_MS: f32 = 40.0;
 /// and a band turns over when this much of what the two have in common stands against the other.
 /// Bands with a partial each have nothing in common: they pass through every angle
 const AGAINST: f32 = 0.8;
@@ -50,6 +53,9 @@ const TURN_OVER_MS: f32 = 3.0;
 
 /// Less than this in a band is silence (-200 dBFS). It also keeps the angle of a silent band
 const SILENCE_POWER: f32 = 1.0e-20;
+/// Goes into the poles all the time and keeps them out of denormals in silence, as `ANTI_DENORMAL`
+/// does elsewhere. That one is too small here, where what a band holds is squared
+const KEEP_AWAKE: f32 = 1.0e-16;
 
 type Bands = [f32; BANDS];
 
@@ -68,7 +74,7 @@ fn hz_with_ear_bands_under(bands: f64) -> f64 {
 }
 
 /// The centre of a filter
-pub fn centre_hz(band: usize) -> f64 {
+fn centre_hz(band: usize) -> f64 {
     hz_with_ear_bands_under(ear_bands_under(LOWEST_HZ) + band as f64 / PER_EAR_BAND)
 }
 
@@ -253,8 +259,8 @@ impl Bank {
         for band in 0..BANDS {
             let (pole_re, pole_im) = (self.pole_re[band], self.pole_im[band]);
             let (re, im) = (self.first_re[band], self.first_im[band]);
-            let first_re = input * self.into_re[band] + (pole_re * re - pole_im * im);
-            let first_im = input * self.into_im[band] + (pole_re * im + pole_im * re);
+            let first_re = input * self.into_re[band] + (pole_re * re - pole_im * im) + KEEP_AWAKE;
+            let first_im = input * self.into_im[band] + (pole_re * im + pole_im * re) + KEEP_AWAKE;
             let (re, im) = (self.second_re[band], self.second_im[band]);
             let re_now = first_re + (pole_re * re - pole_im * im);
             let im_now = first_im + (pole_re * im + pole_im * re);
@@ -317,6 +323,14 @@ impl Bank {
     /// Whether a band and the one below it play one partial, each its other half turn
     fn stands_against(&self, band: usize) -> bool {
         self.agreed[band] * self.side[band] * self.side[band - 1] < -AGAINST * self.common[band]
+    }
+}
+
+#[cfg(test)]
+impl Bank {
+    /// What the poles hold
+    pub fn poles(&self) -> [Bands; 4] {
+        [self.first_re, self.first_im, self.second_re, self.second_im]
     }
 }
 

@@ -294,7 +294,7 @@ mod tests {
             assert_ne!(pedal.id(), AMP_ID);
         }
         assert_eq!(Pedal::from_id("wah"), Some(Pedal::Wah));
-        assert_eq!(Pedal::from_id("octaver"), None);
+        assert_eq!(Pedal::from_id("theremin"), None);
         // At the end, so that the number a saved order is kept as stays the same for the rest
         assert_eq!(Pedal::ALL.last(), Some(&Pedal::Wah));
     }
@@ -485,7 +485,7 @@ mod tests {
 
         // Names of a later build, a pedal twice, pedals on the wrong side, no amp
         let odd = ChainOrder::from_ids([
-            "wah", "chorus", "chorus", "delay", "amp", "drive", "comp", "octaver",
+            "wah", "chorus", "chorus", "delay", "amp", "drive", "comp", "theremin",
         ]);
         assert!(is_legal(&odd));
         assert_eq!(odd.zone_of(Pedal::Chorus), Zone::Front);

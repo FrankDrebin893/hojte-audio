@@ -200,16 +200,31 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
 - The Octaver (#812, `octaver.rs`, `octaver/bank.rs`) does not use the pitch engine. `Bank` is 80 complex two-pole band-passes,
-  three to each of the ear's bands from 52 Hz to about 4.4 kHz, at 22 to 25 kHz whatever rate the pedal runs at. Twice the angle of a
+  three to each of the ear's bands from 52 Hz to about 4.5 kHz, at 22 to 25 kHz whatever rate the pedal runs at. Twice the angle of a
   band's output is its partial an octave up, half the angle an octave down
   - Half an angle has two answers, half a turn apart. Bands that hear the same partial must take the same one or they cancel:
-    `agree` compares neighbours over 15 ms and turns the quieter one over. Without it the octave down was 3 dB louder on some frets
-    than on others. A turn-over flips the phase of a partial once in a while as a
-    chord rings: measure a partial over a quarter of a second at a time (`level_of` in the tests), not over a whole chord, or it
-    looks as if it were missing
-  - `WIDTH` and `LEAST_WIDTH_HZ` trade speed for clean chords. 0.35 and 20 Hz, 0.30 and 17 (what it is), 0.25 and 15: the octave down of
-    an E major chord has -12.8, -13.6 and -13.9 dB of other things in it on made-up strings, the octave up -10.1, -11.5 and -12.8, and the
-    octave up of a low E is 14, 19 and 22 ms behind the string
+    `agree` compares neighbours over 40 ms (`AGREE_MS`) and turns the quieter one over. Without it the octave down is 5 dB louder on
+    some frets than on others (-9.5 to -4.4 dB against the string; with it -2.5 to -1.6), and a
+    quarter of the strings of strummed chords come out more than 5 dB too quiet
+  - `AGREE_MS` must be longer than a beat of two low strings a third apart (25 times a second for an open G and B), or the band between
+    them turns the bands of one of the two over with every beat: at 15 ms the open G chord lost its B string an octave down (-13 dB).
+    Longer makes the second of two notes wait: picked at 0.4 to 1 times the level of the one before it, 50 to 100 ms after the pick it
+    is 0.5 dB quieter at 40 ms than at 15 on average, and 1.6 in the worst twentieth (made-up strings, not in the report)
+  - Chords are measured on the 40 shapes of `SHAPES`, struck together and strummed 11 ways each. Together, every string is -5.4 dB or
+    more against what the dial asks for, and the D string of an open E7 and Em7 (18 Hz from the octave that rings in the low E) -6.0. Strummed, 0.5 % of the
+    strings are more than 5 dB under it an octave down (6.8 % in E7 and Em7) and 2.9 % an octave up (16.7 %), where two strings share a partial and
+    stand against each other. Do not judge a change by one chord struck one way: how the strings stand to each other changes everything
+  - A turn-over flips the phase of a partial once in a while as a chord rings: measure a partial over a quarter of a second at a time
+    (`level_of` in the tests), not over a whole chord, or it looks as if it were missing
+  - `WIDTH` and `LEAST_WIDTH_HZ` trade speed for clean chords (`octaver_report`, made-up strings):
+
+    | `WIDTH`, `LEAST_WIDTH_HZ` | Other things in an E major, down and up | Low E to half its level, down and up |
+    |---|---|---|
+    | 0.35, 20 | -10.3 and -7.5 dB | 15 and 21 ms |
+    | 0.30, 17 (what it is) | -9.9 and -8.4 dB | 23 and 24 ms |
+    | 0.25, 15 | -11.3 and -8.9 dB | 18 and 28 ms |
+
+  - The poles have a floor of their own (`KEEP_AWAKE`): what a band holds is squared, so `ANTI_DENORMAL` would leave denormals there
   - The levels are gains on the octaves after Tone, so 0 is silence; with Dry at 5 and both octaves at 0 the guitar passes to the bit.
     `DOWN_TRIM` and `UP_TRIM` put the octaves 4 and 7 LU under the guitar at 5 (`guitar_di`, `clean_di`, `PEDAL_DI_DB`)
   - Cost at 48 kHz, in front of the amp and behind the cabinet: 1.6 and 1.3 % of a core, nearly all of it the bank. Its sums and the
