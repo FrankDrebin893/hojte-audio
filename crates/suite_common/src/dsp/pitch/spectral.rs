@@ -33,6 +33,8 @@
 //!   wide to see, by a curve (`low_end`)
 //! - Against real notes that still leaves too much bass in the body of what goes down and too
 //!   little in what goes up. A tilt of the partials' low end makes up for most of it (`tilt`)
+//! - The tone of a real note changes as it rings, and not in the same way at every fret. What was
+//!   just picked and what has rung for a while are scaled for that, each bin by its age (`age`)
 //!
 //! The gains are held over a few hundred ms. Partials that lie close beat, a chord is full of
 //! them, and a gain that followed them would make the whole chord waver with them.
@@ -55,6 +57,7 @@
 //!
 //! Nothing here allocates after `Engine::new`.
 
+use super::age::Age;
 use super::pick::PickFinder;
 use super::tone::Tone;
 use realfft::num_complex::Complex32;
@@ -71,7 +74,7 @@ const BINS: usize = FRAME / 2 + 1;
 pub const CHUNKS: [usize; 4] = [256, 512, 1024, 2048];
 
 /// Shortest hop between frames, which bounds the work: 375 frames a second at 48 kHz
-const LEAST_HOP: usize = 128;
+pub const LEAST_HOP: usize = 128;
 
 /// The tracker looks every this many samples
 const TRACK_HOP: usize = 512;
@@ -143,10 +146,10 @@ const LOW_END_MOST: f32 = 1.7;
 /// is too much going down
 const TILT_DOWN: f32 = 0.4;
 const TILT_UP: f32 = 0.25;
-/// How the tilt grows with the semitones: each adds less, it is largest at half of this many, and
-/// an octave has less than five. Measured from two to seven; an octave down with more of it is
-/// not as clean as the tests ask
-const TILT_TURN: f32 = 15.0;
+/// How the tilt and the gains by age grow with the semitones: each adds less, they are largest at
+/// half of this many, and an octave has less than five. Measured from two to seven; an octave down
+/// with more of it is not as clean as the tests ask
+const SEMITONES_TURN: f32 = 15.0;
 /// The bins the tilt ends at (47 and 800 Hz at 48 kHz), and the one it leaves as it is (400 Hz).
 /// Further up it brings a note no closer to the real one
 const TILT_LEAST: f32 = 4.0;
@@ -381,16 +384,22 @@ fn low_end(freq: f32) -> f32 {
     1.0 / (1.0 + below * below * below)
 }
 
+/// The semitones of a shift, each counting less than the one before it: see `SEMITONES_TURN`
+pub fn semitones_that_count(ratio: f32) -> f32 {
+    let semitones = 12.0 * ratio.log2();
+    semitones * (1.0 - semitones.abs() / SEMITONES_TURN)
+}
+
 /// What the tone still leaves wrong, the same way for every pickup: the body of a note moved down
 /// has too much bass against its middle, and of a note moved up too little. A shorter string loses
 /// its overtones sooner, and in a chord a partial that lands where another string is strong is
 /// taken for one of that string's. A tilt by the semitones of the shift, for the partial at `freq`
-/// bins. Only the partials get it: the start of a note is right without
+/// bins. Only the partials get it, so the start of a note does not
 fn tilt(ratio: f32, freq: f32) -> f32 {
     let octaves = ((ratio * freq).clamp(TILT_LEAST, TILT_TOP) / TILT_MIDDLE).log2();
-    let semitones = 12.0 * ratio.log2();
+    let semitones = semitones_that_count(ratio);
     let most = if semitones < 0.0 { TILT_DOWN } else { TILT_UP };
-    let per_octave = most * semitones * (1.0 - semitones.abs() / TILT_TURN);
+    let per_octave = most * semitones;
     (-per_octave * octaves / 20.0 * std::f32::consts::LOG2_10).exp2()
 }
 
@@ -408,7 +417,7 @@ fn nearest(list: &[f32], value: f32) -> usize {
 
 /// The steady partials: frequency in bins (rising), the rotation each has run up, the one it
 /// would have without the last pick, its amplitude in the last frame, the gain that keeps the
-/// tone and the frames that gain is made of
+/// tone, the frames that gain is made of, and that gain with the one for its age
 struct Tracks {
     len: usize,
     freq: Vec<f32>,
@@ -417,6 +426,7 @@ struct Tracks {
     amp: Vec<Complex32>,
     gain: Vec<f32>,
     frames: Vec<f32>,
+    aged: Vec<f32>,
 }
 
 impl Tracks {
@@ -429,6 +439,7 @@ impl Tracks {
             amp: vec![Complex32::ZERO; MAX_TRACKS],
             gain: vec![1.0; MAX_TRACKS],
             frames: vec![0.0; MAX_TRACKS],
+            aged: vec![1.0; MAX_TRACKS],
         }
     }
 }
@@ -506,7 +517,8 @@ pub struct Engine {
     gain: Vec<f32>,
     /// The part of it that keeps the guitar's low end, worked out when the ratio changes
     low_gain: Vec<f32>,
-    /// The gain of the region each bin is in, and the track it goes with (or `NO_TRACK`)
+    /// The gain of what each bin has that is not a track, and the track its region goes with (or
+    /// `NO_TRACK`)
     region_gain: Vec<f32>,
     region_track: Vec<usize>,
     /// What keeps the power of the tracks, and of the rest
@@ -514,8 +526,9 @@ pub struct Engine {
     rest_level: Level,
     /// The last frame's power
     power: f64,
-    /// The tone as the partials show it
+    /// The tone as the partials show it, and how long ago what is in each bin was picked
     tone: Tone,
+    age: Age,
 
     /// What the output is held down by, its change per sample, and the peaks of the last two
     /// blocks of output
@@ -573,6 +586,7 @@ impl Engine {
             rest_level: Level::new(),
             power: 0.0,
             tone: Tone::new(FRAME),
+            age: Age::new(BINS),
             guard: 1.0,
             guard_step: 0.0,
             guard_peaks: [0.0; 2],
@@ -607,6 +621,7 @@ impl Engine {
                 .sqrt()
                 .clamp(1.0 / LOW_END_MOST, LOW_END_MOST);
         }
+        self.age.set_ratio(ratio);
         // The gains held so far are another shift's
         self.track_level.sum = 0.0;
         self.rest_level.sum = 0.0;
@@ -641,6 +656,7 @@ impl Engine {
         self.guard_peaks = [0.0; 2];
         self.tracks.len = 0;
         self.risen.fill(false);
+        self.age.reset();
     }
 
     /// Takes a sample in without working anything out, for while the engine is not heard
@@ -688,11 +704,13 @@ impl Engine {
             &self.tracks.kept,
             &self.tracks.gain,
             &self.tracks.frames,
+            &self.tracks.aged,
             &self.found.freq,
             &self.found.turn,
             &self.found.kept,
             &self.found.gain,
             &self.found.frames,
+            &self.found.aged,
         ];
         let complexes = [
             &self.scratch,
@@ -717,6 +735,7 @@ impl Engine {
             )))
             .chain(std::iter::once((self.risen.as_ptr() as usize, self.risen.capacity())))
             .chain(self.tone.buffers())
+            .chain(self.age.buffers())
             .collect();
         all.sort_unstable();
         all
@@ -813,6 +832,7 @@ impl Engine {
             }
         }
 
+        self.age.hear(hop, &self.magnitude);
         self.regions(hop);
         self.previous.copy_from_slice(&self.spectrum);
         let floor = LOBE_FLOOR * self.magnitude.iter().copied().fold(0.0, f32::max);
@@ -826,7 +846,7 @@ impl Engine {
             let amp = self.tracks.amp[j];
             let target = self.ratio * self.tracks.freq[j];
             if amp != Complex32::ZERO && target > 0.5 && target < BINS as f32 - 1.5 {
-                let gain = self.track_level.scale * self.tracks.gain[j];
+                let gain = self.track_level.scale * self.tracks.aged[j];
                 let amp = amp * turned(self.tracks.turn[j]) * gain;
                 add_sinusoid(&mut self.shifted, window, amp, target, floor);
             }
@@ -959,6 +979,15 @@ impl Engine {
             let follow = slow.max(1.0 / self.tracks.frames[j]);
             self.tracks.gain[j] *= (wanted / self.tracks.gain[j]).powf(follow);
         }
+        // Age changes faster than the tone is held for
+        for j in 0..self.tracks.len {
+            let bin = (self.tracks.freq[j].round() as usize).min(BINS - 1);
+            self.tracks.aged[j] = self.tracks.gain[j] * self.age.gain(bin);
+        }
+        // What is left gets the same: the partials of a note that is bent are in it for a moment
+        for (bin, gain) in self.region_gain.iter_mut().enumerate() {
+            *gain *= self.age.gain(bin);
+        }
         // A track without a gain yet has none to share with the region beside it
         for track in &mut self.region_track {
             if *track != NO_TRACK && self.tracks.frames[*track] == 0.0 {
@@ -977,13 +1006,13 @@ impl Engine {
             after[part] += f64::from(power) * f64::from(gain).powi(2);
         };
         let (tracked, rest) = (0, 1);
-        for (amp, gain) in self.tracks.amp.iter().zip(&self.tracks.gain).take(self.tracks.len) {
+        for (amp, gain) in self.tracks.amp.iter().zip(&self.tracks.aged).take(self.tracks.len) {
             add(tracked, amp.norm_sqr() * window.power, *gain);
         }
         for (bin, value) in self.spectrum.iter().enumerate() {
             match self.region_track[bin] {
                 NO_TRACK => add(rest, value.norm_sqr(), self.region_gain[bin]),
-                track => add(tracked, value.norm_sqr(), self.tracks.gain[track]),
+                track => add(tracked, value.norm_sqr(), self.tracks.aged[track]),
             }
         }
         let slow = 1.0 - (-(window.hop as f64) / POWER_HOLD).exp();
@@ -1006,7 +1035,7 @@ impl Engine {
         for (gain, &track) in self.region_gain.iter_mut().zip(&self.region_track) {
             *gain *= rest_scale;
             if track != NO_TRACK {
-                let beside = self.tracks.gain[track] * self.track_level.scale;
+                let beside = self.tracks.aged[track] * self.track_level.scale;
                 *gain = if stopping { beside } else { beside.min(*gain) };
             }
         }
@@ -1258,5 +1287,87 @@ mod tests {
         assert_eq!(tilt(1.0, 20.0), 1.0);
         // An octave has less of it than five semitones
         assert!(db(-12.0, 100.0) > db(-5.0, 100.0) + 0.5);
+    }
+
+    /// A string that rings, its pitch moved by `cents`
+    fn string(hz: f32, t: f32, cents: f32) -> f32 {
+        let wave = hz * t + hz * cents / 1200.0 * std::f32::consts::LN_2;
+        let partials = (6000.0 / hz) as usize;
+        let sum: f32 =
+            (1..partials).map(|n| (TAU * (n as f32 * wave).fract()).sin() / n as f32).sum();
+        0.1 * (-t).exp() * sum
+    }
+
+    #[test]
+    fn test_what_rings_is_not_picked_again() {
+        // At every chunk length. The short ones take the pulses of a low string one by one, and a
+        // note that is bent or has vibrato moves into bins where there was nothing of it. `cents`
+        // is the pitch added up over the time: vibrato of 30 cents to either side, 5.5 a second
+        let vibrato = |t: f32| 30.0 * (1.0 - (TAU * 5.5 * t).cos()) / (TAU * 5.5);
+        let still = |_: f32| 0.0;
+        let bend = |t: f32| {
+            let bent = (t - 1.2).clamp(0.0, 0.15);
+            200.0 * (bent * bent / 0.3 + (t - 1.35).max(0.0))
+        };
+        type Played<'a> = (&'a str, &'a [f32], &'a dyn Fn(f32) -> f32);
+        let played: [Played; 6] = [
+            ("a low E", &[82.4], &still),
+            ("a low B", &[61.7], &still),
+            ("a power chord", &[82.4, 123.5, 164.8], &still),
+            ("a barre chord", &[82.4, 123.5, 164.8, 207.7, 246.9, 329.6], &still),
+            ("vibrato", &[146.8], &vibrato),
+            ("a bend", &[146.8], &bend),
+        ];
+        for (name, notes, cents) in played {
+            for window in 0..CHUNKS.len() {
+                let mut engine = Engine::new();
+                engine.set_window(window);
+                engine.set_ratio(0.8);
+                for i in 0..72000 {
+                    let t = i as f32 / 48000.0;
+                    engine.process(notes.iter().map(|&hz| string(hz, t, cents(t))).sum());
+                    // From 1.1 s on, when all of it has rung for a second: 600 Hz to 2.5 kHz
+                    if i < 52800 || i % 1000 > 0 {
+                        continue;
+                    }
+                    for bin in 51..213 {
+                        let (new, rung) = engine.age.of(bin);
+                        assert!(
+                            new < 0.1 && rung > 0.9,
+                            "{name}, chunks of {}: bin {bin} is new by {new:.2} at {t:.2} s",
+                            CHUNKS[window]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_what_rang_before_a_restart_is_not_new() {
+        // The shift is switched on, or another latency taken, while a chord rings. And a note that
+        // is played right after is new all the same
+        let chord = |t: f32| string(82.4, t, 0.0) + string(123.5, t, 0.0);
+        for window in 0..CHUNKS.len() {
+            let mut engine = Engine::new();
+            engine.set_ratio(0.8);
+            for i in 0..48000 {
+                engine.feed(chord(i as f32 / 48000.0));
+            }
+            engine.set_window(window);
+            let mut play = |from: usize, to: usize, note: f32| {
+                for i in from..to {
+                    let t = i as f32 / 48000.0;
+                    engine.process(chord(t) + note * string(329.6, t - 1.1, 0.0));
+                }
+                (51..213)
+                    .map(|bin| engine.age.of(bin))
+                    .fold((0.0, 1.0), |most, (new, rung)| (new.max(most.0), rung.min(most.1)))
+            };
+            let (new, rung) = play(48000, 52800, 0.0);
+            assert!(new < 0.1 && rung > 0.9, "chunks of {}: new by {new:.2}", CHUNKS[window]);
+            let (new, _) = play(52800, 55200, 3.0);
+            assert!(new > 0.5, "chunks of {}: the note is new by {new:.2}", CHUNKS[window]);
+        }
     }
 }
