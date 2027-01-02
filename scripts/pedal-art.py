@@ -77,44 +77,43 @@ class Print:
         s.ink[ink] = np.maximum(s.ink[ink], a)
 
 
+# The light ink stands in the clear paint between the controls alone, the dark one may run under them (`notes/look.md`,
+# "Pedal art"). On a pedal with two knobs at the top and one or two below them, that is a circle of 55 pixels about here
 LIGHT, DARK = ("light", 3.4), ("dark", 3.0)
-# The middle of a round print. One of up to 100 pixels' radius about it stays clear of the words under the knobs
-MIDDLE = (W / 2, 308)
+MIDDLE = (W / 2, 228)
 
 
 def lightning():
-    """A bolt and the air round it, line after line in a round field"""
+    """A bolt, and the air that shakes round it, line after line in a round field"""
     p, (cx, cy) = Print(), MIDDLE
-    bolt = [(24, -108), (-44, 12), (-9, 12), (-32, 94), (41, -19), (6, -19), (48, -108)]
+    bolt = [(13, -54), (-25, 7), (-5, 7), (-18, 52), (24, -9), (4, -9), (27, -54)]
     away = p.around([(cx + x, cy + y) for x, y in bolt])
-    field = np.hypot(p.x - cx, p.y - cy) - 98
+    field = np.hypot(p.x - cx, p.y - cy - 40) - 128
     p.line(away, *LIGHT)
-    # The light ones stop under the right knob's value: what would show over it is a speck beside the word
-    under = np.maximum(field, np.where(p.x > cx + 50, 285 - p.y, -99))
-    for i in range(1, 12):
-        p.line(away - 11 * i, *(LIGHT if i % 4 == 0 else DARK), within=under if i % 4 == 0 else field)
+    for i in range(1, 15):
+        p.line(away - 11 * i, *DARK, within=field)
     return p
 
 
 def sawblade():
-    """The rings of a felled spruce inside the raked teeth of the blade that took it"""
-    p, (cx, cy), teeth = Print(), MIDDLE, 16
+    """A saw blade with raked teeth, in the rings of the spruce it is felling"""
+    p, (cx, cy), teeth = Print(), MIDDLE, 14
     outline = []
     for i in range(teeth):
-        for turn, r in ((0.0, 67), (0.10, 84), (0.62, 70)):
+        for turn, r in ((0.0, 39), (0.10, 52), (0.62, 42)):
             a = 2 * math.pi * (i + turn) / teeth
             outline.append((cx + r * math.sin(a), cy - r * math.cos(a)))
     away = p.around(outline)
     p.line(away, *LIGHT)
-    p.line(away + 8, *DARK)
-    # The wood grew thicker on one side, so its heart is off the middle and the rings lean away from it
+    p.line(np.hypot(p.x - cx, p.y - cy) - 10, *LIGHT)
+    # The wood grew thicker on one side, so the rings lean away from the blade the further out they are
     x, y = p.x - cx, p.y - cy
-    for at, ink in ((51, DARK), (42, LIGHT), (33, DARK), (25, DARK), (18, DARK), (10, LIGHT)):
-        lean = 1 - at / 60
-        u, v = x + 9 * lean, y - 7 * lean
+    for at in (64, 75, 86, 98, 109, 121, 133):
+        lean = (at - 52) / 80
+        u, v = x + 5 * lean, y - 30 * lean
         a = np.arctan2(v, u)
         wave = 0.030 * np.sin(2 * a + 0.6) + 0.022 * np.sin(3 * a + 0.03 * at) + 0.012 * np.sin(7 * a + 0.1 * at)
-        p.line(np.hypot(u, v) - at * (1 + wave), *ink)
+        p.line(np.hypot(u, v) - at * (1 + wave), *DARK)
     return p
 
 

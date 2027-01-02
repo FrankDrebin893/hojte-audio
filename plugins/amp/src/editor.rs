@@ -260,7 +260,7 @@ fn lane_dials(panel: Rect) -> [Pos2; 6] {
 
 // The blocks of the line, all as wide as each other: the gate, drive, delay and reverb with a trio
 // or a pair of knobs side by side, six with two knobs on a diagonal (`is_slim`); the pitch shifter
-// is a trio, the EQ has four knobs in two rows and the wah the rocker
+// is a trio, the EQ and the Buzzsaw have four knobs in two rows and the wah the rocker
 
 // On every pedal, from its top centre: the LED under the title, the knobs, the switch at the bottom.
 // Two knobs sit side by side. Three do not fit in a row, so they are smaller and in a triangle,
@@ -270,8 +270,9 @@ const PEDAL_SWITCH: Vec2 = vec2(0.0, 273.0);
 const PAIR_RADIUS: f32 = 24.0;
 const PAIR_KNOBS: [Vec2; 2] = [vec2(-45.0, 144.0), vec2(45.0, 144.0)];
 const TRIO_RADIUS: f32 = 17.0;
-// The EQ's four: Low and High, the shelves, in the left column, and Mid with its Freq under it
-// in the right one, the LED between the upper two as on a trio
+// Four, the LED between the upper two as on a trio. The EQ's: Low and High, the shelves, in the
+// left column, and Mid with its Freq under it in the right one. The Buzzsaw's: Dist over Level, and
+// Low over High
 const QUAD_KNOBS: [Vec2; 4] =
     [vec2(-45.0, 68.0), vec2(45.0, 68.0), vec2(45.0, 174.0), vec2(-45.0, 174.0)];
 // Smaller than a trio's, so the two rows' ticks and tapes leave room between them and for the switch

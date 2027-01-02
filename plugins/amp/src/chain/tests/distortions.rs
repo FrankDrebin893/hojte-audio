@@ -72,6 +72,31 @@ fn apart_db(a: &Heard, b: &Heard) -> f32 {
     (square / a.bands_db.len() as f32).sqrt()
 }
 
+/// Flat out in front of every amp, at Gain 3 and 10 and at the lowest rate, where it is worst: what
+/// folds back is under -70 dB or no more than what the Drive flat out folds back there, which is
+/// more with Flat, Velvet and Wood at Gain 10 and with Glow and Solid at Gain 3
+#[test]
+fn test_aliasing_stays_low_with_them_flat_out_in_front_of_every_amp() {
+    let distortion = DistortionSettings { tone: 1.0, level: 1.0, ..distortion(1.0) };
+    let buzzsaw = BuzzsawSettings { high: 1.0, level: 1.0, ..buzzsaw(1.0) };
+    let mut places = Vec::new();
+    for amp in Amp::ALL {
+        for (gain, freq_hz) in [(0.3, 1245.0), (0.3, 4186.0), (1.0, 1245.0), (1.0, 4186.0)] {
+            places.push((amp, gain, freq_hz));
+        }
+    }
+    let heard = on_all_cores(places, |(amp, gain, freq_hz)| {
+        let flat_out = |settings: AmpSettings| aliasing_db_at(&settings, freq_hz, 44_100.0);
+        let drive = AmpSettings { gain, ..with_drive(amp, 1.0, 1.0, 1.0, 1.0) };
+        let of = |played| flat_out(settings(played, Zone::Front, amp, gain));
+        let both = [of(Played::Distortion(distortion)), of(Played::Buzzsaw(buzzsaw))];
+        ((amp, gain, freq_hz), flat_out(drive), both)
+    });
+    for (place, drive, both) in heard {
+        assert!(both.iter().all(|&it| it < drive.max(-70.0)), "{place:?}: {both:.1?} dB");
+    }
+}
+
 /// Through a clean amp each of the two is a sound of its own: with its dials as it comes, the
 /// octave bands are 2 dB or more (RMS, levelled) from the heaviest Drive and the heaviest Fuzz,
 /// and the Buzzsaw with Low and High up as far from the Distortion
