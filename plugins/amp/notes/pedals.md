@@ -1,12 +1,12 @@
-# The pedals: pitch shifter, EQ, wah, fuzz, compressor and cost
+# The pedals: pitch shifter, octaver, EQ, wah, fuzz, distortions, compressor and cost
 
 Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says when to read it. Read it before editing the files it names.
 
 - In front of the amp a pedal runs on one channel at the oversampled rate, behind the cabinet
   on two at the host's rate (chorus, flanger and phaser a quarter turn apart left and right).
-  Either way without latency (but for the pitch shifter, below). The fuzz is the one exception behind the cabinet: it raises the
-  rate itself for its clipping (as the amp does: 4x, 2x from 88.2 kHz), which delays it by
-  the oversampler's fraction of a millisecond while it is on
+  Either way without latency (but for the pitch shifter, below). The pedals that clip are the exception behind the
+  cabinet: the drive, the fuzz and the two distortions raise the rate themselves for it (as the amp does: 4x, 2x from
+  88.2 kHz), which delays them by the oversampler's fraction of a millisecond while they are on
 - The tremolo (`mods/tremolo.rs`): its rate is what it is told, the Rate knob's or, with Sync (#604), one turn per note at the
   host's tempo, kept to `SYNC_MIN_HZ` to `SYNC_MAX_HZ` (0.25 to 24 Hz) so a 1/16 over 180 bpm stays on the beat; the LFO's own
   50 ms glide takes a tempo that changes, and its phase is not locked to the bar. The knobs and the tempo rule are in
@@ -199,6 +199,56 @@ Moved unchanged from `plugins/amp/CLAUDE.md` (issue 370); the router there says 
   44.1 kHz flat out), and flat out in front of any amp at full gain at most -72 dB, as with
   the drive. It costs about 0.6 % of a core at 48 kHz in front of the amp and 1.2 % behind
   the cabinet, where it runs two channels and its own oversampling
+- The Octaver (#812, `octaver.rs`, `octaver/bank.rs`) does not use the pitch engine. `Bank` is 80 complex two-pole band-passes,
+  three to each of the ear's bands from 52 Hz to about 4.5 kHz, at 22 to 25 kHz whatever rate the pedal runs at. Twice the angle of a
+  band's output is its partial an octave up, half the angle an octave down
+  - Half an angle has two answers, half a turn apart. Bands that hear the same partial must take the same one or they cancel:
+    `agree` compares neighbours over 40 ms (`AGREE_MS`) and turns the quieter one over. Without it the octave down is 5 dB louder on
+    some frets than on others (-9.5 to -4.4 dB against the string; with it -2.5 to -1.6), and a
+    quarter of the strings of strummed chords come out more than 5 dB too quiet
+  - `AGREE_MS` must be longer than a beat of two low strings a third apart (25 times a second for an open G and B), or the band between
+    them turns the bands of one of the two over with every beat: at 15 ms the open G chord lost its B string an octave down (-13 dB).
+    Longer makes the second of two notes wait: picked at 0.4 to 1 times the level of the one before it, 50 to 100 ms after the pick it
+    is 0.5 dB quieter at 40 ms than at 15 on average, and 1.6 in the worst twentieth (made-up strings, not in the report)
+  - Chords are measured on the 40 shapes of `SHAPES`, struck together and strummed 11 ways each. Together, no string
+    is more than 5.4 dB under what the dial asks for but the D string of an open E7 (-6.0; it is 18 Hz from the octave that rings in the
+    low E). Strummed, 0.5 % of the strings are more than 5 dB under it an octave down (6.8 % in E7 and Em7) and 2.9 % an octave up
+    (16.7 %), where two strings share a partial and stand against each other. Do not judge a change by one chord struck one way: how the
+    strings stand to each other changes everything
+  - A turn-over flips the phase of a partial once in a while as a chord rings: measure a partial over a quarter of a second at a time
+    (`level_of` in the tests), not over a whole chord, or it looks as if it were missing
+  - `WIDTH` and `LEAST_WIDTH_HZ` trade speed for clean chords (`octaver_report`, made-up strings):
+
+    | `WIDTH`, `LEAST_WIDTH_HZ` | Other things in an E major, down and up | Low E to half its level, down and up |
+    |---|---|---|
+    | 0.35, 20 | -10.3 and -7.5 dB | 15 and 21 ms |
+    | 0.30, 17 (what it is) | -9.9 and -8.4 dB | 23 and 24 ms |
+    | 0.25, 15 | -11.3 and -8.9 dB | 18 and 28 ms |
+
+  - The poles have a floor of their own (`KEEP_AWAKE`): what a band holds is squared, so `ANTI_DENORMAL` would leave denormals there
+  - The levels are gains on the octaves after Tone, so 0 is silence; with Dry at 5 and both octaves at 0 the guitar passes to the bit.
+    `DOWN_TRIM` and `UP_TRIM` put the octaves 4 and 7 LU under the guitar at 5 (`guitar_di`, `clean_di`, `PEDAL_DI_DB`)
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: about 1.5 % of a core, nearly all of it the bank. Its sums and the
+    resampling filters (`sum`, `History::through`) are written over `as_chunks`: over `chunks_exact` they came out one sample at a
+    time in this profile and the pedal cost 5.6 and 2.9 %
+- The Distortion and the Buzzsaw (#803, `distortion.rs`, `buzzsaw.rs`) share `stomp.rs`: a `Stomp<V>` is everything of a
+  distortion pedal but its sound (the switch's 10 ms crossfade, dials that glide and are read every 32 samples counted across
+  blocks, a channel and no oversampler in front of the amp, two channels with an oversampler each behind the cabinet), and the
+  sound is a `Voice`, one a channel. A new distortion pedal is a new `Voice`
+  - Distortion: a second-order Tight high-pass, then gain that lifts the mids over the lows (`LOW_DB`, `EDGE_DB`) and loses its
+    top as Dist goes up (`GAIN_BANDWIDTH_HZ`), a `HardClipper`, Tone (a one-pole low-pass) and a fixed fizz filter. No dry signal
+  - Buzzsaw: Tight, a mid push, two asymmetric clippers in a row, then `CORE`: the clipped signal less itself held under a small
+    limit, so what is small is taken out altogether. That notch is the buzz on a note, and Dist
+    decides how soon a dying note falls into it: up to Dist 5, hum that peaks at -80 dBFS is
+    gone (50 to 900 Hz; 150 Hz at -70 dBFS too), and at Dist 10 it comes out 38 dB louder (the Gate is for that).
+    Low and High are peaks behind it: one at 105 Hz (-4 to 18 dB), two side by
+    side at 960 and 1300 Hz (-4 to 9 dB each)
+  - Their trims (`DIST_TRIM_DB` and the others; `BOTH_TRIM_DB` is what the Buzzsaw's Low and High do to each
+    other) are matched with `guitar_di` at 48 kHz and `PEDAL_DI_DB`: at the amp's raised
+    rate the same made-up guitar measures 1 to 2 LU different. `stomp/tests.rs` holds the loudness, the aliasing (80 dB) and
+    what each dial does; `chain/tests/distortions.rs` that each is its own sound through an amp
+  - Cost at 48 kHz, in front of the amp and behind the cabinet: Distortion 0.8 and 1.2 % of a core, Buzzsaw 1.9 and 3.4 % (most
+    of it its two second-order clippers; first-order ones fold back at -77.6 dB, over the limit)
 - Cost with everything on but the fuzz (Thunder; the fuzz is the line above): about 2.0 % of
   a core at 48 kHz, 2.6 % at 96 kHz, 5.5 % at 192 kHz, on a fast core. The cores of a machine differ (1.33 times on the development
   machine): the reports pin their thread (`test_util::pin_thread`)

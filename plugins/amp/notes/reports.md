@@ -94,6 +94,20 @@ cargo test -p amp --release drive_report -- --ignored --nocapture
 # crest, the 62 to 250 Hz bands against the pedal off, and the loudness across Drive
 cargo test -p amp --profile optimised drive_reach_report -- --ignored --nocapture
 
+# The Distortion and the Buzzsaw (#803) at the ends of their dials beside the Drive and the Fuzz, in front of three
+# amps and behind a cabinet: loudness, crest, distortion, octave bands, and how far each is from the Drive and the
+# Fuzz. render_distortions writes them as WAV files in target/renders (amp_dist_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised distortions_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_distortions -- --ignored
+
+# The Octaver (#812) by itself: what is in each octave besides the octave for notes and chords, level from fret to fret, ms to
+# come and to go, loudness per dial, cost per rate. render_octaver writes it in front of three amps and behind a cabinet, beside no
+# pedal and the Pitch pedal an octave down, as WAV files in target/renders (amp_oct_*.wav), all equally loud; with
+# AMP_INPUT_WAV=<recording> of that
+cargo test -p amp --profile optimised octaver_report -- --ignored --nocapture
+cargo test -p amp --profile optimised render_octaver -- --ignored --nocapture
+
 # Compressor, fuzz and modulation pedals by themselves: what they do per setting, and their cost.
 cargo test -p amp --release comp_report -- --ignored --nocapture
 
